@@ -23,6 +23,17 @@ const LOST_MS = 500
 /** Time constant for drawn hands between pose updates. */
 const HAND_SMOOTHING_MS = 45
 const MIN_VISIBILITY = 0.35
+/** A body this far past the middle line (fraction of the screen width) is on the other side. */
+const CROSS_MARGIN = 0.04
+/** Being on the other side this long pauses the round; shorter crosses are ignored. */
+const CROSS_MS = 450
+/**
+ * Both kids on the wrong side this long: they swapped for good, or the matching got them
+ * wrong. Either way the colors go back to left = Blue, so the round never stays paused.
+ */
+const SWAP_GIVE_UP_MS = 2500
+/** Longest gap between frames that the walking speed is carried over. */
+const PREDICT_MS = 700
 
 export interface Balloon {
   active: boolean
@@ -60,6 +71,15 @@ export interface Player {
   stunnedUntil: number  // game clock ms
   /** 1 while the player is in view, eases to 0 while they are gone: their side pauses. */
   presence: number
+  /** Body middle on screen in px, NaN before the first pose. */
+  centerX: number
+  /** Body middle in camera coordinates, to find the same kid in the next frame. */
+  anchor: number
+  anchorAt: number
+  /** Sideways speed of the body middle, camera widths per ms. */
+  velocity: number
+  /** Since when the body stands on the other player's side, NaN when it does not. */
+  crossedSince: number
   /** Left hand, right hand, head. */
   points: [HandPoint, HandPoint, HandPoint]
 }
@@ -80,6 +100,7 @@ function point(radius: number): HandPoint {
 function player(): Player {
   return {
     score: 0, pops: 0, seenAt: -Infinity, frozenUntil: 0, stunnedUntil: 0, presence: 1,
+    centerX: NaN, anchor: NaN, anchorAt: 0, velocity: 0, crossedSince: NaN,
     points: [point(1), point(1), point(1.4)]
   }
 }
@@ -94,6 +115,12 @@ function segmentDistanceSq(px: number, py: number, ax: number, ay: number, bx: n
   const cx = ax + dx * t - px
   const cy = ay + dy * t - py
   return cx * cx + cy * cy
+}
+
+/** Middle of the shoulders and hips, in camera coordinates. */
+function bodyCenter(person: TrackedPerson): number {
+  const lm = person.landmarks
+  return (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x + lm[LM.leftHip].x + lm[LM.rightHip].x) / 4
 }
 
 export class DuelState {
@@ -168,6 +195,9 @@ export class DuelState {
       p.frozenUntil = 0
       p.stunnedUntil = 0
       p.presence = 1
+      // Who is Blue is decided again from where the kids stand
+      p.anchor = NaN
+      p.crossedSince = NaN
     }
   }
 
@@ -183,14 +213,68 @@ export class DuelState {
     return now - this.players[i].seenAt < LOST_MS
   }
 
+  /** The player has stood on the other player's side for a while. */
+  isCrossed(i: 0 | 1, now: number): boolean {
+    return now - this.players[i].crossedSince >= CROSS_MS
+  }
+
+  get finished(): boolean {
+    return this.clock >= ROUND_MS
+  }
+
+  /**
+   * Which person is which player. The frame is sorted left to right, so when the kids
+   * cross or lean past each other the order flips; matching each body to where that
+   * player stood last frame keeps every kid's hands and score their own.
+   */
+  private matchPeople(people: readonly TrackedPerson[], now: number): [TrackedPerson, TrackedPerson] | null {
+    if (people.length < 2) return null
+    const [blue, pink] = this.players
+    if (Number.isNaN(blue.anchor) || Number.isNaN(pink.anchor)) return [people[0], people[1]]
+    // Where each kid should be now if they keep walking: at the moment two kids cross,
+    // the last positions alone cannot tell them apart
+    const a0 = blue.anchor + blue.velocity * Math.min(now - blue.anchorAt, PREDICT_MS)
+    const a1 = pink.anchor + pink.velocity * Math.min(now - pink.anchorAt, PREDICT_MS)
+    let best: [TrackedPerson, TrackedPerson] = [people[0], people[1]]
+    let bestCost = Infinity
+    for (let i = 0; i < people.length; i++) {
+      const ci = Math.abs(bodyCenter(people[i]) - a0)
+      for (let j = 0; j < people.length; j++) {
+        if (i === j) continue
+        const cost = ci + Math.abs(bodyCenter(people[j]) - a1)
+        if (cost < bestCost) {
+          bestCost = cost
+          best = [people[i], people[j]]
+        }
+      }
+    }
+    return best
+  }
+
   /** New hand and head positions from the camera. */
   setPeople(people: readonly TrackedPerson[], aspect: number, now: number): void {
+    const [blue, pink] = this.players
+    if (now - blue.crossedSince >= SWAP_GIVE_UP_MS && now - pink.crossedSince >= SWAP_GIVE_UP_MS) {
+      blue.anchor = pink.anchor = NaN
+    }
+    const matched = this.matchPeople(people, now)
+    if (!matched) return
     const rect = coverRect(this.width, this.height, aspect)
     const r = this.handRadius
+    const half = this.width / 2
+    const margin = this.width * CROSS_MARGIN
     for (let i = 0; i < 2; i++) {
-      const person = people[i]
-      if (!person) continue
+      const person = matched[i]
       const p = this.players[i]
+      const center = bodyCenter(person)
+      const dt = now - p.anchorAt
+      p.velocity = Number.isNaN(p.anchor) || dt <= 0 || dt > PREDICT_MS ? 0 : p.velocity * 0.5 + ((center - p.anchor) / dt) * 0.5
+      p.anchor = center
+      p.anchorAt = now
+      p.centerX = rect.x + center * rect.width
+      const crossed = i === 0 ? p.centerX > half + margin : p.centerX < half - margin
+      if (!crossed) p.crossedSince = NaN
+      else if (Number.isNaN(p.crossedSince)) p.crossedSince = now
       const lm = person.landmarks
       let seen = false
       for (let k = 0; k < 3; k++) {
@@ -253,7 +337,8 @@ export class DuelState {
     let pace = 1
     for (let i = 0; i < 2; i++) {
       const p = this.players[i]
-      const target = this.isPresent(i as 0 | 1, now) ? 1 : 0
+      const side = i as 0 | 1
+      const target = this.isPresent(side, now) && !this.isCrossed(side, now) ? 1 : 0
       p.presence += (target - p.presence) * Math.min(1, 0.12 * f)
       if (Math.abs(target - p.presence) < 0.01) p.presence = target
       pace = Math.min(pace, p.presence)
@@ -297,6 +382,14 @@ export class DuelState {
     const pink = this.players[1].score
     const targetShare = (blue + 2) / (blue + pink + 4)
     this.share += (targetShare - this.share) * Math.min(1, 0.08 * f)
+  }
+
+  /** Round over: no frost or dizzy stars on the winner screen. */
+  finish(): void {
+    for (const p of this.players) {
+      p.frozenUntil = 0
+      p.stunnedUntil = 0
+    }
   }
 
   private checkHits(i: 0 | 1): void {
@@ -357,7 +450,7 @@ export class DuelState {
     const margin = r + wobble + 8
     const x = margin + Math.random() * Math.max(0, half - margin * 2)
     const speed = (kind === 'gold' ? 0.0058 : 0.0034 + Math.random() * 0.0022) * (1.15 - big * 0.2)
-    const variant = Math.floor(Math.random() * 3)
+    const variant = Math.floor(Math.random() * 2)
     const phase = Math.random() * Math.PI * 2
     this.spawn(0, kind, variant, x, r, speed, phase, wobble)
     this.spawn(1, kind, variant, this.width - x, r, speed, phase + Math.PI, wobble)

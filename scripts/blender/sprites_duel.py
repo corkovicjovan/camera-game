@@ -128,7 +128,6 @@ ASSETS = {
     "balloon-pink": plain("balloon-pink", "#FF6FAE"),
     "balloon-green": plain("balloon-green", "#3DDC97"),
     "balloon-orange": plain("balloon-orange", "#FF8A1C"),
-    "balloon-purple": plain("balloon-purple", "#B57BFF"),
     "balloon-gold": a_gold,
     "balloon-ice": a_ice,
     "balloon-spiky": a_spiky,

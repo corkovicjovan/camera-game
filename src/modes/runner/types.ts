@@ -51,7 +51,6 @@ export interface WorldObject {
   power: PowerKind
   active: boolean
   hinted: boolean
-  key: number      // draw order, far first
   // Coins pulled by the magnet fly in runner space
   pulled: boolean
   px: number

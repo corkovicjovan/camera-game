@@ -9,6 +9,7 @@
 //   hold:<key>:<ms>        hold a key down for ms
 //   eval:<javascript>      run JavaScript in the page (e.g. eval:sim.people[0].x=0.2)
 //   wait:<ms>              wait
+//   waitfor:<css selector> wait until an element matches (up to 30 s)
 //   shot:<file.png>        save a screenshot
 //
 // Example (game menu, then the runner with simulated players):
@@ -16,6 +17,9 @@
 //     'click:[data-mode=runner]' wait:4000 shot:runner.png
 //
 // Set CHROME to use another browser binary. The page console is printed with a "[page]" prefix.
+// Set FAKE_VIDEO to a .y4m or .mjpeg file to use it as the camera (it loops), and
+// WINDOW to set the window size (default 1280,800), and
+// CHROME_FLAGS to add Chrome flags (space separated), for example --enable-unsafe-swiftshader.
 
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -35,10 +39,12 @@ const chrome = spawn(chromePath, [
   '--mute-audio',
   '--remote-debugging-port=0',
   `--user-data-dir=${profile}`,
-  '--window-size=1280,800',
+  `--window-size=${process.env.WINDOW ?? '1280,800'}`,
   '--autoplay-policy=no-user-gesture-required',
   '--use-fake-ui-for-media-stream',
   '--use-fake-device-for-media-stream',
+  ...(process.env.FAKE_VIDEO ? [`--use-file-for-fake-video-capture=${process.env.FAKE_VIDEO}`] : []),
+  ...(process.env.CHROME_FLAGS?.split(' ').filter(Boolean) ?? []),
   'about:blank'
 ], { stdio: ['ignore', 'ignore', 'pipe'] })
 
@@ -100,6 +106,12 @@ try {
     const arg = rest.join(':')
     if (kind === 'wait') {
       await sleep(Number(arg))
+    } else if (kind === 'waitfor') {
+      const until = Date.now() + 30000
+      while (!(await evaluate(`!!document.querySelector(${JSON.stringify(arg)})`))) {
+        if (Date.now() > until) throw new Error(`Nothing matches ${arg} after 30 s`)
+        await sleep(200)
+      }
     } else if (kind === 'click') {
       const box = await evaluate(`(() => {
         const r = document.querySelector(${JSON.stringify(arg)})?.getBoundingClientRect()

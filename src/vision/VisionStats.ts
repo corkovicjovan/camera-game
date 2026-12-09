@@ -1,0 +1,288 @@
+import type { Landmark } from '../pose/PoseDetector'
+
+/**
+ * Timing and smoothness numbers for the camera models. Add `?stats` to the address to
+ * see them on screen; `visionStats.summary()` and `visionStats.reset()` in the console
+ * (or a bench script) read them. Numbers cover the time since the last reset.
+ */
+
+const RING = 2048
+/** Points used for the jitter numbers: shoulders, elbows, wrists, hips. */
+const JITTER_POINTS = [11, 12, 13, 14, 15, 16, 23, 24]
+/** Jitter is reported in pixels of a 640 px wide camera frame. */
+const PX = 640
+
+class Samples {
+  private readonly values = new Float64Array(RING)
+  private count = 0
+  private sum = 0
+
+  add(value: number): void {
+    this.values[this.count % RING] = value
+    this.count++
+    this.sum += value
+  }
+
+  get n(): number { return this.count }
+  get mean(): number { return this.count ? this.sum / this.count : 0 }
+
+  /** Standard deviation of the kept samples. */
+  get std(): number {
+    const n = Math.min(this.count, RING)
+    if (n < 2) return 0
+    let sum = 0
+    for (let i = 0; i < n; i++) sum += this.values[i]
+    const mean = sum / n
+    let sq = 0
+    for (let i = 0; i < n; i++) sq += (this.values[i] - mean) ** 2
+    return Math.sqrt(sq / (n - 1))
+  }
+
+  percentile(p: number): number {
+    const n = Math.min(this.count, RING)
+    if (n === 0) return 0
+    const sorted = Array.from(this.values.subarray(0, n)).sort((a, b) => a - b)
+    return sorted[Math.min(n - 1, Math.floor(p * n))]
+  }
+
+  reset(): void {
+    this.count = 0
+    this.sum = 0
+  }
+}
+
+/** Running mean and variance per coordinate (Welford), for "how much does a still point shake". */
+class Spread {
+  private readonly n = new Float64Array(JITTER_POINTS.length * 2)
+  private readonly mean = new Float64Array(JITTER_POINTS.length * 2)
+  private readonly m2 = new Float64Array(JITTER_POINTS.length * 2)
+
+  add(landmarks: readonly Landmark[]): void {
+    for (let j = 0; j < JITTER_POINTS.length; j++) {
+      const p = landmarks[JITTER_POINTS[j]]
+      this.push(j * 2, p.x * PX)
+      this.push(j * 2 + 1, p.y * PX)
+    }
+  }
+
+  private push(i: number, value: number): void {
+    const n = ++this.n[i]
+    const delta = value - this.mean[i]
+    this.mean[i] += delta / n
+    this.m2[i] += delta * (value - this.mean[i])
+  }
+
+  /** Root mean square distance from the mean position, in px. */
+  get rms(): number {
+    let sum = 0
+    let count = 0
+    for (let i = 0; i < this.n.length; i += 2) {
+      if (this.n[i] < 2) continue
+      sum += this.m2[i] / this.n[i] + this.m2[i + 1] / this.n[i + 1]
+      count++
+    }
+    return count ? Math.sqrt(sum / count) : 0
+  }
+
+  reset(): void {
+    this.n.fill(0)
+    this.mean.fill(0)
+    this.m2.fill(0)
+  }
+}
+
+export interface VisionSummary {
+  seconds: number
+  delegate: string
+  model: string
+  maxPeople: number
+  cameraFps: number
+  poseHz: number
+  silhouetteHz: number
+  /** Mean people found per pose frame. */
+  people: number
+  detectMs: number
+  detectP95: number
+  segmentMs: number
+  segmentP95: number
+  /** Main thread time spent in the vision callback per camera frame. */
+  workMs: number
+  workP95: number
+  /** Camera capture to pose frame delivered, mean. */
+  latencyMs: number
+  /** Mean age of the newest pose (since camera capture) at each display frame. */
+  poseAgeMs: number
+  /** Standard deviation of the time between pose frames. */
+  intervalJitterMs: number
+  /** Shake of raw model points around their mean position (still scene), px at 640 wide. */
+  rawSpreadPx: number
+  /** Same for the points the games get. */
+  outSpreadPx: number
+  /** Mean step between pose frames of raw points, px. Big = jumpy. */
+  rawStepPx: number
+  outStepPx: number
+  /** How far the points the games get trail the raw points, in ms (moving scene). */
+  smoothingLagMs: number
+  firstDetectMs: number
+  initMs: number
+}
+
+class Stats {
+  readonly enabled = new URLSearchParams(location.search).has('stats')
+  delegate = '-'
+  model = '-'
+  maxPeople = 1
+  initMs = 0
+  firstDetectMs = 0
+
+  private start = performance.now()
+  private cameraFrames = 0
+  private poseFrames = 0
+  private silhouetteFrames = 0
+  private peopleSum = 0
+  private lastPoseAt = 0
+  private readonly detect = new Samples()
+  private readonly segment = new Samples()
+  private readonly work = new Samples()
+  private readonly latency = new Samples()
+  private readonly interval = new Samples()
+  private readonly rawSpread = new Spread()
+  private readonly outSpread = new Spread()
+  private rawStep = 0
+  private outStep = 0
+  private outGap = 0
+  private steps = 0
+  private readonly lastRaw = new Float64Array(JITTER_POINTS.length * 2)
+  private readonly lastOut = new Float64Array(JITTER_POINTS.length * 2)
+  private hasLast = false
+  private overlay: HTMLElement | null = null
+  private lastCapturedAt = 0
+  private readonly age = new Samples()
+
+  constructor() {
+    if (!this.enabled) return
+    Object.assign(window, { visionStats: this })
+    this.overlay = document.createElement('pre')
+    this.overlay.style.cssText = 'position:fixed;top:8px;right:8px;z-index:99;margin:0;padding:8px 10px;' +
+      'font:12px/1.35 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.6);border-radius:8px;pointer-events:none'
+    document.body.appendChild(this.overlay)
+    setInterval(() => this.draw(), 500)
+    // Age of the newest pose each time the screen is drawn: what the player feels
+    const sample = () => {
+      if (this.lastCapturedAt) this.age.add(performance.now() - this.lastCapturedAt)
+      requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  }
+
+  cameraFrame(workMs: number): void {
+    this.cameraFrames++
+    this.work.add(workMs)
+  }
+
+  pose(detectMs: number, latencyMs: number, people: number, capturedAt: number): void {
+    const now = performance.now()
+    this.lastCapturedAt = capturedAt
+    if (this.poseFrames > 0) this.interval.add(now - this.lastPoseAt)
+    this.lastPoseAt = now
+    this.poseFrames++
+    this.peopleSum += people
+    this.detect.add(detectMs)
+    this.latency.add(latencyMs)
+  }
+
+  silhouetteFrame(segmentMs: number): void {
+    this.silhouetteFrames++
+    if (segmentMs > 0) this.segment.add(segmentMs)
+  }
+
+  /** Raw model points and the points the games get, for the first person on screen. */
+  points(raw: readonly Landmark[] | null, out: readonly Landmark[] | null): void {
+    if (!raw || !out) {
+      this.hasLast = false
+      return
+    }
+    this.rawSpread.add(raw)
+    this.outSpread.add(out)
+    for (let j = 0; j < JITTER_POINTS.length; j++) {
+      const r = raw[JITTER_POINTS[j]]
+      const o = out[JITTER_POINTS[j]]
+      const i = j * 2
+      if (this.hasLast) {
+        this.rawStep += Math.hypot(r.x * PX - this.lastRaw[i], r.y * PX - this.lastRaw[i + 1])
+        this.outStep += Math.hypot(o.x * PX - this.lastOut[i], o.y * PX - this.lastOut[i + 1])
+        this.outGap += Math.hypot((o.x - r.x) * PX, (o.y - r.y) * PX)
+        this.steps++
+      }
+      this.lastRaw[i] = r.x * PX
+      this.lastRaw[i + 1] = r.y * PX
+      this.lastOut[i] = o.x * PX
+      this.lastOut[i + 1] = o.y * PX
+    }
+    this.hasLast = true
+  }
+
+  reset(): void {
+    this.start = performance.now()
+    this.cameraFrames = this.poseFrames = this.silhouetteFrames = this.peopleSum = 0
+    this.detect.reset()
+    this.segment.reset()
+    this.work.reset()
+    this.latency.reset()
+    this.age.reset()
+    this.interval.reset()
+    this.rawSpread.reset()
+    this.outSpread.reset()
+    this.rawStep = this.outStep = this.outGap = this.steps = 0
+    this.hasLast = false
+  }
+
+  summary(): VisionSummary {
+    const seconds = (performance.now() - this.start) / 1000
+    const round = (v: number) => Math.round(v * 100) / 100
+    const steps = Math.max(1, this.steps)
+    const rawStep = this.rawStep / steps
+    return {
+      seconds: round(seconds),
+      delegate: this.delegate,
+      model: this.model,
+      maxPeople: this.maxPeople,
+      cameraFps: round(this.cameraFrames / seconds),
+      poseHz: round(this.poseFrames / seconds),
+      silhouetteHz: round(this.silhouetteFrames / seconds),
+      people: round(this.peopleSum / Math.max(1, this.poseFrames)),
+      detectMs: round(this.detect.mean),
+      detectP95: round(this.detect.percentile(0.95)),
+      segmentMs: round(this.segment.mean),
+      segmentP95: round(this.segment.percentile(0.95)),
+      workMs: round(this.work.mean),
+      workP95: round(this.work.percentile(0.95)),
+      latencyMs: round(this.latency.mean),
+      poseAgeMs: round(this.age.mean),
+      intervalJitterMs: round(this.interval.std),
+      rawSpreadPx: round(this.rawSpread.rms),
+      outSpreadPx: round(this.outSpread.rms),
+      rawStepPx: round(rawStep),
+      outStepPx: round(this.outStep / steps),
+      // Trailing distance divided by speed: for steady motion this is the delay
+      smoothingLagMs: round(rawStep > 0 ? (this.outGap / steps / rawStep) * this.interval.mean : 0),
+      firstDetectMs: round(this.firstDetectMs),
+      initMs: round(this.initMs)
+    }
+  }
+
+  private draw(): void {
+    if (!this.overlay) return
+    const s = this.summary()
+    this.overlay.textContent =
+      `pose ${s.model} on ${s.delegate}\n` +
+      `camera ${s.cameraFps.toFixed(1)} fps · pose ${s.poseHz.toFixed(1)} Hz · sil ${s.silhouetteHz.toFixed(1)} Hz\n` +
+      `detect ${s.detectMs.toFixed(1)} ms (p95 ${s.detectP95.toFixed(1)}) · seg ${s.segmentMs.toFixed(1)} ms\n` +
+      `work ${s.workMs.toFixed(1)} ms (p95 ${s.workP95.toFixed(1)}) · latency ${s.latencyMs.toFixed(1)} ms · age ${s.poseAgeMs.toFixed(0)} ms\n` +
+      `interval jitter ${s.intervalJitterMs.toFixed(1)} ms · people ${s.people.toFixed(2)}\n` +
+      `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`
+    if (performance.now() - this.start > 10000) this.reset()
+  }
+}
+
+export const visionStats = new Stats()

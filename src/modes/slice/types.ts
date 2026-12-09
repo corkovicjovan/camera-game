@@ -15,13 +15,13 @@ export const FRUITS: FruitKind[] = [
   { sprite: 'slice-watermelon', size: 1.2, juice: '#FF3B5C', rind: '#2E9E48', flesh: '#FF4D6A', seeds: '#2B2D5B' },
   { sprite: 'slice-orange', size: 1, juice: '#FF9A1F', rind: '#FF7A00', flesh: '#FFB347', core: '#FFE2B0' },
   { sprite: 'slice-apple', size: 1, juice: '#FFF0B3', rind: '#E8303A', flesh: '#FFF4D6', seeds: '#7A4A23' },
-  { sprite: 'slice-banana', size: 1.05, juice: '#FFE680', rind: '#FFD12E', flesh: '#FFF5C2' },
+  { sprite: 'slice-banana', size: 1.05, juice: '#FFE680', rind: '#E0A800', flesh: '#FFF5C2' },
   { sprite: 'slice-pineapple', size: 1.1, juice: '#FFD23F', rind: '#D9821A', flesh: '#FFE15A', core: '#FFF3B0' },
   { sprite: 'slice-strawberry', size: 0.85, juice: '#FF2E55', rind: '#E8283F', flesh: '#FF7088', core: '#FFD0D8' }
 ]
 
-/** fruit: score; bomb: costs a life; party: a fruit shower; slowmo: everything moves slowly. */
-export type ThingKind = 'fruit' | 'bomb' | 'party' | 'slowmo'
+/** fruit: score; bomb: costs a life; party: a fruit shower; slowmo: everything moves slowly; heart: a life back. */
+export type ThingKind = 'fruit' | 'bomb' | 'party' | 'slowmo' | 'heart'
 
 /** Something tossed up from the bottom. Pooled: `active` false means free. */
 export interface Thing {
@@ -86,6 +86,7 @@ export interface Popup {
   y: number
   life: number
   big: boolean
+  bad: boolean      // bad news, e.g. why a heart was lost
 }
 
 /** Short ring flash, e.g. where a dropped fruit fell. */
@@ -94,7 +95,9 @@ export interface Flash {
   x: number
   y: number
   life: number
-  kind: 'miss' | 'boom' | 'power'
+  kind: 'miss' | 'boom' | 'power' | 'slash'
+  angle: number      // direction of a slash
+  size: number       // length of a slash, px
 }
 
 export const TRAIL_POINTS = 24

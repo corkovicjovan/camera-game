@@ -1,12 +1,19 @@
 import { CameraManager } from '../camera/CameraManager'
-import { PoseDetector, type PoseFrame } from '../pose/PoseDetector'
+import { PoseDetector, type PoseFrame, type PoseModel } from '../pose/PoseDetector'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
 import { VisionLoop } from './VisionLoop'
 import type { VisionSource } from './VisionSource'
+import { visionStats } from './VisionStats'
+
+// Tuning switches for measuring (see the README): ?model=full, ?people=2
+const params = new URLSearchParams(location.search)
+const MODEL: PoseModel = params.get('model') === 'full' ? 'full' : 'lite'
+/** Look for at least this many people, to measure two players in a one-player game. */
+const MIN_PEOPLE = Number(params.get('people')) || 0
 
 export class CameraVision implements VisionSource {
   private readonly camera: CameraManager
-  private readonly pose = new PoseDetector()
+  private readonly pose = new PoseDetector(MODEL)
   private readonly segmenter = new BodySegmenter()
   private onFrame: (frame: PoseFrame) => void = () => {}
   private readonly loop: VisionLoop
@@ -23,12 +30,18 @@ export class CameraVision implements VisionSource {
   }
 
   async init(): Promise<void> {
-    await Promise.all([this.pose.init(), this.segmenter.init()])
+    const start = performance.now()
+    await this.pose.init()
+    visionStats.delegate = this.pose.delegate
+    visionStats.model = MODEL
+    visionStats.initMs = performance.now() - start
   }
 
   async open(maxPeople: number, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
-    await Promise.all([this.camera.start(), this.pose.setMaxPeople(maxPeople)])
+    const people = Math.max(maxPeople, MIN_PEOPLE)
+    visionStats.maxPeople = people
+    await Promise.all([this.camera.start(), this.pose.setMaxPeople(people)])
     this.loop.start()
   }
 
@@ -48,6 +61,5 @@ export class CameraVision implements VisionSource {
   destroy(): void {
     this.close()
     this.pose.destroy()
-    this.segmenter.destroy()
   }
 }

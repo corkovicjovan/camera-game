@@ -1,6 +1,6 @@
 import type { AudioManager } from '../../audio/AudioManager'
 import { LM, type PoseFrame } from '../../pose/PoseDetector'
-import { coverRect, drawBody, type BodyLayers, type Rect } from '../../renderer/body'
+import { drawBody, type BodyLayers, type Rect } from '../../renderer/body'
 import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import type { RoundResult } from '../types'
 import {
@@ -8,7 +8,7 @@ import {
   drawDancer, drawStickFigure, layoutFigure
 } from './figure'
 import { angleDiff, PoseMatcher, SEG_JOINTS } from './match'
-import { buildRoutine, OUTRO_BEATS, POSES, REST, SEG_COUNT, TORSO, type DancePose, type Note } from './poses'
+import { buildRoutine, L_THIGH, OUTRO_BEATS, POSES, R_THIGH, REST, SEG_COUNT, TORSO, type DancePose, type Note } from './poses'
 import { DanceSounds } from './sounds'
 
 // ---------------------------------------------------------------- tuning
@@ -29,8 +29,13 @@ const WINDOW_AFTER = 0.7
 const EARLY_PERFECT = 0.2
 /** Beats a card takes to slide from the right edge to the hit ring. */
 const LEAD_BEATS = 4
-/** The dancer starts moving into the next pose this many beats before its hit. */
-const COACH_LEAD = 0.6
+/**
+ * The dancer, its move name and the ghost on the player switch to the next move this many
+ * beats before its hit. A full beat (about half a second) gives young kids time to copy it.
+ */
+const COACH_LEAD = 1
+/** Without visible legs, a leg move can score at most Good. */
+const LEGS_UNSEEN_MAX = 0.75
 
 const COMBO_BONUS = 5
 const COMBO_BONUS_MAX = 20
@@ -41,8 +46,7 @@ const VIEW_SMOOTHING_MS = 60
 /** Drum notes are queued this far ahead on the audio clock. */
 const DRUM_AHEAD_MS = 120
 
-/** The ghost on the player switches to the next move this many beats before its hit. */
-const GHOST_LEAD = 1.5
+const LABEL_POP_MS = 350
 const FEEDBACK_MS = 850
 const CARD_POP_MS = 420
 const MILESTONE_MS = 1100
@@ -148,13 +152,19 @@ export class DanceGame {
   private score = 0
   private combo = 0
   private readonly counts = [0, 0, 0, 0]
+  private bestCombo = 0
   private liveMatch = 0
+  /** False when the current move needs legs and the camera does not see them. */
+  private legsSeen = true
 
   // Player on screen
   private hasPose = false
   private readonly rawView = new Float32Array(66)
   private readonly view = new Float32Array(66)
   private lastRender = 0
+  /** Where the camera frame is drawn: fitted into the space beside the dancer, see layout(). */
+  private readonly rect: Rect = { x: 0, y: 0, width: 1, height: 1 }
+  private readonly area: Rect = { x: 0, y: 0, width: 1, height: 1 }
   private readonly ghost = new Float32Array(JOINT_COUNT * 2)
   private readonly dash = [0, 0]
 
@@ -165,6 +175,11 @@ export class DanceGame {
   /** Last move the dancer has started, -1 before the first. */
   private coachIndex = -1
   private coachLast = 0
+  private coachChangedAt = -Infinity
+  private coachX = 0
+  private coachFloor = 0
+  private coachTop = 0
+  private coachSize = 120
 
   // Effects
   private feedback = { judgement: -1, at: -Infinity, x: 0, y: 0 }
@@ -189,16 +204,53 @@ export class DanceGame {
   // ---------------------------------------------------------------- shell hooks
 
   resize(view: Viewport): void {
-    this.width = view.width
-    this.height = view.height
-    this.s = Math.max(0.55, Math.min(1.5, Math.min(view.width / 1280, view.height / 720)))
-    this.cardSize = Math.round(96 * this.s)
-    this.trackBottom = 32 * this.s + this.cardSize
-    this.hitX = 32 * this.s + this.cardSize / 2
-    this.hitY = 22 * this.s + this.cardSize / 2
+    const w = view.width
+    const h = view.height
+    this.width = w
+    this.height = h
+    this.s = Math.max(0.55, Math.min(1.5, Math.min(w / 1280, h / 720)))
+    const s = this.s
+    // Cards big enough for the figure to read from a few steps away
+    this.cardSize = Math.round(Math.max(64, Math.min(150, w * 0.19, h * 0.16)))
+    this.trackBottom = 32 * s + this.cardSize
+    this.hitX = 32 * s + this.cardSize / 2
+    this.hitY = 22 * s + this.cardSize / 2
+
+    if (w < h * 0.85) {
+      // Portrait: the dancer in a band under the track, the player below it
+      this.coachTop = this.trackBottom + 48 * s
+      this.coachFloor = this.trackBottom + Math.max(160, h * 0.3)
+      this.coachSize = Math.max(100, Math.min(this.coachFloor - this.coachTop, w * 0.5))
+      this.coachX = Math.max(this.coachSize * 0.55, w * 0.3)
+      this.area.x = 0
+      this.area.y = this.coachFloor + 8 * s
+    } else {
+      // Landscape: the dancer on the left, the player on the right
+      this.coachTop = this.trackBottom + 64 * s
+      this.coachFloor = h - 90 * s
+      this.coachSize = Math.max(120, Math.min(this.coachFloor - this.coachTop, w * 0.28))
+      this.coachX = 24 * s + this.coachSize * 0.55
+      this.area.x = this.coachX + this.coachSize * 0.48
+      this.area.y = this.trackBottom + 8 * s
+    }
+    this.area.width = w - this.area.x
+    this.area.height = h - this.area.y
     this.background = createLayer(view, (ctx, w, h) => paintStage(ctx, w, h))
     this.cards.clear()
     for (const pose of Object.values(POSES)) this.cards.set(pose.id, makeCard(pose, this.cardSize, view.dpr))
+  }
+
+  /** Fits the whole camera frame into the player area, so the player never hides under the track. */
+  private layout(): Rect {
+    const a = this.area
+    const aspect = this.cameraAspect()
+    const height = Math.min(a.height, a.width / aspect)
+    const r = this.rect
+    r.height = height
+    r.width = height * aspect
+    r.x = a.x + (a.width - r.width) / 2
+    r.y = a.y + (a.height - height) / 2
+    return r
   }
 
   reset(): void {
@@ -213,8 +265,10 @@ export class DanceGame {
     this.nextHalfBeat = 0
     this.score = 0
     this.combo = 0
+    this.bestCombo = 0
     this.counts.fill(0)
     this.liveMatch = 0
+    this.legsSeen = true
     this.coachIndex = -1
     this.feedback.at = this.holdBonus.at = this.milestone.at = -Infinity
     for (const p of this.particles) p.active = false
@@ -234,7 +288,7 @@ export class DanceGame {
 
     const focus = this.notes[this.cursor]
     if (!focus) return
-    const match = this.matcher.compare(focus.note.pose)
+    const match = this.matchPose(focus.note.pose)
     this.liveMatch = match
     if (!this.started) return
 
@@ -295,14 +349,11 @@ export class DanceGame {
     if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
     this.drawLights(beat, pulse)
 
-    const rect = coverRect(this.width, this.height, this.cameraAspect())
+    const rect = this.layout()
     this.smoothView(now)
     const focus = this.started ? this.notes[this.cursor] : undefined
-    // The ghost shows the last move until the next one is close, so it changes along with the dancer
-    const previous = this.notes[this.cursor - 1]
-    const showPrevious = previous && (!focus || focus.note.beat - beat > GHOST_LEAD) &&
-      beat < previous.note.beat + previous.note.hold + GHOST_LEAD
-    const ghost = !this.started ? undefined : showPrevious ? previous : focus
+    // The ghost shows the move the dancer shows, so both change together
+    const ghost = this.coachNote(beat)
     const matched = this.liveMatch >= PERFECT_AT && focus !== undefined
     drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, matched ? MATCHED : 'white')
     if (ghost) this.drawGhost(rect, ghost, beat)
@@ -320,6 +371,14 @@ export class DanceGame {
 
   private beatNow(): number {
     return (this.songMs - this.startDelay) / this.beatMs
+  }
+
+  /** Match with a move. A leg move with no thigh in view tops out at Good, so arms alone cannot earn Perfect. */
+  private matchPose(pose: DancePose): number {
+    const visible = this.matcher.visible
+    this.legsSeen = visible[L_THIGH] === 1 || visible[R_THIGH] === 1
+    const match = this.matcher.compare(pose)
+    return pose.legs && !this.legsSeen ? Math.min(match, LEGS_UNSEEN_MAX) : match
   }
 
   private scheduleDrums(): void {
@@ -342,7 +401,7 @@ export class DanceGame {
     if (ns.holdDone) ns.doneAt = now
     this.counts[j]++
 
-    const rect = coverRect(this.width, this.height, this.cameraAspect())
+    const rect = this.rect
     const headX = rect.x + this.view[LM.nose * 2] * rect.width
     const headY = rect.y + this.view[LM.nose * 2 + 1] * rect.height
     this.feedback.judgement = j
@@ -356,6 +415,7 @@ export class DanceGame {
       return
     }
     this.combo++
+    this.bestCombo = Math.max(this.bestCombo, this.combo)
     this.score += JUDGEMENTS[j].points + COMBO_BONUS * Math.min(this.combo, COMBO_BONUS_MAX)
 
     if (j === PERFECT) {
@@ -387,7 +447,7 @@ export class DanceGame {
     this.holdBonus.points = points
     this.holdBonus.at = now
     this.sounds.holdDone()
-    this.burstOnHands(coverRect(this.width, this.height, this.cameraAspect()), 12)
+    this.burstOnHands(this.rect, 12)
     this.cardBurst(ns)
   }
 
@@ -397,8 +457,10 @@ export class DanceGame {
     for (let j = 0; j < this.counts.length; j++) accuracy += this.counts[j] * JUDGEMENTS[j].accuracy
     accuracy /= total
     const rating = accuracy >= 0.75 ? 3 : accuracy >= 0.5 ? 2 : accuracy >= 0.2 ? 1 : 0
-    const parts = [`${this.counts[PERFECT]} Perfect`, `${this.counts[GOOD]} Good`]
-    if (this.counts[OK] > 0) parts.push(`${this.counts[OK]} OK`)
+    // Only the judgements the player earned, so a perfect round does not read "0 Good"
+    const parts: string[] = []
+    for (const j of [PERFECT, GOOD, OK]) if (this.counts[j] > 0) parts.push(`${this.counts[j]} ${JUDGEMENTS[j].label.replace('!', '')}`)
+    if (this.bestCombo >= 3) parts.push(`Best combo ${this.bestCombo}`)
     return {
       score: this.score,
       detail: parts.join(' · '),
@@ -546,7 +608,8 @@ export class DanceGame {
     this.dash[1] = width * 1.1
     for (let i = 0; i < limbs; i++) {
       const [seg, from, to] = GHOST_LIMBS[i]
-      const ok = scores[seg] >= SEGMENT_OK
+      // A limb the camera cannot see never turns green
+      const ok = scores[seg] >= SEGMENT_OK && this.matcher.visible[seg] === 1
       ctx.setLineDash(ok ? NO_DASH : this.dash)
       ctx.beginPath()
       ctx.moveTo(g[from * 2], g[from * 2 + 1])
@@ -576,15 +639,21 @@ export class DanceGame {
     ctx.globalAlpha = 1
   }
 
+  /** The move the dancer and the ghost show now: each one from COACH_LEAD beats before its hit. */
+  private coachNote(beat: number): NoteState | undefined {
+    if (!this.started) return undefined
+    const notes = this.notes
+    while (this.coachIndex + 1 < notes.length && beat >= notes[this.coachIndex + 1].note.beat - COACH_LEAD) {
+      this.coachIndex++
+      this.coachChangedAt = performance.now()
+    }
+    const last = notes[notes.length - 1].note
+    return this.coachIndex >= 0 && beat < last.beat + last.hold + 0.5 ? notes[this.coachIndex] : undefined
+  }
+
   private drawCoach(now: number, beat: number): void {
     // The dancer moves into each pose just before its beat and keeps it until the next one
-    let pose = REST
-    if (this.started) {
-      const notes = this.notes
-      while (this.coachIndex + 1 < notes.length && beat >= notes[this.coachIndex + 1].note.beat - COACH_LEAD) this.coachIndex++
-      const last = notes[notes.length - 1].note
-      if (this.coachIndex >= 0 && beat < last.beat + last.hold + 0.5) pose = notes[this.coachIndex].note.pose
-    }
+    const pose = this.coachNote(beat)?.note.pose ?? REST
     this.coachTarget.set(pose.angles)
     if (pose === REST) {
       // Swing the arms on the beat while waiting
@@ -602,10 +671,10 @@ export class DanceGame {
 
     const ctx = this.ctx
     const s = this.s
-    const top = this.trackBottom + 64 * s
-    const floorY = this.height - 96 * s
-    const size = Math.max(120, Math.min(this.height * 0.5, floorY - top, this.width * 0.3))
-    const cx = 24 * s + size * 0.55
+    const top = this.coachTop
+    const floorY = this.coachFloor
+    const size = this.coachSize
+    const cx = this.coachX
     const hop = Math.abs(Math.cos(beat * Math.PI)) * size * 0.03
 
     // Stage spot
@@ -620,14 +689,20 @@ export class DanceGame {
     layoutFigure(this.coachJoints, this.coachAngles, size, cx, floorY - hop)
     drawDancer(ctx, this.coachJoints, size, pose.color)
 
-    // Move name above the dancer; a cheer once the song is over
+    // Move name above the dancer, popping when it changes; a cheer once the song is over
     const label = pose === REST && this.coachIndex >= 0 ? 'Yay!' : pose.label
-    const labelY = Math.min(top - 18 * s, this.coachJoints[HEAD * 2 + 1] - size * 0.2)
-    ctx.font = `800 ${Math.round(30 * s)}px ${FONT_FAMILY}`
+    const labelY = Math.max(Math.min(top - 18 * s, this.coachJoints[HEAD * 2 + 1] - size * 0.2), this.trackBottom + 26 * s)
+    const popT = (now - this.coachChangedAt) / LABEL_POP_MS
+    const pop = popT < 1 ? 1 + 0.35 * Math.sin(popT * Math.PI) : 1
+    ctx.font = `800 ${Math.round(Math.max(22, 34 * s))}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const labelX = Math.max(cx, ctx.measureText(label).width / 2 + 16 * s)
-    drawOutlinedText(ctx, label, labelX, Math.max(labelY, this.trackBottom + 26 * s), pose === REST ? 'white' : pose.color, 7 * s)
+    const labelX = Math.max(cx, (ctx.measureText(label).width / 2) * pop + 16 * s)
+    ctx.save()
+    ctx.translate(labelX, labelY)
+    ctx.scale(pop, pop)
+    drawOutlinedText(ctx, label, 0, 0, pose === REST ? 'white' : pose.color, 7 * s)
+    ctx.restore()
   }
 
   private drawTrack(now: number, beat: number, pulse: number): void {
@@ -716,22 +791,23 @@ export class DanceGame {
     const d = size * scale
     ctx.drawImage(card, x - d / 2, midY - d / 2, d, d)
 
-    // Hold: bar fills while the pose is kept
+    // Hold: bar fills while the pose is kept. Sized to the card, so it stays readable on phones.
     if (note.hold > 0) {
+      const u = d / 96
       const t = Math.max(0, Math.min(1, (beat - note.beat) / note.hold))
       const w = d * 0.84
-      const y = midY + d / 2 - 15 * s
+      const y = midY + d / 2 - 15 * u
       ctx.fillStyle = 'rgba(30, 18, 70, 0.7)'
-      roundRect(ctx, x - w / 2, y, w, 9 * s, 4.5 * s)
+      roundRect(ctx, x - w / 2, y, w, 9 * u, 4.5 * u)
       ctx.fill()
       ctx.fillStyle = '#FFD23F'
-      roundRect(ctx, x - w / 2, y, w * t, 9 * s, 4.5 * s)
+      roundRect(ctx, x - w / 2, y, w * t, 9 * u, 4.5 * u)
       ctx.fill()
       if (ns.doneAt === Infinity) {
-        ctx.font = `800 ${Math.round(15 * s)}px ${FONT_FAMILY}`
+        ctx.font = `800 ${Math.round(17 * u)}px ${FONT_FAMILY}`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        drawOutlinedText(ctx, note.hold > 1 ? `HOLD ${note.hold}` : 'HOLD', x, midY - d / 2 + 13 * s, '#FFD23F', 4 * s)
+        drawOutlinedText(ctx, note.hold > 1 ? `HOLD ${note.hold}` : 'HOLD', x, midY - d / 2 + 14 * u, '#FFD23F', 4.5 * u)
       }
     }
 
@@ -761,6 +837,7 @@ export class DanceGame {
     }
 
     // "Hold it!" while a hold runs
+    const centerX = this.area.x + this.area.width / 2
     const focus = this.started ? this.notes[this.cursor] : undefined
     if (focus && focus.note.hold > 0 && beat >= focus.note.beat && !focus.holdDone) {
       ctx.textAlign = 'center'
@@ -768,10 +845,19 @@ export class DanceGame {
       ctx.font = `800 ${Math.round(40 * s)}px ${FONT_FAMILY}`
       const wobble = 1 + Math.sin(now / 90) * 0.04
       ctx.save()
-      ctx.translate(this.width / 2, this.height - 120 * s)
+      ctx.translate(centerX, this.height - 120 * s)
       ctx.scale(wobble, wobble)
       drawOutlinedText(ctx, 'Hold it!', 0, 0, '#FFD23F', 8 * s)
       ctx.restore()
+    }
+
+    // A leg move while the camera cannot see the legs
+    const shown = this.coachIndex >= 0 ? this.notes[this.coachIndex] : undefined
+    if (this.started && !this.legsSeen && shown?.note.pose.legs) {
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = `800 ${Math.round(Math.max(20, 30 * s))}px ${FONT_FAMILY}`
+      drawOutlinedText(ctx, 'Step back! Show your legs', centerX, this.height - 175 * s, 'white', 7 * s)
     }
   }
 
@@ -801,7 +887,7 @@ export class DanceGame {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = `800 ${Math.round(36 * s)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, `Hold bonus +${this.holdBonus.points}`, this.width / 2, this.height - 120 * s - hb * 30 * s, '#5BEA9B', 7 * s)
+      drawOutlinedText(ctx, `Hold bonus +${this.holdBonus.points}`, this.area.x + this.area.width / 2, this.height - 120 * s - hb * 30 * s, '#5BEA9B', 7 * s)
       ctx.globalAlpha = 1
     }
 
@@ -810,7 +896,8 @@ export class DanceGame {
       const scale = ms < 0.2 ? 0.5 + ms * 3 : 1.1
       ctx.save()
       ctx.globalAlpha = ms > 0.75 ? (1 - ms) / 0.25 : 1
-      ctx.translate(this.width / 2, this.height * 0.5)
+      // Over the player's body, below the judgement that pops above the head
+      ctx.translate(this.area.x + this.area.width / 2, this.area.y + this.area.height * 0.62)
       ctx.scale(scale, scale)
       ctx.rotate(-0.06)
       ctx.textAlign = 'center'
