@@ -1,7 +1,7 @@
 import { BODY_TORSOS, type PoseInput } from './PoseInput'
 import type { RunnerWorld } from './RunnerState'
 import {
-  BAR_HEIGHT, DRAW_DISTANCE, FADE_DISTANCE, LANE_X, POWER_SECONDS, POWER_SPRITES, RAMP_LENGTH,
+  BAR_HEIGHT, COIN_Y, DRAW_DISTANCE, FADE_DISTANCE, LANE_X, POWER_SECONDS, POWER_SPRITES, RAMP_LENGTH,
   RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH, type Particle, type PowerKind, type WorldObject
 } from './types'
 import { drawBody, type BodyLayers } from '../../renderer/body'
@@ -9,14 +9,15 @@ import { createLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport }
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
 
-// Camera: behind and above the runner, pitched slightly down.
-const CAM_BACK = 4.6
-const CAM_HEIGHT = 2.7
+// Camera: behind the runner and a little above a train roof, so trains read as boxes, not walls.
+const CAM_BACK = 5.4
+const CAM_HEIGHT = 4.4
 const FOV_Y = (65 * Math.PI) / 180
-const HORIZON = 0.32          // horizon line, fraction of the screen height from the top
+const HORIZON = 0.27          // horizon line, fraction of the screen height from the top
 const CENTER = 0.42           // optical center, fraction of the screen height
 const NEAR = 0.4              // m in front of the camera
-const GROUND_NEAR_Z = -2.4    // nearest ground row that can be on screen
+const GROUND_NEAR_Z = -CAM_BACK + NEAR + 0.05   // nearest ground row in front of the camera
+const TRAIN_CHUNK = 4         // m; trains are drawn in pieces this long so the depth order holds
 
 const FOG = '#DCEEFF'
 const SKY_TOP = '#58B9F0'
@@ -66,7 +67,10 @@ const BADGE_FONT = `900 24px ${FONT_FAMILY}`
 const HINT_FONT = `900 64px ${FONT_FAMILY}`
 
 const MAX_PARTICLES = 90
-const SPEED_LINES = 18
+const SPEED_LINES = 26
+
+const RAILS = [[RAIL_SHADE, 0, 0.09], [RAIL, 0.06, 0.055]] as const
+const SIDES = [-1, 1] as const
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
@@ -84,6 +88,15 @@ interface SpeedLine {
   speed: number
 }
 
+/** Something to draw, sorted far to near by key. Trains are cut into pieces from z0 to z1. */
+interface DrawItem {
+  obj: WorldObject
+  key: number
+  z0: number
+  z1: number
+  ramp: boolean
+}
+
 /** Draws the runner world with a perspective camera, plus the HUD. */
 export class RunnerRenderer {
   private width = 0
@@ -97,7 +110,8 @@ export class RunnerRenderer {
   private background: HTMLCanvasElement | null = null
   private readonly fogStrip: HTMLCanvasElement
   private readonly shake = new Shake()
-  private readonly drawList: WorldObject[] = []
+  private readonly items: DrawItem[] = []
+  private itemCount = 0
   private readonly particles: Particle[] = []
   private readonly lines: SpeedLine[] = []
 
@@ -108,6 +122,14 @@ export class RunnerRenderer {
   private roll = 0
   private chaser = 0
   private lastNow = performance.now()
+
+  // HUD pops when a heart is lost or a coin is picked up
+  private shownHearts = 0
+  private heartLostAt = -1e9
+  private shownCoins = 0
+  private coinAt = -1e9
+  private hintText = ''
+  private hintWidth = 0
 
   // Result of project()
   private px = 0
@@ -141,13 +163,15 @@ export class RunnerRenderer {
     this.width = view.width
     this.height = view.height
     // 65° vertical field of view, narrowed on tall screens so the side lanes stay visible
-    this.focal = Math.min(view.height / 2 / Math.tan(FOV_Y / 2), view.width * 0.5)
+    this.focal = Math.min(view.height / 2 / Math.tan(FOV_Y / 2), view.width * 0.62)
+    // On tall screens, move the view down so the runner is not lost above a sea of track
+    const shift = 0.13 * clamp01((view.height / view.width - 1) / 0.5)
     this.cx = view.width / 2
-    this.cy = view.height * CENTER
+    this.cy = view.height * (CENTER + shift)
     const pitch = Math.atan((CENTER - HORIZON) * view.height / this.focal)
     this.cosP = Math.cos(pitch)
     this.sinP = Math.sin(pitch)
-    this.horizonY = view.height * HORIZON
+    this.horizonY = view.height * (HORIZON + shift)
 
     const horizon = this.horizonY + 40   // the layer is drawn 40 px above its origin, for roll room
     this.background = createLayer({ ...view, width: view.width + 80, height: view.height + 80 }, (ctx, width, height) => {
@@ -273,7 +297,7 @@ export class RunnerRenderer {
     this.drawGround(world.distance)
     this.drawScenery(world.distance)
     this.drawObjects(world, input, now)
-    this.drawSpeedLines(world.speed, f)
+    this.drawSpeedLines(world.running && !world.ending ? world.speed * world.pace : 0, f)
     this.drawParticles(f)
     ctx.restore()
 
@@ -283,14 +307,14 @@ export class RunnerRenderer {
 
   private updateCamera(world: RunnerWorld, f: number): void {
     const k = 1 - Math.pow(0.88, f)
-    this.camX += (world.x * 0.8 - this.camX) * k
+    this.camX += (world.x * 0.85 - this.camX) * k
     // Rise with train roofs, only a little with jumps; dip on landing; small running bob
     const bob = world.grounded && world.running && !world.ending ? Math.sin(world.distance * 1.3) * 0.035 : 0
     const targetY = CAM_HEIGHT + Math.max(world.groundY, world.y * 0.35) - world.landTimer * 0.22 + bob
     this.camY += (targetY - this.camY) * (1 - Math.pow(0.85, f))
     const targetRoll = Math.max(-0.07, Math.min(0.07, -world.vx * 0.012))
     this.roll += (targetRoll - this.roll) * (1 - Math.pow(0.8, f))
-    const chased = world.chaseTimer > 0 || (world.ending && world.endReason === 'caught')
+    const chased = world.chaseTimer > 0 || world.ending
     this.chaser += ((chased ? 1 : 0) - this.chaser) * (1 - Math.pow(0.95, f))
   }
 
@@ -326,7 +350,7 @@ export class RunnerRenderer {
     ctx.fill()
 
     // Rails: a shadow line and a bright top
-    for (const [color, lift, half] of [[RAIL_SHADE, 0, 0.09], [RAIL, 0.06, 0.055]] as const) {
+    for (const [color, lift, half] of RAILS) {
       ctx.fillStyle = color
       ctx.beginPath()
       for (const x of LANE_X) {
@@ -353,7 +377,7 @@ export class RunnerRenderer {
     const firstK = Math.floor((distance + nearZ - BUILDING_LENGTH) / BUILDING_STEP)
     const lastK = Math.floor((distance + DRAW_DISTANCE) / BUILDING_STEP)
 
-    for (const side of [-1, 1]) {
+    for (const side of SIDES) {
       const inner = side * BUILDING_INNER
       const outer = side * BUILDING_OUTER
       for (let k = lastK; k >= firstK; k--) {
@@ -419,9 +443,9 @@ export class RunnerRenderer {
       const lx = side * 6
       for (let z = firstLamp; z < DRAW_DISTANCE; z += LAMP_STEP) {
         if (!this.project(lx, 0, z)) continue
-        ctx.globalAlpha = this.fade(z)
         const bx = this.px, by = this.py, s = this.ps
-        this.project(lx - side * 0.8, 4.6, z)
+        if (!this.project(lx - side * 0.8, 4.6, z)) continue
+        ctx.globalAlpha = this.fade(z)
         ctx.lineWidth = Math.max(1, 0.14 * s)
         ctx.beginPath()
         ctx.moveTo(bx, by)
@@ -440,47 +464,92 @@ export class RunnerRenderer {
   // ------------------------------------------------------------------ objects
 
   private drawObjects(world: RunnerWorld, input: PoseInput, now: number): void {
-    const list = this.drawList
-    list.length = 0
+    const distance = world.distance
+    const nearZ = this.camZ + NEAR + 0.2
+    this.itemCount = 0
     for (const obj of world.objects) {
       if (!obj.active) continue
-      const z = obj.pulled ? obj.pz : obj.s - world.distance
+      const z = obj.pulled ? obj.pz : obj.s - distance
       if (z > DRAW_DISTANCE + 2) continue
       if (obj.kind === 'train') {
-        // By the front; a train beside or under the runner goes before the runner
-        const back = z + obj.length
-        obj.key = z >= 0 ? z : back > 0 ? 0.001 : back
-      } else {
-        obj.key = z
+        this.addPieces(obj, z, Math.min(z + obj.length, DRAW_DISTANCE + 4), nearZ, false, distance)
+        if (obj.ramp) this.addPieces(obj, z - RAMP_LENGTH, z, nearZ, true, distance)
+        continue
       }
-      if (obj.key < this.camZ) continue
-      list.push(obj)
-    }
-    // Coins on a train roof go right after their train
-    for (const obj of list) {
-      if (obj.kind === 'train' || obj.pulled || obj.y < TRAIN_HEIGHT - 0.1) continue
-      for (const train of list) {
-        if (train.kind !== 'train' || train.lane !== obj.lane) continue
-        const front = train.s - world.distance
-        if (obj.key >= front && obj.key <= front + train.length) obj.key = train.key - 0.0001
+      if (z < this.camZ) continue
+      // A coin over a train roof or a ramp goes right after the piece under it
+      let key = z
+      if (!obj.pulled && obj.y > COIN_Y + 0.05) {
+        for (const train of world.objects) {
+          if (!train.active || train.kind !== 'train' || train.lane !== obj.lane) continue
+          const front = train.s - distance
+          const start = train.ramp ? front - RAMP_LENGTH : front
+          if (z < start || z > front + train.length) continue
+          let piece = Math.floor((z + distance) / TRAIN_CHUNK) * TRAIN_CHUNK - distance
+          if (z >= 0 && piece < 0) piece = 0
+          key = Math.max(piece, start, nearZ) - 0.0001
+          break
+        }
       }
+      this.addItem(obj, key, z, z, false)
     }
-    list.sort((a, b) => b.key - a.key)
+    const items = this.items
+    const count = this.itemCount
+    // Insertion sort, far first: the list is short and nearly sorted from frame to frame
+    for (let i = 1; i < count; i++) {
+      const item = items[i]
+      let j = i - 1
+      while (j >= 0 && items[j].key < item.key) {
+        items[j + 1] = items[j]
+        j--
+      }
+      items[j + 1] = item
+    }
 
     let runnerDrawn = false
-    for (const obj of list) {
-      if (!runnerDrawn && obj.key < 0) {
+    for (let i = 0; i < count; i++) {
+      const item = items[i]
+      if (!runnerDrawn && item.key < 0) {
         this.drawRunner(world, input, now)
         runnerDrawn = true
       }
-      this.drawObject(obj, world.distance, now)
+      this.drawItem(item, distance, now)
     }
     if (!runnerDrawn) this.drawRunner(world, input, now)
   }
 
-  private drawObject(obj: WorldObject, distance: number, now: number): void {
+  private addItem(obj: WorldObject, key: number, z0: number, z1: number, ramp: boolean): void {
+    if (this.itemCount === this.items.length) this.items.push({ obj, key: 0, z0: 0, z1: 0, ramp: false })
+    const item = this.items[this.itemCount++]
+    item.obj = obj
+    item.key = key
+    item.z0 = z0
+    item.z1 = z1
+    item.ramp = ramp
+  }
+
+  /**
+   * Cuts a train (or its ramp) from `from` to `to` into short pieces on a fixed track grid,
+   * plus a cut at the runner. Sorting the pieces with everything else keeps the depth order
+   * right where a long train passes other trains, coins or the runner.
+   */
+  private addPieces(obj: WorldObject, from: number, to: number, nearZ: number, ramp: boolean, distance: number): void {
+    const lo = Math.max(from, nearZ)
+    let b = to
+    while (b > lo) {
+      let a = Math.floor((b + distance) / TRAIN_CHUNK) * TRAIN_CHUNK - distance
+      if (a >= b - 0.001) a -= TRAIN_CHUNK
+      if (a < lo) a = lo
+      if (b > 0 && a < 0) a = 0
+      this.addItem(obj, a, a, b, ramp)
+      b = a
+    }
+  }
+
+  private drawItem(item: DrawItem, distance: number, now: number): void {
+    const obj = item.obj
     const ctx = this.ctx
-    const z = obj.pulled ? obj.pz : obj.s - distance
+    const z = item.z0
     const laneX = obj.pulled ? obj.px : LANE_X[obj.lane]
     ctx.globalAlpha = this.fade(z)
 
@@ -506,6 +575,10 @@ export class RunnerRenderer {
         this.shadow(laneX, z, 1.2)
         if (!this.project(laneX, 0.58, z)) break
         drawSprite(ctx, 'barrier', this.px, this.py, 2.75 * this.ps)
+        // A bouncing up arrow says "jump", like the down arrow on the duck bar
+        if (z > 2 && z < 40 && this.project(laneX, 1.75 + Math.abs(Math.sin(now / 180 + obj.s)) * 0.3, z)) {
+          this.upArrow(this.px, this.py, 0.42 * this.ps)
+        }
         break
       }
       case 'bar': {
@@ -517,10 +590,30 @@ export class RunnerRenderer {
         break
       }
       case 'train':
-        this.drawTrain(obj, z, laneX)
+        if (item.ramp) this.drawRampPiece(obj, item.z0, item.z1, obj.s - distance)
+        else this.drawTrainPiece(obj, item.z0, item.z1, obj.s - distance)
         break
     }
     ctx.globalAlpha = 1
+  }
+
+  private upArrow(x: number, y: number, size: number): void {
+    const ctx = this.ctx
+    ctx.beginPath()
+    ctx.moveTo(x, y - size)
+    ctx.lineTo(x + size, y)
+    ctx.lineTo(x + size * 0.42, y)
+    ctx.lineTo(x + size * 0.42, y + size * 0.8)
+    ctx.lineTo(x - size * 0.42, y + size * 0.8)
+    ctx.lineTo(x - size * 0.42, y)
+    ctx.lineTo(x - size, y)
+    ctx.closePath()
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = Math.max(2, size * 0.22)
+    ctx.strokeStyle = INK
+    ctx.stroke()
+    ctx.fillStyle = '#FFD23F'
+    ctx.fill()
   }
 
   private shadow(x: number, z: number, halfWidth: number): void {
@@ -532,40 +625,39 @@ export class RunnerRenderer {
     ctx.fill()
   }
 
-  private drawTrain(obj: WorldObject, z: number, laneX: number): void {
+  /** One piece of a train from z0 to z1; `front` is where the whole train starts. */
+  private drawTrainPiece(obj: WorldObject, z0: number, z1: number, front: number): void {
     const ctx = this.ctx
     const look = TRAINS[obj.skin]
+    const laneX = LANE_X[obj.lane]
     const x0 = laneX - TRAIN_WIDTH / 2
     const x1 = laneX + TRAIN_WIDTH / 2
     const h = TRAIN_HEIGHT
-    const nearZ = this.camZ + NEAR + 0.2
-    const z0 = Math.max(z, nearZ)
-    const z1 = Math.min(z + obj.length, DRAW_DISTANCE + 4)
-    if (z1 <= z0) return
+    const back = front + obj.length
+    // Overlap the farther piece a little so no seam shows between pieces
+    const zf = z1 < back - 0.01 ? z1 + 0.06 : z1
 
     // Sides facing the camera, with a stripe, windows and gaps between cars
-    for (const sx of [x0, x1]) {
-      const visible = sx === x0 ? this.camX < x0 : this.camX > x1
-      if (!visible) continue
+    for (let i = 0; i < 2; i++) {
+      const sx = i === 0 ? x0 : x1
+      if (i === 0 ? this.camX >= x0 : this.camX <= x1) continue
       ctx.fillStyle = look.side
       ctx.beginPath()
-      this.quad(sx, 0, z0, sx, h, z0, sx, h, z1, sx, 0, z1)
+      this.quad(sx, 0, z0, sx, h, z0, sx, h, zf, sx, 0, zf)
       ctx.fill()
       ctx.fillStyle = look.stripe
       ctx.beginPath()
-      this.quad(sx, 1.2, z0, sx, 1.45, z0, sx, 1.45, z1, sx, 1.2, z1)
+      this.quad(sx, 1.2, z0, sx, 1.45, z0, sx, 1.45, zf, sx, 1.2, zf)
       ctx.fill()
       ctx.fillStyle = look.window
       ctx.beginPath()
-      for (let wz = z + 1.4; wz < z1 - 1.6; wz += 3.3) {
-        if (wz < z0) continue
+      for (let wz = front + 1.4 + Math.max(0, Math.ceil((z0 - front - 1.4) / 3.3)) * 3.3; wz < z1 && wz < back - 1.6; wz += 3.3) {
         this.quad(sx, 1.75, wz, sx, 2.6, wz, sx, 2.6, wz + 1.9, sx, 1.75, wz + 1.9)
       }
       ctx.fill()
       ctx.fillStyle = 'rgba(30, 30, 60, 0.45)'
       ctx.beginPath()
-      for (let gz = z + 11; gz < z1 - 1; gz += 11) {
-        if (gz < z0) continue
+      for (let gz = front + Math.max(1, Math.ceil((z0 - front) / 11)) * 11; gz < z1 && gz < back - 1; gz += 11) {
         this.quad(sx, 0.1, gz, sx, h, gz, sx, h, gz + 0.35, sx, 0.1, gz + 0.35)
       }
       ctx.fill()
@@ -575,47 +667,73 @@ export class RunnerRenderer {
     if (this.camY > h) {
       ctx.fillStyle = look.roof
       ctx.beginPath()
-      this.quad(x0, h, z0, x1, h, z0, x1, h, z1, x0, h, z1)
+      this.quad(x0, h, z0, x1, h, z0, x1, h, zf, x0, h, zf)
       ctx.fill()
       ctx.fillStyle = 'rgba(30, 30, 60, 0.18)'
       ctx.beginPath()
-      for (let gz = z + 11; gz < z1 - 1; gz += 11) {
-        if (gz >= z0) this.quad(x0, h, gz, x1, h, gz, x1, h, gz + 0.35, x0, h, gz + 0.35)
+      for (let gz = front + Math.max(1, Math.ceil((z0 - front) / 11)) * 11; gz < z1 && gz < back - 1; gz += 11) {
+        this.quad(x0, h, gz, x1, h, gz, x1, h, gz + 0.35, x0, h, gz + 0.35)
       }
       ctx.fill()
     }
 
-    // Front: the painted face fills the projected front rectangle
-    if (z >= nearZ) {
-      if (this.project(x0, h, z)) {
-        const left = this.px, top = this.py
-        this.project(x1, 0, z)
-        ctx.drawImage(getSprite(look.sprite), left, top, this.px - left, this.py - top)
-      }
-    }
-
-    if (obj.ramp) this.drawRamp(x0, x1, z, nearZ)
+    if (z0 === front) this.drawTrainFront(look.sprite, x0, x1, front)
   }
 
-  private drawRamp(x0: number, x1: number, z: number, nearZ: number): void {
+  /**
+   * The painted face on the front of the train. The camera looks down a little, so the face
+   * is a trapezoid on screen; drawing it in strips keeps its edges on the train's corners.
+   */
+  private drawTrainFront(sprite: string, x0: number, x1: number, z: number): void {
+    const image = getSprite(sprite)
+    if (!image.width) return
+    const strips = 6
+    const stripH = image.height / strips
+    let prevLeft = 0
+    let prevRight = 0
+    let prevY = 0
+    for (let i = 0; i <= strips; i++) {
+      const y = TRAIN_HEIGHT * (1 - i / strips)
+      if (!this.project(x0, y, z)) return
+      const left = this.px
+      const rowY = this.py
+      this.project(x1, y, z)
+      const right = this.px
+      if (i > 0) {
+        // Strip from the previous row to this one, a hair taller so no gaps show
+        const x = (left + prevLeft) / 2
+        const width = (right + prevRight) / 2 - x
+        this.ctx.drawImage(image, 0, (i - 1) * stripH, image.width, stripH, x, prevY, width, rowY - prevY + 0.5)
+      }
+      prevLeft = left
+      prevRight = right
+      prevY = rowY
+    }
+  }
+
+  /** One piece of the ramp in front of a train; `front` is the front of the train. */
+  private drawRampPiece(obj: WorldObject, z0: number, z1: number, front: number): void {
     const ctx = this.ctx
+    const laneX = LANE_X[obj.lane]
+    const x0 = laneX - TRAIN_WIDTH / 2
+    const x1 = laneX + TRAIN_WIDTH / 2
     const h = TRAIN_HEIGHT
-    const start = z - RAMP_LENGTH
-    if (z < nearZ) return
-    const zs = Math.max(start, nearZ)
-    const ys = h * (zs - start) / RAMP_LENGTH
+    const start = front - RAMP_LENGTH
+    const zf = z1 < front - 0.01 ? z1 + 0.06 : z1
+    const y0 = h * (z0 - start) / RAMP_LENGTH
+    const yf = h * (zf - start) / RAMP_LENGTH
 
     // Side triangles
     ctx.fillStyle = '#C9CCE0'
     ctx.beginPath()
-    if (this.camX < x0) this.quad(x0, 0, zs, x0, ys, zs, x0, h, z, x0, 0, z)
-    if (this.camX > x1) this.quad(x1, 0, zs, x1, ys, zs, x1, h, z, x1, 0, z)
+    if (this.camX < x0) this.quad(x0, 0, z0, x0, y0, z0, x0, yf, zf, x0, 0, zf)
+    if (this.camX > x1) this.quad(x1, 0, z0, x1, y0, z0, x1, yf, zf, x1, 0, zf)
     ctx.fill()
 
     // Sloped top with yellow treads
     ctx.fillStyle = '#E4E6F2'
     ctx.beginPath()
-    this.quad(x0, ys, zs, x1, ys, zs, x1, h, z, x0, h, z)
+    this.quad(x0, y0, z0, x1, y0, z0, x1, yf, zf, x0, yf, zf)
     ctx.fill()
     ctx.fillStyle = '#FFD23F'
     ctx.beginPath()
@@ -623,7 +741,7 @@ export class RunnerRenderer {
       const t0 = i / 8
       const t1 = t0 + 0.04
       const za = start + t0 * RAMP_LENGTH
-      if (za < zs) continue
+      if (za < z0 || za >= z1) continue
       this.quad(x0, h * t0, za, x1, h * t0, za, x1, h * t1, start + t1 * RAMP_LENGTH, x0, h * t1, start + t1 * RAMP_LENGTH)
     }
     ctx.fill()
@@ -669,13 +787,16 @@ export class RunnerRenderer {
     if (blink) ctx.globalAlpha = 0.45
 
     if (input.seen) {
-      // Scale the camera frame so the standing body is bodyH tall, feet on the runner position
+      // Scale the camera frame so the standing body is bodyH tall, feet on the runner position.
+      // When the camera does not see the feet, put the bottom of the picture on the ground
+      // instead, so the player stands on the track and does not float.
       const frameH = bodyH / (input.torso * BODY_TORSOS)
       const frameW = frameH * this.cameraAspect()
       ctx.beginPath()
       ctx.rect(-bodyH * 0.85, -bodyH * 1.7, bodyH * 1.7, bodyH * 1.84)
       ctx.clip()
-      drawBody(ctx, this.body, -(input.bodyX - 0.5) * frameW, -input.baseFeetY * frameH, frameH, glow)
+      const feetInFrame = Math.min(input.baseFeetY, 1)
+      drawBody(ctx, this.body, -(input.bodyX - 0.5) * frameW, -feetInFrame * frameH, frameH, glow)
     }
 
     if (world.powers.shield > 0) {
@@ -697,7 +818,7 @@ export class RunnerRenderer {
   /** The friendly puppy that runs behind you after a stumble. Drawn behind or in front of the runner. */
   private drawChaser(world: RunnerWorld, now: number, behind: boolean): void {
     if (this.chaser < 0.02) return
-    const caught = world.ending && world.endReason === 'caught'
+    const caught = world.ending
     const catchT = caught ? clamp01(world.endTimer / 0.7) : 0
     // Runs just behind the runner, jumps on at the end
     const z = -0.6 + catchT * 0.9
@@ -720,8 +841,8 @@ export class RunnerRenderer {
   // ------------------------------------------------------------------ effects
 
   private drawSpeedLines(speed: number, f: number): void {
-    const strength = clamp01((speed - 12) / 8)
-    if (strength <= 0) return
+    if (speed <= 0) return
+    const strength = 0.45 * clamp01(speed / 11) + 0.55 * clamp01((speed - 11) / 8)
     const ctx = this.ctx
     const vx = this.cx
     const vy = this.horizonY
@@ -734,12 +855,12 @@ export class RunnerRenderer {
         line.r = 0.2
         line.angle = Math.random() * Math.PI * 2
       }
-      if (line.r < 0.3) continue
+      if (line.r < 0.35) continue
       const dx = Math.cos(line.angle)
       const dy = Math.sin(line.angle)
       const r0 = line.r * reach
       const r1 = r0 + 90 + line.speed * 60
-      ctx.globalAlpha = strength * (line.r - 0.3)
+      ctx.globalAlpha = 0.9 * strength * clamp01((line.r - 0.35) / 0.3)
       ctx.lineWidth = 3 + line.speed * 3
       ctx.beginPath()
       ctx.moveTo(vx + dx * r0, vy + dy * r0)
@@ -799,19 +920,35 @@ export class RunnerRenderer {
     ctx.fillStyle = '#FFFFFF'
     ctx.fillText(badge, bx + bw / 2, 26)
 
-    // Coins
+    // Coins; the coin pops when one is picked up
+    if (world.coins > this.shownCoins) this.coinAt = now
+    this.shownCoins = world.coins
+    const coinPop = 1 + 0.4 * clamp01(1 - (now - this.coinAt) / 250)
     ctx.font = COIN_FONT
     ctx.textAlign = 'right'
     const coinText = world.coins.toString()
     drawOutlinedText(ctx, coinText, right, 70, '#FFD23F', 6)
-    drawSprite(ctx, 'coin', right - ctx.measureText(coinText).width - 24, 86, 36)
+    drawSprite(ctx, 'coin', right - ctx.measureText(coinText).width - 24, 86, 36 * coinPop)
     ctx.font = SMALL_FONT
     drawOutlinedText(ctx, `Best ${best}`, right, 108, 'rgba(255, 255, 255, 0.95)', 4)
 
-    // Hearts, top left
+    // Hearts, top left; a lost heart swells and fades
+    if (world.hearts < this.shownHearts) this.heartLostAt = now
+    this.shownHearts = world.hearts
+    const lost = (now - this.heartLostAt) / 700
+    // A soft pill behind the hearts keeps the empty ones readable over bright buildings
+    ctx.fillStyle = 'rgba(43, 45, 91, 0.35)'
+    ctx.beginPath()
+    ctx.roundRect(8, 14, 144, 48, 24)
+    ctx.fill()
     for (let i = 0; i < 3; i++) {
-      ctx.globalAlpha = i < world.hearts ? 1 : 0.25
-      drawSprite(ctx, 'heart', 36 + i * 44, 38, 42)
+      let size = 42
+      ctx.globalAlpha = i < world.hearts ? 1 : 0.3
+      if (i === world.hearts && lost < 1) {
+        size *= 1 + 0.6 * Math.sin(lost * Math.PI)
+        ctx.globalAlpha = 1 - 0.75 * lost
+      }
+      drawSprite(ctx, 'heart', 36 + i * 44, 38, size)
     }
     ctx.globalAlpha = 1
 
@@ -834,15 +971,20 @@ export class RunnerRenderer {
       x += 62
     }
 
-    // Help for the first obstacles
+    // Help for the first obstacles and for power-ups, under the score so they never overlap
     if (world.hintTimer > 0 && world.hint) {
       const t = world.hintTimer
-      const pop = 1 + Math.max(0, t - 1.2) * 1.5
+      ctx.font = HINT_FONT
+      if (world.hint !== this.hintText) {
+        this.hintText = world.hint
+        this.hintWidth = ctx.measureText(world.hint).width + 24
+      }
+      const fit = Math.min(1, (this.width - 32) / this.hintWidth)
+      const pop = (1 + Math.max(0, t - 1.2) * 1.5) * fit
       ctx.save()
       ctx.globalAlpha = clamp01(t / 0.3)
-      ctx.translate(this.cx, this.height * 0.15)
+      ctx.translate(this.cx, Math.max(175, this.height * 0.22))
       ctx.scale(pop, pop)
-      ctx.font = HINT_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       drawOutlinedText(ctx, world.hint, 0, 0, '#FFD23F', 10)

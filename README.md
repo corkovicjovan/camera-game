@@ -12,7 +12,7 @@ The menu shows the 1-player games and the 2-player games in two groups. Each car
 Move left and right so your head catches the falling stars and hearts. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Things fall faster at each level. The game has no end; press Back when you are done.
 
 ### Rainbow Runner
-A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. If you bump into something, a friendly puppy chases you for a few seconds. Bump again while it chases you, or lose all three hearts, and the run ends.
+A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
 
 ### Super Slice
 Swipe your hands through the air to slice the flying fruit. A hand cuts only when it moves fast, so a still hand is safe. Slice several fruits in one swipe for a combo. Do not touch the bombs. A bomb costs a heart, and after the first 20 seconds a dropped fruit costs a heart too. Slice a power-up for a fruit party or slow motion. The round ends when all three hearts are gone.
