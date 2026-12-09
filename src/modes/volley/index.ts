@@ -118,7 +118,8 @@ export const mode: ModeDefinition = {
           score: top,
           detail: `Blue ${blue} – Pink ${pink}`,
           rating: RATING_RALLIES.filter((r) => best >= r).length as 0 | 1 | 2 | 3,
-          headline: tie ? 'It’s a tie!' : blue > pink ? 'Player 1 wins!' : 'Player 2 wins!',
+          headline: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
+          headlineColor: tie ? undefined : blue > pink ? COLORS[0] : COLORS[1],
           cheer: best >= 2 ? `Longest rally: ${best} times over the net!` : 'Great game, both of you!',
           record: false
         }
