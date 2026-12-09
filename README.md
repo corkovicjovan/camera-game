@@ -73,6 +73,18 @@ Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figur
 
 With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
 
+## Tracking Performance
+
+One pose model runs on every camera frame (about 30 times a second). It also makes the players' silhouettes, so no second model runs. The points are matched to the same person from frame to frame and lightly smoothed. On slow devices the loop skips camera frames so the game still draws smoothly.
+
+Add `?stats` to the address to see pose rate, time per frame and delay on screen. `?model=full` tries the bigger pose model, and `?people=2` looks for two people in any game.
+
+To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
+
+```bash
+node scripts/bench/vision.mjs http://localhost:5173/ /tmp/two-people.y4m 2
+```
+
 ## Project Structure
 
 ```

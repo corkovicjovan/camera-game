@@ -8,11 +8,18 @@ export class CameraManager {
 
   async start(): Promise<void> {
     try {
+      // On a landscape screen a 4:3 picture loses a quarter of its height to the cover
+      // fit, which cuts off heads and feet; a 16:9 picture fills the screen. Portrait
+      // keeps 4:3: phones turn it into 3:4, which already shows the whole body height.
+      const wide = innerWidth > innerHeight
       this.stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
           width: { ideal: 640 },
-          height: { ideal: 480 }
+          height: { ideal: wide ? 360 : 480 },
+          aspectRatio: { ideal: wide ? 16 / 9 : 4 / 3 },
+          // Some cameras pick 15 fps by default; ask for 30 so pose can run 30 times a second
+          frameRate: { ideal: 30 }
         },
         audio: false
       })

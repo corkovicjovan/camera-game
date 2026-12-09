@@ -1,8 +1,13 @@
-import { ImageSegmenter } from '@mediapipe/tasks-vision'
-import { getVisionFileset } from '../vision/fileset'
+import type { MPMask } from '@mediapipe/tasks-vision'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
 const GLOW_WIDTH = 64
+
+/** Masks are read at every 2nd, 3rd... pixel, keeping at least this width; the upscale smooths them again. */
+const MASK_WIDTH = 256
+
+/** Keep the last cut-out this long when no one is found, so a missed frame does not blink. */
+const HOLD_MS = 200
 
 /** Mask confidence ramp: below LOW is background, above LOW + 1/RAMP is fully the player. */
 const LOW = 0.25
@@ -14,19 +19,24 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx
 }
 
+/**
+ * Cuts the players out of the camera frame. The silhouettes come from the pose model
+ * (one mask per person), so no second model has to run and the cut-out always matches
+ * the pose points of the same frame.
+ */
 export class BodySegmenter {
-  /** The player cut out of the camera frame (not mirrored, camera resolution). */
+  /** The players cut out of the camera frame (not mirrored, camera resolution). */
   readonly bodyCanvas = document.createElement('canvas')
-  /** Small white silhouette of the player, for glow effects. */
+  /** Small white silhouette of the players, for glow effects. */
   readonly glowCanvas = document.createElement('canvas')
 
-  private segmenter: ImageSegmenter | null = null
   private readonly bodyCtx = context2d(this.bodyCanvas)
   private readonly glowCtx = context2d(this.glowCanvas)
   private readonly maskCanvas = document.createElement('canvas')
   private readonly maskCtx = context2d(this.maskCanvas)
   private maskImage: ImageData | null = null
   private maskPixels: Uint32Array | null = null
+  private lastMaskAt = 0
 
   constructor() {
     // Empty until the first mask arrives, so nothing is drawn before then
@@ -34,53 +44,49 @@ export class BodySegmenter {
     this.glowCanvas.width = 0
   }
 
-  async init(): Promise<void> {
-    this.segmenter = await ImageSegmenter.createFromOptions(await getVisionFileset(), {
-      baseOptions: {
-        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
-        delegate: 'GPU'
-      },
-      runningMode: 'VIDEO',
-      outputCategoryMask: false,
-      outputConfidenceMasks: true
-    })
-  }
-
-  /** Segments the current video frame and updates bodyCanvas and glowCanvas. */
-  segment(video: HTMLVideoElement, timestamp: number): void {
-    if (!this.segmenter) return
-
-    const masks = this.segmenter.segmentForVideo(video, timestamp).confidenceMasks
-    if (!masks || masks.length === 0) return
-
-    // Two-class models put the person last; one-class models only have the person
-    const person = masks[masks.length - 1]
-    this.writeMask(person.getAsFloat32Array(), person.width, person.height)
-    for (const mask of masks) mask.close()
-
+  /** Updates bodyCanvas and glowCanvas from this frame's masks (one per person). */
+  update(masks: readonly MPMask[], video: HTMLVideoElement, timestamp: number): void {
+    if (masks.length === 0) {
+      if (timestamp - this.lastMaskAt > HOLD_MS) this.bodyCanvas.width = this.glowCanvas.width = 0
+      return
+    }
+    this.lastMaskAt = timestamp
+    this.writeMask(masks)
     this.compose(video)
   }
 
-  /** Confidence -> white pixels with soft alpha. No pixel readback from the GPU. */
-  private writeMask(confidence: Float32Array, width: number, height: number): void {
-    if (!this.maskImage || this.maskImage.width !== width || this.maskImage.height !== height) {
-      this.maskCanvas.width = width
-      this.maskCanvas.height = height
-      this.maskImage = this.maskCtx.createImageData(width, height)
+  /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
+  private writeMask(masks: readonly MPMask[]): void {
+    const { width, height } = masks[0]
+    const step = Math.max(1, Math.floor(width / MASK_WIDTH))
+    const maskWidth = Math.ceil(width / step)
+    const maskHeight = Math.ceil(height / step)
+    if (!this.maskImage || this.maskImage.width !== maskWidth || this.maskImage.height !== maskHeight) {
+      this.maskCanvas.width = maskWidth
+      this.maskCanvas.height = maskHeight
+      this.maskImage = this.maskCtx.createImageData(maskWidth, maskHeight)
       this.maskPixels = new Uint32Array(this.maskImage.data.buffer)
     }
 
     const pixels = this.maskPixels!
     const scale = 255 * RAMP
-    for (let i = 0; i < confidence.length; i++) {
-      const alpha = (confidence[i] - LOW) * scale
-      // RGBA bytes on little-endian: alpha is the high byte, white in the rest
-      pixels[i] = ((alpha <= 0 ? 0 : alpha >= 255 ? 255 : alpha) << 24) | 0xffffff
+    for (let m = 0; m < masks.length; m++) {
+      const confidence = masks[m].getAsFloat32Array()
+      let i = 0
+      for (let y = 0; y < height; y += step) {
+        const row = y * width
+        for (let x = 0; x < width; x += step, i++) {
+          const a = (confidence[row + x] - LOW) * scale
+          const alpha = a <= 0 ? 0 : a >= 255 ? 255 : a | 0
+          // RGBA bytes on little-endian: alpha is the high byte, white in the rest
+          if (m === 0 || alpha > pixels[i] >>> 24) pixels[i] = (alpha << 24) | 0xffffff
+        }
+      }
     }
     this.maskCtx.putImageData(this.maskImage!, 0, 0)
   }
 
-  /** Cuts the player out of the video with the mask, all on the GPU via compositing. */
+  /** Cuts the players out of the video with the mask, all on the GPU via compositing. */
   private compose(video: HTMLVideoElement): void {
     const width = video.videoWidth
     const height = video.videoHeight
@@ -99,10 +105,5 @@ export class BodySegmenter {
 
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(this.maskCanvas, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
-  }
-
-  destroy(): void {
-    this.segmenter?.close()
-    this.segmenter = null
   }
 }
