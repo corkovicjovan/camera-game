@@ -1,5 +1,5 @@
 import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FREE_MS, LIVES, POWER_MS, type SliceState } from './SliceState'
 import { FRUITS, TRAIL_POINTS, type Blade, type Thing } from './types'
@@ -61,8 +61,8 @@ export class SliceRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.board = createLayer(view, paintBoard)
-    this.hurtEdge = createLayer(view, paintHurtEdge)
+    this.board = createLayer(view, paintBoard, { margin: 20, opaque: true })
+    this.hurtEdge = createLayer(view, paintHurtEdge, { margin: 20 })
   }
 
   render(state: SliceState, now: number, best: number, aspect: number): void {
@@ -73,7 +73,7 @@ export class SliceRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.board) ctx.drawImage(this.board, -20, -20, this.width + 40, this.height + 40)
+    if (this.board) drawLayer(ctx, this.board, -20, -20)
     this.drawSplats(state)
     this.drawPlayer(state)
 
@@ -108,7 +108,7 @@ export class SliceRenderer {
     const lostFor = state.time - Math.max(...state.heartLostAt)
     if (lostFor < 0 || lostFor > HURT_FLASH_MS) return
     this.ctx.globalAlpha = 1 - lostFor / HURT_FLASH_MS
-    this.ctx.drawImage(this.hurtEdge, -20, -20, this.width + 40, this.height + 40)
+    drawLayer(this.ctx, this.hurtEdge, -20, -20)
     this.ctx.globalAlpha = 1
   }
 

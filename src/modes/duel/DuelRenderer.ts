@@ -1,5 +1,5 @@
 import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 import { FINAL_MS, ROUND_MS, type Balloon, type DuelState } from './DuelState'
 
@@ -191,7 +191,7 @@ export class DuelRenderer {
       ctx.lineTo(half, height)
       ctx.stroke()
       ctx.restore()
-    })
+    }, { margin: 20, opaque: true })
   }
 
   // ------------------------------------------------------------------ effects
@@ -311,7 +311,7 @@ export class DuelRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.background) ctx.drawImage(this.background, -20, -20, width + 40, height + 40)
+    if (this.background) drawLayer(ctx, this.background, -20, -20)
 
     if (this.winner !== undefined) this.drawRays(now)
 

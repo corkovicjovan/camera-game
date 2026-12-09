@@ -1,7 +1,7 @@
 import type { AudioManager } from '../../audio/AudioManager'
 import { LM, type PoseFrame } from '../../pose/PoseDetector'
 import { drawBody, type BodyLayers, type Rect } from '../../renderer/body'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import type { RoundResult } from '../types'
 import {
   HEAD, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, R_AN, R_EL, R_HIP, R_KN, R_SH, R_WR,
@@ -235,7 +235,7 @@ export class DanceGame {
     }
     this.area.width = w - this.area.x
     this.area.height = h - this.area.y
-    this.background = createLayer(view, (ctx, w, h) => paintStage(ctx, w, h))
+    this.background = createLayer(view, (ctx, w, h) => paintStage(ctx, w, h), { margin: 20, opaque: true })
     this.cards.clear()
     for (const pose of Object.values(POSES)) this.cards.set(pose.id, makeCard(pose, this.cardSize, view.dpr))
   }
@@ -346,7 +346,7 @@ export class DanceGame {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
+    if (this.background) drawLayer(ctx, this.background, -20, -20)
     this.drawLights(beat, pulse)
 
     const rect = this.layout()

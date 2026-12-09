@@ -2,7 +2,7 @@ import { AudioManager } from '../audio/AudioManager'
 import { MODES } from '../modes'
 import type { ModeDefinition, ModeInstance, RoundResult } from '../modes/types'
 import type { PoseFrame } from '../pose/PoseDetector'
-import { fitCanvas, getGameContext } from '../renderer/canvas'
+import { fitCanvas, getGameContext, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
@@ -44,6 +44,10 @@ export class Game {
   private animationId: number | null = null
   private lastFrameTime = 0
   private showDebug = false
+  private readonly resolution = new ResolutionGovernor()
+  private view: Viewport = { width: 0, height: 0, dpr: 1 }
+  /** The view each game last sized its layers for; a game is sized only when it is played. */
+  private readonly sizedFor = new Map<ModeInstance, Viewport>()
   private isPaused = false
   private setup: RoomSetup | null = null
 
@@ -249,6 +253,7 @@ export class Game {
     if (this.phase !== 'READY') return
     this.mode = MODES.find(m => m.id === id)!
     this.game = this.instances.get(id)!
+    this.sizeGame(this.game)
     this.phase = 'STARTING'
 
     // The camera takes a moment to start: show the game and how to play it meanwhile
@@ -355,6 +360,8 @@ export class Game {
       const result = this.game.update(deltaTime, now)
       if (result) this.endRound(result)
     }
+    // Slow frames during play: draw fewer pixels from now on. Before render, since a resize clears the canvas
+    if (this.stage === 'play' && this.resolution.tick(now, this.view.dpr)) this.handleResize()
     this.game.render(now, this.showDebug)
     this.updateHint(now)
 
@@ -431,8 +438,14 @@ export class Game {
   }
 
   private handleResize(): void {
-    const view = fitCanvas(this.canvas, getGameContext(this.canvas))
-    for (const instance of this.instances.values()) instance.resize(view)
+    this.view = fitCanvas(this.canvas, getGameContext(this.canvas), this.resolution.maxDpr)
+    if (this.game) this.sizeGame(this.game)
+  }
+
+  private sizeGame(game: ModeInstance): void {
+    if (this.sizedFor.get(game) === this.view) return
+    game.resize(this.view)
+    this.sizedFor.set(game, this.view)
   }
 
   private pause(): void {

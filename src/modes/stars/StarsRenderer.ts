@@ -1,7 +1,7 @@
 import type { GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import { drawBody, type BodyLayers } from '../../renderer/body'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /** Where the player is drawn; smoothed every display frame by the game loop. */
@@ -105,7 +105,7 @@ export class StarsRenderer {
 
       const hillsHeight = Math.min(height * 0.2, width * 0.35)
       drawHills(ctx, width, height, hillsHeight)
-    })
+    }, { margin: 20, opaque: true })
 
     this.cloudSprite ??= this.createCloudSprite()
     this.initClouds()
@@ -135,7 +135,7 @@ export class StarsRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
+    if (this.background) drawLayer(ctx, this.background, -20, -20)
     this.drawClouds(f)
 
     if (power.type === 'slowmo') {
