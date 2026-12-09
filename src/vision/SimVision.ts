@@ -1,5 +1,6 @@
 import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame } from '../pose/PoseDetector'
 import { coverRect } from '../renderer/body'
+import { Framing } from './Framing'
 import type { VisionSource } from './VisionSource'
 
 /**
@@ -11,6 +12,7 @@ import type { VisionSource } from './VisionSource'
  *   `?sim=auto`: everyone moves on their own (sways, jumps, squats, waves).
  *
  * `window.sim.people[i]` can be changed from the browser console or a test script.
+ * Set `size` below 1 to make a player stand farther away, to try the room zoom.
  */
 export interface SimPerson {
   x: number          // body center, 0-1 across the camera frame (mirrored, like landmarks)
@@ -20,6 +22,7 @@ export interface SimPerson {
   rightArm: number
   leftHand: { x: number; y: number } | null  // pins the wrist here (mirrored camera coords)
   rightHand: { x: number; y: number } | null
+  size: number       // 1 = normal; smaller stands farther from the camera (feet stay at the bottom)
 }
 
 declare global {
@@ -71,7 +74,11 @@ export class SimVision implements VisionSource {
     glowCanvas: document.createElement('canvas')
   }
   readonly aspect = ASPECT
+  readonly framing = new Framing()
 
+  /** The whole simulated camera picture; the view is cut out of it like from a camera. */
+  private readonly wideCanvas = document.createElement('canvas')
+  private readonly wideCtx = context2d(this.wideCanvas)
   private readonly bodyCtx = context2d(this.layers.bodyCanvas)
   private readonly glowCtx = context2d(this.layers.glowCanvas)
   private readonly frames = new PoseFrameBuilder()
@@ -84,8 +91,8 @@ export class SimVision implements VisionSource {
 
   constructor() {
     this.auto = new URLSearchParams(location.search).get('sim') === 'auto'
-    this.layers.bodyCanvas.width = WIDTH
-    this.layers.bodyCanvas.height = HEIGHT
+    this.layers.bodyCanvas.width = this.wideCanvas.width = WIDTH
+    this.layers.bodyCanvas.height = this.wideCanvas.height = HEIGHT
     this.layers.glowCanvas.width = GLOW_WIDTH
     this.layers.glowCanvas.height = Math.round(GLOW_WIDTH / ASPECT)
     window.sim = this
@@ -102,7 +109,12 @@ export class SimVision implements VisionSource {
       const person = this.people[0]
       if (!person) return
       const rect = coverRect(window.innerWidth, window.innerHeight, ASPECT)
-      const hand = { x: (e.clientX - rect.x) / rect.width, y: (e.clientY - rect.y) / rect.height }
+      const crop = this.framing.crop
+      // Screen -> view -> whole picture
+      const hand = {
+        x: crop.x + ((e.clientX - rect.x) / rect.width) * crop.w,
+        y: crop.y + ((e.clientY - rect.y) / rect.height) * crop.h
+      }
       if (e.shiftKey) person.leftHand = hand
       else person.rightHand = hand
     })
@@ -112,6 +124,7 @@ export class SimVision implements VisionSource {
 
   async open(maxPeople: number, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
+    this.framing.need = maxPeople
     this.people = Array.from({ length: maxPeople }, (_, i) => ({
       x: maxPeople === 1 ? 0.5 : 0.3 + 0.4 * i,
       squat: 0,
@@ -119,7 +132,8 @@ export class SimVision implements VisionSource {
       leftArm: 0.25,
       rightArm: 0.25,
       leftHand: null,
-      rightHand: null
+      rightHand: null,
+      size: 1
     }))
     this.resume()
   }
@@ -163,7 +177,37 @@ export class SimVision implements VisionSource {
 
     const skeletons = this.people.map(skeleton)
     this.draw(skeletons)
-    this.onFrame(this.frames.build(skeletons, now))
+
+    // Cut the view out, like CameraVision does with the camera frame
+    this.framing.step(now)
+    const crop = this.framing.crop
+    this.bodyCtx.globalCompositeOperation = 'copy'
+    this.bodyCtx.drawImage(this.wideCanvas, (1 - crop.x - crop.w) * WIDTH, crop.y * HEIGHT, crop.w * WIDTH, crop.h * HEIGHT, 0, 0, WIDTH, HEIGHT)
+    const glow = this.glowCtx
+    const { width, height } = this.layers.glowCanvas
+    glow.globalCompositeOperation = 'copy'
+    glow.drawImage(this.layers.bodyCanvas, 0, 0, width, height)
+    glow.globalCompositeOperation = 'source-in'
+    glow.fillStyle = 'white'
+    glow.fillRect(0, 0, width, height)
+
+    for (const lm of skeletons) {
+      for (const p of lm) {
+        p.x = (p.x - crop.x) / crop.w
+        p.y = (p.y - crop.y) / crop.h
+      }
+    }
+    const frame = this.frames.build(skeletons, now)
+    this.framing.observe(frame, now)
+    this.onFrame(frame)
+  }
+
+  drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
+    ctx.save()
+    ctx.translate(x + width, y)
+    ctx.scale(-1, 1)
+    ctx.drawImage(this.wideCanvas, 0, 0, width, height)
+    ctx.restore()
   }
 
   /** `?sim=auto`: sway, wave, jump every few seconds and squat now and then. */
@@ -177,9 +221,9 @@ export class SimVision implements VisionSource {
     if (Math.floor(t / 2.6) !== Math.floor((t - FRAME_MS / 1000) / 2.6)) this.jump(i, now)
   }
 
-  /** Draws the stick figures into the body layers, like a camera cut-out (not mirrored). */
+  /** Draws the stick figures into the whole picture, like a camera cut-out (not mirrored). */
   private draw(skeletons: Landmark[][]): void {
-    const ctx = this.bodyCtx
+    const ctx = this.wideCtx
     ctx.clearRect(0, 0, WIDTH, HEIGHT)
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
@@ -187,6 +231,7 @@ export class SimVision implements VisionSource {
       const px = (p: Landmark) => (1 - p.x) * WIDTH
       const py = (p: Landmark) => p.y * HEIGHT
       ctx.fillStyle = ctx.strokeStyle = COLORS[i % COLORS.length]
+      const unit = HEIGHT * (this.people[i]?.size ?? 1)
 
       // Torso
       ctx.beginPath()
@@ -194,12 +239,12 @@ export class SimVision implements VisionSource {
         ctx.lineTo(px(lm[index]), py(lm[index]))
       }
       ctx.closePath()
-      ctx.lineWidth = HEIGHT * 0.05
+      ctx.lineWidth = unit * 0.05
       ctx.fill()
       ctx.stroke()
 
       // Limbs
-      ctx.lineWidth = HEIGHT * 0.045
+      ctx.lineWidth = unit * 0.045
       ctx.beginPath()
       for (const [a, b] of BONES) {
         ctx.moveTo(px(lm[a]), py(lm[a]))
@@ -210,21 +255,13 @@ export class SimVision implements VisionSource {
       // Head and hands
       ctx.fillStyle = SKIN
       ctx.beginPath()
-      ctx.arc(px(lm[LM.nose]), py(lm[LM.nose]), HEIGHT * 0.055, 0, Math.PI * 2)
+      ctx.arc(px(lm[LM.nose]), py(lm[LM.nose]), unit * 0.055, 0, Math.PI * 2)
       ctx.moveTo(px(lm[LM.leftWrist]), py(lm[LM.leftWrist]))
-      ctx.arc(px(lm[LM.leftWrist]), py(lm[LM.leftWrist]), HEIGHT * 0.028, 0, Math.PI * 2)
+      ctx.arc(px(lm[LM.leftWrist]), py(lm[LM.leftWrist]), unit * 0.028, 0, Math.PI * 2)
       ctx.moveTo(px(lm[LM.rightWrist]), py(lm[LM.rightWrist]))
-      ctx.arc(px(lm[LM.rightWrist]), py(lm[LM.rightWrist]), HEIGHT * 0.028, 0, Math.PI * 2)
+      ctx.arc(px(lm[LM.rightWrist]), py(lm[LM.rightWrist]), unit * 0.028, 0, Math.PI * 2)
       ctx.fill()
     })
-
-    const glow = this.glowCtx
-    const { width, height } = this.layers.glowCanvas
-    glow.globalCompositeOperation = 'copy'
-    glow.drawImage(this.layers.bodyCanvas, 0, 0, width, height)
-    glow.globalCompositeOperation = 'source-in'
-    glow.fillStyle = 'white'
-    glow.fillRect(0, 0, width, height)
   }
 }
 
@@ -280,6 +317,13 @@ function skeleton(person: SimPerson): Landmark[] {
     set(left ? LM.leftAnkle : LM.rightAnkle, ankle.x, ankle.y)
     set(left ? 29 : 30, ankle.x, ankle.y + 0.015)
     set(left ? LM.leftFootIndex : LM.rightFootIndex, ankle.x + (side * 0.03) / ASPECT, ankle.y + 0.02)
+  }
+  // Farther away: smaller around the point between the feet
+  if (person.size !== 1) {
+    for (const p of lm) {
+      p.x = cx + (p.x - cx) * person.size
+      p.y = 0.95 - (0.95 - p.y) * person.size
+    }
   }
   return lm
 }

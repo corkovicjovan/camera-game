@@ -105,6 +105,11 @@ export interface VisionSummary {
   detectP95: number
   segmentMs: number
   segmentP95: number
+  /** Time to cut the view out of the camera frame, and the zoom at the end. */
+  cropMs: number
+  cropP95: number
+  zoom: number
+  camera: string
   /** Main thread time spent in the vision callback per camera frame. */
   workMs: number
   workP95: number
@@ -132,6 +137,8 @@ class Stats {
   delegate = '-'
   model = '-'
   maxPeople = 1
+  /** Camera size, and the zoom range when the camera can zoom itself. */
+  camera = '-'
   initMs = 0
   firstDetectMs = 0
 
@@ -158,6 +165,8 @@ class Stats {
   private overlay: HTMLElement | null = null
   private lastCapturedAt = 0
   private readonly age = new Samples()
+  private readonly cropMs = new Samples()
+  private zoom = 1
 
   constructor() {
     if (!this.enabled) return
@@ -189,6 +198,12 @@ class Stats {
     this.peopleSum += people
     this.detect.add(detectMs)
     this.latency.add(latencyMs)
+  }
+
+  /** Time to cut the view out of the camera frame (0 when the whole frame is used). */
+  crop(cropMs: number, zoom: number): void {
+    this.cropMs.add(cropMs)
+    this.zoom = zoom
   }
 
   silhouetteFrame(segmentMs: number): void {
@@ -230,6 +245,7 @@ class Stats {
     this.work.reset()
     this.latency.reset()
     this.age.reset()
+    this.cropMs.reset()
     this.interval.reset()
     this.rawSpread.reset()
     this.outSpread.reset()
@@ -255,6 +271,10 @@ class Stats {
       detectP95: round(this.detect.percentile(0.95)),
       segmentMs: round(this.segment.mean),
       segmentP95: round(this.segment.percentile(0.95)),
+      cropMs: round(this.cropMs.mean),
+      cropP95: round(this.cropMs.percentile(0.95)),
+      zoom: round(this.zoom),
+      camera: this.camera,
       workMs: round(this.work.mean),
       workP95: round(this.work.percentile(0.95)),
       latencyMs: round(this.latency.mean),
@@ -275,9 +295,9 @@ class Stats {
     if (!this.overlay) return
     const s = this.summary()
     this.overlay.textContent =
-      `pose ${s.model} on ${s.delegate}\n` +
+      `pose ${s.model} on ${s.delegate} · camera ${s.camera} · zoom ${s.zoom.toFixed(2)}x\n` +
       `camera ${s.cameraFps.toFixed(1)} fps · pose ${s.poseHz.toFixed(1)} Hz · sil ${s.silhouetteHz.toFixed(1)} Hz\n` +
-      `detect ${s.detectMs.toFixed(1)} ms (p95 ${s.detectP95.toFixed(1)}) · seg ${s.segmentMs.toFixed(1)} ms\n` +
+      `detect ${s.detectMs.toFixed(1)} ms (p95 ${s.detectP95.toFixed(1)}) · seg ${s.segmentMs.toFixed(1)} ms · crop ${s.cropMs.toFixed(2)} ms\n` +
       `work ${s.workMs.toFixed(1)} ms (p95 ${s.workP95.toFixed(1)}) · latency ${s.latencyMs.toFixed(1)} ms · age ${s.poseAgeMs.toFixed(0)} ms\n` +
       `interval jitter ${s.intervalJitterMs.toFixed(1)} ms · people ${s.people.toFixed(2)}\n` +
       `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`

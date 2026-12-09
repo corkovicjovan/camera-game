@@ -260,16 +260,16 @@ export class PoseDetector {
   }
 
   /**
-   * Runs pose detection on the current video frame. `onMasks` gets the people's
-   * silhouettes; they are only valid during the call.
+   * Runs pose detection on the current video frame (or the view cut out of it). `onMasks`
+   * gets the people's silhouettes; they are only valid during the call.
    */
-  detect(video: HTMLVideoElement, timestamp: number, onMasks?: (masks: MPMask[]) => void): PoseFrame {
+  detect(image: HTMLVideoElement | HTMLCanvasElement, timestamp: number, onMasks?: (masks: MPMask[]) => void): PoseFrame {
     let people: Landmark[][] = []
     // MediaPipe needs every timestamp to be larger than the one before
     this.lastTimestamp = Math.max(timestamp, this.lastTimestamp + 1)
     // The returning form, not the callback form: on the GPU delegate, masks read inside
     // the callback come back empty (tasks-vision 0.10.22)
-    const result = this.poseLandmarker?.detectForVideo(video, this.lastTimestamp)
+    const result = this.poseLandmarker?.detectForVideo(image, this.lastTimestamp)
     if (result) {
       people = result.landmarks.map((points: NormalizedLandmark[]) =>
         points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })))

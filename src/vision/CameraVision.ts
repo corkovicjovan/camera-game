@@ -1,28 +1,40 @@
 import { CameraManager } from '../camera/CameraManager'
 import { PoseDetector, type PoseFrame, type PoseModel } from '../pose/PoseDetector'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
+import { FrameCropper } from './FrameCropper'
+import { Framing } from './Framing'
 import { VisionLoop } from './VisionLoop'
 import type { VisionSource } from './VisionSource'
 import { visionStats } from './VisionStats'
 
-// Tuning switches for measuring (see the README): ?model=full, ?people=2
+// Tuning switches for measuring (see the README): ?model=full, ?people=2, ?camera=1280
 const params = new URLSearchParams(location.search)
 const MODEL: PoseModel = params.get('model') === 'full' ? 'full' : 'lite'
 /** Look for at least this many people, to measure two players in a one-player game. */
 const MIN_PEOPLE = Number(params.get('people')) || 0
+const CAMERA_WIDTH = Number(params.get('camera')) || 0
+
+/** Above this zoom the camera is asked for more pixels, so the zoomed view stays sharp. */
+const SHARP_ZOOM = 1.3
 
 export class CameraVision implements VisionSource {
   private readonly camera: CameraManager
   private readonly pose = new PoseDetector(MODEL)
   private readonly segmenter = new BodySegmenter()
+  private readonly cropper = new FrameCropper()
   private onFrame: (frame: PoseFrame) => void = () => {}
   private readonly loop: VisionLoop
+  private zoomBusy = false
 
   readonly layers = this.segmenter
+  readonly framing = new Framing()
 
   constructor(private readonly video: HTMLVideoElement) {
     this.camera = new CameraManager(video)
-    this.loop = new VisionLoop(video, this.pose, this.segmenter, (frame) => this.onFrame(frame))
+    this.loop = new VisionLoop(video, this.pose, this.segmenter, this.framing, this.cropper, (frame) => {
+      this.onFrame(frame)
+      this.syncCameraZoom()
+    })
   }
 
   get aspect(): number {
@@ -41,8 +53,49 @@ export class CameraVision implements VisionSource {
     this.onFrame = onFrame
     const people = Math.max(maxPeople, MIN_PEOPLE)
     visionStats.maxPeople = people
-    await Promise.all([this.camera.start(), this.pose.setMaxPeople(people)])
+    this.framing.need = maxPeople
+    // A zoomed-in room (set by hand, or found by auto fit in the last round) gets a
+    // sharper camera picture; the crop scales it back to 640 wide, so the models cost the same
+    const sharp = this.framing.settings.zoom > SHARP_ZOOM
+    await Promise.all([this.camera.start(CAMERA_WIDTH || (sharp ? 1280 : 640)), this.pose.setMaxPeople(people)])
+    this.loop.cameraZoom = 1
+    const zoom = this.camera.zoom
+    visionStats.camera = `${this.video.videoWidth}x${this.video.videoHeight}${zoom ? ` zoom ${zoom.min}-${zoom.max}` : ''}`
     this.loop.start()
+  }
+
+  /**
+   * Lets the camera zoom itself when it can (sharper than cutting pixels out). It zooms
+   * around its center, so it takes only as much of the zoom as keeps the view inside its
+   * picture; the crop does the rest. While auto fit still moves, the camera only zooms
+   * out (when the view needs it), so the picture does not pump.
+   */
+  private syncCameraZoom(): void {
+    const range = this.camera.zoom
+    if (!range || this.zoomBusy) return
+    const { zoom, x, y } = this.framing.view
+    const offset = Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5))
+    const fits = Math.min(range.max / range.min, 0.5 / (offset + 0.5 / zoom))
+    const moving = this.framing.settings.auto && !this.framing.isLocked
+    const want = Math.max(1, moving ? Math.min(this.loop.cameraZoom, fits) : fits)
+    if (Math.abs(want - this.loop.cameraZoom) < 0.05) return
+    this.zoomBusy = true
+    this.camera.setZoom(want)
+      .then(() => { this.loop.cameraZoom = want })
+      .catch(() => { this.camera.zoom = null })
+      .finally(() => { this.zoomBusy = false })
+  }
+
+  drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
+    // A camera that zoomed itself only shows the middle of its widest picture
+    const zoom = this.loop.cameraZoom
+    const w = width / zoom
+    const h = height / zoom
+    ctx.save()
+    ctx.translate(x + width / 2, y + height / 2)
+    ctx.scale(-1, 1)
+    ctx.drawImage(this.video, -w / 2, -h / 2, w, h)
+    ctx.restore()
   }
 
   close(): void {

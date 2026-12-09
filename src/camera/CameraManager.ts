@@ -1,12 +1,21 @@
+/** Zoom the camera can do itself; `min` is its widest view. */
+export interface CameraZoom {
+  min: number
+  max: number
+}
+
 export class CameraManager {
   private video: HTMLVideoElement
   private stream: MediaStream | null = null
+  /** Set when the camera can zoom by itself (many phones, some webcams). */
+  zoom: CameraZoom | null = null
 
   constructor(videoElement: HTMLVideoElement) {
     this.video = videoElement
   }
 
-  async start(): Promise<void> {
+  /** `width`: the camera width to ask for; more pixels keep a zoomed-in view sharp. */
+  async start(width = 640): Promise<void> {
     try {
       // On a landscape screen a 4:3 picture loses a quarter of its height to the cover
       // fit, which cuts off heads and feet; a 16:9 picture fills the screen. Portrait
@@ -15,8 +24,8 @@ export class CameraManager {
       this.stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
-          width: { ideal: 640 },
-          height: { ideal: wide ? 360 : 480 },
+          width: { ideal: width },
+          height: { ideal: Math.round(width * (wide ? 9 / 16 : 3 / 4)) },
           aspectRatio: { ideal: wide ? 16 / 9 : 4 / 3 },
           // Some cameras pick 15 fps by default; ask for 30 so pose can run 30 times a second
           frameRate: { ideal: 30 }
@@ -25,6 +34,15 @@ export class CameraManager {
       })
 
       this.video.srcObject = this.stream
+      this.zoom = null
+      const track = this.stream.getVideoTracks()[0]
+      // Not in every browser's types yet: zoom is part of the Image Capture spec
+      const range = track.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined
+      if (range?.zoom && range.zoom.max > range.zoom.min) {
+        this.zoom = { min: range.zoom.min, max: range.zoom.max }
+        // Start from the widest view the camera has
+        await track.applyConstraints({ advanced: [{ zoom: range.zoom.min } as MediaTrackConstraintSet] }).catch(() => {})
+      }
       await this.video.play()
       this.video.classList.add('visible')
     } catch (error) {
@@ -38,6 +56,14 @@ export class CameraManager {
       }
       throw new Error('The camera could not start. Close other apps that use the camera, then try again.')
     }
+  }
+
+  /** Zooms the camera itself; `ratio` 1 is its widest view. */
+  async setZoom(ratio: number): Promise<void> {
+    const track = this.stream?.getVideoTracks()[0]
+    if (!track || !this.zoom) return
+    const value = Math.min(this.zoom.max, this.zoom.min * ratio)
+    await track.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] })
   }
 
   stop(): void {
