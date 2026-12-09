@@ -1,5 +1,6 @@
-import { PoseLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
+import { PoseLandmarker, type MPMask, type NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { getVisionFileset } from '../vision/fileset'
+import { Tracker } from './tracking'
 
 /**
  * One body landmark in mirrored, normalized camera coordinates: x = 0 is the left edge
@@ -59,11 +60,21 @@ export interface BodyBounds {
 }
 
 export interface TrackedPerson {
-  landmarks: readonly Landmark[] // LANDMARK_COUNT points, see LM
+  landmarks: readonly Landmark[] // LANDMARK_COUNT points, see LM; smoothed with low lag
   bounds: BodyBounds
+  /**
+   * Same number for the same person from frame to frame, also when players cross and
+   * their left-to-right order changes. A new number means a new person.
+   */
+  id?: number
+  /** The points as the model saw them in this frame, without smoothing. */
+  rawLandmarks?: readonly Landmark[]
 }
 
-/** All people seen in one camera frame, sorted left to right on screen. */
+/**
+ * All people seen in one camera frame, sorted left to right on screen. A person the
+ * model misses for a moment (up to about 0.2 s) stays in the list with their last pose.
+ */
 export interface PoseFrame {
   people: TrackedPerson[]
   timestamp: number
@@ -72,7 +83,7 @@ export interface PoseFrame {
 const JUMP_COOLDOWN_MS = 500
 const SMOOTHING = 0.7
 
-/** Smoothing and jump state for one screen slot (0 = leftmost person). */
+/** Bounds smoothing and jump state for one person. */
 interface Slot {
   bounds: BodyBounds
   jumpCooldownUntil: number
@@ -139,53 +150,133 @@ function updateBounds(slot: Slot, landmarks: readonly Landmark[], timestamp: num
   return slot.bounds
 }
 
-/** Builds a PoseFrame from raw people: sorts them left to right and fills in bounds per slot. */
+/** Shoulder midpoint x, times two; only used for sorting. */
+function screenX(person: TrackedPerson): number {
+  return person.landmarks[LM.leftShoulder].x + person.landmarks[LM.rightShoulder].x
+}
+
+export interface PoseFrameOptions {
+  /** Smooth the points (One Euro filter). Off for the simulator, whose points are clean. */
+  smooth?: boolean
+  /** Keep a person this long after the model last saw them. */
+  holdMs?: number
+}
+
+/**
+ * Builds a PoseFrame from raw people: keeps each person's identity across frames,
+ * smooths their points, fills in bounds, and sorts them left to right.
+ */
 export class PoseFrameBuilder {
-  private readonly slots: Slot[] = []
+  /** At most this many people go out, counting held ones. */
+  maxPeople = Infinity
+  private readonly tracker: Tracker
+  private readonly slots = new Map<number, Slot>()
+
+  constructor(options: PoseFrameOptions = {}) {
+    this.tracker = new Tracker(options.smooth ?? false, options.holdMs ?? 0)
+  }
 
   build(people: Landmark[][], timestamp: number): PoseFrame {
-    // Shoulder midpoints; x grows to the right of the screen
-    people.sort((a, b) =>
-      a[LM.leftShoulder].x + a[LM.rightShoulder].x - b[LM.leftShoulder].x - b[LM.rightShoulder].x)
-    return {
-      timestamp,
-      people: people.map((landmarks, i) => {
-        this.slots[i] ??= newSlot()
-        return { landmarks, bounds: updateBounds(this.slots[i], landmarks, timestamp) }
-      })
+    const { tracks, seen } = this.tracker
+    this.tracker.update(people, timestamp)
+    for (const id of this.slots.keys()) {
+      if (!tracks.some(t => t.id === id)) this.slots.delete(id)
     }
+
+    // Too many people (a held one plus a new one): keep the most recently seen
+    const kept = tracks.length > this.maxPeople
+      ? [...tracks].sort((a, b) => b.lastSeen - a.lastSeen).slice(0, this.maxPeople)
+      : tracks
+    const out: TrackedPerson[] = []
+    for (const track of kept) {
+      let slot = this.slots.get(track.id)
+      if (!slot) this.slots.set(track.id, slot = newSlot())
+      // Held people keep their last bounds, without starting a new jump
+      const bounds = seen.has(track) ? updateBounds(slot, track.raw, timestamp) : { ...slot.bounds, isJumping: false }
+      out.push({ landmarks: track.points, bounds, id: track.id, rawLandmarks: track.raw })
+    }
+    out.sort((a, b) => screenX(a) - screenX(b))
+    return { timestamp, people: out }
   }
+}
+
+/** How long a person stays after the model misses them, so one bad frame does not drop a player. */
+const HOLD_MS = 200
+
+export type PoseModel = 'lite' | 'full'
+
+const MODEL_URL = {
+  lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
 }
 
 export class PoseDetector {
   private poseLandmarker: PoseLandmarker | null = null
   private maxPeople = 1
-  private readonly frames = new PoseFrameBuilder()
+  private lastTimestamp = 0
+  private readonly frames = new PoseFrameBuilder({ smooth: true, holdMs: HOLD_MS })
+  /** 'GPU', or 'CPU' when the GPU could not start. */
+  delegate: 'GPU' | 'CPU' = 'GPU'
+
+  constructor(private readonly model: PoseModel = 'lite') {}
 
   async init(): Promise<void> {
-    this.poseLandmarker = await PoseLandmarker.createFromOptions(await getVisionFileset(), {
-      baseOptions: {
-        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-        delegate: 'GPU'
-      },
+    const fileset = await getVisionFileset()
+    const create = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: MODEL_URL[this.model], delegate },
       runningMode: 'VIDEO',
-      numPoses: this.maxPeople
+      numPoses: this.maxPeople,
+      // The silhouette of each person, used instead of a second model
+      outputSegmentationMasks: true
     })
+    try {
+      this.poseLandmarker = await create('GPU')
+    } catch (error) {
+      // Some devices (old GPUs, blocked WebGL) cannot run the GPU delegate
+      console.warn('Pose on GPU failed, using CPU', error)
+      this.delegate = 'CPU'
+      this.poseLandmarker = await create('CPU')
+    }
+    this.warmUp()
+  }
+
+  /**
+   * One run on an empty picture while a loading screen shows. The first run after a
+   * (re)build builds GPU programs and would otherwise stall the start of the game.
+   */
+  private warmUp(): void {
+    const blank = document.createElement('canvas')
+    blank.width = blank.height = 64
+    this.poseLandmarker?.detectForVideo(blank, ++this.lastTimestamp).close()
   }
 
   /** How many people to look for; more people cost more time per frame. */
   async setMaxPeople(count: number): Promise<void> {
+    this.frames.maxPeople = count
     if (count === this.maxPeople) return
     this.maxPeople = count
     await this.poseLandmarker?.setOptions({ numPoses: count })
+    this.warmUp()
   }
 
-  /** Runs pose detection on the current video frame. */
-  detect(video: HTMLVideoElement, timestamp: number): PoseFrame {
-    const people = this.poseLandmarker?.detectForVideo(video, timestamp).landmarks ?? []
-    const mirrored = people.map((points: NormalizedLandmark[]) =>
-      points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })))
-    return this.frames.build(mirrored, timestamp)
+  /**
+   * Runs pose detection on the current video frame. `onMasks` gets the people's
+   * silhouettes; they are only valid during the call.
+   */
+  detect(video: HTMLVideoElement, timestamp: number, onMasks?: (masks: MPMask[]) => void): PoseFrame {
+    let people: Landmark[][] = []
+    // MediaPipe needs every timestamp to be larger than the one before
+    this.lastTimestamp = Math.max(timestamp, this.lastTimestamp + 1)
+    // The returning form, not the callback form: on the GPU delegate, masks read inside
+    // the callback come back empty (tasks-vision 0.10.22)
+    const result = this.poseLandmarker?.detectForVideo(video, this.lastTimestamp)
+    if (result) {
+      people = result.landmarks.map((points: NormalizedLandmark[]) =>
+        points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })))
+      if (onMasks && result.segmentationMasks) onMasks(result.segmentationMasks)
+      result.close()
+    }
+    return this.frames.build(people, this.lastTimestamp)
   }
 
   destroy(): void {
