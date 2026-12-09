@@ -35,3 +35,14 @@ export function playTick(audio: AudioManager, secondsLeft: number): void {
 export function playHurry(audio: AudioManager): void {
   ;[523, 659, 784, 1047].forEach((n, i) => audio.tone(n, { duration: 0.12, type: 'square', volume: 0.09, delay: i * 0.08 }))
 }
+
+/** Winner fanfare, after the shell's round-over notes. A tie plays it in both pitches. */
+export function playVictory(audio: AudioManager, winner: 0 | 1 | 2): void {
+  const players = winner === 2 ? [0, 1] : [winner]
+  for (const player of players) {
+    const p = PITCH[player]
+    ;[523, 659, 784, 1047, 784, 1047].forEach((n, i) =>
+      audio.tone(n * p, { duration: i === 5 ? 0.45 : 0.14, type: 'triangle', volume: 0.16, delay: 0.75 + i * 0.11 }))
+  }
+  for (let i = 0; i < 5; i++) audio.noise(0.05, 0.3, 4000 + i * 600, 0.8 + i * 0.13)
+}
