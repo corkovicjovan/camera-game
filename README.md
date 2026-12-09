@@ -10,7 +10,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 Move your body to catch falling stars and hearts while avoiding the X marks. Features combos, power-ups, and level progression.
 
 ### Rainbow Runner
-An endless runner where you dodge obstacles and collect coins by moving left/right. Raise both hands to jump over barriers!
+A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. If you bump into something, a friendly puppy chases you for a few seconds. Bump again while it chases you, or lose all three hearts, and the run ends.
 
 ## Features
 
@@ -41,7 +41,9 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Action | How to Do It |
 |--------|-------------|
 | Move left/right | Move your body left or right |
-| Jump (Runner) | Raise both hands above your shoulders |
+| Change lane (Runner) | Step left or right |
+| Jump (Runner) | Jump up, or raise both hands above your head |
+| Duck (Runner) | Squat down |
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
 

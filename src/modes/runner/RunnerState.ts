@@ -1,352 +1,590 @@
+import type { PoseInput } from './PoseInput'
 import {
-  type Lane,
-  type RunnerGameConfig,
-  type RunnerObject,
-  type RunnerObjectType,
-  type RunnerParticle,
-  type RunnerPlayerState,
-  DEFAULT_RUNNER_CONFIG
-
+  BAR_BOTTOM, BAR_DEPTH, COIN_Y, DRAW_DISTANCE, DUCK_HEIGHT, HURDLE_DEPTH, HURDLE_HEIGHT, LANE_X,
+  POWER_SECONDS, RAMP_LENGTH, RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH,
+  type ObjectKind, type PowerKind, type WorldObject
 } from './types'
-import { FRAME_MS } from '../../game/types'
+
+const GRAVITY = 26                // m/s²
+const JUMP_APEX = 1.7             // m, clears a hurdle with room to spare
+const SNEAKER_APEX = 4.2          // m, high enough to land on a train roof
+const FAST_FALL = 16              // m/s down when ducking in the air
+const JUMP_BUFFER = 0.25          // s a jump waits for the ground
+const LANE_OMEGA = 20             // rad/s of the critically damped lane spring
+const ROLL_SECONDS = 0.6
+const BASE_SPEED = 11             // m/s
+const MAX_SPEED = 21
+const SPEED_RAMP = 0.005          // m/s gained per meter run
+const STUMBLE_SLOW = 0.55         // speed factor right after a stumble
+const SLOW_RECOVERY = 0.45        // per second
+const CHASE_SECONDS = 6.5
+const INVINCIBLE_SECONDS = 1.6
+const END_SECONDS = 1.1           // the puppy catches up before the panel shows
+const MAX_HEARTS = 3
+const COIN_POINTS = 10
+const MULTIPLIER_EVERY = 400      // m per extra multiplier step
+const MAX_MULTIPLIER = 5
+const MAGNET_RANGE = 20           // m ahead
+const HINT_SECONDS = 1.4
+const HINTS_PER_KIND = 3
+const POOL_SIZE = 220
+
+/** Half sizes of the runner's box. */
+const RUNNER_HALF_WIDTH = 0.3
+const RUNNER_HALF_DEPTH = 0.35
+const LANE_HALF = TRAIN_WIDTH / 2
+
+const POWER_KINDS: PowerKind[] = ['magnet', 'double', 'sneakers', 'shield']
+
+export type EndReason = 'caught' | 'hearts'
+
+/** What happened during one update; reused every frame. */
+export class WorldEvents {
+  coins = 0
+  jumped = false
+  landed = false
+  rolled = false
+  laneChanged = false
+  bumped = false
+  crashed = false
+  shieldSaved = false
+  powerUp: PowerKind | null = null
+  powerEnded: PowerKind | null = null
+  /** Flat x, y, z triples (runner space) where something burst. */
+  readonly poofs: number[] = []
+  readonly sparkles: number[] = []
+
+  clear(): void {
+    this.coins = 0
+    this.jumped = this.landed = this.rolled = this.laneChanged = false
+    this.bumped = this.crashed = this.shieldSaved = false
+    this.powerUp = this.powerEnded = null
+    this.poofs.length = 0
+    this.sparkles.length = 0
+  }
+}
+
+function newObject(): WorldObject {
+  return {
+    kind: 'coin', lane: 1, s: 0, length: 0, y: 0, ramp: false, skin: 0, power: 'magnet',
+    active: false, hinted: false, key: 0, pulled: false, px: 0, py: 0, pz: 0
+  }
+}
+
+const random = Math.random
+function randomLane(): number {
+  return Math.floor(random() * 3)
+}
 
 /**
- * Screen X (0-1) of a lane at depth z. Lanes meet at the vanishing point (z = 0)
- * and are 0.2 / 0.5 / 0.8 at the bottom (z = 1). Rendering and collision both use this.
+ * The runner world in meters: the runner, the objects on the track, physics, collisions,
+ * score and the patterns that place obstacles and coins.
  */
-export function laneScreenX(lane: Lane, z: number): number {
-  return 0.5 + (0.2 + lane * 0.3 - 0.5) * z
-}
+export class RunnerWorld {
+  readonly objects: WorldObject[] = Array.from({ length: POOL_SIZE }, newObject)
+  readonly events = new WorldEvents()
 
-/** Screen Y of the horizon (vanishing point), as a fraction of the canvas height. */
-export const HORIZON_Y = 0.15
+  // Runner
+  x = 0
+  vx = 0
+  lane = 1
+  y = 0
+  vy = 0
+  grounded = true
+  groundY = 0
+  rollTimer = 0
+  /** 1 right after landing, fades to 0; drives the squash and the camera dip. */
+  landTimer = 0
+  stumbleTimer = 0
+  invincible = 0
+  ducking = false
 
-/** Screen Y (0-1) at depth z: the horizon at z = 0, the bottom edge at z = 1. */
-export function depthScreenY(z: number): number {
-  return HORIZON_Y + (1 - HORIZON_Y) * z
-}
+  // Run
+  running = false
+  time = 0
+  distance = 0
+  speed = BASE_SPEED
+  score = 0
+  coins = 0
+  hearts = MAX_HEARTS
+  chaseTimer = 0
+  readonly powers: Record<PowerKind, number> = { magnet: 0, double: 0, sneakers: 0, shield: 0 }
+  ending = false
+  endReason: EndReason = 'hearts'
+  endTimer = 0
+  hint = ''
+  hintTimer = 0
 
-export type RunnerUpdateResult = {
-  collected: RunnerObject[]
-  crashed: RunnerObject[]
-  gameOver: boolean
-  leveledUp: boolean
-}
+  private slow = 1
+  private jumpBuffer = 0
+  private wasDucking = false
+  private spawnS = 0
+  private nextPowerAt = 0
+  private patternCount = 0
+  private readonly hintCounts: Record<string, number> = {}
 
-export class RunnerGameState {
-  score: number = 0
-  player: RunnerPlayerState
-  objects: RunnerObject[] = []
-  particles: RunnerParticle[] = []
-  config: RunnerGameConfig
-
-  // Player positions (0-1 normalized)
-  playerX: number = 0.5           // Raw position for collision (immediate response)
-  playerBodyWidth: number = 0.12  // Actual detected body width for collision
-  /** Total depth travelled; the road stripes scroll with it. */
-  distance: number = 0
-
-  private nextObjectId: number = 0
-  private lastSpawnTime: number = 0
-  private lastLevelScore: number = 0
-  private readonly LEVEL_UP_SCORE = 500
-  private readonly JUMP_DURATION = 700 // ms - slightly longer for visibility
-  private jumpStartTime: number = 0
-
-  // Object pooling constants
-  private readonly MAX_PARTICLES = 50
-  private readonly MAX_OBJECTS = 20
-
-  constructor(canvasWidth: number, canvasHeight: number) {
-    this.config = {
-      ...DEFAULT_RUNNER_CONFIG,
-      canvasWidth,
-      canvasHeight
-    }
-
-    this.player = {
-      lane: 1 as Lane,
-      targetLane: 1 as Lane,
-      laneProgress: 0,
-      isJumping: false,
-      jumpProgress: 0,
-      isInvincible: false,
-      invincibleUntil: 0
-    }
+  reset(): void {
+    for (const obj of this.objects) obj.active = false
+    this.x = 0
+    this.vx = 0
+    this.lane = 1
+    this.y = this.vy = 0
+    this.grounded = true
+    this.groundY = 0
+    this.rollTimer = this.landTimer = this.stumbleTimer = this.invincible = 0
+    this.ducking = false
+    this.running = false
+    this.time = 0
+    this.distance = 0
+    this.speed = BASE_SPEED
+    this.score = 0
+    this.coins = 0
+    this.hearts = MAX_HEARTS
+    this.chaseTimer = 0
+    for (const kind of POWER_KINDS) this.powers[kind] = 0
+    this.ending = false
+    this.endTimer = 0
+    this.hint = ''
+    this.hintTimer = 0
+    this.slow = 1
+    this.jumpBuffer = 0
+    this.wasDucking = false
+    this.spawnS = 30
+    this.nextPowerAt = 180
+    this.patternCount = 0
+    for (const key in this.hintCounts) delete this.hintCounts[key]
+    this.events.clear()
+    this.spawnAhead()
   }
 
-  updateDimensions(width: number, height: number): void {
-    this.config.canvasWidth = width
-    this.config.canvasHeight = height
+  get multiplier(): number {
+    const base = Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.distance / MULTIPLIER_EVERY))
+    return this.powers.double > 0 ? base * 2 : base
   }
 
-  // Raw position for collision: immediate response, no center drift
-  setPlayerPosition(rawCenterX: number, bodyWidth: number): void {
-    this.playerX = rawCenterX
-
-    // Use actual detected body width, with reasonable min/max bounds
-    // Scale down slightly for more forgiving collision (80% of detected width)
-    this.playerBodyWidth = Math.max(0.06, Math.min(0.20, bodyWidth * 0.8))
-
-    // Still update lane for compatibility (used by some rendering)
-    let newLane: Lane
-    if (rawCenterX < 0.33) {
-      newLane = 0
-    } else if (rawCenterX > 0.66) {
-      newLane = 2
-    } else {
-      newLane = 1
-    }
-    this.player.lane = newLane
-    this.player.targetLane = newLane
+  /** True when the round is over and the result should show. */
+  get finished(): boolean {
+    return this.ending && this.endTimer >= END_SECONDS
   }
 
-  triggerJump(now: number): void {
-    if (!this.player.isJumping) {
-      this.player.isJumping = true
-      this.player.jumpProgress = 0
-      this.jumpStartTime = now
-    }
+  /** Before the round starts: the runner follows the body between lanes, but does not run. */
+  idle(deltaMs: number, input: PoseInput): void {
+    this.lane = input.lane
+    input.jumpQueued = false
+    this.ducking = input.ducking
+    this.springLane(Math.min(deltaMs, 50) / 1000)
   }
 
-  update(deltaTime: number, currentTime: number): RunnerUpdateResult {
-    // Tuning values below are "per 60 Hz frame"; f scales them to the real frame time
-    const f = deltaTime / FRAME_MS
-    const result: RunnerUpdateResult = {
-      collected: [],
-      crashed: [],
-      gameOver: false,
-      leveledUp: false
+  update(deltaMs: number, input: PoseInput): WorldEvents {
+    const events = this.events
+    events.clear()
+    const t = deltaMs / 1000
+    this.running = true
+
+    if (this.ending) {
+      this.endTimer += t
+      this.speed *= Math.exp(-4 * t)
+      this.distance += this.speed * t
+      this.springLane(t)
+      this.updateVertical(t)
+      return events
     }
 
-    // Update jump animation
-    if (this.player.isJumping) {
-      const jumpElapsed = currentTime - this.jumpStartTime
-      this.player.jumpProgress = Math.min(1, jumpElapsed / this.JUMP_DURATION)
+    this.time += t
+    this.slow = Math.min(1, this.slow + SLOW_RECOVERY * t)
+    this.speed = Math.min(MAX_SPEED, BASE_SPEED + this.distance * SPEED_RAMP) * this.slow
+    const ds = this.speed * t
+    this.distance += ds
+    this.score += ds * this.multiplier
 
-      if (this.player.jumpProgress >= 1) {
-        this.player.isJumping = false
-        this.player.jumpProgress = 0
+    // Lane: one step at a time toward the body's lane, unless a train blocks it
+    if (input.lane !== this.lane) {
+      const next = this.lane + Math.sign(input.lane - this.lane)
+      if (!this.laneBlocked(next)) {
+        this.lane = next
+        events.laneChanged = true
       }
     }
+    this.springLane(t)
 
-    // Clear invincibility
-    if (this.player.isInvincible && currentTime > this.player.invincibleUntil) {
-      this.player.isInvincible = false
+    // Jump, with a short buffer so a jump made just before landing still counts
+    if (input.jumpQueued) {
+      input.jumpQueued = false
+      this.jumpBuffer = JUMP_BUFFER
+    }
+    this.jumpBuffer -= t
+    if (this.jumpBuffer > 0 && this.grounded) {
+      const apex = this.powers.sneakers > 0 ? SNEAKER_APEX : JUMP_APEX
+      this.vy = Math.sqrt(2 * GRAVITY * apex)
+      this.grounded = false
+      this.jumpBuffer = 0
+      this.rollTimer = 0
+      events.jumped = true
     }
 
-    // Spawn new objects
-    if (currentTime - this.lastSpawnTime > this.config.spawnInterval) {
-      this.spawnObject()
-      this.lastSpawnTime = currentTime
+    // Duck: a short roll on the ground, a fast fall in the air
+    if (input.ducking && !this.wasDucking) {
+      this.rollTimer = ROLL_SECONDS
+      events.rolled = true
+    }
+    this.wasDucking = input.ducking
+    if (input.ducking && !this.grounded) this.vy = Math.min(this.vy, -FAST_FALL)
+    this.rollTimer = Math.max(0, this.rollTimer - t)
+    this.ducking = input.ducking || this.rollTimer > 0
+
+    this.updateVertical(t)
+
+    this.landTimer = Math.max(0, this.landTimer - t * 4)
+    this.stumbleTimer = Math.max(0, this.stumbleTimer - t)
+    this.invincible = Math.max(0, this.invincible - t)
+    this.chaseTimer = Math.max(0, this.chaseTimer - t)
+    this.hintTimer = Math.max(0, this.hintTimer - t)
+    for (const kind of POWER_KINDS) {
+      if (this.powers[kind] <= 0) continue
+      this.powers[kind] = Math.max(0, this.powers[kind] - t)
+      if (this.powers[kind] === 0) events.powerEnded = kind
     }
 
-    // Update objects (move toward player) - SLOWER for kids
-    const speed = this.config.speed * 0.006 * f // Much slower movement
-    this.distance += speed
-    // Collision zone moved up to match head/face position
-    const collisionZoneStart = 0.55
-    const collisionZoneEnd = 0.75
+    this.updateObjects(t, ds)
+    this.spawnAhead()
+    return events
+  }
 
-    for (let i = 0; i < this.objects.length; i++) {
-      const obj = this.objects[i]
+  private springLane(t: number): void {
+    const target = LANE_X[this.lane]
+    const w = LANE_OMEGA
+    this.vx += (w * w * (target - this.x) - 2 * w * this.vx) * t
+    this.x += this.vx * t
+  }
+
+  private updateVertical(t: number): void {
+    const events = this.events
+    this.groundY = this.supportHeight()
+    if (this.grounded) {
+      if (this.groundY > this.y) {
+        this.y = this.groundY           // up a ramp
+      } else if (this.groundY < this.y - 0.05) {
+        this.grounded = false           // ran off the end of a train
+        this.vy = 0
+      }
+    }
+    if (!this.grounded) {
+      this.vy -= GRAVITY * t
+      this.y += this.vy * t
+      if (this.y <= this.groundY) {
+        if (this.vy < -5) {
+          this.landTimer = 1
+          events.landed = true
+        }
+        this.y = this.groundY
+        this.vy = 0
+        this.grounded = true
+      }
+    }
+  }
+
+  /** Height of whatever the runner stands on: ground, a ramp, or a train roof. */
+  private supportHeight(): number {
+    let height = 0
+    for (const obj of this.objects) {
+      if (!obj.active || obj.kind !== 'train') continue
+      if (Math.abs(this.x - LANE_X[obj.lane]) > LANE_HALF + 0.1) continue
+      const z0 = obj.s - this.distance
+      if (z0 <= 0 && z0 + obj.length >= 0 && this.y >= TRAIN_HEIGHT - 0.6) {
+        height = Math.max(height, TRAIN_HEIGHT)
+      } else if (obj.ramp && z0 > 0 && z0 - RAMP_LENGTH <= 0) {
+        height = Math.max(height, TRAIN_HEIGHT * (RAMP_LENGTH - z0) / RAMP_LENGTH)
+      }
+    }
+    return height
+  }
+
+  /** A train beside the runner in that lane, and the runner too low to stand on it. */
+  private laneBlocked(lane: number): boolean {
+    if (this.y >= TRAIN_HEIGHT - 0.6) return false
+    for (const obj of this.objects) {
+      if (!obj.active || obj.kind !== 'train' || obj.lane !== lane) continue
+      const z0 = obj.s - this.distance
+      if (z0 < 1.2 && z0 + obj.length > -RUNNER_HALF_DEPTH) return true
+    }
+    return false
+  }
+
+  private updateObjects(t: number, ds: number): void {
+    const events = this.events
+    const height = this.ducking ? DUCK_HEIGHT : RUNNER_HEIGHT
+    const magnet = this.powers.magnet > 0
+
+    for (const obj of this.objects) {
       if (!obj.active) continue
+      const z0 = obj.s - this.distance
+      const laneX = LANE_X[obj.lane]
 
-      obj.z += speed
-
-      // Deactivate if past player
-      if (obj.z > 1.15) {
-        obj.active = false
+      if (obj.kind === 'coin' || obj.kind === 'power') {
+        if (obj.pulled) {
+          const k = Math.min(1, 12 * t)
+          obj.px += (this.x - obj.px) * k
+          obj.py += (this.y + 1 - obj.py) * k
+          obj.pz += (0 - obj.pz) * k - ds * 0.2
+          if (Math.abs(obj.pz) < 0.6 && Math.abs(obj.px - this.x) < 0.6) this.collect(obj, obj.px, obj.py, obj.pz)
+          continue
+        }
+        if (z0 < -3) {
+          obj.active = false
+          continue
+        }
+        if (magnet && obj.kind === 'coin' && z0 < MAGNET_RANGE && z0 > -1) {
+          obj.pulled = true
+          obj.px = laneX
+          obj.py = obj.y
+          obj.pz = z0
+          continue
+        }
+        if (Math.abs(laneX - this.x) < 1.1 && Math.abs(z0) < 0.8 &&
+            obj.y > this.y - 0.4 && obj.y < this.y + height + 0.5) {
+          this.collect(obj, laneX, obj.y, z0)
+        }
         continue
       }
 
-      // Check collision using CONTINUOUS X position (raw, no smoothing)
-      if (!obj.collected && obj.z >= collisionZoneStart && obj.z <= collisionZoneEnd) {
-        // Object's on-screen X at its current depth, same as where it is drawn
-        const objX = laneScreenX(obj.lane, obj.z)
+      const length = obj.kind === 'train' ? obj.length : obj.kind === 'hurdle' ? HURDLE_DEPTH : BAR_DEPTH
+      if (z0 + length < -8) {
+        obj.active = false
+        continue
+      }
+      this.maybeHint(obj, z0)
+      if (z0 > RUNNER_HALF_DEPTH || z0 + length < -RUNNER_HALF_DEPTH) continue
+      if (Math.abs(this.x - laneX) > LANE_HALF + RUNNER_HALF_WIDTH) continue
 
-        // Scale object hitbox based on actual size
-        // Base sizes: obstacles=100, coins/gems=70
-        // Base hitbox half-width: 0.06 for obstacles, 0.05 for collectibles
-        const baseSize = obj.isCollectible ? 70 : 100
-        const baseHalfWidth = obj.isCollectible ? 0.05 : 0.06
-        const objHalfWidth = baseHalfWidth * (obj.size / baseSize)
-
-        // Player collision bounds (using RAW position - no center drift)
-        const playerLeft = this.playerX - this.playerBodyWidth / 2
-        const playerRight = this.playerX + this.playerBodyWidth / 2
-        const objLeft = objX - objHalfWidth
-        const objRight = objX + objHalfWidth
-
-        // Check horizontal overlap
-        const horizontalOverlap = playerRight > objLeft && playerLeft < objRight
-
-        if (horizontalOverlap) {
-          if (obj.isCollectible) {
-            // Collect coin/gem
-            obj.collected = true
-            this.score += obj.type === 'gem' ? 10 : 1
-            result.collected.push(obj)
-            this.spawnCollectParticles(obj)
-          } else if (!this.player.isInvincible) {
-            // Hit obstacle - check if jumping over it
-            // Widened window: 0.08-0.92 (84% of arc) for more forgiving jumps
-            if (this.player.isJumping && this.player.jumpProgress > 0.08 && this.player.jumpProgress < 0.92) {
-              // Successfully jumped over!
-            } else {
-              // Crash!
-              obj.collected = true
-              this.config.lives--
-              this.player.isInvincible = true
-              this.player.invincibleUntil = currentTime + 1500
-              result.crashed.push(obj)
-
-              if (this.config.lives <= 0) {
-                result.gameOver = true
-              }
-            }
-          }
+      if (obj.kind === 'hurdle') {
+        // Forgiving: the feet only need to clear most of the hurdle
+        if (this.y < HURDLE_HEIGHT - 0.3) this.crash(obj, laneX, 0.5, z0)
+      } else if (obj.kind === 'bar') {
+        if (this.y + height > BAR_BOTTOM + 0.1) this.crash(obj, laneX, BAR_BOTTOM + 0.5, z0)
+      } else if (this.y < TRAIN_HEIGHT - 0.6) {
+        if (z0 + ds >= RUNNER_HALF_DEPTH - 0.01) {
+          this.crash(obj, laneX, 1.5, z0)    // ran into the front
+        } else {
+          // Brushed the side while changing lanes: bounce back, no harm
+          this.lane = Math.max(0, Math.min(2, obj.lane + (this.x < laneX ? -1 : 1)))
+          this.vx *= -0.3
+          events.bumped = true
         }
       }
     }
-
-    // Check for level up
-    if (this.score - this.lastLevelScore >= this.LEVEL_UP_SCORE) {
-      this.levelUp()
-      this.lastLevelScore = this.score
-      result.leveledUp = true
-    }
-
-    // Update particles
-    this.updateParticles(f)
-
-    return result
   }
 
-  private spawnObject(): void {
-    const isObstacle = Math.random() < this.config.obstacleChance
-    const lane = Math.floor(Math.random() * 3) as Lane
+  private collect(obj: WorldObject, x: number, y: number, z: number): void {
+    obj.active = false
+    const events = this.events
+    events.sparkles.push(x, y, z)
+    if (obj.kind === 'power') {
+      this.powers[obj.power] = POWER_SECONDS[obj.power]
+      events.powerUp = obj.power
+      return
+    }
+    this.coins++
+    this.score += COIN_POINTS * this.multiplier
+    events.coins++
+  }
 
-    let type: RunnerObjectType
-    if (isObstacle) {
-      type = Math.random() < 0.5 ? 'barrier' : 'rock'
+  private crash(obj: WorldObject, x: number, y: number, z: number): void {
+    if (this.invincible > 0) return
+    const events = this.events
+    obj.active = false
+    events.poofs.push(x, y, Math.max(z, 0.5))
+    if (this.powers.shield > 0) {
+      this.powers.shield = 0
+      this.invincible = 1
+      events.shieldSaved = true
+      return
+    }
+    events.crashed = true
+    this.hearts--
+    this.stumbleTimer = 0.6
+    this.invincible = INVINCIBLE_SECONDS
+    this.slow = STUMBLE_SLOW
+    if (this.chaseTimer > 0 || this.hearts <= 0) {
+      this.ending = true
+      this.endReason = this.chaseTimer > 0 ? 'caught' : 'hearts'
+      this.endTimer = 0
+      this.chaseTimer = CHASE_SECONDS
     } else {
-      type = Math.random() < 0.8 ? 'coin' : 'gem'
-    }
-
-    // Obstacles are bigger, but coins/gems now more visible too
-    const size = isObstacle ? 100 : 70
-
-    // Object pooling: reuse inactive object or create new if under limit
-    let obj = this.objects.find(o => !o.active)
-    if (obj) {
-      obj.id = this.nextObjectId++
-      obj.type = type
-      obj.lane = lane
-      obj.z = 0
-      obj.isCollectible = !isObstacle
-      obj.collected = false
-      obj.size = size
-      obj.active = true
-    } else if (this.objects.length < this.MAX_OBJECTS) {
-      this.objects.push({
-        id: this.nextObjectId++,
-        type,
-        lane,
-        z: 0,
-        isCollectible: !isObstacle,
-        collected: false,
-        size,
-        active: true
-      })
+      this.chaseTimer = CHASE_SECONDS
     }
   }
 
-  private spawnCollectParticles(obj: RunnerObject): void {
-    const x = laneScreenX(obj.lane, obj.z) * this.config.canvasWidth
-    const y = depthScreenY(obj.z) * this.config.canvasHeight
-    const colors = obj.type === 'gem'
-      ? ['#FF69B4', '#9B59B6', '#3498DB', '#2ECC71']
-      : ['#FFD700', '#FFA500', '#FFFF00']
+  /** Short "Jump!" / "Duck!" / "Move!" help for the first obstacles of each kind in the runner's lane. */
+  private maybeHint(obj: WorldObject, z0: number): void {
+    if (obj.hinted || obj.lane !== this.lane || z0 < 0 || z0 > this.speed * 1.6) return
+    obj.hinted = true
+    if (this.y >= TRAIN_HEIGHT - 0.6) return
+    const text = obj.kind === 'hurdle' ? 'Jump!' : obj.kind === 'bar' ? 'Duck!' : obj.ramp ? 'Run up!' : 'Move!'
+    const count = this.hintCounts[text] ?? 0
+    if (count >= HINTS_PER_KIND) return
+    this.hintCounts[text] = count + 1
+    this.hint = text
+    this.hintTimer = HINT_SECONDS
+  }
 
-    for (let i = 0; i < 10; i++) {
-      const angle = (Math.PI * 2 * i) / 10
-      const color = colors[Math.floor(Math.random() * colors.length)]
+  // ------------------------------------------------------------------ patterns
 
-      // Object pooling: reuse inactive particle or create new if under limit
-      let particle = this.particles.find(p => !p.active)
-      if (particle) {
-        particle.x = x
-        particle.y = y
-        particle.vx = Math.cos(angle) * 4
-        particle.vy = Math.sin(angle) * 4 - 3
-        particle.life = 1
-        particle.color = color
-        particle.size = 8
-        particle.active = true
-      } else if (this.particles.length < this.MAX_PARTICLES) {
-        this.particles.push({
-          x,
-          y,
-          vx: Math.cos(angle) * 4,
-          vy: Math.sin(angle) * 4 - 3,
-          life: 1,
-          color,
-          size: 8,
-          active: true
-        })
-      }
+  /** Places patterns until the track is filled a bit past the draw distance. */
+  private spawnAhead(): void {
+    while (this.spawnS < this.distance + DRAW_DISTANCE + 8) {
+      const length = this.spawnPattern(this.spawnS)
+      // Free run between patterns: a fair reaction time at the current speed
+      this.spawnS += length + this.speed * 1.2 + 6
+      this.patternCount++
     }
   }
 
-  private updateParticles(f: number): void {
-    for (let i = 0; i < this.particles.length; i++) {
-      const p = this.particles[i]
-      if (!p.active) continue
-
-      p.x += p.vx * f
-      p.y += p.vy * f
-      p.vy += 0.2 * f
-      p.life -= 0.035 * f
-
-      if (p.life <= 0) {
-        p.active = false
-      }
+  private spawnPattern(s: number): number {
+    // The first three teach the moves, in the middle lane where the player starts
+    if (this.patternCount === 0) return this.patHurdle(s, 0, 1)
+    if (this.patternCount === 1) return this.patBar(s, 0, 1)
+    if (this.patternCount === 2) return this.patTrain(s, 0, 1)
+    if (s >= this.nextPowerAt) {
+      this.nextPowerAt = s + 260 + random() * 160
+      return this.patPower(s)
+    }
+    const d = this.distance < 250 ? 0 : this.distance < 700 ? 1 : this.distance < 1400 ? 2 : 3
+    const weights = d === 0 ? [2, 3, 3, 2, 1, 0, 0] : d === 1 ? [1, 3, 3, 3, 2, 0, 0] : [1, 2, 2, 3, 2, 2, 2]
+    let pick = random() * weights.reduce((a, b) => a + b, 0)
+    let index = 0
+    while (pick >= weights[index]) pick -= weights[index++]
+    switch (index) {
+      case 0: return this.patCoins(s)
+      case 1: return this.patHurdle(s, d, randomLane())
+      case 2: return this.patBar(s, d, randomLane())
+      case 3: return this.patTrain(s, d, randomLane())
+      case 4: return this.patRamp(s, d)
+      case 5: return this.patWall(s)
+      default: return this.patMixed(s)
     }
   }
 
-  private levelUp(): void {
-    this.config.level++
-    this.config.speed += 0.08
-    this.config.spawnInterval = Math.max(900, this.config.spawnInterval - 80)
-    this.config.obstacleChance = Math.min(0.35, this.config.obstacleChance + 0.03)
+  private patCoins(s: number): number {
+    this.coinLine(randomLane(), s, 8, 3, COIN_Y)
+    return 22
   }
 
-  reset(): void {
-    this.score = 0
-    this.distance = 0
-    this.objects = []
-    this.particles = []
-    this.lastSpawnTime = 0
-    this.lastLevelScore = 0
-    this.nextObjectId = 0
-    this.playerX = 0.5
-    this.playerBodyWidth = 0.12
-
-    this.config.speed = this.config.baseSpeed
-    this.config.level = 1
-    this.config.lives = this.config.maxLives
-    this.config.spawnInterval = 1500
-    this.config.obstacleChance = 0.2
-
-    this.player = {
-      lane: 1 as Lane,
-      targetLane: 1 as Lane,
-      laneProgress: 0,
-      isJumping: false,
-      jumpProgress: 0,
-      isInvincible: false,
-      invincibleUntil: 0
+  private patHurdle(s: number, d: number, lane: number): number {
+    this.coinLine(lane, s, 3, 2.5, COIN_Y)
+    this.place('hurdle', lane, s + 10)
+    this.coinArc(lane, s + 10)
+    if (d >= 1 && random() < 0.6) {
+      const other = (lane + 1 + Math.floor(random() * 2)) % 3
+      this.place('hurdle', other, s + 10)
     }
+    return 16
+  }
+
+  private patBar(s: number, d: number, lane: number): number {
+    this.place('bar', lane, s + 10)
+    this.coinLine(lane, s + 7, 3, 2.5, 0.5)
+    if (d >= 1 && random() < 0.6) {
+      const other = (lane + 1 + Math.floor(random() * 2)) % 3
+      this.place('bar', other, s + 10)
+    }
+    return 16
+  }
+
+  private patTrain(s: number, d: number, lane: number): number {
+    const length = 18 + random() * (10 + d * 8)
+    this.place('train', lane, s, length)
+    let end = s + length
+    // One lane always stays free
+    const free = (lane + 1 + Math.floor(random() * 2)) % 3
+    this.coinLine(free, s + 2, Math.floor(length / 3), 3, COIN_Y)
+    if (d >= 1 && random() < 0.6) {
+      const third = 3 - lane - free
+      const start = s + random() * 8
+      const length2 = 16 + random() * 16
+      this.place('train', third, start, length2)
+      end = Math.max(end, start + length2)
+    }
+    return end - s
+  }
+
+  private patRamp(s: number, d: number): number {
+    const lane = randomLane()
+    const length = 26 + random() * 14
+    const front = s + RAMP_LENGTH
+    this.place('train', lane, front, length).ramp = true
+    // Coins up the ramp and along the roof
+    for (let i = 0; i < 4; i++) {
+      const along = 1.5 + i * 2.2
+      this.coin(lane, s + along, COIN_Y + TRAIN_HEIGHT * along / RAMP_LENGTH)
+    }
+    this.coinLine(lane, front + 2, Math.floor(length / 3), 3, TRAIN_HEIGHT + COIN_Y)
+    if (d >= 2 && random() < 0.5) {
+      const other = lane === 1 ? (random() < 0.5 ? 0 : 2) : 1
+      this.place('train', other, front + 6, length)
+      this.coinLine(other, front + 10, Math.floor(length / 4), 3, TRAIN_HEIGHT + COIN_Y)
+    }
+    return RAMP_LENGTH + length
+  }
+
+  private patWall(s: number): number {
+    const kind = random() < 0.5 ? 'hurdle' : 'bar'
+    for (let lane = 0; lane < 3; lane++) this.place(kind, lane, s + 8)
+    if (kind === 'hurdle') this.coinArc(1, s + 8)
+    else this.coinLine(1, s + 5, 3, 2.5, 0.5)
+    return 12
+  }
+
+  private patMixed(s: number): number {
+    const first = randomLane()
+    const second = (first + 1 + Math.floor(random() * 2)) % 3
+    const third = 3 - first - second
+    this.place('hurdle', first, s + 8)
+    this.coinArc(first, s + 8)
+    this.place('bar', second, s + 8)
+    this.place('train', third, s + 4, 22)
+    return 26
+  }
+
+  private patPower(s: number): number {
+    const lane = randomLane()
+    this.coinLine(lane, s, 3, 3, COIN_Y)
+    const roll = random()
+    const kind: PowerKind = roll < 0.3 ? 'magnet' : roll < 0.55 ? 'double' : roll < 0.8 ? 'sneakers' : 'shield'
+    const obj = this.place('power', lane, s + 12)
+    obj.power = kind
+    obj.y = 1.2
+    this.coinLine(lane, s + 15, 3, 3, COIN_Y)
+    return 24
+  }
+
+  private coinLine(lane: number, s: number, count: number, spacing: number, y: number): void {
+    for (let i = 0; i < count; i++) this.coin(lane, s + i * spacing, y)
+  }
+
+  /** Five coins in a jump arc over a hurdle at s. */
+  private coinArc(lane: number, s: number): void {
+    for (let i = -2; i <= 2; i++) {
+      const u = i / 2.6
+      this.coin(lane, s + i * 1.8, COIN_Y + 1.3 * (1 - u * u))
+    }
+  }
+
+  private coin(lane: number, s: number, y: number): void {
+    this.place('coin', lane, s).y = y
+  }
+
+  private place(kind: ObjectKind, lane: number, s: number, length = 0): WorldObject {
+    const obj = this.objects.find(o => !o.active) ?? this.objects[0]
+    obj.kind = kind
+    obj.lane = lane
+    obj.s = s
+    obj.length = length
+    obj.y = 0
+    obj.ramp = false
+    obj.skin = Math.floor(random() * 2)
+    obj.active = true
+    obj.hinted = false
+    obj.pulled = false
+    return obj
   }
 }
