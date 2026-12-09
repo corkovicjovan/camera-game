@@ -26,8 +26,11 @@ export function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
   return { width: rect.width, height: rect.height, dpr }
 }
 
-/** Frames slower than this count as slow (under 40 frames a second). */
-const SLOW_FRAME_MS = 25
+/**
+ * Frames slower than this count as slow (under 25 frames a second). It is above 33 ms, so a
+ * laptop on battery saver, which shows only 30 frames a second, keeps its sharp picture.
+ */
+const SLOW_FRAME_MS = 40
 /** Time looked at before deciding; two thirds of its frames must be slow to lower the resolution. */
 const WINDOW_MS = 1500
 /** Gaps longer than this are pauses (tab hidden, a dialog), not slow drawing. */
@@ -37,8 +40,6 @@ const PAUSE_MS = 250
  * Lowers the canvas resolution, one step at a time, while most frames are slow. On a cheap
  * tablet the canvas fill is the cost: 1.5x draws about half the pixels of 2x, 1x a quarter.
  * It never goes back up, so the picture does not flip between sharp and soft.
- * A screen that only shows 30 frames a second also ends at 1x; there the extra pixels cost
- * battery for nothing.
  */
 export class ResolutionGovernor {
   maxDpr = MAX_DPR
