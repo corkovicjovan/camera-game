@@ -1,16 +1,20 @@
 import { CameraManager } from '../camera/CameraManager'
+import { HandDetector } from '../pose/HandDetector'
 import { PoseDetector, type PoseFrame, type PoseModel } from '../pose/PoseDetector'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
 import { VisionLoop } from './VisionLoop'
-import type { VisionSource } from './VisionSource'
+import type { VisionNeeds, VisionSource } from './VisionSource'
 import { visionStats } from './VisionStats'
 
 // Tuning switches for measuring (see the README): ?model=full, ?people=2, ?camera=1280
 const params = new URLSearchParams(location.search)
 const MODEL: PoseModel = params.get('model') === 'full' ? 'full' : 'lite'
-/** Look for at least this many people, to measure two players in a one-player game. */
+/**
+ * Look for at least this many people, to measure two players in a one-player game, or
+ * to run the pose model next to the hand model in a hands-only game.
+ */
 const MIN_PEOPLE = Number(params.get('people')) || 0
 const CAMERA_WIDTH = Number(params.get('camera')) || 0
 
@@ -20,6 +24,7 @@ const SHARP_ZOOM = 1.3
 export class CameraVision implements VisionSource {
   private readonly camera: CameraManager
   private readonly pose = new PoseDetector(MODEL)
+  private readonly hands = new HandDetector()
   private readonly segmenter = new BodySegmenter()
   private readonly cropper = new FrameCropper()
   private onFrame: (frame: PoseFrame) => void = () => {}
@@ -31,7 +36,7 @@ export class CameraVision implements VisionSource {
 
   constructor(private readonly video: HTMLVideoElement) {
     this.camera = new CameraManager(video)
-    this.loop = new VisionLoop(video, this.pose, this.segmenter, this.framing, this.cropper, (frame) => {
+    this.loop = new VisionLoop(video, this.pose, this.hands, this.segmenter, this.framing, this.cropper, (frame) => {
       this.onFrame(frame)
       this.syncCameraZoom()
     })
@@ -49,15 +54,25 @@ export class CameraVision implements VisionSource {
     visionStats.initMs = performance.now() - start
   }
 
-  async open(maxPeople: number, onFrame: (frame: PoseFrame) => void): Promise<void> {
+  async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
-    const people = Math.max(maxPeople, MIN_PEOPLE)
+    const people = Math.max(needs.people, MIN_PEOPLE)
     visionStats.maxPeople = people
-    this.framing.need = maxPeople
+    visionStats.maxHands = needs.hands
+    this.framing.need = needs.people
     // A zoomed-in room (set by hand, or found by auto fit in the last round) gets a
-    // sharper camera picture; the crop scales it back to 640 wide, so the models cost the same
-    const sharp = this.framing.settings.zoom > SHARP_ZOOM
-    await Promise.all([this.camera.start(CAMERA_WIDTH || (sharp ? 1280 : 640)), this.pose.setMaxPeople(people)])
+    // sharper camera picture; the crop scales it back to 640 wide, so the models cost the same.
+    // Games without people to frame use the whole picture.
+    const sharp = needs.people > 0 && this.framing.settings.zoom > SHARP_ZOOM
+    await Promise.all([
+      this.camera.start(CAMERA_WIDTH || (sharp ? 1280 : 640)),
+      people > 0 ? this.pose.setMaxPeople(people) : null,
+      // The hand model loads the first time a game needs it
+      needs.hands > 0 ? this.hands.load().then(() => this.hands.setMaxHands(needs.hands)) : null
+    ])
+    if (needs.hands > 0) visionStats.handModel = this.hands.delegate
+    this.loop.runPose = people > 0
+    this.loop.maxHands = needs.hands
     this.loop.cameraZoom = 1
     const zoom = this.camera.zoom
     visionStats.camera = `${this.video.videoWidth}x${this.video.videoHeight}${zoom ? ` zoom ${zoom.min}-${zoom.max}` : ''}`
@@ -114,5 +129,6 @@ export class CameraVision implements VisionSource {
   destroy(): void {
     this.close()
     this.pose.destroy()
+    this.hands.destroy()
   }
 }

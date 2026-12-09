@@ -199,7 +199,7 @@ export class Game {
     this.phase = 'STARTING'
     this.setOverlay('<p class="loading-text">Starting the camera…</p>')
     try {
-      await this.vision.open(2, () => {})
+      await this.vision.open({ people: 2, hands: 0 }, () => {})
     } catch (error) {
       this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', 'menu')
       return
@@ -265,7 +265,8 @@ export class Game {
     `)
 
     try {
-      await this.vision.open(this.mode.players, (frame) => this.handlePose(frame))
+      const needs = { people: this.mode.needs === 'hands' ? 0 : this.mode.players, hands: this.mode.hands ?? 0 }
+      await this.vision.open(needs, (frame) => this.handlePose(frame))
     } catch (error) {
       this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', 'menu')
       return
@@ -286,15 +287,18 @@ export class Game {
   }
 
   private handlePose(frame: PoseFrame): void {
-    if (!this.game || frame.people.length < this.mode.players) return
+    if (!this.game) return
+    const handsOnly = this.mode.needs === 'hands'
+    const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : frame.people.length >= this.mode.players
     const now = performance.now()
-    this.lastPoseAt = now
+    if (seen) this.lastPoseAt = now
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
-      if (!this.vision.framing.settled) return
+      if (!seen || !this.vision.framing.settled) return
       this.startCountdown(now)
     }
-    this.game.onPose(frame, now)
+    // A hands game also hears when all hands are gone, so its puppets can leave
+    if (seen || handsOnly) this.game.onPose(frame, now)
   }
 
   private startCountdown(now: number): void {
@@ -332,7 +336,8 @@ export class Game {
       text = 'Go!'
       big = true
     } else if (this.stage === 'play' && now - this.lastPoseAt > LOST_MS) {
-      text = this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
+      text = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
+        : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
     }
 
     if (text === this.hintText) return

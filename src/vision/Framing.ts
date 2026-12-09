@@ -49,6 +49,7 @@ export interface Crop {
 }
 
 const DEFAULTS: FramingSettings = { zoom: 1, x: 0.5, y: 0.5, auto: true }
+const WHOLE = { zoom: 1, x: 0.5, y: 0.5 }
 
 function load(): FramingSettings {
   try {
@@ -80,7 +81,10 @@ export class Framing {
   /** The current view as a crop of the widest picture. */
   readonly crop: Crop = { x: 0, y: 0, w: 1, h: 1 }
   private readonly target = { zoom: 1, x: 0.5, y: 0.5 }
-  /** How many players auto fit waits for; with fewer it widens the view to find the rest. */
+  /**
+   * How many players auto fit waits for; with fewer it widens the view to find the rest.
+   * 0: there are no players to frame (hands-only games), so the view is the whole picture.
+   */
   need = 1
   private locked = false
   private lastStep = 0
@@ -102,7 +106,7 @@ export class Framing {
 
   /** True when the view has found the players (or is set by hand), so a round may start. */
   get settled(): boolean {
-    if (!this.settings.auto || this.locked) return true
+    if (this.need === 0 || !this.settings.auto || this.locked) return true
     const now = performance.now()
     if (!this.aimed || now - this.lastSeen > 300 || now - this.seenSince < MIN_SEEN_MS) return false
     const close = Math.abs(this.view.zoom - this.target.zoom) < 0.05 &&
@@ -113,6 +117,8 @@ export class Framing {
   /** Freezes the view for a round and remembers it for next time. */
   lock(): void {
     this.locked = true
+    // The whole picture is not a room setting to remember
+    if (this.need === 0) return
     this.jump(this.view)
     this.settings.zoom = this.view.zoom
     this.settings.x = this.view.x
@@ -151,7 +157,7 @@ export class Framing {
 
   /** Auto fit: aims the view at the players in this frame (points in view coordinates). */
   observe(frame: PoseFrame, now: number): void {
-    if (this.locked || !this.settings.auto) return
+    if (this.locked || !this.settings.auto || this.need === 0) return
     if (frame.people.length < Math.max(1, this.need)) {
       if (now - this.lastSeen > LOST_MS) Object.assign(this.target, { zoom: 1, x: 0.5, y: 0.5 })
       return
@@ -201,6 +207,11 @@ export class Framing {
     const dt = Math.min(100, now - this.lastStep)
     this.lastStep = now
     if (this.locked) return
+    if (this.need === 0) {
+      Object.assign(this.view, WHOLE)
+      this.updateCrop()
+      return
+    }
     const t = this.settings.auto ? this.target : this.settings
     const k = 1 - Math.exp(-dt / (this.settings.auto ? FOLLOW_MS : 60))
     this.view.zoom += (t.zoom - this.view.zoom) * k

@@ -56,13 +56,14 @@ export default defineConfig({
             }
           },
           {
-            // Pose and segmentation models, so the games also start offline
+            // Pose and hand models, so the games also start offline. The hand model
+            // (hand_landmarker.task) is cached the first time a hands game starts.
             urlPattern: /^https:\/\/storage\.googleapis\.com\/mediapipe-models\/.*/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'mediapipe-models',
               expiration: {
-                maxEntries: 4,
+                maxEntries: 6,
                 maxAgeSeconds: 60 * 60 * 24 * 30
               }
             }

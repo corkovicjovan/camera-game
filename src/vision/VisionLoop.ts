@@ -1,4 +1,5 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
+import type { HandDetector } from '../pose/HandDetector'
 import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
 import type { FrameCropper } from './FrameCropper'
@@ -20,6 +21,9 @@ const MAX_SAMPLE_MS = 60
  * the room setup picked (see Framing). The pose model also makes the players'
  * silhouettes, so one model run gives both, in step. When a run takes longer than the
  * device can afford, frames are skipped.
+ *
+ * Games that ask for hands also get the hand model on the same picture, so hand points
+ * and body points share one coordinate space. A hands-only game skips the pose model.
  */
 export class VisionLoop {
   private handle = 0
@@ -33,10 +37,15 @@ export class VisionLoop {
   private image: HTMLVideoElement | HTMLCanvasElement
   /** Zoom the camera itself applies, around the center of its widest picture. */
   cameraZoom = 1
+  /** Run the pose model; off for hands-only games. */
+  runPose = true
+  /** Look for this many hands; 0 does not run the hand model. */
+  maxHands = 0
 
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly pose: PoseDetector,
+    private readonly hands: HandDetector,
     private readonly segmenter: BodySegmenter,
     private readonly framing: Framing,
     private readonly cropper: FrameCropper,
@@ -89,7 +98,15 @@ export class VisionLoop {
     this.framing.step(start)
     this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
     const cropped = performance.now()
-    const frame = this.pose.detect(this.image, captured, this.onMasks)
+    let frame: PoseFrame
+    if (this.runPose) {
+      frame = this.pose.detect(this.image, captured, this.onMasks)
+    } else {
+      this.segmenter.copy(this.image)
+      frame = { people: [], timestamp: captured }
+    }
+    const posed = performance.now()
+    if (this.maxHands > 0) frame.hands = this.hands.detect(this.image, captured)
     const end = performance.now()
     this.framing.observe(frame, end)
     this.onPose(frame)
@@ -98,7 +115,9 @@ export class VisionLoop {
     this.workMs = this.workMs ? this.workMs * 0.8 + sample * 0.2 : sample
     if (visionStats.enabled) {
       visionStats.firstDetectMs ||= end - start
-      visionStats.pose(end - cropped, end - captured, frame.people.length, captured)
+      visionStats.delivered(end - captured, captured)
+      if (this.runPose) visionStats.pose(posed - cropped, frame.people.length)
+      if (frame.hands) visionStats.hands(end - posed, frame.hands.length)
       visionStats.crop(this.image === this.video ? 0 : cropped - start, this.framing.view.zoom)
       visionStats.cameraFrame(end - start)
       const first = frame.people[0]

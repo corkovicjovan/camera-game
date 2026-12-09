@@ -99,6 +99,14 @@ export interface VisionSummary {
   cameraFps: number
   poseHz: number
   silhouetteHz: number
+  /** Hand model: 'off' until a game that needs hands loads it, then its delegate. */
+  handModel: string
+  maxHands: number
+  handsHz: number
+  /** Mean hands found per hand frame. */
+  hands: number
+  handMs: number
+  handP95: number
   /** Mean people found per pose frame. */
   people: number
   detectMs: number
@@ -137,6 +145,8 @@ class Stats {
   delegate = '-'
   model = '-'
   maxPeople = 1
+  handModel = 'off'
+  maxHands = 0
   /** Camera size, and the zoom range when the camera can zoom itself. */
   camera = '-'
   initMs = 0
@@ -145,6 +155,10 @@ class Stats {
   private start = performance.now()
   private cameraFrames = 0
   private poseFrames = 0
+  private handFrames = 0
+  private handsSum = 0
+  private readonly handDetect = new Samples()
+  private deliveredFrames = 0
   private silhouetteFrames = 0
   private peopleSum = 0
   private lastPoseAt = 0
@@ -189,15 +203,26 @@ class Stats {
     this.work.add(workMs)
   }
 
-  pose(detectMs: number, latencyMs: number, people: number, capturedAt: number): void {
+  /** A frame of points went to the game (pose, hands or both). */
+  delivered(latencyMs: number, capturedAt: number): void {
     const now = performance.now()
     this.lastCapturedAt = capturedAt
-    if (this.poseFrames > 0) this.interval.add(now - this.lastPoseAt)
+    if (this.deliveredFrames > 0) this.interval.add(now - this.lastPoseAt)
     this.lastPoseAt = now
+    this.deliveredFrames++
+    this.latency.add(latencyMs)
+  }
+
+  pose(detectMs: number, people: number): void {
     this.poseFrames++
     this.peopleSum += people
     this.detect.add(detectMs)
-    this.latency.add(latencyMs)
+  }
+
+  hands(detectMs: number, count: number): void {
+    this.handFrames++
+    this.handsSum += count
+    this.handDetect.add(detectMs)
   }
 
   /** Time to cut the view out of the camera frame (0 when the whole frame is used). */
@@ -240,7 +265,9 @@ class Stats {
   reset(): void {
     this.start = performance.now()
     this.cameraFrames = this.poseFrames = this.silhouetteFrames = this.peopleSum = 0
+    this.handFrames = this.handsSum = this.deliveredFrames = 0
     this.detect.reset()
+    this.handDetect.reset()
     this.segment.reset()
     this.work.reset()
     this.latency.reset()
@@ -266,6 +293,12 @@ class Stats {
       cameraFps: round(this.cameraFrames / seconds),
       poseHz: round(this.poseFrames / seconds),
       silhouetteHz: round(this.silhouetteFrames / seconds),
+      handModel: this.handModel,
+      maxHands: this.maxHands,
+      handsHz: round(this.handFrames / seconds),
+      hands: round(this.handsSum / Math.max(1, this.handFrames)),
+      handMs: round(this.handDetect.mean),
+      handP95: round(this.handDetect.percentile(0.95)),
       people: round(this.peopleSum / Math.max(1, this.poseFrames)),
       detectMs: round(this.detect.mean),
       detectP95: round(this.detect.percentile(0.95)),
@@ -300,6 +333,8 @@ class Stats {
       `detect ${s.detectMs.toFixed(1)} ms (p95 ${s.detectP95.toFixed(1)}) · seg ${s.segmentMs.toFixed(1)} ms · crop ${s.cropMs.toFixed(2)} ms\n` +
       `work ${s.workMs.toFixed(1)} ms (p95 ${s.workP95.toFixed(1)}) · latency ${s.latencyMs.toFixed(1)} ms · age ${s.poseAgeMs.toFixed(0)} ms\n` +
       `interval jitter ${s.intervalJitterMs.toFixed(1)} ms · people ${s.people.toFixed(2)}\n` +
+      `hands ${s.handModel === 'off' ? 'off' : `on ${s.handModel} · ${s.handsHz.toFixed(1)} Hz · ` +
+        `detect ${s.handMs.toFixed(1)} ms (p95 ${s.handP95.toFixed(1)}) · found ${s.hands.toFixed(2)} of ${s.maxHands}`}\n` +
       `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`
     if (performance.now() - this.start > 10000) this.reset()
   }
