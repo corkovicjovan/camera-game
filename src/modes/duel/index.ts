@@ -85,6 +85,7 @@ export const mode: ModeDefinition = {
           detail: `Blue ${blue} – Pink ${pink}`,
           rating: RATING_SCORES.filter((s) => top >= s).length as 0 | 1 | 2 | 3,
           headline: winner === 2 ? 'It’s a tie!' : `${NAMES[winner]} wins!`,
+          headlineColor: winner === 2 ? undefined : COLORS[winner],
           cheer: top > best() ? 'New high score!' : tie ? 'Super close! Play again?' : 'Great battle, both of you!'
         }
       },
