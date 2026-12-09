@@ -67,7 +67,9 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Too tall for the screen: scroll instead of cutting off the top */
+  justify-content: safe center;
+  overflow-y: auto;
   gap: 24px;
   padding: 24px 24px 22vh;
   background:
@@ -80,10 +82,47 @@ html, body {
   display: none;
 }
 
-/* Game over: keep the frozen world visible behind a dark veil */
+/* Game over: a light veil, so the game's own celebration still shows behind the panel */
 .overlay.scrim {
-  background: rgba(43, 45, 91, 0.55);
+  background: rgba(43, 45, 91, 0.3);
   padding-bottom: 24px;
+}
+
+/* Portrait: a smaller panel that sits low, so the middle of the game stays visible */
+@media (orientation: portrait) {
+  .overlay.scrim {
+    justify-content: flex-end;
+    padding-bottom: 84px;
+  }
+
+  .overlay.scrim .panel {
+    gap: 2px;
+    padding: 18px 22px 22px;
+  }
+
+  .overlay.scrim .panel .title {
+    font-size: 36px;
+    -webkit-text-stroke-width: 7px;
+  }
+
+  .overlay.scrim .final-score {
+    font-size: 52px;
+  }
+
+  .overlay.scrim .rating-star {
+    width: 44px;
+    height: 44px;
+  }
+
+  .overlay.scrim .game-over-buttons {
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .overlay.scrim .game-over-button {
+    padding: 12px 20px;
+    font-size: 20px;
+  }
 }
 
 .title {
@@ -107,26 +146,71 @@ html, body {
 .error-message {
   font-size: 20px;
   font-weight: 700;
-  color: #B3261E;
-  background: white;
-  padding: 24px;
-  border-radius: 20px;
-  max-width: min(90%, 480px);
+  line-height: 1.35;
   text-align: center;
+  margin-top: 6px;
 }
 
-.mode-buttons {
+/* Loading: a star spins while the models load */
+.loading-art {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 6px 0 rgba(43, 45, 91, 0.2));
+  animation: spin 1.6s ease-in-out infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0) scale(1); }
+  50% { transform: rotate(180deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* Menu: one group per player count, each a grid two cards wide. The groups sit side
+   by side when they fit, and one above the other on phones. */
+.overlay.menu {
+  gap: clamp(10px, 2.5vh, 24px);
+  padding-top: 16px;
+  padding-bottom: 15vh;
+}
+
+.overlay.menu .title {
+  font-size: clamp(34px, min(7vw, 8vh), 64px);
+}
+
+.mode-groups {
+  --card-w: clamp(140px, calc((100vw - 140px) / 4), 230px);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 20px;
-  max-width: 1000px;
+  align-items: flex-start;
+  gap: 16px 24px;
 }
 
-/* Many games: the menu scrolls instead of squeezing the cards */
-.overlay:has(.mode-buttons) {
-  justify-content: safe center;
-  overflow-y: auto;
+.mode-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-label {
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mode-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, var(--card-w));
+  grid-auto-rows: 1fr;
+  gap: 14px;
+}
+
+.mode-buttons:has(> :only-child) {
+  grid-template-columns: var(--card-w);
 }
 
 /* Toy-like press buttons: a solid "base" shadow that the button sinks into */
@@ -140,7 +224,6 @@ html, body {
 }
 
 .mode-card {
-  position: relative;
   background: var(--card);
   color: var(--card-ink);
   box-shadow: 0 8px 0 var(--card-deep);
@@ -148,22 +231,26 @@ html, body {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  width: min(300px, 86vw);
-  padding: 18px 22px 22px;
-  border-radius: 28px;
+  padding: 14px 12px 18px;
+  border-radius: 24px;
   text-align: center;
 }
 
-/* "2 players" badge in the top corner of a card */
-.mode-players {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 4px 10px;
+.mode-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Saved best score, only after the game was played once */
+.mode-best {
+  margin-top: 4px;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: white;
+  background: rgba(255, 255, 255, 0.85);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
 }
 
@@ -181,8 +268,9 @@ html, body {
 }
 
 .mode-art {
-  width: 104px;
-  height: 104px;
+  width: clamp(56px, 10vh, 88px);
+  height: clamp(56px, 10vh, 88px);
+  object-fit: contain;
   filter: drop-shadow(0 6px 0 rgba(43, 45, 91, 0.2));
   animation: bob 2.4s ease-in-out infinite;
 }
@@ -192,15 +280,134 @@ html, body {
 }
 
 .mode-name {
-  font-size: 26px;
+  font-size: clamp(18px, 2vw, 23px);
   font-weight: 800;
+  line-height: 1.1;
 }
 
 .mode-desc {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.35;
-  max-width: 24ch;
+  line-height: 1.3;
+}
+
+/* Short laptop screens: the find-players hint tells kids to step back, so the tip can go */
+@media (max-height: 760px) {
+  .overlay.menu .tip {
+    display: none;
+  }
+}
+
+/* Phone portrait: the groups stack, the cards get smaller */
+@media (orientation: portrait) and (max-width: 599px) {
+  .overlay.menu {
+    padding: 16px 16px 12vh;
+    background-size: auto 12vh, auto;
+  }
+
+  /* The find-players hint tells kids to step back, so the tip can go */
+  .overlay.menu .tip {
+    display: none;
+  }
+
+  .mode-groups {
+    --card-w: min(200px, calc((100vw - 44px) / 2));
+    gap: 14px;
+  }
+
+  .mode-group {
+    gap: 8px;
+  }
+
+  .mode-buttons {
+    gap: 12px;
+  }
+
+  .mode-card {
+    gap: 4px;
+    padding: 10px 8px 12px;
+    border-radius: 20px;
+  }
+
+  .mode-art {
+    width: 52px;
+    height: 52px;
+  }
+
+  .mode-name {
+    font-size: 17px;
+  }
+
+  .mode-desc {
+    font-size: 13px;
+  }
+}
+
+/* Phone landscape: little height, so each card is a row with the picture on the left */
+@media (orientation: landscape) and (max-height: 500px) {
+  .overlay.menu {
+    gap: 8px;
+    padding: 10px 16px 13vh;
+    background-size: auto 13vh, auto;
+  }
+
+  .overlay.menu .title {
+    font-size: 30px;
+    -webkit-text-stroke-width: 7px;
+  }
+
+  .mode-groups {
+    --card-w: min(260px, calc((100vw - 90px) / 4));
+    gap: 6px 16px;
+  }
+
+  .mode-group {
+    gap: 6px;
+  }
+
+  .group-label {
+    font-size: 13px;
+    padding: 2px 12px;
+  }
+
+  .mode-buttons {
+    gap: 10px;
+  }
+
+  .mode-card {
+    flex-direction: row;
+    gap: 8px;
+    padding: 8px 10px 10px 8px;
+    border-radius: 18px;
+    box-shadow: 0 6px 0 var(--card-deep);
+    text-align: left;
+  }
+
+  .mode-text {
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .mode-art {
+    flex: none;
+    width: 40px;
+    height: 40px;
+  }
+
+  .mode-name {
+    font-size: 16px;
+  }
+
+  .mode-desc {
+    font-size: 12px;
+  }
+}
+
+/* Very small phones in landscape: no room for the how-to line */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
+  .mode-desc {
+    display: none;
+  }
 }
 
 @keyframes bob {
@@ -222,9 +429,10 @@ html, body {
   max-width: min(92vw, 420px);
 }
 
+/* The game may pick the headline color, e.g. the winner's color */
 .panel .title {
   font-size: 48px;
-  -webkit-text-stroke: 8px var(--bubblegum);
+  -webkit-text-stroke: 8px var(--headline, var(--ink));
 }
 
 .final-score {
@@ -255,9 +463,35 @@ html, body {
   opacity: 0.3;
 }
 
+.rating-star.earned {
+  animation: star-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  animation-delay: calc(0.25s + var(--i) * 0.25s);
+}
+
+@keyframes star-pop {
+  0% { transform: scale(0) rotate(-90deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
 .cheer {
   font-size: 24px;
   font-weight: 800;
+  text-align: center;
+}
+
+.final-best {
+  font-size: 18px;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+/* New best score: a gold edge and a gold cheer */
+.panel.new-best {
+  box-shadow: 0 0 0 6px var(--sun), 0 10px 0 6px var(--sun-deep);
+}
+
+.panel.new-best .cheer {
+  color: var(--sun-deep);
 }
 
 .game-over-buttons {
@@ -284,6 +518,55 @@ html, body {
   background: var(--sky);
   color: var(--ink);
   box-shadow: 0 6px 0 #2E9BC6;
+}
+
+/* Short screens (phone landscape): a smaller panel with the buttons side by side */
+@media (max-height: 600px) {
+  .panel {
+    gap: 2px;
+    padding: 14px 22px 18px;
+    border-radius: 24px;
+    max-width: min(92vw, 560px);
+  }
+
+  .panel .title {
+    font-size: 30px;
+    -webkit-text-stroke-width: 6px;
+  }
+
+  .final-score {
+    font-size: 44px;
+  }
+
+  .final-level,
+  .final-best {
+    font-size: 16px;
+  }
+
+  .rating {
+    margin: 2px 0;
+  }
+
+  .rating-star {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cheer {
+    font-size: 19px;
+  }
+
+  .game-over-buttons {
+    flex-direction: row;
+    gap: 12px;
+    margin-top: 10px;
+  }
+
+  .game-over-button {
+    flex: 1;
+    padding: 10px 16px;
+    font-size: 18px;
+  }
 }
 
 /* In-game hint: "step back", 3-2-1, "Go!" */
@@ -348,6 +631,8 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   .mode-art,
+  .loading-art,
+  .rating-star.earned,
   .hint.big {
     animation: none;
   }

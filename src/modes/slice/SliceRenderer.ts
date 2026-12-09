@@ -7,9 +7,13 @@ import { FRUITS, TRAIL_POINTS, type Blade, type Thing } from './types'
 /** The sprites leave transparent space around the object: object width / image width. */
 const SPRITE_FILL = 0.85
 /** How long a point stays in the blade trail. */
-const TRAIL_MS = 150
+const TRAIL_MS = 210
 const BLADE_COLORS = ['#4FD8FF', '#FF5DC8']
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF']
+/** Red edge flash after a lost heart, ms. */
+const HURT_FLASH_MS = 700
+/** Directions sampled for the cut face of each fruit. */
+const CUT_ANGLES = 64
 
 const SCORE_FONT = `800 60px ${FONT_FAMILY}`
 const SMALL_FONT = `800 20px ${FONT_FAMILY}`
@@ -22,10 +26,17 @@ export class SliceRenderer {
   private body: BodyLayers | null = null
   private aspect = 4 / 3
   private board: HTMLCanvasElement | null = null
+  private hurtEdge: HTMLCanvasElement | null = null
+  /** Per fruit and cut direction: where the cut line enters and leaves the fruit, in fruit radii. */
+  private readonly cutRuns: Float32Array[] = []
   private readonly splatSprites: HTMLCanvasElement[][]
   private readonly sparkGlow = createGlow('rgba(255, 200, 60, 0.9)', 64)
   private readonly partyGlow = createGlow('rgba(255, 210, 63, 0.8)')
   private readonly slowGlow = createGlow('rgba(181, 123, 255, 0.8)')
+  private readonly heartGlow = createGlow('rgba(255, 93, 200, 0.8)')
+  private readonly safeGlow = createGlow('rgba(255, 255, 255, 0.85)', 64)
+  private readonly dangerGlow = createGlow('rgba(255, 40, 40, 0.75)')
+  private readonly shadow = createGlow('rgba(80, 40, 10, 0.45)', 64)
   private readonly handGlows = BLADE_COLORS.map(c => createGlow(c, 64))
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
@@ -51,6 +62,7 @@ export class SliceRenderer {
     this.width = view.width
     this.height = view.height
     this.board = createLayer(view, paintBoard)
+    this.hurtEdge = createLayer(view, paintHurtEdge)
   }
 
   render(state: SliceState, now: number, best: number, aspect: number): void {
@@ -84,9 +96,20 @@ export class SliceRenderer {
       ctx.globalAlpha = 1
     }
 
+    this.drawHurtEdge(state)
     this.drawPopups(state, now)
     this.drawHud(state, now, best)
     ctx.restore()
+  }
+
+  /** Red screen edges right after a heart is lost, so kids feel it even when looking at the fruit. */
+  private drawHurtEdge(state: SliceState): void {
+    if (!this.hurtEdge) return
+    const lostFor = state.time - Math.max(...state.heartLostAt)
+    if (lostFor < 0 || lostFor > HURT_FLASH_MS) return
+    this.ctx.globalAlpha = 1 - lostFor / HURT_FLASH_MS
+    this.ctx.drawImage(this.hurtEdge, -20, -20, this.width + 40, this.height + 40)
+    this.ctx.globalAlpha = 1
   }
 
   // ------------------------------------------------------------- world
@@ -110,7 +133,7 @@ export class SliceRenderer {
     if (!this.body) return
     const rect = coverRect(this.width, this.height, this.aspect)
     const glow = state.power === 'party' ? '#FFD23F' : state.power === 'slowmo' ? '#B57BFF' : 'rgba(255, 255, 255, 0.9)'
-    this.ctx.globalAlpha = 0.5
+    this.ctx.globalAlpha = 0.42
     drawBody(this.ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow)
     this.ctx.globalAlpha = 1
   }
@@ -120,17 +143,21 @@ export class SliceRenderer {
     for (const thing of state.things) {
       if (!thing.active) continue
       const size = (thing.r * 2) / SPRITE_FILL
+      // Soft shadow on the board below and right: lifts the fruit off the board and the player
+      const sr = thing.r * 1.25
+      ctx.drawImage(this.shadow, thing.x + thing.r * 0.25 - sr, thing.y + thing.r * 0.45 - sr, sr * 2, sr * 2)
       if (thing.kind === 'fruit') {
         drawSprite(ctx, FRUITS[thing.fruit].sprite, thing.x, thing.y, size, thing.rot)
       } else if (thing.kind === 'bomb') {
         this.drawBomb(thing, size, now)
       } else {
         const pulse = 1 + Math.sin(now / 120) * 0.08
-        const glow = thing.kind === 'party' ? this.partyGlow : this.slowGlow
+        const glow = thing.kind === 'party' ? this.partyGlow : thing.kind === 'heart' ? this.heartGlow : this.slowGlow
         ctx.globalCompositeOperation = 'lighter'
         ctx.drawImage(glow, thing.x - size * pulse, thing.y - size * pulse, size * 2 * pulse, size * 2 * pulse)
         ctx.globalCompositeOperation = 'source-over'
-        drawSprite(ctx, thing.kind === 'party' ? 'star' : 'pu-slowmo', thing.x, thing.y, size * pulse, thing.rot * 0.5)
+        const sprite = thing.kind === 'party' ? 'star' : thing.kind === 'heart' ? 'heart' : 'pu-slowmo'
+        drawSprite(ctx, sprite, thing.x, thing.y, size * pulse, thing.kind === 'heart' ? Math.sin(thing.rot) * 0.25 : thing.rot * 0.5)
       }
     }
   }
@@ -139,6 +166,9 @@ export class SliceRenderer {
     const ctx = this.ctx
     // Gentle wobble instead of a full spin, so the grumpy face stays readable
     const tilt = Math.sin(thing.rot * 3) * 0.35
+    // Pulsing red glow: this one is bad, do not touch
+    const danger = size * (0.62 + Math.sin(now / 110) * 0.06)
+    ctx.drawImage(this.dangerGlow, thing.x - danger, thing.y - danger, danger * 2, danger * 2)
     drawSprite(ctx, 'slice-bomb', thing.x, thing.y, size, tilt)
     // Spark on the fuse tip (top right of the sprite)
     const fx = 0.13 * size
@@ -163,7 +193,11 @@ export class SliceRenderer {
     ctx.stroke()
   }
 
-  /** Each half is the whole sprite clipped at the cut line, with the cut face drawn on the edge. */
+  /**
+   * Each half is the whole sprite clipped at the cut line, with the cut face drawn on the edge.
+   * The face covers only the part of the cut line inside the fruit's real shape, so a banana
+   * cut across shows a small round slice and a banana cut along shows a long one.
+   */
   private drawHalves(state: SliceState): void {
     const ctx = this.ctx
     for (const half of state.halves) {
@@ -181,31 +215,84 @@ export class SliceRenderer {
       ctx.drawImage(getSprite(kind.sprite), -size / 2, -size / 2, size, size)
       ctx.rotate(half.cut)
 
-      ctx.fillStyle = kind.rind
-      ctx.beginPath()
-      ctx.ellipse(0, 0, r * 0.95, r * 0.42, 0, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = kind.flesh
-      ctx.beginPath()
-      ctx.ellipse(0, 0, r * 0.8, r * 0.32, 0, 0, Math.PI * 2)
-      ctx.fill()
-      if (kind.core) {
-        ctx.fillStyle = kind.core
+      const runs = this.cutRunsOf(half.fruit)
+      const turn = (((half.cut / (Math.PI * 2)) % 1) + 1) % 1
+      const k = Math.round(turn * CUT_ANGLES) % CUT_ANGLES
+      const from = runs[k * 2] * r
+      const to = runs[k * 2 + 1] * r
+      const length = (to - from) / 2
+      if (length > 2) {
+        const mid = (from + to) / 2
+        // A round fruit cut through the middle shows a full disc, seen from the side
+        const depth = Math.min(length, r) * 0.45
+        ctx.fillStyle = kind.rind
         ctx.beginPath()
-        ctx.ellipse(0, 0, r * 0.3, r * 0.12, 0, 0, Math.PI * 2)
+        ctx.ellipse(mid, 0, length, depth, 0, 0, Math.PI * 2)
         ctx.fill()
-      }
-      if (kind.seeds) {
-        ctx.fillStyle = kind.seeds
-        const y = half.side * r * 0.16
-        for (let i = -1; i <= 1; i++) {
+        ctx.fillStyle = kind.flesh
+        ctx.beginPath()
+        ctx.ellipse(mid, 0, length * 0.84, depth * 0.76, 0, 0, Math.PI * 2)
+        ctx.fill()
+        if (kind.core) {
+          ctx.fillStyle = kind.core
           ctx.beginPath()
-          ctx.ellipse(i * r * 0.32, y, r * 0.05, r * 0.08, 0, 0, Math.PI * 2)
+          ctx.ellipse(mid, 0, length * 0.32, depth * 0.3, 0, 0, Math.PI * 2)
           ctx.fill()
+        }
+        if (kind.seeds) {
+          ctx.fillStyle = kind.seeds
+          const y = half.side * depth * 0.4
+          for (let i = -1; i <= 1; i++) {
+            ctx.beginPath()
+            ctx.ellipse(mid + i * length * 0.34, y, r * 0.05, r * 0.08, 0, 0, Math.PI * 2)
+            ctx.fill()
+          }
         }
       }
       ctx.restore()
     }
+  }
+
+  /**
+   * For each cut direction through the sprite center, the stretch of the line that lies inside
+   * the fruit: [from, to] in fruit radii. Measured once per fruit from the sprite's alpha.
+   */
+  private cutRunsOf(fruit: number): Float32Array {
+    const cached = this.cutRuns[fruit]
+    if (cached) return cached
+    const n = 96
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = n
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+    ctx.drawImage(getSprite(FRUITS[fruit].sprite), 0, 0, n, n)
+    const alpha = ctx.getImageData(0, 0, n, n).data
+    const inside = (t: number, dx: number, dy: number): boolean => {
+      const x = Math.round(n / 2 + dx * t)
+      const y = Math.round(n / 2 + dy * t)
+      return x >= 0 && y >= 0 && x < n && y < n && alpha[(y * n + x) * 4 + 3] > 160
+    }
+    // One sprite pixel in fruit radii: the sprite is 2r / SPRITE_FILL wide
+    const unit = 2 / SPRITE_FILL / n
+    const runs = new Float32Array(CUT_ANGLES * 2)
+    for (let k = 0; k < CUT_ANGLES; k++) {
+      const a = (Math.PI * 2 * k) / CUT_ANGLES
+      const dx = Math.cos(a)
+      const dy = Math.sin(a)
+      // Start at the center, or at the nearest point of the line inside the fruit:
+      // a banana's middle can lie just outside its curve
+      let start = 0
+      while (!inside(start, dx, dy) && Math.abs(start) < n / 2) start = start > 0 ? -start : 1 - start
+      if (!inside(start, dx, dy)) continue
+      let from = start
+      while (from > -n / 2 && inside(from - 1, dx, dy)) from--
+      let to = start
+      while (to < n / 2 && inside(to + 1, dx, dy)) to++
+      // Pull the ends in a little, so the face stays inside the fruit's outline
+      runs[k * 2] = (from + 1.5) * unit
+      runs[k * 2 + 1] = (to - 1.5) * unit
+    }
+    this.cutRuns[fruit] = runs
+    return runs
   }
 
   private drawParticles(state: SliceState): void {
@@ -229,6 +316,23 @@ export class SliceRenderer {
       if (fl.kind === 'miss') {
         ctx.globalAlpha = Math.min(1, fl.life * 2)
         drawSprite(ctx, 'x', fl.x, fl.y, 60 + t * 30)
+      } else if (fl.kind === 'slash') {
+        // Bright streak along the cut, thin at both ends, gone in under half a second
+        const s = fl.life * fl.life
+        if (s < 0.05) continue
+        const half = fl.size / 2
+        const thick = 9 * s
+        ctx.globalAlpha = s
+        ctx.fillStyle = '#FFFFFF'
+        ctx.save()
+        ctx.translate(fl.x, fl.y)
+        ctx.rotate(fl.angle)
+        ctx.beginPath()
+        ctx.moveTo(-half, 0)
+        ctx.quadraticCurveTo(0, -thick, half, 0)
+        ctx.quadraticCurveTo(0, thick, -half, 0)
+        ctx.fill()
+        ctx.restore()
       } else {
         ctx.globalAlpha = fl.life
         ctx.strokeStyle = fl.kind === 'boom' ? '#FFFFFF' : '#FFD23F'
@@ -268,13 +372,13 @@ export class SliceRenderer {
     const ctx = this.ctx
     // Soft colored glow, then the colored blade, then a bright white edge
     ctx.globalCompositeOperation = 'lighter'
-    ctx.globalAlpha = heat * 0.35
-    this.ribbon(n, 42, color)
+    ctx.globalAlpha = heat * 0.4
+    this.ribbon(n, 54, color)
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = heat * 0.9
-    this.ribbon(n, 26, color)
+    this.ribbon(n, 30, color)
     ctx.globalAlpha = heat
-    this.ribbon(n, 10, '#FFFFFF')
+    this.ribbon(n, 12, '#FFFFFF')
     ctx.globalAlpha = 1
   }
 
@@ -341,13 +445,18 @@ export class SliceRenderer {
     for (const p of state.popups) {
       if (!p.active) continue
       const grow = Math.min(1, (1 - p.life) * 8)
-      const scale = p.big ? 0.6 + grow * 0.4 + Math.sin(now / 90) * 0.04 : 1
+      const scale = p.big ? 0.6 + grow * 0.4 + (p.bad ? 0 : Math.sin(now / 90) * 0.04) : 1
       ctx.globalAlpha = Math.min(1, p.life * 3)
       ctx.font = p.big ? BIG_FONT : POPUP_FONT
+      // Long text shrinks to fit a narrow (phone) screen
+      const textWidth = ctx.measureText(p.text).width
+      const fit = Math.min(scale, (this.width - 24) / textWidth)
+      const halfWidth = (textWidth * fit) / 2 + 12
+      const x = Math.max(halfWidth, Math.min(this.width - halfWidth, p.x))
       ctx.save()
-      ctx.translate(p.x, p.y)
-      ctx.scale(scale, scale)
-      const fill = p.big ? RAINBOW[Math.floor(now / 90) % RAINBOW.length] : '#FFF3B0'
+      ctx.translate(x, p.y)
+      ctx.scale(fit, fit)
+      const fill = p.bad ? '#FF4D5E' : p.big ? RAINBOW[Math.floor(now / 90) % RAINBOW.length] : '#FFF3B0'
       drawOutlinedText(ctx, p.text, 0, 0, fill, p.big ? 8 : 6)
       ctx.restore()
     }
@@ -368,17 +477,28 @@ export class SliceRenderer {
     ctx.font = SMALL_FONT
     drawOutlinedText(ctx, `Best ${best}`, cx, 84, 'rgba(255, 255, 255, 0.95)', 4)
 
-    // Hearts, top left; a lost heart pops and turns grey
+    // Hearts, top left. A lost heart swells and fades out; a heart won back pops in.
+    // Right after a loss the other hearts glow: they are safe for a moment.
+    const safe = state.time < state.graceUntil && !state.isOver
+    // Smaller on a narrow phone screen, so they stay clear of the score
+    const hs = Math.min(1, this.width / 760)
     for (let i = 0; i < LIVES; i++) {
-      const x = 44 + i * 58
+      const x = 16 + 28 * hs + i * 58 * hs
       const y = 46
-      const lostFor = state.time - state.heartLostAt[i]
       if (i < state.lives) {
-        drawSprite(ctx, 'heart', x, y, 56)
+        if (safe) {
+          const g = (50 + Math.sin(now / 100) * 6) * hs
+          ctx.globalCompositeOperation = 'lighter'
+          ctx.drawImage(this.safeGlow, x - g, y - g, g * 2, g * 2)
+          ctx.globalCompositeOperation = 'source-over'
+        }
+        const backFor = state.time - state.heartBackAt[i]
+        const pop = backFor < 400 ? 1 + Math.sin((backFor / 400) * Math.PI) * 0.6 : 1
+        drawSprite(ctx, 'heart', x, y, 56 * hs * pop)
       } else {
-        const pop = lostFor < 300 ? 1 + Math.sin((lostFor / 300) * Math.PI) * 0.5 : 1
-        ctx.globalAlpha = lostFor < 300 ? 1 : 0.25
-        drawSprite(ctx, 'heart', x, y, 56 * pop)
+        const t = Math.min(1, (state.time - state.heartLostAt[i]) / 400)
+        ctx.globalAlpha = 1 - t * 0.78
+        drawSprite(ctx, 'heart', x, y, 56 * hs * (1 + Math.sin(t * Math.PI) * 0.4))
         ctx.globalAlpha = 1
       }
     }
@@ -445,6 +565,15 @@ function paintBoard(ctx: CanvasRenderingContext2D, width: number, height: number
   v.addColorStop(0, 'rgba(255, 240, 210, 0)')
   v.addColorStop(1, 'rgba(120, 60, 20, 0.28)')
   ctx.fillStyle = v
+  ctx.fillRect(0, 0, width, height)
+}
+
+/** Red glow around the screen edges, shown for a moment after a lost heart. */
+function paintHurtEdge(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  const g = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.7)
+  g.addColorStop(0, 'rgba(255, 40, 60, 0)')
+  g.addColorStop(1, 'rgba(255, 40, 60, 0.6)')
+  ctx.fillStyle = g
   ctx.fillRect(0, 0, width, height)
 }
 

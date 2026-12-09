@@ -1,15 +1,15 @@
 import type { ModeDefinition } from '../types'
 import { balloonColor, COLORS, DuelRenderer, NAMES } from './DuelRenderer'
 import { DuelState, ROUND_MS, type DuelEvents } from './DuelState'
-import { playFreeze, playGold, playHurry, playPop, playSpiky, playTick } from './sounds'
+import { playFreeze, playGold, playHurry, playPop, playSpiky, playTick, playVictory } from './sounds'
 
-/** Stars on the game-over panel, by the winner's score. */
-const RATING_SCORES = [20, 45, 75]
+/** Stars on the game-over panel, by the winner's score. Real kids pop fewer than the simulator. */
+const RATING_SCORES = [15, 35, 60]
 
 export const mode: ModeDefinition = {
   id: 'duel',
   title: 'Balloon Battle',
-  description: 'Pop the balloons in your color on your side. Avoid the spiky ones.',
+  description: 'Pop balloons in your color. Beat your friend!',
   art: 'balloon-duo',
   card: { color: '#7FD1FF', deep: '#E0609A', ink: '#2B2D5B' },
   players: 2,
@@ -39,7 +39,8 @@ export const mode: ModeDefinition = {
         playFreeze(audio)
         renderer.snowBurst(balloon)
         renderer.shakeScreen(6, 200)
-        renderer.banner(target, `Brrr! ${NAMES[target]} is frozen!`, '#8FE3FF', 1400)
+        // The frozen side shows its own countdown, so the cheer goes to the kid who popped it
+        renderer.banner((1 - target) as 0 | 1, `You froze ${NAMES[target]}!`, '#8FE3FF', 1400)
       },
       tick(secondsLeft) {
         playTick(audio, secondsLeft)
@@ -75,11 +76,16 @@ export const mode: ModeDefinition = {
         const pink = state.players[1].score
         const top = Math.max(blue, pink)
         const tie = blue === pink
+        const winner = tie ? 2 : blue > pink ? 0 : 1
+        state.finish()
+        renderer.celebrate(state, winner)
+        playVictory(audio, winner)
         return {
           score: top,
           detail: `Blue ${blue} – Pink ${pink}`,
           rating: RATING_SCORES.filter((s) => top >= s).length as 0 | 1 | 2 | 3,
-          headline: tie ? 'It’s a tie!' : blue > pink ? 'Player 1 wins!' : 'Player 2 wins!',
+          headline: winner === 2 ? 'It’s a tie!' : `${NAMES[winner]} wins!`,
+          headlineColor: winner === 2 ? undefined : COLORS[winner],
           cheer: top > best() ? 'New high score!' : tie ? 'Super close! Play again?' : 'Great battle, both of you!'
         }
       },
