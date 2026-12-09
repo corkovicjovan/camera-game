@@ -5,8 +5,25 @@ import {
   type RunnerObjectType,
   type RunnerParticle,
   type RunnerPlayerState,
-  DEFAULT_RUNNER_CONFIG
+  DEFAULT_RUNNER_CONFIG,
+  FRAME_MS
 } from './types'
+
+/**
+ * Screen X (0-1) of a lane at depth z. Lanes meet at the vanishing point (z = 0)
+ * and are 0.2 / 0.5 / 0.8 at the bottom (z = 1). Rendering and collision both use this.
+ */
+export function laneScreenX(lane: Lane, z: number): number {
+  return 0.5 + (0.2 + lane * 0.3 - 0.5) * z
+}
+
+/** Screen Y of the horizon (vanishing point), as a fraction of the canvas height. */
+export const HORIZON_Y = 0.15
+
+/** Screen Y (0-1) at depth z: the horizon at z = 0, the bottom edge at z = 1. */
+export function depthScreenY(z: number): number {
+  return HORIZON_Y + (1 - HORIZON_Y) * z
+}
 
 export type RunnerUpdateResult = {
   collected: RunnerObject[]
@@ -24,8 +41,9 @@ export class RunnerGameState {
 
   // Player positions (0-1 normalized)
   playerX: number = 0.5           // Raw position for collision (immediate response)
-  playerXSmooth: number = 0.5     // Smoothed position for rendering (no jitter)
   playerBodyWidth: number = 0.12  // Actual detected body width for collision
+  /** Total depth travelled; the road stripes scroll with it. */
+  distance: number = 0
 
   private nextObjectId: number = 0
   private lastSpawnTime: number = 0
@@ -61,13 +79,9 @@ export class RunnerGameState {
     this.config.canvasHeight = height
   }
 
-  // Takes raw position for collision and smoothed position for rendering
-  setPlayerPosition(rawCenterX: number, bodyWidth: number, smoothedCenterX: number): void {
-    // Raw position for collision - immediate response, no center drift
+  // Raw position for collision: immediate response, no center drift
+  setPlayerPosition(rawCenterX: number, bodyWidth: number): void {
     this.playerX = rawCenterX
-
-    // Smoothed position for rendering - smooth visual movement
-    this.playerXSmooth = smoothedCenterX
 
     // Use actual detected body width, with reasonable min/max bounds
     // Scale down slightly for more forgiving collision (80% of detected width)
@@ -94,7 +108,9 @@ export class RunnerGameState {
     }
   }
 
-  update(_deltaTime: number, currentTime: number): RunnerUpdateResult {
+  update(deltaTime: number, currentTime: number): RunnerUpdateResult {
+    // Tuning values below are "per 60 Hz frame"; f scales them to the real frame time
+    const f = deltaTime / FRAME_MS
     const result: RunnerUpdateResult = {
       collected: [],
       crashed: [],
@@ -125,7 +141,8 @@ export class RunnerGameState {
     }
 
     // Update objects (move toward player) - SLOWER for kids
-    const speed = this.config.speed * 0.006 // Much slower movement
+    const speed = this.config.speed * 0.006 * f // Much slower movement
+    this.distance += speed
     // Collision zone moved up to match head/face position
     const collisionZoneStart = 0.55
     const collisionZoneEnd = 0.75
@@ -144,8 +161,8 @@ export class RunnerGameState {
 
       // Check collision using CONTINUOUS X position (raw, no smoothing)
       if (!obj.collected && obj.z >= collisionZoneStart && obj.z <= collisionZoneEnd) {
-        // Get object's X position (0-1 normalized based on lane)
-        const objX = this.getLaneXNormalized(obj.lane)
+        // Object's on-screen X at its current depth, same as where it is drawn
+        const objX = laneScreenX(obj.lane, obj.z)
 
         // Scale object hitbox based on actual size
         // Base sizes: obstacles=100, coins/gems=70
@@ -200,7 +217,7 @@ export class RunnerGameState {
     }
 
     // Update particles
-    this.updateParticles()
+    this.updateParticles(f)
 
     return result
   }
@@ -245,7 +262,8 @@ export class RunnerGameState {
   }
 
   private spawnCollectParticles(obj: RunnerObject): void {
-    const x = this.getLaneXNormalized(obj.lane) * this.config.canvasWidth
+    const x = laneScreenX(obj.lane, obj.z) * this.config.canvasWidth
+    const y = depthScreenY(obj.z) * this.config.canvasHeight
     const colors = obj.type === 'gem'
       ? ['#FF69B4', '#9B59B6', '#3498DB', '#2ECC71']
       : ['#FFD700', '#FFA500', '#FFFF00']
@@ -258,7 +276,7 @@ export class RunnerGameState {
       let particle = this.particles.find(p => !p.active)
       if (particle) {
         particle.x = x
-        particle.y = this.config.canvasHeight * 0.75
+        particle.y = y
         particle.vx = Math.cos(angle) * 4
         particle.vy = Math.sin(angle) * 4 - 3
         particle.life = 1
@@ -268,7 +286,7 @@ export class RunnerGameState {
       } else if (this.particles.length < this.MAX_PARTICLES) {
         this.particles.push({
           x,
-          y: this.config.canvasHeight * 0.75,
+          y,
           vx: Math.cos(angle) * 4,
           vy: Math.sin(angle) * 4 - 3,
           life: 1,
@@ -280,21 +298,15 @@ export class RunnerGameState {
     }
   }
 
-  // Returns normalized X (0-1) for a lane
-  private getLaneXNormalized(lane: Lane): number {
-    // Left lane = 0.2, Center = 0.5, Right = 0.8
-    return 0.2 + lane * 0.3
-  }
-
-  private updateParticles(): void {
+  private updateParticles(f: number): void {
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i]
       if (!p.active) continue
 
-      p.x += p.vx
-      p.y += p.vy
-      p.vy += 0.2
-      p.life -= 0.035
+      p.x += p.vx * f
+      p.y += p.vy * f
+      p.vy += 0.2 * f
+      p.life -= 0.035 * f
 
       if (p.life <= 0) {
         p.active = false
@@ -311,13 +323,13 @@ export class RunnerGameState {
 
   reset(): void {
     this.score = 0
+    this.distance = 0
     this.objects = []
     this.particles = []
     this.lastSpawnTime = 0
     this.lastLevelScore = 0
     this.nextObjectId = 0
     this.playerX = 0.5
-    this.playerXSmooth = 0.5
     this.playerBodyWidth = 0.12
 
     this.config.speed = this.config.baseSpeed

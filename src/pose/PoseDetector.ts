@@ -1,4 +1,5 @@
-import { PoseLandmarker, FilesetResolver } from '@mediapipe/tasks-vision'
+import { PoseLandmarker } from '@mediapipe/tasks-vision'
+import { getVisionFileset } from '../vision/fileset'
 
 export interface BodyBounds {
   // Smoothed values (for visual rendering - no jitter)
@@ -26,18 +27,9 @@ export class PoseDetector {
   private jumpCooldown: number = 0
   private readonly JUMP_COOLDOWN_MS: number = 500
   private smoothingFactor: number = 0.7
-  private isRunning: boolean = false
-  private animationId: number | null = null
-  private onPositionUpdate: ((bounds: BodyBounds) => void) | null = null
-  private frameCounter: number = 0
-  private skipFrames: number = 6 // Process every 6th frame (~10fps at 60fps)
 
   async init(): Promise<void> {
-    const vision = await FilesetResolver.forVisionTasks(
-      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
-    )
-
-    this.poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+    this.poseLandmarker = await PoseLandmarker.createFromOptions(await getVisionFileset(), {
       baseOptions: {
         modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
         delegate: 'GPU'
@@ -47,124 +39,73 @@ export class PoseDetector {
     })
   }
 
-  start(video: HTMLVideoElement, callback: (bounds: BodyBounds) => void): void {
-    this.onPositionUpdate = callback
-    this.isRunning = true
-    this.detectLoop(video)
-  }
+  /** Runs pose detection on the current video frame. Returns null when no person is visible. */
+  detect(video: HTMLVideoElement, timestamp: number): BodyBounds | null {
+    if (!this.poseLandmarker) return null
 
-  stop(): void {
-    this.isRunning = false
-    if (this.animationId) {
-      cancelAnimationFrame(this.animationId)
-      this.animationId = null
-    }
-  }
+    const result = this.poseLandmarker.detectForVideo(video, timestamp)
+    const landmarks = result.landmarks[0]
+    if (!landmarks) return null
 
-  private detectLoop(video: HTMLVideoElement): void {
-    if (!this.isRunning || !this.poseLandmarker) return
+    // Head: 0 (nose), shoulders: 11/12, wrists: 15/16
+    const nose = landmarks[0]
+    const leftShoulder = landmarks[11]
+    const rightShoulder = landmarks[12]
+    const leftWrist = landmarks[15]
+    const rightWrist = landmarks[16]
+    if (!leftShoulder || !rightShoulder || !nose) return null
 
-    const detect = () => {
-      if (!this.isRunning || !this.poseLandmarker) return
+    // Calculate center from shoulders and mirror for natural movement
+    const rawCenterX = 1 - (leftShoulder.x + rightShoulder.x) / 2
 
-      // Only process every Nth frame for performance (~15fps at 60fps)
-      if (++this.frameCounter % this.skipFrames === 0 && video.readyState >= 2) {
-        const result = this.poseLandmarker.detectForVideo(video, performance.now())
+    // Body width based on shoulders - shrink by 30% total for tighter bounds
+    const shoulderWidth = Math.abs(rightShoulder.x - leftShoulder.x)
+    const halfWidth = shoulderWidth * 0.35
 
-        if (result.landmarks && result.landmarks.length > 0) {
-          const landmarks = result.landmarks[0]
+    const rawLeft = rawCenterX - halfWidth
+    const rawRight = rawCenterX + halfWidth
 
-          // Get body bounds from multiple landmarks
-          // Head: 0 (nose), used for head Y position
-          // Shoulders: 11 (left), 12 (right)
-          // Hips: 23 (left), 24 (right)
-          // Elbows: 13 (left), 14 (right) - for wider reach
-          const nose = landmarks[0]
-          const leftShoulder = landmarks[11]
-          const rightShoulder = landmarks[12]
-          const leftWrist = landmarks[15]
-          const rightWrist = landmarks[16]
+    // Slightly above nose for head top
+    const rawHeadY = nose.y - 0.05
 
-          if (leftShoulder && rightShoulder && nose) {
-            // Calculate center from shoulders and mirror for natural movement
-            const rawCenterX = 1 - (leftShoulder.x + rightShoulder.x) / 2
+    const keepFactor = 1 - this.smoothingFactor
+    const last = this.lastBounds
+    const smoothedCenter = last.centerX * keepFactor + rawCenterX * this.smoothingFactor
+    const smoothedLeft = last.leftEdge * keepFactor + rawLeft * this.smoothingFactor
+    const smoothedRight = last.rightEdge * keepFactor + rawRight * this.smoothingFactor
+    const smoothedHeadY = last.headY * keepFactor + rawHeadY * this.smoothingFactor
 
-            // Body width based on shoulders - shrink by 30% total for tighter bounds
-            const shoulderWidth = Math.abs(rightShoulder.x - leftShoulder.x)
-            const halfWidth = shoulderWidth * 0.35 // 70% of shoulder width (30% shrink)
-
-            // Calculate edges from mirrored center
-            const rawLeft = rawCenterX - halfWidth
-            const rawRight = rawCenterX + halfWidth
-
-            // Get head Y position (use nose, offset up a bit for top of head)
-            const rawHeadY = nose.y - 0.05 // Slightly above nose for head top
-
-            // Apply smoothing
-            const keepFactor = 1 - this.smoothingFactor
-            const smoothedCenter = this.lastBounds.centerX * keepFactor +
-                                   rawCenterX * this.smoothingFactor
-            const smoothedLeft = this.lastBounds.leftEdge * keepFactor +
-                                 rawLeft * this.smoothingFactor
-            const smoothedRight = this.lastBounds.rightEdge * keepFactor +
-                                  rawRight * this.smoothingFactor
-            const smoothedHeadY = this.lastBounds.headY * keepFactor +
-                                  rawHeadY * this.smoothingFactor
-
-            // Detect jump: both wrists above both shoulders
-            // Use a threshold to make it easier for kids (wrists just need to be near shoulder height)
-            const now = performance.now()
-            let isJumping = false
-
-            if (leftWrist && rightWrist) {
-              const shoulderY = (leftShoulder.y + rightShoulder.y) / 2
-              const jumpThreshold = 0.05 // Wrists can be slightly below shoulders and still count
-              const bothHandsUp = leftWrist.y < (shoulderY + jumpThreshold) &&
-                                  rightWrist.y < (shoulderY + jumpThreshold)
-
-              if (bothHandsUp && now > this.jumpCooldown) {
-                isJumping = true
-                this.jumpCooldown = now + this.JUMP_COOLDOWN_MS
-              }
-            }
-
-            // Calculate raw body width from shoulder detection
-            const rawBodyWidth = Math.abs(rawRight - rawLeft)
-
-            this.lastBounds = {
-              // Smoothed values for visual rendering
-              centerX: smoothedCenter,
-              leftEdge: Math.max(0, smoothedLeft),
-              rightEdge: Math.min(1, smoothedRight),
-              headY: Math.max(0.1, Math.min(0.8, smoothedHeadY)),
-
-              // Raw values for collision (no smoothing = immediate response)
-              rawCenterX: Math.max(0, Math.min(1, rawCenterX)),
-              rawLeftEdge: Math.max(0, rawLeft),
-              rawRightEdge: Math.min(1, rawRight),
-              rawBodyWidth: rawBodyWidth,
-
-              isJumping
-            }
-
-            if (this.onPositionUpdate) {
-              this.onPositionUpdate(this.lastBounds)
-            }
-          }
-        }
+    // Jump: both wrists near or above shoulder height (forgiving for kids)
+    let isJumping = false
+    if (leftWrist && rightWrist) {
+      const shoulderY = (leftShoulder.y + rightShoulder.y) / 2
+      const jumpThreshold = 0.05
+      const bothHandsUp = leftWrist.y < shoulderY + jumpThreshold &&
+                          rightWrist.y < shoulderY + jumpThreshold
+      if (bothHandsUp && timestamp > this.jumpCooldown) {
+        isJumping = true
+        this.jumpCooldown = timestamp + this.JUMP_COOLDOWN_MS
       }
-
-      this.animationId = requestAnimationFrame(detect)
     }
 
-    detect()
+    this.lastBounds = {
+      centerX: smoothedCenter,
+      leftEdge: Math.max(0, smoothedLeft),
+      rightEdge: Math.min(1, smoothedRight),
+      headY: Math.max(0.1, Math.min(0.8, smoothedHeadY)),
+
+      rawCenterX: Math.max(0, Math.min(1, rawCenterX)),
+      rawLeftEdge: Math.max(0, rawLeft),
+      rawRightEdge: Math.min(1, rawRight),
+      rawBodyWidth: Math.abs(rawRight - rawLeft),
+
+      isJumping
+    }
+    return this.lastBounds
   }
 
   destroy(): void {
-    this.stop()
-    if (this.poseLandmarker) {
-      this.poseLandmarker.close()
-      this.poseLandmarker = null
-    }
+    this.poseLandmarker?.close()
+    this.poseLandmarker = null
   }
 }

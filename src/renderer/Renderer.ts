@@ -1,398 +1,430 @@
-import type { BackgroundCloud, FallingObject, GameConfig, Particle, PlayerState, ScorePopup } from '../game/types'
-import { drawCloud, drawHeart, drawSmileyFace, drawStar, drawX } from './shapes'
+import type { GameState } from '../game/GameState'
+import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from '../game/types'
+import { drawBody, type BodyLayers } from './body'
+import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from './canvas'
+import { drawHills, drawSprite, type SpriteName } from './sprites'
+
+/** Where the player is drawn; smoothed every display frame by the game loop. */
+export interface PlayerView {
+  x: number      // 0-1
+  headY: number  // 0-1
+}
+
+const OBJECT_SPRITES: Record<ObjectType, SpriteName> = {
+  star: 'star',
+  heart: 'heart',
+  cloud: 'storm',
+  x: 'x'
+}
+
+const POWER_UP_SPRITES: Record<PowerUpType, SpriteName> = {
+  magnet: 'pu-magnet',
+  shield: 'pu-shield',
+  slowmo: 'pu-slowmo',
+  double: 'pu-double'
+}
+
+const POWER_UP_COLORS: Record<PowerUpType, string> = {
+  magnet: '#FF5A5F',
+  shield: '#4FA3FF',
+  slowmo: '#B57BFF',
+  double: '#FFB020'
+}
+
+const POWER_UP_DURATIONS: Record<PowerUpType, number> = {
+  magnet: 8000,
+  shield: Infinity,
+  slowmo: 5000,
+  double: 10000
+}
+
+const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF']
+
+/** The sprites have transparent padding; this makes them match the old hitbox size. */
+const SPRITE_SCALE = 1.25
+
+const SCORE_FONT = `800 60px ${FONT_FAMILY}`
+const SMALL_FONT = `800 20px ${FONT_FAMILY}`
+const POPUP_FONT = `800 32px ${FONT_FAMILY}`
+const COMBO_FONT = `800 40px ${FONT_FAMILY}`
+const MILESTONE_FONT = `800 120px ${FONT_FAMILY}`
+
+const FLASH_DURATION = 200
+const MILESTONE_DURATION = 600
 
 export class Renderer {
-  private canvas: HTMLCanvasElement
   private ctx: CanvasRenderingContext2D
-  private bodyCanvas: HTMLCanvasElement | null = null
+  private body: BodyLayers | null = null
+  private width = 0
+  private height = 0
 
-  // Cached dimensions to avoid getBoundingClientRect calls every frame
-  private cachedWidth: number = 0
-  private cachedHeight: number = 0
-
-  // Cached gradients to avoid recreation every frame
-  private skyGradient: CanvasGradient | null = null
-  private lastSkyHeight: number = 0
-
-  // Cached font strings
-  private static readonly SCORE_FONT = 'bold 64px system-ui, -apple-system, sans-serif'
-  private static readonly MILESTONE_FONT = 'bold 120px system-ui, -apple-system, sans-serif'
-  private static readonly POPUP_FONT = 'bold 32px system-ui, -apple-system, sans-serif'
-  private static readonly COMBO_FONT = 'bold 48px system-ui, -apple-system, sans-serif'
-
-  // Background clouds
+  private background: HTMLCanvasElement | null = null
+  private cloudSprite: HTMLCanvasElement | null = null
   private clouds: BackgroundCloud[] = []
-  private cloudsInitialized: boolean = false
+  private readonly powerUpGlows = {
+    magnet: createGlow('rgba(255, 90, 95, 0.75)'),
+    shield: createGlow('rgba(79, 163, 255, 0.75)'),
+    slowmo: createGlow('rgba(181, 123, 255, 0.75)'),
+    double: createGlow('rgba(255, 176, 32, 0.75)')
+  }
 
-  // Rainbow colors for combo effects
-  private static readonly RAINBOW = ['#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#0000FF', '#8B00FF']
+  private readonly shake = new Shake()
+  private readonly clock = new FrameClock()
+  private catchFlashes: { x: number; y: number; startTime: number; color: string }[] = []
+  private milestone = { score: 0, startTime: -Infinity }
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('Could not get 2D context')
+  constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx
   }
 
-  setBodyCanvas(canvas: HTMLCanvasElement): void {
-    this.bodyCanvas = canvas
+  setBody(body: BodyLayers): void {
+    this.body = body
   }
 
-  resize(): void {
-    const dpr = window.devicePixelRatio || 1
-    const rect = this.canvas.getBoundingClientRect()
+  resize(view: Viewport): void {
+    this.width = view.width
+    this.height = view.height
 
-    // Cache dimensions
-    this.cachedWidth = rect.width
-    this.cachedHeight = rect.height
+    this.background = createLayer(view, (ctx, width, height) => {
+      const sky = ctx.createLinearGradient(0, 0, 0, height)
+      sky.addColorStop(0, '#5EC8F2')
+      sky.addColorStop(0.65, '#A9E2F8')
+      sky.addColorStop(1, '#E3F6FD')
+      ctx.fillStyle = sky
+      ctx.fillRect(0, 0, width, height)
 
-    this.canvas.width = rect.width * dpr
-    this.canvas.height = rect.height * dpr
+      // Warm sun glow in the top corner
+      const sunX = width * 0.85
+      const sunY = height * 0.08
+      const sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, Math.max(width, height) * 0.45)
+      sun.addColorStop(0, 'rgba(255, 244, 200, 0.9)')
+      sun.addColorStop(0.15, 'rgba(255, 236, 170, 0.45)')
+      sun.addColorStop(1, 'rgba(255, 236, 170, 0)')
+      ctx.fillStyle = sun
+      ctx.fillRect(0, 0, width, height)
 
-    this.ctx.scale(dpr, dpr)
+      const hillsHeight = Math.min(height * 0.2, width * 0.35)
+      drawHills(ctx, width, height, hillsHeight)
+    })
 
-    // Invalidate cached gradients on resize
-    this.skyGradient = null
+    this.cloudSprite ??= this.createCloudSprite()
+    this.initClouds()
   }
 
-  getWidth(): number {
-    return this.cachedWidth
-  }
-
-  getHeight(): number {
-    return this.cachedHeight
-  }
-
-  clear(): void {
-    const width = this.cachedWidth
-    const height = this.cachedHeight
-
-    // Cache sky gradient, recreate only when height changes
-    if (!this.skyGradient || this.lastSkyHeight !== height) {
-      this.skyGradient = this.ctx.createLinearGradient(0, 0, 0, height)
-      this.skyGradient.addColorStop(0, '#4FC3F7')
-      this.skyGradient.addColorStop(0.7, '#B3E5FC')
-      this.skyGradient.addColorStop(1, '#E3F2FD')
-      this.lastSkyHeight = height
-    }
-
-    this.ctx.fillStyle = this.skyGradient
-    this.ctx.fillRect(0, 0, width, height)
-
-    // Initialize and draw background clouds
-    this.updateAndDrawClouds()
-  }
-
-  private initClouds(): void {
-    const width = this.cachedWidth
-    const height = this.cachedHeight
-
-    // Create 5-8 clouds at random positions
-    const cloudCount = 5 + Math.floor(Math.random() * 4)
-    this.clouds = []
-
-    for (let i = 0; i < cloudCount; i++) {
-      this.clouds.push({
-        x: Math.random() * width,
-        y: Math.random() * height * 0.6, // Top 60% of screen
-        size: 40 + Math.random() * 60,
-        speed: 0.2 + Math.random() * 0.5,
-        opacity: 0.3 + Math.random() * 0.3
-      })
-    }
-    this.cloudsInitialized = true
-  }
-
-  private updateAndDrawClouds(): void {
-    if (!this.cloudsInitialized) {
-      this.initClouds()
-    }
-
-    const width = this.cachedWidth
-
-    for (const cloud of this.clouds) {
-      // Move cloud
-      cloud.x += cloud.speed
-
-      // Wrap around
-      if (cloud.x > width + cloud.size) {
-        cloud.x = -cloud.size * 2
-        cloud.y = Math.random() * this.cachedHeight * 0.5
-      }
-
-      // Draw fluffy cloud
-      this.ctx.globalAlpha = cloud.opacity
-      this.ctx.fillStyle = 'white'
-
-      // Draw cloud as overlapping circles
-      const cx = cloud.x
-      const cy = cloud.y
-      const s = cloud.size
-
-      this.ctx.beginPath()
-      this.ctx.arc(cx, cy, s * 0.4, 0, Math.PI * 2)
-      this.ctx.arc(cx + s * 0.3, cy - s * 0.1, s * 0.35, 0, Math.PI * 2)
-      this.ctx.arc(cx + s * 0.6, cy, s * 0.3, 0, Math.PI * 2)
-      this.ctx.arc(cx + s * 0.3, cy + s * 0.15, s * 0.3, 0, Math.PI * 2)
-      this.ctx.fill()
-    }
-
-    this.ctx.globalAlpha = 1
-  }
-
-  drawCatchZone(_config: GameConfig, _player: PlayerState): void {
-    // Collision zone is now invisible - detection happens in GameState
-  }
-
-  drawPlayer(config: GameConfig, player: PlayerState): void {
-    const { canvasHeight, canvasWidth } = config
-    const centerX = player.x * canvasWidth
-    const headYPixels = player.headY * canvasHeight
-
-    // If we have a body canvas, draw the cutout
-    if (this.bodyCanvas && this.bodyCanvas.width > 0) {
-      const bodyHeight = canvasHeight * 0.55 // Body takes up 55% of screen height
-      const bodyWidth = (this.bodyCanvas.width / this.bodyCanvas.height) * bodyHeight
-
-      // Position: body with head at headY position
-      const x = centerX - bodyWidth / 2
-      const y = headYPixels - bodyHeight * 0.15 // Head is about 15% down from top of body
-
-      this.ctx.save()
-
-      // Mirror the body horizontally so movement feels natural
-      this.ctx.translate(centerX, 0)
-      this.ctx.scale(-1, 1)
-      this.ctx.translate(-centerX, 0)
-
-      // Draw the segmented body
-      this.ctx.drawImage(
-        this.bodyCanvas,
-        x, y,
-        bodyWidth, bodyHeight
-      )
-
-      this.ctx.restore()
-    } else {
-      // Fallback to smiley face if no body segmentation
-      const size = 60
-      drawSmileyFace(this.ctx, centerX, headYPixels + 50, size)
-    }
-  }
-
-  drawObjects(objects: FallingObject[]): void {
-    for (const obj of objects) {
-      // Draw sparkle trail for good objects (before the object itself)
-      if (obj.isGood && !obj.caught) {
-        this.drawTrail(obj)
-      }
-
-      // Fade out caught objects
-      if (obj.caught) {
-        this.ctx.globalAlpha = 0.3
-      }
-
-      switch (obj.type) {
-        case 'star':
-          drawStar(this.ctx, obj.x, obj.y, obj.size, obj.rotation)
-          break
-        case 'heart':
-          drawHeart(this.ctx, obj.x, obj.y, obj.size, obj.rotation)
-          break
-        case 'cloud':
-          drawCloud(this.ctx, obj.x, obj.y, obj.size, obj.rotation)
-          break
-        case 'x':
-          drawX(this.ctx, obj.x, obj.y, obj.size, obj.rotation)
-          break
-      }
-
-      this.ctx.globalAlpha = 1
-    }
-  }
-
-  private drawTrail(obj: FallingObject): void {
-    const colors = obj.type === 'star'
-      ? ['#FFD700', '#FFA500', '#FFFF00']
-      : ['#FF69B4', '#FF1493', '#FFB6C1']
-
-    // Draw 5 trailing sparkles
-    for (let i = 1; i <= 5; i++) {
-      const trailY = obj.y - i * 15
-      const trailSize = obj.size * 0.15 * (1 - i * 0.15)
-      const alpha = 0.6 - i * 0.1
-
-      this.ctx.globalAlpha = alpha
-      this.ctx.fillStyle = colors[i % colors.length]
-
-      // Small sparkle/star shape
-      this.ctx.beginPath()
-      const offsetX = Math.sin(obj.rotation + i) * 8
-      this.ctx.arc(obj.x + offsetX, trailY, trailSize, 0, Math.PI * 2)
-      this.ctx.fill()
-    }
-    this.ctx.globalAlpha = 1
-  }
-
-  drawParticles(particles: Particle[]): void {
-    for (const p of particles) {
-      this.ctx.globalAlpha = p.life
-      this.ctx.fillStyle = p.color
-      this.ctx.beginPath()
-      this.ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2)
-      this.ctx.fill()
-    }
-    this.ctx.globalAlpha = 1
-  }
-
-  drawScore(score: number): void {
-    const halfWidth = this.cachedWidth / 2
-
-    this.ctx.font = Renderer.SCORE_FONT
-    this.ctx.textAlign = 'center'
-    this.ctx.textBaseline = 'top'
-
-    // Shadow
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.2)'
-    this.ctx.fillText(score.toString(), halfWidth + 3, 23)
-
-    // Main text
-    this.ctx.fillStyle = 'white'
-    this.ctx.fillText(score.toString(), halfWidth, 20)
-
-    // Star icon next to score
-    drawStar(this.ctx, halfWidth - 60, 50, 40, 0)
-  }
-
-  drawScorePopups(popups: ScorePopup[]): void {
-    this.ctx.font = Renderer.POPUP_FONT
-    this.ctx.textAlign = 'center'
-    this.ctx.textBaseline = 'middle'
-
-    for (const popup of popups) {
-      this.ctx.globalAlpha = popup.life
-
-      // Scale effect
-      this.ctx.save()
-      this.ctx.translate(popup.x, popup.y)
-      this.ctx.scale(popup.scale, popup.scale)
-
-      // Rainbow color for combo popups
-      if (popup.value >= 5) {
-        const colorIndex = Math.floor(Date.now() / 100) % Renderer.RAINBOW.length
-        this.ctx.fillStyle = Renderer.RAINBOW[colorIndex]
-        this.ctx.strokeStyle = 'white'
-        this.ctx.lineWidth = 3
-        this.ctx.strokeText(`+${popup.value}`, 0, 0)
-      } else {
-        this.ctx.fillStyle = '#FFD700'
-        this.ctx.strokeStyle = '#FF8C00'
-        this.ctx.lineWidth = 2
-        this.ctx.strokeText(`+${popup.value}`, 0, 0)
-      }
-      this.ctx.fillText(`+${popup.value}`, 0, 0)
-
-      this.ctx.restore()
-    }
-    this.ctx.globalAlpha = 1
-  }
-
-  drawCombo(combo: number): void {
-    if (combo < 2) return // Only show combo at 2+
-
-    const width = this.cachedWidth
-
-    this.ctx.font = Renderer.COMBO_FONT
-    this.ctx.textAlign = 'right'
-    this.ctx.textBaseline = 'top'
-
-    // Rainbow effect for high combos
-    if (combo >= 5) {
-      const colorIndex = Math.floor(Date.now() / 100) % Renderer.RAINBOW.length
-      this.ctx.fillStyle = Renderer.RAINBOW[colorIndex]
-    } else {
-      this.ctx.fillStyle = '#FF6B6B'
-    }
-
-    // Bouncy scale effect
-    const scale = 1 + Math.sin(Date.now() / 100) * 0.1
-    const text = `${combo}x COMBO!`
-
-    this.ctx.save()
-    this.ctx.translate(width - 20, 90)
-    this.ctx.scale(scale, scale)
-    this.ctx.strokeStyle = 'white'
-    this.ctx.lineWidth = 3
-    this.ctx.strokeText(text, 0, 0)
-    this.ctx.fillText(text, 0, 0)
-    this.ctx.restore()
-  }
-
-  drawMilestoneEffect(score: number): void {
-    const width = this.cachedWidth
-    const height = this.cachedHeight
-    const centerX = width / 2
-    const centerY = height / 2
-
-    // Flash effect
-    this.ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
-    this.ctx.fillRect(0, 0, width, height)
-
-    // Big score text
-    this.ctx.font = Renderer.MILESTONE_FONT
-    this.ctx.textAlign = 'center'
-    this.ctx.textBaseline = 'middle'
-    this.ctx.fillStyle = '#FFD700'
-    this.ctx.strokeStyle = '#FF8C00'
-    this.ctx.lineWidth = 6
-    this.ctx.strokeText(score.toString(), centerX, centerY)
-    this.ctx.fillText(score.toString(), centerX, centerY)
-  }
-
-  // Back button dimensions for hit testing
   getBackButtonBounds(): { x: number; y: number; width: number; height: number } {
     return { x: 15, y: 15, width: 100, height: 40 }
   }
 
-  drawBackButton(): void {
-    const { x, y, width, height } = this.getBackButtonBounds()
-
-    // Button background
-    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.4)'
-    this.ctx.beginPath()
-    this.ctx.roundRect(x, y, width, height, 10)
-    this.ctx.fill()
-
-    // Button border
-    this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)'
-    this.ctx.lineWidth = 2
-    this.ctx.stroke()
-
-    // Arrow and text
-    this.ctx.fillStyle = 'white'
-    this.ctx.font = 'bold 18px system-ui, -apple-system, sans-serif'
-    this.ctx.textAlign = 'center'
-    this.ctx.textBaseline = 'middle'
-    this.ctx.fillText('← Back', x + width / 2, y + height / 2)
+  triggerShake(intensity: number, duration: number): void {
+    this.shake.trigger(intensity, duration)
   }
 
-  render(
-    config: GameConfig,
-    player: PlayerState,
-    objects: FallingObject[],
-    particles: Particle[],
-    scorePopups: ScorePopup[],
-    score: number,
-    combo: number
-  ): void {
-    this.clear()
-    this.drawCatchZone(config, player)
-    this.drawObjects(objects)
-    this.drawParticles(particles)
-    this.drawScorePopups(scorePopups)
-    this.drawPlayer(config, player)
-    this.drawScore(score)
-    this.drawCombo(combo)
+  triggerCatchFlash(x: number, y: number, color: string): void {
+    this.catchFlashes.push({ x, y, startTime: performance.now(), color })
+    if (this.catchFlashes.length > 5) this.catchFlashes.shift()
+  }
+
+  triggerMilestone(score: number): void {
+    this.milestone = { score, startTime: performance.now() }
+  }
+
+  render(state: GameState, view: PlayerView, highScore: number): void {
+    const now = performance.now()
+    const f = this.clock.tick(now)
+    const ctx = this.ctx
+    const power = state.activePowerUp
+
+    this.shake.update(now)
+    ctx.save()
+    ctx.translate(this.shake.x, this.shake.y)
+
+    if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
+    this.drawClouds(f)
+
+    if (power.type === 'slowmo') {
+      ctx.fillStyle = 'rgba(140, 90, 220, 0.12)'
+      ctx.fillRect(0, 0, this.width, this.height)
+    }
+
+    this.drawPlayer(view, power)
+    this.drawObjects(state.objects, now)
+    this.drawPowerUpObjects(state.powerUpObjects, now)
+    this.drawCatchFlashes(now)
+    this.drawParticles(state.particles)
+    this.drawScorePopups(state.scorePopups, now)
+
+    this.drawScore(state.score, power.type === 'double')
+    this.drawHighScore(highScore)
+    this.drawLevel(state.level)
+    this.drawCombo(state.combo, now)
+    this.drawActivePowerUp(power, now)
     this.drawBackButton()
+    this.drawMilestone(now)
+
+    ctx.restore()
+  }
+
+  private createCloudSprite(): HTMLCanvasElement {
+    const sprite = document.createElement('canvas')
+    sprite.width = 200
+    sprite.height = 110
+    const ctx = sprite.getContext('2d')!
+    const puffs: [number, number, number][] = [[60, 70, 38], [100, 50, 46], [145, 68, 36], [100, 78, 34]]
+    for (const [x, y, r] of puffs) {
+      const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.2, x, y, r)
+      g.addColorStop(0, '#FFFFFF')
+      g.addColorStop(1, '#EAF4FB')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    return sprite
+  }
+
+  private initClouds(): void {
+    if (this.clouds.length > 0) return
+    const count = 5 + Math.floor(Math.random() * 3)
+    for (let i = 0; i < count; i++) {
+      // Farther clouds are smaller, slower and fainter: a cheap parallax
+      const depth = Math.random()
+      this.clouds.push({
+        x: Math.random() * this.width,
+        y: Math.random() * this.height * 0.5,
+        size: 90 + depth * 110,
+        speed: 0.15 + depth * 0.45,
+        opacity: 0.45 + depth * 0.4
+      })
+    }
+  }
+
+  private drawClouds(f: number): void {
+    const sprite = this.cloudSprite
+    if (!sprite) return
+    const ctx = this.ctx
+    for (const cloud of this.clouds) {
+      cloud.x += cloud.speed * f
+      if (cloud.x > this.width + cloud.size) {
+        cloud.x = -cloud.size
+        cloud.y = Math.random() * this.height * 0.45
+      }
+      ctx.globalAlpha = cloud.opacity
+      ctx.drawImage(sprite, cloud.x - cloud.size / 2, cloud.y - cloud.size * 0.275, cloud.size, cloud.size * 0.55)
+    }
+    ctx.globalAlpha = 1
+  }
+
+  private drawPlayer(view: PlayerView, power: PowerUpState): void {
+    if (!this.body) return
+    const bodyHeight = this.height * 0.55
+    const headY = view.headY * this.height
+    // The head is about 15% down from the top of the body image
+    const top = headY - bodyHeight * 0.15
+    const glow = power.type ? POWER_UP_COLORS[power.type] : 'rgba(255, 255, 255, 0.85)'
+    drawBody(this.ctx, this.body, view.x * this.width, top, bodyHeight, glow)
+  }
+
+  private drawObjects(objects: FallingObject[], now: number): void {
+    const ctx = this.ctx
+    for (const obj of objects) {
+      if (!obj.active) continue
+
+      if (obj.caught) {
+        // Good catches already burst into particles; bad ones fade as they fall away
+        if (obj.isGood) continue
+        ctx.globalAlpha = 0.35
+      } else if (obj.isGood) {
+        this.drawTrail(obj)
+      }
+
+      const size = obj.size * SPRITE_SCALE
+      const bob = obj.type === 'star' || obj.type === 'x' ? obj.rotation : Math.sin(now / 300 + obj.id) * 0.15
+      drawSprite(ctx, OBJECT_SPRITES[obj.type], obj.x, obj.y, size, bob)
+      ctx.globalAlpha = 1
+    }
+  }
+
+  private drawTrail(obj: FallingObject): void {
+    const ctx = this.ctx
+    const colors = obj.type === 'star'
+      ? ['#FFE066', '#FFB703', '#FFF3B0']
+      : ['#FF8FB1', '#FF5D8F', '#FFC2D4']
+
+    for (let i = 1; i <= 5; i++) {
+      ctx.globalAlpha = 0.5 - i * 0.08
+      ctx.fillStyle = colors[i % colors.length]
+      ctx.beginPath()
+      ctx.arc(obj.x + Math.sin(obj.rotation + i) * 8, obj.y - obj.size * 0.4 - i * 14, obj.size * 0.12 * (1 - i * 0.15), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  private drawPowerUpObjects(objects: PowerUpObject[], now: number): void {
+    const ctx = this.ctx
+    for (const obj of objects) {
+      if (!obj.active) continue
+      const pulse = 1 + Math.sin(now / 160 + obj.id) * 0.08
+      const size = obj.size * SPRITE_SCALE * pulse
+      const glow = this.powerUpGlows[obj.powerUpType]
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.drawImage(glow, obj.x - size, obj.y - size, size * 2, size * 2)
+      ctx.globalCompositeOperation = 'source-over'
+      drawSprite(ctx, POWER_UP_SPRITES[obj.powerUpType], obj.x, obj.y, size, Math.sin(obj.rotation) * 0.2)
+    }
+  }
+
+  private drawCatchFlashes(now: number): void {
+    const ctx = this.ctx
+    for (let i = this.catchFlashes.length - 1; i >= 0; i--) {
+      const flash = this.catchFlashes[i]
+      const progress = (now - flash.startTime) / FLASH_DURATION
+      if (progress >= 1) {
+        this.catchFlashes.splice(i, 1)
+        continue
+      }
+      ctx.globalAlpha = (1 - progress) * 0.7
+      ctx.strokeStyle = flash.color
+      ctx.lineWidth = 6 * (1 - progress)
+      ctx.beginPath()
+      ctx.arc(flash.x, flash.y, 30 + progress * 30, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  private drawParticles(particles: Particle[]): void {
+    const ctx = this.ctx
+    for (const p of particles) {
+      if (!p.active) continue
+      ctx.globalAlpha = p.life
+      ctx.fillStyle = p.color
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.size * p.life * 0.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  private drawScorePopups(popups: ScorePopup[], now: number): void {
+    const ctx = this.ctx
+    ctx.font = POPUP_FONT
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    for (const popup of popups) {
+      ctx.globalAlpha = Math.max(0, popup.life)
+      ctx.save()
+      ctx.translate(popup.x, popup.y)
+      ctx.scale(popup.scale, popup.scale)
+      const fill = popup.value >= 5 ? RAINBOW[Math.floor(now / 100) % RAINBOW.length] : '#FFD23F'
+      drawOutlinedText(ctx, `+${popup.value}`, 0, 0, fill, 5)
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  private drawScore(score: number, isDoublePoints: boolean): void {
+    const ctx = this.ctx
+    const centerX = this.width / 2
+    ctx.font = SCORE_FONT
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    drawOutlinedText(ctx, score.toString(), centerX + 20, 18, isDoublePoints ? '#FFD23F' : 'white', 8)
+    drawSprite(ctx, 'star', centerX - 45 - score.toString().length * 14, 48, 56)
+
+    if (isDoublePoints) {
+      ctx.font = SMALL_FONT
+      ctx.textAlign = 'left'
+      drawOutlinedText(ctx, '2x', centerX + 40 + score.toString().length * 16, 30, '#FFB020', 5)
+    }
+  }
+
+  private drawHighScore(highScore: number): void {
+    const ctx = this.ctx
+    ctx.font = SMALL_FONT
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'top'
+    drawOutlinedText(ctx, `Best ${highScore}`, this.width / 2, 86, 'rgba(255, 255, 255, 0.95)', 4)
+  }
+
+  private drawLevel(level: number): void {
+    const ctx = this.ctx
+    ctx.font = SMALL_FONT
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'top'
+    drawOutlinedText(ctx, `Level ${level}`, this.width - 20, 26, '#E7D4FF', 5)
+  }
+
+  private drawCombo(combo: number, now: number): void {
+    if (combo < 2) return
+    const ctx = this.ctx
+    const scale = 1 + Math.sin(now / 100) * 0.08
+    const fill = combo >= 5 ? RAINBOW[Math.floor(now / 100) % RAINBOW.length] : '#FF8FB1'
+    ctx.font = COMBO_FONT
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'top'
+    ctx.save()
+    ctx.translate(this.width - 20, 60)
+    ctx.scale(scale, scale)
+    drawOutlinedText(ctx, `${combo}x combo!`, 0, 0, fill, 6)
+    ctx.restore()
+  }
+
+  private drawActivePowerUp(power: PowerUpState, now: number): void {
+    if (!power.active || !power.type) return
+    const ctx = this.ctx
+    const x = this.width - 50
+    const y = 150
+    const radius = 32
+
+    ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+
+    const duration = POWER_UP_DURATIONS[power.type]
+    if (duration !== Infinity) {
+      const progress = Math.max(0, (power.endTime - now) / duration)
+      ctx.strokeStyle = POWER_UP_COLORS[power.type]
+      ctx.lineWidth = 5
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress)
+      ctx.stroke()
+    }
+    drawSprite(ctx, POWER_UP_SPRITES[power.type], x, y, radius * 2.1)
+  }
+
+  private drawBackButton(): void {
+    const ctx = this.ctx
+    const { x, y, width, height } = this.getBackButtonBounds()
+    ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
+    ctx.beginPath()
+    ctx.roundRect(x, y, width, height, 20)
+    ctx.fill()
+    ctx.fillStyle = 'white'
+    ctx.font = `800 18px ${FONT_FAMILY}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('← Back', x + width / 2, y + height / 2 + 1)
+  }
+
+  private drawMilestone(now: number): void {
+    const progress = (now - this.milestone.startTime) / MILESTONE_DURATION
+    if (progress < 0 || progress >= 1) return
+    const ctx = this.ctx
+    ctx.globalAlpha = 1 - progress
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
+    ctx.fillRect(0, 0, this.width, this.height)
+    ctx.save()
+    ctx.translate(this.width / 2, this.height / 2)
+    const scale = 0.6 + Math.min(1, progress * 4) * 0.6
+    ctx.scale(scale, scale)
+    ctx.font = MILESTONE_FONT
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    drawOutlinedText(ctx, this.milestone.score.toString(), 0, 0, '#FFD23F', 12)
+    ctx.restore()
+    ctx.globalAlpha = 1
   }
 }

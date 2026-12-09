@@ -43,6 +43,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Move left/right | Move your body left or right |
 | Jump (Runner) | Raise both hands above your shoulders |
 | Debug mode | Press `D` to see collision boxes |
+| Sound on/off | Press `M`, or use the speaker button |
 
 ## Project Structure
 
@@ -57,9 +58,22 @@ src/
 ├── pose/           # MediaPipe pose detection
 ├── renderer/       # Canvas rendering for both games
 ├── segmentation/   # Body silhouette extraction
+├── vision/         # Shared MediaPipe setup and the per-camera-frame model loop
 ├── main.ts         # Entry point
 └── styles.css      # Styling
+public/sprites/     # Game art, rendered in Blender
+scripts/blender/    # Script that builds and renders the game art
 ```
+
+## Game Art
+
+The objects and the hills are 3D models rendered to WebP images. A Blender script makes all of them from basic shapes, so you do not need any model files. To make the images again, run:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/render_sprites.py
+```
+
+To make only some images again, add their names after `--`, for example `-- star heart`.
 
 ## Tech Stack
 

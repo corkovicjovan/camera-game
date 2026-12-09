@@ -1,13 +1,26 @@
 import { CameraManager } from '../camera/CameraManager'
-import { PoseDetector, BodyBounds } from '../pose/PoseDetector'
+import { PoseDetector, type BodyBounds } from '../pose/PoseDetector'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
 import { AudioManager } from '../audio/AudioManager'
-import { Renderer } from '../renderer/Renderer'
+import { Renderer, type PlayerView } from '../renderer/Renderer'
 import { RunnerRenderer } from '../renderer/RunnerRenderer'
+import { fitCanvas, getGameContext } from '../renderer/canvas'
+import { loadSprites, spriteUrl } from '../renderer/sprites'
+import { VisionLoop } from '../vision/VisionLoop'
 import { GameState } from './GameState'
 import { RunnerGameState } from './RunnerGameState'
 import { PersistenceManager } from './PersistenceManager'
 import type { GameMode, GamePhase } from './types'
+
+/** Before play: wait until the camera sees the player, then count down 3-2-1. */
+type Stage = 'find' | 'countdown' | 'play'
+
+const COUNT_MS = 800
+const GO_MS = 700
+/** Show the "come back" hint after the player has been out of view this long. */
+const LOST_MS = 1500
+/** Time constant for smoothing the drawn player between pose updates. */
+const VIEW_SMOOTHING_MS = 70
 
 export class Game {
   private canvas!: HTMLCanvasElement
@@ -16,67 +29,69 @@ export class Game {
   private camera!: CameraManager
   private poseDetector!: PoseDetector
   private bodySegmenter!: BodySegmenter
+  private vision!: VisionLoop
   private audio!: AudioManager
 
-  // Stars mode
   private starsRenderer!: Renderer
   private starsState!: GameState
-
-  // Runner mode
   private runnerRenderer!: RunnerRenderer
   private runnerState!: RunnerGameState
 
   private gameMode: GameMode = 'stars'
   private phase: GamePhase = 'LOADING'
+  private stage: Stage = 'find'
+  private countdownStart = 0
+  private lastCount = 0
+  private playStart = 0
+  private lastPoseAt = -Infinity
   private animationId: number | null = null
   private lastFrameTime: number = 0
-  private lastScore: number = 0
-  private milestoneTimer: number = 0
+  private lastMilestone: number = 0
 
-  // Runner-specific state
+  /** Latest pose (target) and the smoothed position actually drawn (view). */
+  private readonly target: PlayerView = { x: 0.5, headY: 0.4 }
+  private readonly view: PlayerView = { x: 0.5, headY: 0.4 }
+
   private isRunnerGameOver: boolean = false
   private lastJumpState: boolean = false
   private showDebug: boolean = false
 
   private overlay!: HTMLDivElement
+  private hint!: HTMLDivElement
+  private hintText = ''
+  private soundButton!: HTMLButtonElement
   private isPaused: boolean = false
   private persistence: PersistenceManager = new PersistenceManager()
   private isNewHighScore: boolean = false
 
   async init(): Promise<void> {
-    // Get DOM elements
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement
     this.video = document.getElementById('camera-video') as HTMLVideoElement
-
     if (!this.canvas || !this.video) {
       throw new Error('Required elements not found')
     }
 
-    // Create overlay for start screen
-    this.createOverlay()
+    this.createDom()
 
-    // Initialize modules
     this.camera = new CameraManager(this.video)
     this.poseDetector = new PoseDetector()
     this.bodySegmenter = new BodySegmenter()
+    this.vision = new VisionLoop(this.video, this.poseDetector, this.bodySegmenter, (bounds) => this.handlePoseUpdate(bounds))
     this.audio = new AudioManager()
 
-    // Initialize both renderers
-    this.starsRenderer = new Renderer(this.canvas)
-    this.runnerRenderer = new RunnerRenderer(this.canvas)
+    const ctx = getGameContext(this.canvas)
+    this.starsRenderer = new Renderer(ctx)
+    this.runnerRenderer = new RunnerRenderer(ctx)
+    this.starsRenderer.setBody(this.bodySegmenter)
+    this.runnerRenderer.setBody(this.bodySegmenter)
+    this.starsState = new GameState(0, 0)
+    this.runnerState = new RunnerGameState(0, 0)
 
-    // Setup resize handler
-    window.addEventListener('resize', () => this.handleResize())
-    this.handleResize()
-
-    // Debug toggle with 'd' key
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'd' || e.key === 'D') {
-        this.showDebug = !this.showDebug
-      }
+      if (e.key === 'd' || e.key === 'D') this.showDebug = !this.showDebug
+      if (e.key === 'm' || e.key === 'M') this.toggleSound()
     })
 
-    // Visibility API - pause when tab hidden
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.pause()
@@ -85,367 +100,309 @@ export class Game {
       }
     })
 
-    // Back button click handler for both modes
-    this.canvas.addEventListener('click', (e) => {
-      if (this.phase === 'PLAYING') {
-        const rect = this.canvas.getBoundingClientRect()
-        const x = e.clientX - rect.left
-        const y = e.clientY - rect.top
+    this.canvas.addEventListener('click', (e) => this.handleCanvasClick(e))
 
-        if (this.gameMode === 'stars') {
-          const bounds = this.starsRenderer.getBackButtonBounds()
-          if (x >= bounds.x && x <= bounds.x + bounds.width &&
-              y >= bounds.y && y <= bounds.y + bounds.height) {
-            this.goToModeSelect()
-          }
-        } else if (!this.isRunnerGameOver) {
-          const bounds = this.runnerRenderer.getBackButtonBounds()
-          if (x >= bounds.x && x <= bounds.x + bounds.width &&
-              y >= bounds.y && y <= bounds.y + bounds.height) {
-            this.goToModeSelect()
-          }
-        }
-      }
-    })
-
-    // Initialize both game states
-    this.starsState = new GameState(this.starsRenderer.getWidth(), this.starsRenderer.getHeight())
-    this.runnerState = new RunnerGameState(this.runnerRenderer.getWidth(), this.runnerRenderer.getHeight())
-
-    // Show loading then ready state
     this.showLoading()
 
     try {
-      // Load both models in parallel
       await Promise.all([
         this.poseDetector.init(),
-        this.bodySegmenter.init()
+        this.bodySegmenter.init(),
+        loadSprites()
       ])
-      this.showModeSelect()
     } catch (error) {
       console.error('Init error:', error)
-      this.showError('Failed to load. Please refresh and try again.')
+      this.showError('The games could not load. Check the internet connection, then reload the page.', 'reload')
+      return
     }
+
+    // Scenery layers need the sprites, so size the canvas only after they load
+    window.addEventListener('resize', () => this.handleResize())
+    this.handleResize()
+    this.showModeSelect()
   }
 
-  private createOverlay(): void {
+  private createDom(): void {
+    const app = document.getElementById('app')!
+
+    this.hint = document.createElement('div')
+    this.hint.className = 'hint'
+    app.appendChild(this.hint)
+
+    this.soundButton = document.createElement('button')
+    this.soundButton.className = 'sound-toggle'
+    this.soundButton.addEventListener('click', () => this.toggleSound())
+    app.appendChild(this.soundButton)
+    this.updateSoundButton(false)
+
     this.overlay = document.createElement('div')
     this.overlay.className = 'overlay'
-    document.getElementById('app')?.appendChild(this.overlay)
+    app.appendChild(this.overlay)
+  }
+
+  private toggleSound(): void {
+    this.updateSoundButton(this.audio.toggleMute())
+  }
+
+  private updateSoundButton(muted: boolean): void {
+    this.soundButton.textContent = muted ? '🔇' : '🔊'
+    this.soundButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off')
+  }
+
+  private handleCanvasClick(e: MouseEvent): void {
+    if (this.phase !== 'PLAYING') return
+    const rect = this.canvas.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
+    const bounds = this.gameMode === 'stars'
+      ? this.starsRenderer.getBackButtonBounds()
+      : this.runnerRenderer.getBackButtonBounds()
+    if (x >= bounds.x && x <= bounds.x + bounds.width && y >= bounds.y && y <= bounds.y + bounds.height) {
+      this.goToModeSelect()
+    }
   }
 
   private showLoading(): void {
     this.phase = 'LOADING'
-    this.overlay.innerHTML = `
-      <div class="title">Loading...</div>
-      <div class="loading-text">Preparing games...</div>
-    `
-    this.overlay.classList.remove('hidden')
+    this.setOverlay(`
+      <h1 class="title">Camera Games</h1>
+      <p class="loading-text">Loading the games…</p>
+    `)
   }
 
   private showModeSelect(): void {
     this.phase = 'READY'
-    this.overlay.innerHTML = `
-      <div class="title">Choose a Game!</div>
+    this.setOverlay(`
+      <h1 class="title">Choose a game</h1>
       <div class="mode-buttons">
-        <button class="mode-button stars-button" data-mode="stars">
-          <span class="mode-icon">&#11088;</span>
+        <button class="mode-card stars-card" data-mode="stars">
+          <img class="mode-art" src="${spriteUrl('star')}" alt="">
           <span class="mode-name">Catch the Stars</span>
+          <span class="mode-desc">Catch stars and hearts. Dodge the storm clouds.</span>
         </button>
-        <button class="mode-button runner-button" data-mode="runner">
-          <span class="mode-icon">&#127939;</span>
+        <button class="mode-card runner-card" data-mode="runner">
+          <img class="mode-art" src="${spriteUrl('coin')}" alt="">
           <span class="mode-name">Rainbow Runner</span>
+          <span class="mode-desc">Move left and right to collect coins. Raise both hands to jump.</span>
         </button>
       </div>
-    `
-    this.overlay.classList.remove('hidden')
+      <p class="tip">Stand about two big steps back from the screen.</p>
+    `)
 
-    // Add click handlers
-    const buttons = this.overlay.querySelectorAll('.mode-button')
-    buttons.forEach(button => {
-      button.addEventListener('click', (e) => {
-        const mode = (e.currentTarget as HTMLElement).dataset.mode as GameMode
-        this.selectMode(mode)
-      })
-    })
-
-    // Add styles for mode buttons
-    this.addModeSelectStyles()
+    for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
+      button.addEventListener('click', () => this.startGame(button.dataset.mode as GameMode))
+    }
   }
 
-  private addModeSelectStyles(): void {
-    if (document.getElementById('mode-select-styles')) return
-
-    const style = document.createElement('style')
-    style.id = 'mode-select-styles'
-    style.textContent = `
-      .mode-buttons {
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-        margin-top: 30px;
-      }
-      .mode-button {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        padding: 25px 40px;
-        font-size: 24px;
-        font-weight: bold;
-        border: none;
-        border-radius: 20px;
-        cursor: pointer;
-        transition: transform 0.2s, box-shadow 0.2s;
-        min-width: 250px;
-      }
-      .mode-button:hover {
-        transform: scale(1.05);
-      }
-      .mode-button:active {
-        transform: scale(0.98);
-      }
-      .stars-button {
-        background: linear-gradient(135deg, #FFD700, #FFA500);
-        color: white;
-        box-shadow: 0 6px 20px rgba(255, 165, 0, 0.4);
-      }
-      .runner-button {
-        background: linear-gradient(135deg, #FF69B4, #9B59B6);
-        color: white;
-        box-shadow: 0 6px 20px rgba(155, 89, 182, 0.4);
-      }
-      .mode-icon {
-        font-size: 48px;
-        margin-bottom: 10px;
-      }
-      .mode-name {
-        font-size: 20px;
-      }
-      .game-over-buttons {
-        display: flex;
-        flex-direction: column;
-        gap: 15px;
-        margin-top: 30px;
-      }
-      .game-over-button {
-        padding: 20px 40px;
-        font-size: 22px;
-        font-weight: bold;
-        border: none;
-        border-radius: 15px;
-        cursor: pointer;
-        transition: transform 0.2s;
-      }
-      .game-over-button:hover {
-        transform: scale(1.05);
-      }
-      .play-again-button {
-        background: linear-gradient(135deg, #2ECC71, #27AE60);
-        color: white;
-      }
-      .change-game-button {
-        background: linear-gradient(135deg, #3498DB, #2980B9);
-        color: white;
-      }
-    `
-    document.head.appendChild(style)
-  }
-
-  private selectMode(mode: GameMode): void {
-    this.gameMode = mode
-    this.startGame()
-  }
-
-  private showError(message: string): void {
+  /** Camera errors can be fixed by the player and retried; load errors need a page reload. */
+  private showError(message: string, retry: 'menu' | 'reload'): void {
     this.phase = 'ERROR'
-    this.overlay.innerHTML = `
+    const label = retry === 'menu' ? 'Back to the games' : 'Reload'
+    this.setOverlay(`
       <div class="error-message">${message}</div>
-    `
+      <button class="game-over-button change-game-button error-button">${label}</button>
+    `)
+    this.overlay.querySelector('.error-button')?.addEventListener('click', () => {
+      if (retry === 'menu') {
+        this.showModeSelect()
+      } else {
+        location.reload()
+      }
+    })
+  }
+
+  private setOverlay(html: string, scrim: boolean = false): void {
+    this.overlay.innerHTML = html
+    this.overlay.classList.toggle('scrim', scrim)
     this.overlay.classList.remove('hidden')
   }
 
-  private async startGame(): Promise<void> {
+  private async startGame(mode: GameMode): Promise<void> {
     if (this.phase !== 'READY') return
+    this.gameMode = mode
+    this.phase = 'STARTING'
 
-    const title = this.gameMode === 'stars' ? 'Catch the Stars' : 'Rainbow Runner'
-    this.overlay.innerHTML = `
-      <div class="title">${title}</div>
-      <div class="loading-text">Starting camera...</div>
-    `
+    const title = mode === 'stars' ? 'Catch the Stars' : 'Rainbow Runner'
+    this.setOverlay(`
+      <h1 class="title">${title}</h1>
+      <p class="loading-text">Starting the camera…</p>
+    `)
 
     try {
-      // Start camera
       await this.camera.start()
-
-      // Start pose detection with body bounds callback
-      this.poseDetector.start(this.video, (bounds: BodyBounds) => {
-        this.handlePoseUpdate(bounds)
-      })
-
-      // Start body segmentation and connect to appropriate renderer
-      this.bodySegmenter.start(this.video)
-      const bodyCanvas = this.bodySegmenter.getOutputCanvas()
-      this.starsRenderer.setBodyCanvas(bodyCanvas)
-      this.runnerRenderer.setBodyCanvas(bodyCanvas)
-
-      // Initialize audio (needs user interaction)
-      this.audio.init()
-
-      // Hide overlay
-      this.overlay.classList.add('hidden')
-
-      // Reset appropriate game state
-      if (this.gameMode === 'stars') {
-        this.starsState.reset()
-      } else {
-        this.runnerState.reset()
-        this.isRunnerGameOver = false
-      }
-
-      // Start game loop
-      this.phase = 'PLAYING'
-      this.lastFrameTime = performance.now()
-      this.lastScore = 0
-      this.gameLoop()
-
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      this.showError(message)
-    }
-  }
-
-  private handlePoseUpdate(bounds: BodyBounds): void {
-    if (this.gameMode === 'stars') {
-      this.starsState.setPlayerPosition(bounds.centerX, bounds.leftEdge, bounds.rightEdge, bounds.headY)
-    } else {
-      // Pass RAW position for collision (immediate response, no center drift)
-      // Pass SMOOTHED position for rendering (smooth visual movement)
-      this.runnerState.setPlayerPosition(
-        bounds.rawCenterX,      // raw for collision
-        bounds.rawBodyWidth,    // actual detected body width
-        bounds.centerX          // smoothed for rendering
-      )
-
-      // Handle jump - trigger on rising edge
-      if (bounds.isJumping && !this.lastJumpState) {
-        this.runnerState.triggerJump(performance.now())
-        this.audio.playJump()
-      }
-      this.lastJumpState = bounds.isJumping
-    }
-  }
-
-  private gameLoop(): void {
-    if (this.phase !== 'PLAYING') return
-
-    const currentTime = performance.now()
-    const deltaTime = currentTime - this.lastFrameTime
-    this.lastFrameTime = currentTime
-
-    if (this.gameMode === 'stars') {
-      this.updateStarsMode(deltaTime, currentTime)
-    } else {
-      this.updateRunnerMode(deltaTime, currentTime)
-    }
-
-    // Next frame
-    this.animationId = requestAnimationFrame(() => this.gameLoop())
-  }
-
-  private updateStarsMode(deltaTime: number, currentTime: number): void {
-    // Update game state
-    const { caught, missed, leveledUp, powerUpCollected, shieldBlocked } = this.starsState.update(deltaTime, currentTime)
-
-    // Play sounds for events
-    if (caught.length > 0) {
-      this.audio.playCatch()
-      // Small shake on catch
-      this.starsRenderer.triggerShake(3, 100)
-      // Trigger flash at each catch position
-      for (const obj of caught) {
-        const color = obj.type === 'star' ? '#FFD700' : '#FF69B4'
-        this.starsRenderer.triggerCatchFlash(obj.x, obj.y, color)
-      }
-
-      // Check for milestone (every 10 points)
-      if (this.starsState.score % 10 === 0 && this.starsState.score > this.lastScore) {
-        this.audio.playMilestone()
-        this.milestoneTimer = 30
-        this.lastScore = this.starsState.score
-        // Medium shake on milestone
-        this.starsRenderer.triggerShake(8, 200)
-
-        if ('vibrate' in navigator) {
-          navigator.vibrate([100, 50, 100])
-        }
-      }
-    }
-
-    if (missed.length > 0) {
-      this.audio.playBadCatch()
-      // Small shake on bad catch
-      this.starsRenderer.triggerShake(4, 150)
-    }
-
-    if (leveledUp) {
-      this.audio.playLevelUp()
-      // Medium shake on level up
-      this.starsRenderer.triggerShake(6, 200)
-    }
-
-    // Power-up sounds
-    if (powerUpCollected) {
-      this.audio.playPowerUpCollect()
-      this.starsRenderer.triggerShake(5, 150)
-    }
-
-    if (shieldBlocked) {
-      this.audio.playShieldBlock()
-      this.starsRenderer.triggerShake(6, 200)
-    }
-
-    // Render
-    this.starsRenderer.render(
-      this.starsState.config,
-      this.starsState.player,
-      this.starsState.objects,
-      this.starsState.particles,
-      this.starsState.scorePopups,
-      this.starsState.score,
-      this.starsState.combo,
-      this.starsState.level,
-      this.persistence.getHighScore('stars'),
-      this.starsState.powerUpObjects,
-      this.starsState.activePowerUp
-    )
-
-    if (this.milestoneTimer > 0) {
-      this.starsRenderer.drawMilestoneEffect(this.starsState.score)
-      this.milestoneTimer--
-    }
-  }
-
-  private updateRunnerMode(deltaTime: number, currentTime: number): void {
-    if (this.isRunnerGameOver) {
-      // Just render the game over screen
-      this.runnerRenderer.render(
-        this.runnerState.config,
-        this.runnerState.player,
-        this.runnerState.objects,
-        this.runnerState.particles,
-        this.runnerState.score,
-        this.runnerState.playerXSmooth,  // smoothed for rendering
-        this.persistence.getHighScore('runner')
-      )
-      this.runnerRenderer.drawGameOver(this.runnerState.score, this.runnerState.config.level, this.isNewHighScore)
+      this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', 'menu')
       return
     }
 
-    // Update game state
-    const result = this.runnerState.update(deltaTime, currentTime)
+    this.vision.start()
+    // Audio may only start after a user gesture; the mode button click counts
+    this.audio.init()
+    this.overlay.classList.add('hidden')
 
-    // Play sounds for events
-    if (result.collected.length > 0) {
+    if (mode === 'stars') {
+      this.starsState.reset()
+    } else {
+      this.runnerState.reset()
+      this.isRunnerGameOver = false
+    }
+
+    this.stage = 'find'
+    this.lastPoseAt = -Infinity
+    this.lastMilestone = 0
+    this.phase = 'PLAYING'
+    this.lastFrameTime = performance.now()
+    this.gameLoop()
+  }
+
+  private handlePoseUpdate(bounds: BodyBounds | null): void {
+    if (!bounds) return
+    const now = performance.now()
+    this.lastPoseAt = now
+    this.target.x = bounds.centerX
+    this.target.headY = bounds.headY
+
+    if (this.stage === 'find') this.startCountdown(now)
+
+    if (this.gameMode === 'stars') {
+      this.starsState.setPlayerPosition(bounds.centerX, bounds.leftEdge, bounds.rightEdge, bounds.headY)
+      return
+    }
+
+    // Raw position for collision: immediate response, no center drift
+    this.runnerState.setPlayerPosition(bounds.rawCenterX, bounds.rawBodyWidth)
+
+    // Jump on the rising edge of "both hands up"
+    if (bounds.isJumping && !this.lastJumpState && !this.isRunnerGameOver) {
+      this.runnerState.triggerJump(now)
+      this.audio.playJump()
+    }
+    this.lastJumpState = bounds.isJumping
+  }
+
+  private startCountdown(now: number): void {
+    this.stage = 'countdown'
+    this.countdownStart = now
+    this.lastCount = 0
+  }
+
+  private updateStage(now: number): void {
+    if (this.stage !== 'countdown') return
+    const elapsed = now - this.countdownStart
+    const count = 3 - Math.floor(elapsed / COUNT_MS)
+    if (count <= 0) {
+      this.stage = 'play'
+      this.playStart = now
+      this.audio.playCountdown(true)
+      this.audio.startMusic()
+      return
+    }
+    if (count !== this.lastCount) {
+      this.lastCount = count
+      this.audio.playCountdown(false)
+    }
+  }
+
+  private updateHint(now: number): void {
+    let text = ''
+    let big = false
+    if (this.stage === 'find') {
+      text = 'Step back until the camera can see you'
+    } else if (this.stage === 'countdown') {
+      text = String(this.lastCount)
+      big = true
+    } else if (now - this.playStart < GO_MS) {
+      text = 'Go!'
+      big = true
+    } else if (now - this.lastPoseAt > LOST_MS && !this.isRunnerGameOver) {
+      text = 'Come back! The camera can’t see you'
+    }
+
+    if (text === this.hintText) return
+    this.hintText = text
+    this.hint.textContent = text
+    this.hint.classList.toggle('visible', text !== '')
+    // Re-adding the class restarts the pop animation for each new number
+    this.hint.classList.remove('big')
+    if (big) {
+      void this.hint.offsetWidth
+      this.hint.classList.add('big')
+    }
+  }
+
+  private gameLoop = (): void => {
+    if (this.phase !== 'PLAYING') return
+
+    const now = performance.now()
+    // Cap the step so a stalled frame does not teleport objects
+    const deltaTime = Math.min(now - this.lastFrameTime, 50)
+    this.lastFrameTime = now
+
+    const k = 1 - Math.exp(-deltaTime / VIEW_SMOOTHING_MS)
+    this.view.x += (this.target.x - this.view.x) * k
+    this.view.headY += (this.target.headY - this.view.headY) * k
+
+    this.updateStage(now)
+    if (this.gameMode === 'stars') {
+      this.updateStarsMode(deltaTime, now)
+    } else {
+      this.updateRunnerMode(deltaTime, now)
+    }
+    this.updateHint(now)
+
+    this.animationId = requestAnimationFrame(this.gameLoop)
+  }
+
+  private updateStarsMode(deltaTime: number, now: number): void {
+    if (this.stage === 'play') {
+      const { caught, missed, leveledUp, powerUpCollected, shieldBlocked } = this.starsState.update(deltaTime, now)
+
+      if (caught.length > 0) {
+        this.audio.playCatch()
+        this.starsRenderer.triggerShake(3, 100)
+        for (const obj of caught) {
+          this.starsRenderer.triggerCatchFlash(obj.x, obj.y, obj.type === 'star' ? '#FFD23F' : '#FF5D8F')
+        }
+
+        // Milestone every 10 points
+        const score = this.starsState.score
+        if (score % 10 === 0 && score > this.lastMilestone) {
+          this.lastMilestone = score
+          this.audio.playMilestone()
+          this.starsRenderer.triggerMilestone(score)
+          this.starsRenderer.triggerShake(8, 200)
+          navigator.vibrate?.([100, 50, 100])
+        }
+      }
+
+      if (missed.length > 0) {
+        this.audio.playBadCatch()
+        this.starsRenderer.triggerShake(4, 150)
+      }
+
+      if (leveledUp) {
+        this.audio.playLevelUp()
+        this.starsRenderer.triggerShake(6, 200)
+      }
+
+      if (powerUpCollected) {
+        this.audio.playPowerUpCollect()
+        this.starsRenderer.triggerShake(5, 150)
+      }
+
+      if (shieldBlocked) {
+        this.audio.playShieldBlock()
+        this.starsRenderer.triggerShake(6, 200)
+      }
+    }
+
+    this.starsRenderer.render(this.starsState, this.view, this.persistence.getHighScore('stars'))
+  }
+
+  private updateRunnerMode(deltaTime: number, now: number): void {
+    if (this.stage === 'play' && !this.isRunnerGameOver) {
+      const result = this.runnerState.update(deltaTime, now)
+
       for (const obj of result.collected) {
         if (obj.type === 'gem') {
           this.audio.playGemCollect()
@@ -453,100 +410,61 @@ export class Game {
           this.audio.playCoinCollect()
         }
       }
-    }
 
-    if (result.crashed.length > 0) {
-      this.audio.playCrash()
-      // Large shake on crash
-      this.runnerRenderer.triggerShake(12, 300)
-      if ('vibrate' in navigator) {
-        navigator.vibrate(200)
+      if (result.crashed.length > 0) {
+        this.audio.playCrash()
+        this.runnerRenderer.triggerShake(12, 300)
+        navigator.vibrate?.(200)
+      }
+
+      if (result.leveledUp) {
+        this.audio.playLevelUp()
+        this.runnerRenderer.triggerShake(6, 200)
+      }
+
+      if (result.gameOver) {
+        this.audio.stopMusic()
+        this.audio.playGameOver()
+        this.isRunnerGameOver = true
+        this.showGameOver()
       }
     }
 
-    if (result.leveledUp) {
-      this.audio.playLevelUp()
-      // Medium shake on level up (celebratory)
-      this.runnerRenderer.triggerShake(6, 200)
-    }
+    this.runnerRenderer.render(this.runnerState, this.view.x, this.persistence.getHighScore('runner'))
 
-    if (result.gameOver) {
-      this.audio.playGameOver()
-      this.isRunnerGameOver = true
-      this.showGameOver()
-    }
-
-    // Render - pass SMOOTHED position for visual rendering (smooth movement)
-    // Collision uses raw position internally (no center drift)
-    this.runnerRenderer.render(
-      this.runnerState.config,
-      this.runnerState.player,
-      this.runnerState.objects,
-      this.runnerState.particles,
-      this.runnerState.score,
-      this.runnerState.playerXSmooth,  // smoothed for rendering
-      this.persistence.getHighScore('runner')
-    )
-
-    // Debug: show collision zones (toggle with 'd' key)
     if (this.showDebug) {
-      this.runnerRenderer.drawDebugCollision(
-        this.runnerState.playerX,
-        this.runnerState.playerBodyWidth,
-        0.55, // collisionZoneStart - matches head position
-        0.75, // collisionZoneEnd
-        this.runnerState.objects
-      )
+      this.runnerRenderer.drawDebugCollision(this.runnerState)
     }
   }
 
   private showGameOver(): void {
-    // Save score and check for new high score
-    this.isNewHighScore = this.persistence.updateRunnerScore(
-      this.runnerState.score,
-      this.runnerState.config.level
-    )
-
-    const encouragement = this.isNewHighScore ? 'NEW HIGH SCORE!' : 'Great try!'
-    const encouragementColor = this.isNewHighScore ? '#FFD700' : 'white'
-
-    // Calculate star rating: 1 star = 100pts, 2 stars = 300pts, 3 stars = 500pts
     const score = this.runnerState.score
-    const stars = score >= 500 ? 3 : score >= 300 ? 2 : score >= 100 ? 1 : 0
-    const starDisplay = this.getStarDisplayHTML(stars)
+    const level = this.runnerState.config.level
+    this.isNewHighScore = this.persistence.updateRunnerScore(score, level)
 
-    // Show overlay with game over options
-    this.overlay.innerHTML = `
-      <div class="title" style="color: #FF6B6B;">Game Over!</div>
-      <div class="loading-text" style="font-size: 32px; color: #FFD700;">Score: ${this.runnerState.score}</div>
-      <div class="loading-text" style="font-size: 20px; color: #9B59B6;">Level ${this.runnerState.config.level}</div>
-      <div class="star-rating" style="font-size: 36px; margin: 10px 0;">${starDisplay}</div>
-      <div class="loading-text" style="font-size: 24px; color: ${encouragementColor}; margin-top: 10px;">${encouragement}</div>
-      <div class="game-over-buttons">
-        <button class="game-over-button play-again-button">Play Again</button>
-        <button class="game-over-button change-game-button">Change Game</button>
-      </div>
-    `
-    this.overlay.classList.remove('hidden')
-
-    // Add click handlers
-    const playAgainBtn = this.overlay.querySelector('.play-again-button')
-    playAgainBtn?.addEventListener('click', () => this.restartGame())
-
-    const changeGameBtn = this.overlay.querySelector('.change-game-button')
-    changeGameBtn?.addEventListener('click', () => this.goToModeSelect())
-  }
-
-  private getStarDisplayHTML(earnedStars: number): string {
-    let html = ''
+    // 1 star = 100 points, 2 stars = 300, 3 stars = 500
+    const earned = score >= 500 ? 3 : score >= 300 ? 2 : score >= 100 ? 1 : 0
+    let stars = ''
     for (let i = 0; i < 3; i++) {
-      if (i < earnedStars) {
-        html += '<span style="color: #FFD700; text-shadow: 0 0 10px #FFA500;">&#9733;</span>'
-      } else {
-        html += '<span style="color: rgba(255,255,255,0.3);">&#9733;</span>'
-      }
+      stars += `<img class="rating-star${i < earned ? '' : ' empty'}" src="${spriteUrl('star')}" alt="">`
     }
-    return html
+
+    this.setOverlay(`
+      <div class="panel">
+        <h1 class="title">Game over</h1>
+        <p class="final-score">${score}</p>
+        <p class="final-level">Level ${level}</p>
+        <div class="rating" role="img" aria-label="${earned} of 3 stars">${stars}</div>
+        <p class="cheer">${this.isNewHighScore ? 'New high score!' : 'Great try!'}</p>
+        <div class="game-over-buttons">
+          <button class="game-over-button play-again-button">Play again</button>
+          <button class="game-over-button change-game-button">Choose another game</button>
+        </div>
+      </div>
+    `, true)
+
+    this.overlay.querySelector('.play-again-button')?.addEventListener('click', () => this.restartGame())
+    this.overlay.querySelector('.change-game-button')?.addEventListener('click', () => this.goToModeSelect())
   }
 
   private restartGame(): void {
@@ -554,10 +472,15 @@ export class Game {
     this.runnerState.reset()
     this.isRunnerGameOver = false
     this.isNewHighScore = false
-    this.lastScore = 0
+    // The player is already in view, so go straight to the countdown
+    this.startCountdown(performance.now())
   }
 
   private goToModeSelect(): void {
+    if (this.phase === 'PLAYING' && this.gameMode === 'stars' && this.stage === 'play') {
+      this.persistence.updateStarsScore(this.starsState.score, this.starsState.level, this.starsState.maxCombo)
+    }
+
     this.phase = 'READY'
     this.isRunnerGameOver = false
     this.isNewHighScore = false
@@ -565,42 +488,41 @@ export class Game {
       cancelAnimationFrame(this.animationId)
       this.animationId = null
     }
+    this.audio.stopMusic()
+    // Stop the camera and models while in the menu; startGame turns them back on
+    this.vision.stop()
+    this.camera.stop()
+    this.hintText = ''
+    this.hint.classList.remove('visible')
     this.showModeSelect()
   }
 
   private handleResize(): void {
-    this.starsRenderer.resize()
-    this.runnerRenderer.resize()
-    this.starsState?.updateDimensions(this.starsRenderer.getWidth(), this.starsRenderer.getHeight())
-    this.runnerState?.updateDimensions(this.runnerRenderer.getWidth(), this.runnerRenderer.getHeight())
+    const view = fitCanvas(this.canvas, getGameContext(this.canvas))
+    this.starsRenderer.resize(view)
+    this.runnerRenderer.resize(view)
+    this.starsState.updateDimensions(view.width, view.height)
+    this.runnerState.updateDimensions(view.width, view.height)
   }
 
   private pause(): void {
     if (this.isPaused || this.phase !== 'PLAYING') return
     this.isPaused = true
-
-    // Stop game loop
     if (this.animationId) {
       cancelAnimationFrame(this.animationId)
       this.animationId = null
     }
-
-    // Stop ML processing
-    this.poseDetector.stop()
-    this.bodySegmenter.stop()
+    this.vision.stop()
+    this.audio.setSuspended(true)
   }
 
   private resume(): void {
-    if (!this.isPaused || this.phase !== 'PLAYING') return
+    if (!this.isPaused) return
     this.isPaused = false
-
-    // Restart ML processing
-    this.poseDetector.start(this.video, (bounds: BodyBounds) => {
-      this.handlePoseUpdate(bounds)
-    })
-    this.bodySegmenter.start(this.video)
-
-    // Restart game loop with fresh timestamp to avoid huge deltaTime
+    if (this.phase !== 'PLAYING') return
+    this.vision.start()
+    this.audio.setSuspended(false)
+    // Fresh timestamp so the first frame after the pause has a normal step
     this.lastFrameTime = performance.now()
     this.gameLoop()
   }
@@ -609,6 +531,7 @@ export class Game {
     if (this.animationId) {
       cancelAnimationFrame(this.animationId)
     }
+    this.vision.stop()
     this.poseDetector.destroy()
     this.bodySegmenter.destroy()
     this.camera.stop()

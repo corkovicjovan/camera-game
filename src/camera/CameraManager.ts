@@ -23,13 +23,13 @@ export class CameraManager {
     } catch (error) {
       if (error instanceof DOMException) {
         if (error.name === 'NotAllowedError') {
-          throw new Error('Camera permission denied. Please allow camera access to play!')
+          throw new Error('The camera is blocked. Allow camera access in the browser settings, then try again.')
         }
         if (error.name === 'NotFoundError') {
-          throw new Error('No camera found. Please connect a camera to play!')
+          throw new Error('No camera was found. Connect a camera, then try again.')
         }
       }
-      throw new Error('Could not start camera. Please try again!')
+      throw new Error('The camera could not start. Close other apps that use the camera, then try again.')
     }
   }
 
