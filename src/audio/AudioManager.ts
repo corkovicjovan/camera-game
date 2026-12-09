@@ -9,6 +9,7 @@ const MUSIC_CHORDS = [
 const ARPEGGIO = [0, 1, 2, 1, 3, 2, 1, 2] // chord-note index per eighth note
 const MUSIC_VOLUME = 0.07
 const SCHEDULE_AHEAD = 0.15 // seconds
+const MUSIC_START_DELAY = 0.05 // seconds from startMusic() to the first beat
 
 function midiToFrequency(note: number): number {
   return 440 * Math.pow(2, (note - 69) / 12)
@@ -217,6 +218,16 @@ export class AudioManager {
     }
   }
 
+  /** Beats per minute of the background music, for games that move on the beat. */
+  get musicTempo(): number {
+    return MUSIC_TEMPO
+  }
+
+  /** Milliseconds from startMusic() to the first beat of the music. */
+  get musicStartDelay(): number {
+    return MUSIC_START_DELAY * 1000
+  }
+
   startMusic(): void {
     if (this.musicTimer !== null) return
     const ctx = this.ensureContext()
@@ -226,7 +237,7 @@ export class AudioManager {
     }
     this.musicGain.gain.value = this.isMuted ? 0 : MUSIC_VOLUME
     this.musicStep = 0
-    this.nextNoteTime = ctx.currentTime + 0.05
+    this.nextNoteTime = ctx.currentTime + MUSIC_START_DELAY
     // Notes are scheduled slightly ahead on the audio clock, so timer jitter is inaudible
     this.musicTimer = window.setInterval(() => this.scheduleMusic(), 50)
     this.scheduleMusic()

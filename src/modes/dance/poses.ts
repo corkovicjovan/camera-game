@@ -1,0 +1,134 @@
+/**
+ * The dance moves and the song routine.
+ *
+ * A pose is a direction for each body segment. Directions are screen angles in radians:
+ * 0 points down, +PI/2 points to the right of the screen, PI points up. The view is
+ * mirrored, so the player's left arm is on the left of the screen, just like the dancer.
+ */
+
+export const SEG_COUNT = 9
+export const L_UPPER = 0
+export const L_FORE = 1
+export const R_UPPER = 2
+export const R_FORE = 3
+export const L_THIGH = 4
+export const L_SHIN = 5
+export const R_THIGH = 6
+export const R_SHIN = 7
+/** Hip middle to shoulder middle. */
+export const TORSO = 8
+
+export interface DancePose {
+  id: string
+  label: string
+  color: string
+  /** Screen angle of each segment, see SEG_COUNT. */
+  angles: Float32Array
+  /** How much each segment counts for the match; 0 = free. */
+  weights: Float32Array
+  /** True when the legs count; else the legs are free and drawn standing. */
+  legs: boolean
+}
+
+const DEG = Math.PI / 180
+const ARM_WEIGHTS = [1, 0.7]
+const LEG_WEIGHTS = [0.8, 0.5]
+const TORSO_WEIGHT = 0.6
+const STANDING: Legs = [8, 0, 8, 0]
+const SQUAT: Legs = [55, -20, 55, -20]
+
+/** Upper arm, forearm (left), upper arm, forearm (right): degrees away from hanging down, positive = outward. */
+type Arms = [number, number, number, number]
+/** Thigh, shin (left), thigh, shin (right): degrees away from straight down, positive = outward. */
+type Legs = [number, number, number, number]
+
+function pose(id: string, label: string, color: string, arms: Arms, legs?: Legs, lean?: number): DancePose {
+  const angles = new Float32Array(SEG_COUNT)
+  const weights = new Float32Array(SEG_COUNT)
+  const l = legs ?? STANDING
+  // The left side is on the left of the screen: outward is the negative screen direction
+  const out = [-arms[0], -arms[1], arms[2], arms[3], -l[0], -l[1], l[2], l[3]]
+  for (let i = 0; i < 8; i++) angles[i] = out[i] * DEG
+  angles[TORSO] = Math.PI - (lean ?? 0) * DEG
+  weights[L_UPPER] = weights[R_UPPER] = ARM_WEIGHTS[0]
+  weights[L_FORE] = weights[R_FORE] = ARM_WEIGHTS[1]
+  if (legs) {
+    weights[L_THIGH] = weights[R_THIGH] = LEG_WEIGHTS[0]
+    weights[L_SHIN] = weights[R_SHIN] = LEG_WEIGHTS[1]
+  }
+  if (lean !== undefined) weights[TORSO] = TORSO_WEIGHT
+  return { id, label, color, angles, weights, legs: legs !== undefined }
+}
+
+/** The dancer between moves. Not scored. */
+export const REST = pose('rest', 'Get ready!', '#8E7CFF', [18, 22, 18, 22])
+
+export const POSES: Record<string, DancePose> = {}
+for (const p of [
+  pose('hands-up', 'Hands up!', '#FF5D8F', [170, 175, 170, 175]),
+  pose('t-pose', 'T-pose!', '#4FA3FF', [90, 90, 90, 90]),
+  pose('star', 'Star jump!', '#FFB020', [135, 140, 135, 140], [25, 25, 25, 25]),
+  pose('reach-l', 'Reach up!', '#3DCB8C', [170, 175, 15, 15]),
+  pose('reach-r', 'Reach up!', '#3DCB8C', [15, 15, 170, 175]),
+  pose('airplane-l', 'Airplane!', '#47B8E0', [70, 70, 110, 110], undefined, -20),
+  pose('airplane-r', 'Airplane!', '#47B8E0', [110, 110, 70, 70], undefined, 20),
+  pose('flamingo-l', 'Flamingo!', '#FF7EB6', [90, 95, 90, 95], [60, 10, 8, 0]),
+  pose('flamingo-r', 'Flamingo!', '#FF7EB6', [90, 95, 90, 95], [8, 0, 60, 10]),
+  pose('robot', 'Robot!', '#7C8CA8', [20, 95, 20, 95]),
+  pose('muscles', 'Muscles!', '#FF8A3D', [90, 175, 90, 175]),
+  pose('disco-l', 'Disco!', '#B57BFF', [150, 155, -25, -30]),
+  pose('disco-r', 'Disco!', '#B57BFF', [-25, -30, 150, 155]),
+  pose('squat', 'Squat!', '#20C3B0', [90, 90, 90, 90], SQUAT),
+  pose('rocket', 'Rocket!', '#FF5A5F', [170, 175, 170, 175], SQUAT),
+  pose('head', 'Hands on head', '#E26BD8', [140, -130, 140, -130]),
+  pose('hips', 'Hands on hips', '#F2A93B', [45, -45, 45, -45]),
+  pose('hero', 'Superhero!', '#3D7BFF', [45, -45, 170, 175]),
+  pose('stretch-l', 'Side stretch', '#2EC4E8', [10, 10, 170, -150], undefined, -15),
+  pose('stretch-r', 'Side stretch', '#2EC4E8', [170, -150, 10, 10], undefined, 15)
+]) POSES[p.id] = p
+
+/** One move in the song. Times are in beats from the first beat of the music. */
+export interface Note {
+  pose: DancePose
+  beat: number
+  /** Beats to keep the pose after the hit; 0 = just hit it. */
+  hold: number
+}
+
+/** [pose id, beats from the end of the move before, hold beats]. */
+type Step = [string, number, number]
+
+const FIRST_BEAT = 8
+/** Beats of music after the last move before the round ends. */
+export const OUTRO_BEATS = 4
+
+/** Gets faster: one move every 4 beats, then holds, then every 2 beats, then a mixed finale. */
+const ROUTINE: Step[] = [
+  // Warm up: arms only, every 4 beats
+  ['hands-up', 0, 0], ['t-pose', 4, 0], ['reach-l', 4, 0], ['reach-r', 4, 0],
+  ['muscles', 4, 0], ['hips', 4, 0], ['hands-up', 4, 0], ['star', 4, 0],
+  // Hold it: legs and balance, 2 beat holds
+  ['squat', 4, 2], ['airplane-l', 2, 2], ['airplane-r', 2, 2],
+  ['flamingo-l', 2, 2], ['flamingo-r', 2, 2], ['rocket', 2, 2],
+  // Faster: every 2 beats
+  ['disco-r', 2, 0], ['disco-l', 2, 0], ['disco-r', 2, 0], ['disco-l', 2, 0],
+  ['robot', 2, 0], ['t-pose', 2, 0], ['robot', 2, 0], ['hands-up', 2, 0],
+  ['head', 2, 0], ['hips', 2, 0], ['head', 2, 0], ['hero', 2, 0],
+  ['stretch-l', 2, 0], ['stretch-r', 2, 0], ['star', 2, 0], ['t-pose', 2, 0],
+  // Finale: mixed speeds and holds
+  ['squat', 2, 1], ['hands-up', 2, 0], ['airplane-l', 2, 1], ['airplane-r', 2, 1],
+  ['flamingo-l', 2, 1], ['flamingo-r', 2, 1], ['muscles', 2, 0], ['disco-r', 2, 0],
+  ['disco-l', 2, 0], ['star', 2, 4]
+]
+
+/** The moves of one round, in order. */
+export function buildRoutine(): Note[] {
+  const notes: Note[] = []
+  let beat = FIRST_BEAT
+  for (const [id, gap, hold] of ROUTINE) {
+    if (notes.length > 0) beat += gap
+    notes.push({ pose: POSES[id], beat, hold })
+    beat += hold
+  }
+  return notes
+}
