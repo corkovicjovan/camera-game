@@ -3,7 +3,7 @@ import type { MPMask } from '@mediapipe/tasks-vision'
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
 const GLOW_WIDTH = 64
 
-/** Masks wider than this are read at every 2nd, 3rd... pixel; the upscale smooths them again. */
+/** Masks are read at every 2nd, 3rd... pixel, keeping at least this width; the upscale smooths them again. */
 const MASK_WIDTH = 256
 
 /** Keep the last cut-out this long when no one is found, so a missed frame does not blink. */
@@ -58,7 +58,7 @@ export class BodySegmenter {
   /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
   private writeMask(masks: readonly MPMask[]): void {
     const { width, height } = masks[0]
-    const step = Math.ceil(width / MASK_WIDTH)
+    const step = Math.max(1, Math.floor(width / MASK_WIDTH))
     const maskWidth = Math.ceil(width / step)
     const maskHeight = Math.ceil(height / step)
     if (!this.maskImage || this.maskImage.width !== maskWidth || this.maskImage.height !== maskHeight) {
