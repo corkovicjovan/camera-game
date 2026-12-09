@@ -7,11 +7,14 @@ import { RunnerSounds } from './sounds'
 const COIN_COLORS = ['#FFD700', '#FFA500', '#FFF3A0']
 const POOF_COLORS = ['#FFFFFF', '#FFD23F', '#FF9EBB', '#8FD3FE']
 const SHIELD_COLORS = ['#4A9BFF', '#BFE0FF', '#FFFFFF']
+const AWAY_MS = 1000
+const PACE_EASE_MS = 300
+const CLEAR_AHEAD = 25     // m of track cleared while the player is away
 
 export const mode: ModeDefinition = {
   id: 'runner',
   title: 'Rainbow Runner',
-  description: 'Step left and right to change lanes. Jump over hurdles and squat under bars.',
+  description: 'Change lanes, jump and squat to dodge.',
   art: 'coin',
   card: { color: '#FF5D8F', deep: '#C93367' },
   players: 1,
@@ -24,8 +27,10 @@ export const mode: ModeDefinition = {
     const input = new PoseInput()
     const sounds = new RunnerSounds(audio)
     let lastRender = performance.now()
-    // With ?sim, test scripts can set up a scene, e.g. runner.powers.magnet = 10
-    if (window.sim) Object.assign(window, { runner: world })
+    // When the camera loses the player, the run eases to a stop and waits for them
+    let lastPose = performance.now()
+    // With ?sim, test scripts can set up a scene, e.g. runner.powers.magnet = 10 or runnerInput.baseHipY
+    if (window.sim) Object.assign(window, { runner: world, runnerInput: input })
 
     return {
       resize(viewport) {
@@ -35,14 +40,23 @@ export const mode: ModeDefinition = {
       reset() {
         world.reset()
         input.reset()
+        lastPose = performance.now()
       },
 
       onPose({ people: [person] }) {
         input.update(person)
+        lastPose = performance.now()
       },
 
       update(deltaTime, now) {
-        const events = world.update(deltaTime, input)
+        const away = !world.ending && performance.now() - lastPose > AWAY_MS
+        world.pace += ((away ? 0 : 1) - world.pace) * Math.min(1, deltaTime / PACE_EASE_MS)
+        if (world.pace > 0 && world.pace < 0.01) {
+          // Fully stopped: clear the track just ahead so the player can settle in again
+          world.pace = 0
+          world.clearAhead(CLEAR_AHEAD)
+        }
+        const events = world.update(deltaTime * world.pace, input)
 
         if (events.coins > 0) sounds.coin(now)
         if (events.sparkles.length > 0) renderer.burst(events.sparkles, COIN_COLORS, 8, 7)
@@ -74,7 +88,7 @@ export const mode: ModeDefinition = {
           score,
           detail: `${Math.floor(world.distance)} m · ${world.coins} coins`,
           rating: score >= 8000 ? 3 : score >= 3000 ? 2 : score >= 800 ? 1 : 0,
-          headline: world.endReason === 'caught' ? 'The puppy caught you!' : 'Out of hearts!'
+          headline: 'The puppy caught you!'
         }
       },
 

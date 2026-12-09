@@ -11,13 +11,13 @@ const SNEAKER_APEX = 4.2          // m, high enough to land on a train roof
 const FAST_FALL = 16              // m/s down when ducking in the air
 const JUMP_BUFFER = 0.25          // s a jump waits for the ground
 const LANE_OMEGA = 20             // rad/s of the critically damped lane spring
-const ROLL_SECONDS = 0.6
+const ROLL_SECONDS = 0.8          // long enough to cover pose lag for a quick squat
 const BASE_SPEED = 11             // m/s
 const MAX_SPEED = 21
 const SPEED_RAMP = 0.005          // m/s gained per meter run
 const STUMBLE_SLOW = 0.55         // speed factor right after a stumble
 const SLOW_RECOVERY = 0.45        // per second
-const CHASE_SECONDS = 6.5
+const CHASE_SECONDS = 4
 const INVINCIBLE_SECONDS = 1.6
 const END_SECONDS = 1.1           // the puppy catches up before the panel shows
 const MAX_HEARTS = 3
@@ -35,8 +35,12 @@ const RUNNER_HALF_DEPTH = 0.35
 const LANE_HALF = TRAIN_WIDTH / 2
 
 const POWER_KINDS: PowerKind[] = ['magnet', 'double', 'sneakers', 'shield']
-
-export type EndReason = 'caught' | 'hearts'
+const POWER_HINTS: Record<PowerKind, string> = {
+  magnet: 'Coin magnet!',
+  double: 'Double points!',
+  sneakers: 'Super jump!',
+  shield: 'Shield!'
+}
 
 /** What happened during one update; reused every frame. */
 export class WorldEvents {
@@ -67,7 +71,7 @@ export class WorldEvents {
 function newObject(): WorldObject {
   return {
     kind: 'coin', lane: 1, s: 0, length: 0, y: 0, ramp: false, skin: 0, power: 'magnet',
-    active: false, hinted: false, key: 0, pulled: false, px: 0, py: 0, pz: 0
+    active: false, hinted: false, pulled: false, px: 0, py: 0, pz: 0
   }
 }
 
@@ -110,7 +114,8 @@ export class RunnerWorld {
   chaseTimer = 0
   readonly powers: Record<PowerKind, number> = { magnet: 0, double: 0, sneakers: 0, shield: 0 }
   ending = false
-  endReason: EndReason = 'hearts'
+  /** 1 while running, eases to 0 while the camera cannot see the player (set by the mode). */
+  pace = 1
   endTimer = 0
   hint = ''
   hintTimer = 0
@@ -119,6 +124,8 @@ export class RunnerWorld {
   private jumpBuffer = 0
   private wasDucking = false
   private spawnS = 0
+  /** Obstacles before this track position teach the moves and never cost a heart. */
+  private practiceUntil = 0
   private nextPowerAt = 0
   private patternCount = 0
   private readonly hintCounts: Record<string, number> = {}
@@ -143,6 +150,7 @@ export class RunnerWorld {
     this.chaseTimer = 0
     for (const kind of POWER_KINDS) this.powers[kind] = 0
     this.ending = false
+    this.pace = 1
     this.endTimer = 0
     this.hint = ''
     this.hintTimer = 0
@@ -150,6 +158,7 @@ export class RunnerWorld {
     this.jumpBuffer = 0
     this.wasDucking = false
     this.spawnS = 30
+    this.practiceUntil = 0
     this.nextPowerAt = 180
     this.patternCount = 0
     for (const key in this.hintCounts) delete this.hintCounts[key]
@@ -160,6 +169,16 @@ export class RunnerWorld {
   get multiplier(): number {
     const base = Math.min(MAX_MULTIPLIER, 1 + Math.floor(this.distance / MULTIPLIER_EVERY))
     return this.powers.double > 0 ? base * 2 : base
+  }
+
+  /** Removes obstacles that start in the next `meters`, so a player who comes back is not hit at once. */
+  clearAhead(meters: number): void {
+    for (const obj of this.objects) {
+      if (!obj.active || obj.kind === 'coin' || obj.kind === 'power') continue
+      const z = obj.s - this.distance - (obj.ramp ? RAMP_LENGTH : 0)
+      if (z > RUNNER_HALF_DEPTH && z < meters) obj.active = false
+    }
+    this.hintTimer = 0
   }
 
   /** True when the round is over and the result should show. */
@@ -381,6 +400,8 @@ export class RunnerWorld {
     if (obj.kind === 'power') {
       this.powers[obj.power] = POWER_SECONDS[obj.power]
       events.powerUp = obj.power
+      this.hint = POWER_HINTS[obj.power]
+      this.hintTimer = HINT_SECONDS
       return
     }
     this.coins++
@@ -400,17 +421,15 @@ export class RunnerWorld {
       return
     }
     events.crashed = true
-    this.hearts--
     this.stumbleTimer = 0.6
     this.invincible = INVINCIBLE_SECONDS
     this.slow = STUMBLE_SLOW
-    if (this.chaseTimer > 0 || this.hearts <= 0) {
+    this.chaseTimer = CHASE_SECONDS
+    if (obj.s < this.practiceUntil) return
+    this.hearts--
+    if (this.hearts <= 0) {
       this.ending = true
-      this.endReason = this.chaseTimer > 0 ? 'caught' : 'hearts'
       this.endTimer = 0
-      this.chaseTimer = CHASE_SECONDS
-    } else {
-      this.chaseTimer = CHASE_SECONDS
     }
   }
 
@@ -436,6 +455,7 @@ export class RunnerWorld {
       // Free run between patterns: a fair reaction time at the current speed
       this.spawnS += length + this.speed * 1.2 + 6
       this.patternCount++
+      if (this.patternCount === 3) this.practiceUntil = this.spawnS
     }
   }
 
@@ -494,14 +514,15 @@ export class RunnerWorld {
     const length = 18 + random() * (10 + d * 8)
     this.place('train', lane, s, length)
     let end = s + length
-    // One lane always stays free
-    const free = (lane + 1 + Math.floor(random() * 2)) % 3
+    // One lane always stays free. With two trains it is the middle one, so the
+    // player never has to cross a train to reach it.
+    const two = d >= 1 && lane !== 1 && random() < 0.6
+    const free = two ? 1 : (lane + 1 + Math.floor(random() * 2)) % 3
     this.coinLine(free, s + 2, Math.floor(length / 3), 3, COIN_Y)
-    if (d >= 1 && random() < 0.6) {
-      const third = 3 - lane - free
+    if (two) {
       const start = s + random() * 8
       const length2 = 16 + random() * 16
-      this.place('train', third, start, length2)
+      this.place('train', 2 - lane, start, length2)
       end = Math.max(end, start + length2)
     }
     return end - s
