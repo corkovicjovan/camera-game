@@ -28,13 +28,15 @@ const COMBO_GAP_MS = 320
 /** After losing a heart, the next heart is safe for this long. */
 const HURT_GRACE_MS = 1500
 const GAME_OVER_DELAY_MS = 1400
+/** A heart to win back is tossed this long after a heart is lost or a tossed heart is missed. */
+const HEART_BACK_MS = 8000
 
 const MAX_THINGS = 28
 const MAX_HALVES = 56
 const MAX_PARTICLES = 220
 const MAX_SPLATS = 24
-const MAX_POPUPS = 10
-const MAX_FLASHES = 8
+const MAX_POPUPS = 16
+const MAX_FLASHES = 16
 
 export interface SliceEffects {
   sounds: SliceSounds
@@ -77,9 +79,13 @@ export class SliceState {
   powerEnd = 0
   /** When each lost heart was lost, for the HUD pop. */
   readonly heartLostAt: number[] = [-Infinity, -Infinity, -Infinity]
+  /** When each heart was won back, for the HUD pop. */
+  readonly heartBackAt: number[] = [-Infinity, -Infinity, -Infinity]
   /** Last time a bomb went off, for the white flash. */
   boomAt = -Infinity
   overAt = -Infinity
+  /** Hearts cannot be lost until this time, right after one was lost. */
+  graceUntil = -Infinity
 
   readonly things = pool<Thing>(MAX_THINGS, () => ({
     active: false, kind: 'fruit', fruit: 0, x: 0, y: 0, vx: 0, vy: 0, r: 0, rot: 0, spin: 0, free: false
@@ -93,8 +99,8 @@ export class SliceState {
   readonly splats = pool<Splat>(MAX_SPLATS, () => ({
     active: false, x: 0, y: 0, size: 0, rot: 0, fruit: 0, variant: 0, life: 0
   }))
-  readonly popups = pool<Popup>(MAX_POPUPS, () => ({ active: false, text: '', x: 0, y: 0, life: 0, big: false }))
-  readonly flashes = pool<Flash>(MAX_FLASHES, () => ({ active: false, x: 0, y: 0, life: 0, kind: 'miss' }))
+  readonly popups = pool<Popup>(MAX_POPUPS, () => ({ active: false, text: '', x: 0, y: 0, life: 0, big: false, bad: false }))
+  readonly flashes = pool<Flash>(MAX_FLASHES, () => ({ active: false, x: 0, y: 0, life: 0, kind: 'miss', angle: 0, size: 0 }))
   readonly blades: Blade[] = [newBlade(), newBlade()]
 
   width = 0
@@ -107,8 +113,8 @@ export class SliceState {
   private waveNextToss = 0
   private nextPowerAt = 0
   private nextPower: PowerKind = 'party'
+  private heartDueAt = Infinity
   private partyNextToss = 0
-  private hurtGraceUntil = -Infinity
   private warned = false
   private lastBladeStep = 0
   private splatHead = 0
@@ -139,6 +145,8 @@ export class SliceState {
     this.power = null
     this.powerEnd = 0
     this.heartLostAt.fill(-Infinity)
+    this.heartBackAt.fill(-Infinity)
+    this.heartDueAt = Infinity
     this.boomAt = -Infinity
     this.overAt = -Infinity
     for (const list of [this.things, this.halves, this.particles, this.splats, this.popups, this.flashes]) {
@@ -148,7 +156,7 @@ export class SliceState {
     this.waveLeft = 0
     this.nextPowerAt = 16000
     this.nextPower = Math.random() < 0.5 ? 'party' : 'slowmo'
-    this.hurtGraceUntil = -Infinity
+    this.graceUntil = -Infinity
     this.warned = false
     this.comboCount = 0
     this.comboLastAt = -Infinity
@@ -269,7 +277,7 @@ export class SliceState {
 
     if (!this.warned && this.time > FREE_MS) {
       this.warned = true
-      this.popup('Catch them all!', this.width / 2, this.height * 0.35, true)
+      this.popup('Do not drop the fruit!', this.width / 2, this.height * 0.35, true)
       this.fx.sounds.warn()
     }
 
@@ -292,6 +300,7 @@ export class SliceState {
       const angle = Math.atan2(by - ay, bx - ax)
       if (thing.kind === 'bomb') this.explode(thing)
       else if (thing.kind === 'fruit') this.cutFruit(thing, angle)
+      else if (thing.kind === 'heart') this.takeHeart(thing)
       else this.takePower(thing)
       if (this.isOver) return
     }
@@ -312,6 +321,7 @@ export class SliceState {
     this.fx.sounds.slice(1 + Math.min(this.comboCount - 1, 6) * 0.12)
     this.fx.shake(3, 90)
     this.popup('+1', thing.x, thing.y - thing.r, false)
+    this.flash(thing.x, thing.y, 'slash', angle, thing.r * 3.2)
 
     // Two halves, pushed apart across the cut line
     const nx = -Math.sin(angle)
@@ -378,7 +388,7 @@ export class SliceState {
         smoke ? 16 + Math.random() * 14 : 6 + Math.random() * 6,
         smoke ? '#7B6FA0' : i % 2 ? '#FFD23F' : '#FF8A3D', smoke ? 0.018 : 0.03, smoke ? -0.03 : 0.12)
     }
-    this.hurt()
+    this.hurt(thing.x, thing.y - thing.r - 30, 'Oops, a bomb!')
   }
 
   private takePower(thing: Thing): void {
@@ -400,13 +410,41 @@ export class SliceState {
     }
   }
 
-  /** Costs a life, unless one was just lost: kids should not lose two hearts at once. */
-  private hurt(): void {
-    if (this.lives <= 0 || this.time < this.hurtGraceUntil) return
-    this.hurtGraceUntil = this.time + HURT_GRACE_MS
+  private takeHeart(thing: Thing): void {
+    if (this.lives < LIVES) {
+      this.heartLostAt[this.lives] = -Infinity
+      this.heartBackAt[this.lives] = this.time
+      this.lives++
+    }
+    this.heartDueAt = this.lives < LIVES ? this.time + HEART_BACK_MS : Infinity
+    this.fx.sounds.power()
+    this.fx.shake(5, 160)
+    this.flash(thing.x, thing.y, 'power')
+    this.popup('+1 heart!', thing.x, thing.y - thing.r - 30, true)
+    for (let i = 0; i < 18; i++) {
+      const a = (Math.PI * 2 * i) / 18
+      const speed = 3 + Math.random() * 4
+      this.particle(thing.x, thing.y, Math.cos(a) * speed, Math.sin(a) * speed - 2,
+        5 + Math.random() * 7, i % 2 ? '#FF5DC8' : '#FFFFFF', 0.025, 0.12)
+    }
+  }
+
+  /**
+   * Costs a life, unless one was just lost: kids should not lose two hearts at once.
+   * A popup at (x, y) says why the heart was lost, or that this one was safe.
+   */
+  private hurt(x: number, y: number, why: string): void {
+    if (this.lives <= 0) return
+    if (this.time < this.graceUntil) {
+      this.popup('Safe!', x, y, false)
+      return
+    }
+    this.graceUntil = this.time + HURT_GRACE_MS
     this.lives--
     this.heartLostAt[this.lives] = this.time
+    this.popup(why, x, y, true, true)
     if (this.lives === 0) this.overAt = this.time
+    else if (this.heartDueAt === Infinity) this.heartDueAt = this.time + HEART_BACK_MS
   }
 
   // ------------------------------------------------------------- spawning
@@ -440,6 +478,11 @@ export class SliceState {
         }
       }
       return
+    }
+
+    if (this.time > this.heartDueAt) {
+      this.heartDueAt = Infinity
+      this.toss('heart')
     }
 
     if (this.time > this.nextPowerAt) {
@@ -523,11 +566,16 @@ export class SliceState {
       thing.rot += thing.spin * f
       if (thing.vy > 0 && thing.y - thing.r > bottom) {
         thing.active = false
+        // A missed heart comes back later
+        if (thing.kind === 'heart' && this.lives < LIVES && this.heartDueAt === Infinity) {
+          this.heartDueAt = this.time + HEART_BACK_MS
+        }
         if (thing.kind === 'fruit' && !thing.free && !this.isOver && this.time >= FREE_MS) {
-          this.flash(Math.max(40, Math.min(this.width - 40, thing.x)), bottom - 50, 'miss')
+          const x = Math.max(40, Math.min(this.width - 40, thing.x))
+          this.flash(x, bottom - 50, 'miss')
           this.fx.sounds.drop()
           this.fx.shake(5, 160)
-          this.hurt()
+          this.hurt(x, bottom - 130, 'Missed one!')
         }
       }
     }
@@ -601,22 +649,39 @@ export class SliceState {
     s.life = 1
   }
 
-  private popup(text: string, x: number, y: number, big: boolean): void {
-    const p = this.popups.find(q => !q.active) ?? this.popups[0]
+  private popup(text: string, x: number, y: number, big: boolean, bad = false): void {
+    // A free popup, else the one closest to fading out
+    let p = this.popups[0]
+    for (const q of this.popups) {
+      if (!q.active) { p = q; break }
+      if (q.life < p.life) p = q
+    }
     p.active = true
     p.text = text
     p.x = Math.max(120, Math.min(this.width - 120, x))
-    p.y = Math.max(big ? 180 : 150, y)
+    // Below the score, above the back and sound buttons
+    p.y = Math.max(big ? 180 : 150, Math.min(this.height - 110, y))
+    // Big messages move down until they do not sit on top of another big message
+    if (big) {
+      for (let tries = 0; tries < 4; tries++) {
+        const other = this.popups.find(q => q !== p && q.active && q.big && Math.abs(q.y - p.y) < 56 && Math.abs(q.x - p.x) < 260)
+        if (!other) break
+        p.y = other.y + 60
+      }
+    }
     p.life = 1
     p.big = big
+    p.bad = bad
   }
 
-  private flash(x: number, y: number, kind: Flash['kind']): void {
+  private flash(x: number, y: number, kind: Flash['kind'], angle = 0, size = 0): void {
     const fl = this.flashes.find(q => !q.active) ?? this.flashes[0]
     fl.active = true
     fl.x = x
     fl.y = y
     fl.life = 1
     fl.kind = kind
+    fl.angle = angle
+    fl.size = size
   }
 }
