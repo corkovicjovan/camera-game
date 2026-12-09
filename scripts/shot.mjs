@@ -32,6 +32,7 @@ const chromePath = process.env.CHROME ?? '/Applications/Google Chrome.app/Conten
 const profile = mkdtempSync(join(tmpdir(), 'shot-'))
 const chrome = spawn(chromePath, [
   '--headless=new',
+  '--mute-audio',
   '--remote-debugging-port=0',
   `--user-data-dir=${profile}`,
   '--window-size=1280,800',

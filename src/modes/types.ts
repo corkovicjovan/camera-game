@@ -55,6 +55,7 @@ export interface RoundResult {
   detail: string           // small line under the score, e.g. "Level 3"
   rating: 0 | 1 | 2 | 3    // stars on the game-over panel
   headline?: string        // default "Game over"
+  headlineColor?: string   // outline color of the headline, e.g. the winner's color; default dark ink
   cheer?: string           // default "New high score!" or "Great try!"
   record?: boolean         // false: do not save as best score, e.g. for 2-player rounds
 }
