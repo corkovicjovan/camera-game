@@ -321,21 +321,27 @@ export class StarsRenderer {
 
   private drawScore(score: number, isDoublePoints: boolean): void {
     const ctx = this.ctx
-    const centerX = this.width / 2
+    const text = score.toString()
     ctx.font = SCORE_FONT
-    ctx.textAlign = 'center'
+    ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
-    drawOutlinedText(ctx, score.toString(), centerX + 20, 18, isDoublePoints ? '#FFD23F' : 'white', 8)
-    drawSprite(ctx, 'star', centerX - 45 - score.toString().length * 14, 48, 56)
+    // Star and number as one group, centered on the screen
+    const iconSize = 56
+    const gap = 8
+    const width = ctx.measureText(text).width
+    const left = this.width / 2 - (iconSize + gap + width) / 2
+    drawSprite(ctx, 'star', left + iconSize / 2, 48, iconSize)
+    drawOutlinedText(ctx, text, left + iconSize + gap, 18, isDoublePoints ? '#FFD23F' : 'white', 8)
 
     if (isDoublePoints) {
       ctx.font = SMALL_FONT
-      ctx.textAlign = 'left'
-      drawOutlinedText(ctx, '2x', centerX + 40 + score.toString().length * 16, 30, '#FFB020', 5)
+      drawOutlinedText(ctx, '2x', left + iconSize + gap * 2 + width, 30, '#FFB020', 5)
     }
   }
 
   private drawHighScore(highScore: number): void {
+    // Nothing to beat yet on the first round
+    if (highScore <= 0) return
     const ctx = this.ctx
     ctx.font = SMALL_FONT
     ctx.textAlign = 'center'

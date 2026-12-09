@@ -6,11 +6,22 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 ## Games
 
+The menu shows the 1-player games and the 2-player games in two groups. Each card says how to play and shows your best score.
+
 ### Catch the Stars
-Move your body to catch falling stars and hearts while avoiding the X marks. Features combos, power-ups, and level progression.
+Move left and right so your head catches the falling stars and hearts. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Things fall faster at each level. The game has no end; press Back when you are done.
 
 ### Rainbow Runner
-An endless runner where you dodge obstacles and collect coins by moving left/right. Raise both hands to jump over barriers!
+A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
+
+### Super Slice
+Swipe your hands through the air to slice the flying fruit. A hand cuts only when it moves fast, so a still hand is safe. Slice several fruits in one swipe for a combo. Do not touch the bombs. A bomb costs a heart, and after the first 20 seconds a dropped fruit costs a heart too. Slice a power-up for a fruit party or slow motion. The round ends when all three hearts are gone.
+
+### Dance Party
+A dancer shows a move, and a card with the move slides toward a ring. Copy the pose with your arms and legs when the card reaches the ring, on the beat. The game says Perfect, Good or OK, and colors your body parts green when they match. Some moves are holds: keep the pose for extra points. The moves come faster as the song goes on, and the round ends with the song. Your stars depend on how well you matched the moves.
+
+### Balloon Battle (2 players)
+Two players stand side by side: Blue on the left, Pink on the right. Pop balloons on your own side with your hands or your head. Your own color gives 2 points, other balloons 1 point and gold balloons 5 points. An ice balloon freezes the other player for a moment. A spiky balloon stuns you, so avoid it. After 60 seconds the player with more points wins. In the last 10 seconds more and faster balloons come.
 
 ## Features
 
@@ -40,8 +51,14 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 | Action | How to Do It |
 |--------|-------------|
-| Move left/right | Move your body left or right |
-| Jump (Runner) | Raise both hands above your shoulders |
+| Catch (Stars) | Move your body left or right under the falling stars |
+| Change lane (Runner) | Step left or right |
+| Jump (Runner) | Jump up, or raise both hands above your head |
+| Duck (Runner) | Squat down |
+| Slice (Super Slice) | Swipe a hand fast through the fruit |
+| Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
+| Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
+| Leave a game | Press the Back button in the bottom-left corner |
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
 
@@ -78,7 +95,10 @@ src/
 ├── game/           # Menu, countdown, game over, saved scores
 ├── modes/          # One folder per game
 │   ├── stars/      # Catch the Stars
-│   └── runner/     # Rainbow Runner
+│   ├── runner/     # Rainbow Runner
+│   ├── slice/      # Super Slice
+│   ├── dance/      # Dance Party
+│   └── duel/       # Balloon Battle (2 players)
 ├── pose/           # MediaPipe pose detection (up to 2 people)
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction

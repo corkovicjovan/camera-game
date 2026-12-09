@@ -8,7 +8,7 @@ const VIEW_SMOOTHING_MS = 70
 export const mode: ModeDefinition = {
   id: 'stars',
   title: 'Catch the Stars',
-  description: 'Catch stars and hearts. Dodge the storm clouds.',
+  description: 'Catch stars and hearts. Dodge clouds and red Xs.',
   art: 'star',
   card: { color: '#FFC93C', deep: '#E89A00', ink: '#2B2D5B' },
   players: 1,

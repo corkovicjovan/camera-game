@@ -137,6 +137,7 @@ export class Game {
   private showLoading(): void {
     this.phase = 'LOADING'
     this.setOverlay(`
+      <img class="loading-art" src="${spriteUrl('star')}" alt="">
       <h1 class="title">Camera Games</h1>
       <p class="loading-text">Loading the games…</p>
     `)
@@ -144,20 +145,36 @@ export class Game {
 
   private showModeSelect(): void {
     this.phase = 'READY'
-    const cards = MODES.map((mode) => `
-      <button class="mode-card" data-mode="${mode.id}"
-        style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
-        ${mode.players === 2 ? '<span class="mode-players">2 players</span>' : ''}
-        <img class="mode-art" src="${spriteUrl(mode.art)}" alt="">
-        <span class="mode-name">${mode.title}</span>
-        <span class="mode-desc">${mode.description}</span>
-      </button>
-    `).join('')
+    const card = (mode: ModeDefinition): string => {
+      const best = this.persistence.getBest(mode.id)
+      return `
+        <button class="mode-card" data-mode="${mode.id}"
+          style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
+          <img class="mode-art" src="${spriteUrl(mode.art)}" alt="">
+          <span class="mode-text">
+            <span class="mode-name">${mode.title}</span>
+            <span class="mode-desc">${mode.description}</span>
+            ${best > 0 ? `<span class="mode-best">Best ${best}</span>` : ''}
+          </span>
+        </button>
+      `
+    }
+    // One group per player count, so parents see at a glance which games are for two
+    const groups = ([1, 2] as const).map((players) => {
+      const modes = MODES.filter(m => m.players === players)
+      if (modes.length === 0) return ''
+      return `
+        <section class="mode-group">
+          <h2 class="group-label">${players === 1 ? '1 player' : '2 players'}</h2>
+          <div class="mode-buttons">${modes.map(card).join('')}</div>
+        </section>
+      `
+    }).join('')
     this.setOverlay(`
       <h1 class="title">Choose a game</h1>
-      <div class="mode-buttons">${cards}</div>
+      <div class="mode-groups">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
-    `)
+    `, 'menu')
 
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
       button.addEventListener('click', () => this.startGame(button.dataset.mode!))
@@ -169,8 +186,13 @@ export class Game {
     this.phase = 'ERROR'
     const label = retry === 'menu' ? 'Back to the games' : 'Reload'
     this.setOverlay(`
-      <div class="error-message">${message}</div>
-      <button class="game-over-button change-game-button error-button">${label}</button>
+      <div class="panel">
+        <h1 class="title">Oh no!</h1>
+        <p class="error-message">${message}</p>
+        <div class="game-over-buttons">
+          <button class="game-over-button play-again-button error-button">${label}</button>
+        </div>
+      </div>
     `)
     this.overlay.querySelector('.error-button')?.addEventListener('click', () => {
       if (retry === 'menu') {
@@ -181,10 +203,13 @@ export class Game {
     })
   }
 
-  private setOverlay(html: string, scrim: boolean = false): void {
+  /** `menu` lays out the game cards; `scrim` keeps the frozen game visible behind a veil. */
+  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' = 'plain'): void {
     this.overlay.innerHTML = html
-    this.overlay.classList.toggle('scrim', scrim)
+    this.overlay.classList.toggle('menu', kind === 'menu')
+    this.overlay.classList.toggle('scrim', kind === 'scrim')
     this.overlay.classList.remove('hidden')
+    this.overlay.scrollTop = 0
   }
 
   private async startGame(id: string): Promise<void> {
@@ -297,28 +322,38 @@ export class Game {
   private endRound(result: RoundResult): void {
     this.stage = 'over'
     this.audio.stopMusic()
-    this.audio.playGameOver()
-    const isBest = this.persistence.submit(this.mode.id, result.score, result.record ?? true)
+    const record = result.record ?? true
+    const isBest = this.persistence.submit(this.mode.id, result.score, record)
+    const best = this.persistence.getBest(this.mode.id)
+    // A fanfare for a winner, a new best or a good round; a soft "aww" otherwise
+    if (isBest || this.mode.players === 2 || result.rating >= 2) {
+      this.audio.playLevelUp()
+    } else {
+      this.audio.playGameOver()
+    }
 
     let stars = ''
     for (let i = 0; i < 3; i++) {
-      stars += `<img class="rating-star${i < result.rating ? '' : ' empty'}" src="${spriteUrl('star')}" alt="">`
+      // Earned stars pop in one after the other
+      const earned = i < result.rating
+      stars += `<img class="rating-star${earned ? ' earned' : ' empty'}" style="--i: ${i}" src="${spriteUrl('star')}" alt="">`
     }
 
     this.backButton.classList.add('hidden')
     this.setOverlay(`
-      <div class="panel">
-        <h1 class="title">${result.headline ?? 'Game over'}</h1>
+      <div class="panel${isBest ? ' new-best' : ''}">
+        <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${result.headline ?? 'Game over'}</h1>
         <p class="final-score">${result.score}</p>
         <p class="final-level">${result.detail}</p>
         <div class="rating" role="img" aria-label="${result.rating} of 3 stars">${stars}</div>
         <p class="cheer">${result.cheer ?? (isBest ? 'New high score!' : 'Great try!')}</p>
+        ${record && !isBest && best > 0 ? `<p class="final-best">Best ${best}</p>` : ''}
         <div class="game-over-buttons">
           <button class="game-over-button play-again-button">Play again</button>
           <button class="game-over-button change-game-button">Choose another game</button>
         </div>
       </div>
-    `, true)
+    `, 'scrim')
 
     this.overlay.querySelector('.play-again-button')?.addEventListener('click', () => this.restartGame())
     this.overlay.querySelector('.change-game-button')?.addEventListener('click', () => this.goToModeSelect())
