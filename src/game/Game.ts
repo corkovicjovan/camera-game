@@ -159,12 +159,16 @@ export class Game {
         </button>
       `
     }
-    // One group per player count, so parents see at a glance which games are for two
+    // One group per player count, so parents see at a glance which games are for two.
+    // On wide screens each group is two rows, so the columns grow with the number of games.
+    let columns = 0
     const groups = ([1, 2] as const).map((players) => {
       const modes = MODES.filter(m => m.players === players)
       if (modes.length === 0) return ''
+      const cols = Math.ceil(modes.length / 2)
+      columns += cols
       return `
-        <section class="mode-group">
+        <section class="mode-group" style="--cols: ${cols}">
           <h2 class="group-label">${players === 1 ? '1 player' : '2 players'}</h2>
           <div class="mode-buttons">${modes.map(card).join('')}</div>
         </section>
@@ -172,7 +176,7 @@ export class Game {
     }).join('')
     this.setOverlay(`
       <h1 class="title">Choose a game</h1>
-      <div class="mode-groups">${groups}</div>
+      <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
     `, 'menu')
 
@@ -218,8 +222,11 @@ export class Game {
     this.game = this.instances.get(id)!
     this.phase = 'STARTING'
 
+    // The camera takes a moment to start: show the game and how to play it meanwhile
     this.setOverlay(`
+      <img class="mode-art start-art" src="${spriteUrl(this.mode.art)}" alt="">
       <h1 class="title">${this.mode.title}</h1>
+      <p class="how-to">${this.mode.description}</p>
       <p class="loading-text">Starting the camera…</p>
     `)
 

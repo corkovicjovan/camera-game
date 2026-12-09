@@ -6,3 +6,4 @@ dist/
 # BMAD method files
 _bmad/
 .claude/commands/bmad/
+__pycache__/

@@ -6,13 +6,22 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 ## Games
 
-The menu shows the 1-player games and the 2-player games in two groups. Each card says how to play and shows your best score.
+The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
+
+1 player: Catch the Stars, Rainbow Runner, Robot Boxing, Bow Hero, Super Slice, Dance Party.
+2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 ### Catch the Stars
 Move left and right so your head catches the falling stars and hearts. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Things fall faster at each level. The game has no end; press Back when you are done.
 
 ### Rainbow Runner
 A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
+
+### Robot Boxing
+Box three robots, one after the other, in a first-person ring. Punch the glowing spots on the robot. When a robot winds up a punch, block with both gloves up in front of your face or lean to the side to dodge. Every 5 hits in a row charge a power punch. Knock out all three robots to become the Champion. The round lasts 75 seconds; the clock stops while a robot is knocked out or walks in.
+
+### Bow Hero
+Archery with your body. Hold one arm out to the side as the bow. Bring the other hand to it, pull it back to draw, then let go with a quick snap to shoot; a full draw held still for a second also shoots. Move the bow arm to aim. Hit targets (moving ones give 3 extra points), balloons (gold ones give 15) and the apple on the scarecrow. Watch the wind. A game has 10 rounds of 3 arrows, or 90 seconds.
 
 ### Super Slice
 Swipe your hands through the air to slice the flying fruit. A hand cuts only when it moves fast, so a still hand is safe. Slice several fruits in one swipe for a combo. Do not touch the bombs. A bomb costs a heart, and after the first 20 seconds a dropped fruit costs a heart too. Slice a power-up for a fruit party or slow motion. The round ends when all three hearts are gone.
@@ -22,6 +31,18 @@ A dancer shows a move, and a card with the move slides toward a ring. Copy the p
 
 ### Balloon Battle (2 players)
 Two players stand side by side: Blue on the left, Pink on the right. Pop balloons on your own side with your hands or your head. Your own color gives 2 points, other balloons 1 point and gold balloons 5 points. An ice balloon freezes the other player for a moment. A spiky balloon stuns you, so avoid it. After 60 seconds the player with more points wins. In the last 10 seconds more and faster balloons come.
+
+### Beach Volley (2 players)
+Blue on the left, Pink on the right, a net in the middle. Bump the beach ball over the net with your hands or your head. When the ball lands on your side, the other player gets a point. After a long rally a party ball joins in. The first to 7 points wins, or the one with more points after 90 seconds.
+
+### Copy Cat (2 players)
+Players take turns. The leader strikes a pose on the beat, then the other player has 4 seconds to copy it. A close copy gives more points, and a bold leader pose gives a bonus point. Each player leads 5 times; then the one with more points wins.
+
+### Sprint Race (2 players)
+A 100 m race side by side. Run on the spot: lift your knees, and the faster you step, the faster you run. Pumping your arms also works when the camera cannot see your legs. Jump over the hurdles; tripping on one slows you down. The first over the finish line wins.
+
+### Bowling Party (2 players)
+Players take turns, 5 frames each. Step left or right to aim, then swing your arm low, like a real bowling throw, to roll the ball. A faster swing rolls faster. Bumpers help in the first 2 frames and after a gutter ball. The higher score after 5 frames wins.
 
 ## Features
 
@@ -55,9 +76,16 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Change lane (Runner) | Step left or right |
 | Jump (Runner) | Jump up, or raise both hands above your head |
 | Duck (Runner) | Squat down |
+| Punch (Robot Boxing) | Punch a glowing spot on the robot |
+| Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
+| Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to draw, snap it away (or hold still) to shoot |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
+| Hit the ball (Beach Volley) | Bump the ball over the net with a hand or your head |
+| Lead / copy (Copy Cat) | Strike a pose when you lead; copy your friend's pose when you follow |
+| Run (Sprint Race) | Run on the spot with high knees, or pump your arms; jump over hurdles |
+| Aim and roll (Bowling Party) | Step left or right to aim, then swing your arm low to roll |
 | Leave a game | Press the Back button in the bottom-left corner |
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
@@ -96,9 +124,15 @@ src/
 ├── modes/          # One folder per game
 │   ├── stars/      # Catch the Stars
 │   ├── runner/     # Rainbow Runner
+│   ├── boxing/     # Robot Boxing
+│   ├── archery/    # Bow Hero
 │   ├── slice/      # Super Slice
 │   ├── dance/      # Dance Party
-│   └── duel/       # Balloon Battle (2 players)
+│   ├── duel/       # Balloon Battle (2 players)
+│   ├── volley/     # Beach Volley (2 players)
+│   ├── mirror/     # Copy Cat (2 players)
+│   ├── race/       # Sprint Race (2 players)
+│   └── bowling/    # Bowling Party (2 players)
 ├── pose/           # MediaPipe pose detection (up to 2 people)
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
