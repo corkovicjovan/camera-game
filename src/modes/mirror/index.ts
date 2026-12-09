@@ -1,5 +1,5 @@
 import type { ModeDefinition } from '../types'
-import { MirrorRenderer } from './MirrorRenderer'
+import { COLORS, MirrorRenderer } from './MirrorRenderer'
 import { BOLD_POINTS, GREAT_POINTS, MirrorState, TURNS_EACH, type MirrorEvents } from './MirrorState'
 import {
   playBeat, playBold, playCopyStart, playFreeze, playGood, playGreat, playMatched, playTry, playTurn
@@ -88,7 +88,8 @@ export const mode: ModeDefinition = {
           score: top,
           detail: `Blue ${blue} – Pink ${pink}`,
           rating: RATING_SHARES.filter((s) => top >= s * BEST_POSSIBLE).length as 0 | 1 | 2 | 3,
-          headline: tie ? 'It’s a tie!' : blue > pink ? 'Player 1 wins!' : 'Player 2 wins!',
+          headline: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
+          headlineColor: tie ? undefined : COLORS[blue > pink ? 0 : 1],
           cheer: tie ? 'Perfect copy cats!' : 'Great posing, both of you!',
           record: false
         }
