@@ -5,7 +5,7 @@ import {
   RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH, type Particle, type PowerKind, type WorldObject
 } from './types'
 import { drawBody, type BodyLayers } from '../../renderer/body'
-import { createLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
 
@@ -207,7 +207,7 @@ export class RunnerRenderer {
         x += w + 4
         i++
       }
-    })
+    }, { opaque: true })
   }
 
   triggerShake(intensity: number, duration: number): void {
@@ -285,7 +285,7 @@ export class RunnerRenderer {
     this.updateCamera(world, f)
 
     ctx.save()
-    if (this.background) ctx.drawImage(this.background, -40, -40, this.width + 80, this.height + 80)
+    if (this.background) drawLayer(ctx, this.background, -40, -40)
 
     this.shake.update(now)
     // Roll around the runner's feet

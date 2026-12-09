@@ -17,8 +17,8 @@ export function getGameContext(canvas: HTMLCanvasElement): CanvasRenderingContex
 }
 
 /** Sizes the canvas backing store to its CSS size and sets the CSS-pixel transform. */
-export function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): Viewport {
-  const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR)
+export function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, maxDpr: number = MAX_DPR): Viewport {
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
   const rect = canvas.getBoundingClientRect()
   canvas.width = Math.round(rect.width * dpr)
   canvas.height = Math.round(rect.height * dpr)
@@ -26,19 +26,86 @@ export function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
   return { width: rect.width, height: rect.height, dpr }
 }
 
-/** Paints static scenery once into an offscreen layer that is blitted every frame. */
+/** Frames slower than this count as slow (under 40 frames a second). */
+const SLOW_FRAME_MS = 25
+/** Time looked at before deciding; two thirds of its frames must be slow to lower the resolution. */
+const WINDOW_MS = 1500
+/** Gaps longer than this are pauses (tab hidden, a dialog), not slow drawing. */
+const PAUSE_MS = 250
+
+/**
+ * Lowers the canvas resolution, one step at a time, while most frames are slow. On a cheap
+ * tablet the canvas fill is the cost: 1.5x draws about half the pixels of 2x, 1x a quarter.
+ * It never goes back up, so the picture does not flip between sharp and soft.
+ * A screen that only shows 30 frames a second also ends at 1x; there the extra pixels cost
+ * battery for nothing.
+ */
+export class ResolutionGovernor {
+  maxDpr = MAX_DPR
+  private last = 0
+  private elapsed = 0
+  private frames = 0
+  private slow = 0
+
+  /** Call once per frame. True when the canvas should be fitted again with the lower `maxDpr`. */
+  tick(now: number, dpr: number): boolean {
+    const delta = now - this.last
+    this.last = now
+    if (delta > PAUSE_MS || dpr <= 1) return false
+    this.elapsed += delta
+    this.frames++
+    if (delta > SLOW_FRAME_MS) this.slow++
+    if (this.elapsed < WINDOW_MS) return false
+    const lower = this.slow * 3 >= this.frames * 2
+    this.elapsed = 0
+    this.frames = 0
+    this.slow = 0
+    if (!lower) return false
+    this.maxDpr = Math.max(1, dpr - 0.5)
+    return true
+  }
+}
+
+export interface LayerOptions {
+  /** Extra CSS pixels on every side, so screen shake never shows an edge. */
+  margin?: number
+  /** The paint covers every pixel: the layer has no alpha channel and copies faster. */
+  opaque?: boolean
+}
+
+/**
+ * Paints static scenery once into an offscreen layer that `drawLayer` copies every frame.
+ * The paint fills the view size; with a margin it is stretched to cover the margin too.
+ */
 export function createLayer(
   view: Viewport,
-  paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void
+  paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void,
+  { margin = 0, opaque = false }: LayerOptions = {}
 ): HTMLCanvasElement {
+  const width = view.width + margin * 2
+  const height = view.height + margin * 2
   const layer = document.createElement('canvas')
-  layer.width = Math.max(1, Math.round(view.width * view.dpr))
-  layer.height = Math.max(1, Math.round(view.height * view.dpr))
-  const ctx = layer.getContext('2d')
+  layer.width = Math.max(1, Math.round(width * view.dpr))
+  layer.height = Math.max(1, Math.round(height * view.dpr))
+  const ctx = layer.getContext('2d', { alpha: !opaque })
   if (!ctx) throw new Error('Could not get 2D context')
-  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0)
+  const sx = view.width > 0 ? (width / view.width) * view.dpr : view.dpr
+  const sy = view.height > 0 ? (height / view.height) * view.dpr : view.dpr
+  ctx.setTransform(sx, 0, 0, sy, 0, 0)
   paint(ctx, view.width, view.height)
   return layer
+}
+
+/**
+ * Draws a layer pixel for pixel with its top left at (x, y), snapped to a whole device pixel.
+ * When the browser paints the canvas in software, an unscaled copy is many times cheaper
+ * than a stretched one. The context transform must be a plain scale and move (no rotation).
+ */
+export function drawLayer(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, x: number, y: number): void {
+  const m = ctx.getTransform()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.drawImage(layer, Math.round(m.a * x + m.e), Math.round(m.d * y + m.f))
+  ctx.setTransform(m)
 }
 
 /** Soft round glow (color to transparent), drawn once and reused as a sprite. */

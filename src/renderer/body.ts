@@ -6,6 +6,9 @@ export interface BodyLayers {
 
 const tint = document.createElement('canvas')
 const tintCtx = tint.getContext('2d')!
+/** Halo and body together at the body's own size, so the screen gets one stretched draw. */
+const composite = document.createElement('canvas')
+const compositeCtx = composite.getContext('2d')!
 
 /**
  * Draws the mirrored player with a soft colored halo. The halo is the 64 px silhouette
@@ -39,8 +42,32 @@ export function drawBody(
   // Mirror so that moving right moves the player right on screen
   ctx.translate(centerX, 0)
   ctx.scale(-1, 1)
-  ctx.drawImage(tint, -width / 2 - pad, top - pad, width + pad * 2, height + pad * 2)
-  ctx.drawImage(bodyCanvas, -width / 2, top, width, height)
+  const m = ctx.getTransform()
+  if (height * Math.hypot(m.c, m.d) < bodyCanvas.height) {
+    // Shrinking the body: two draws at screen size cost less than a composite at body size
+    ctx.drawImage(tint, -width / 2 - pad, top - pad, width + pad * 2, height + pad * 2)
+    ctx.drawImage(bodyCanvas, -width / 2, top, width, height)
+  } else {
+    // Growing the body: put halo and body together at body size, then stretch once.
+    // A stretched full-screen draw is the most expensive thing in a frame.
+    const bodyPad = Math.round(bodyCanvas.height * 0.05)
+    const w = bodyCanvas.width + bodyPad * 2
+    const h = bodyCanvas.height + bodyPad * 2
+    if (composite.width !== w || composite.height !== h) {
+      composite.width = w
+      composite.height = h
+    }
+    // Apply the context alpha to each part, as two separate draws would, then copy the
+    // result at full alpha: a see-through player looks the same as with two draws.
+    compositeCtx.globalAlpha = ctx.globalAlpha
+    compositeCtx.globalCompositeOperation = 'copy'
+    compositeCtx.drawImage(tint, 0, 0, w, h)
+    compositeCtx.globalCompositeOperation = 'source-over'
+    compositeCtx.drawImage(bodyCanvas, bodyPad, bodyPad)
+    const scale = height / bodyCanvas.height
+    ctx.globalAlpha = 1
+    ctx.drawImage(composite, -width / 2 - bodyPad * scale, top - bodyPad * scale, w * scale, h * scale)
+  }
   ctx.restore()
 }
 

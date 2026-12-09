@@ -1,6 +1,6 @@
 import { LM } from '../../pose/PoseDetector'
 import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
-import { createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
   BEAT_MS, FREEZE_MS, GOOD, GREAT, RESULT_MS, TURNS, type Grade, type MirrorState
@@ -150,7 +150,7 @@ export class MirrorRenderer {
       ctx.moveTo(width / 2, 0)
       ctx.lineTo(width / 2, height)
       ctx.stroke()
-    })
+    }, { margin: 20, opaque: true })
     // One spotlight cone for half the screen, drawn on whichever side has the turn
     this.spotlight = createLayer({ width: view.width / 2, height: view.height, dpr: view.dpr }, (ctx, width, height) => {
       const g = ctx.createRadialGradient(width / 2, -height * 0.15, 0, width / 2, -height * 0.15, height * 1.15)
@@ -243,12 +243,12 @@ export class MirrorRenderer {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) ctx.drawImage(this.background, -20, -20, width + 40, height + 40)
+    if (this.background) drawLayer(ctx, this.background, -20, -20)
     if (this.spotlight) {
       for (let i = 0; i < 2; i++) {
         if (this.light[i] < 0.02) continue
         ctx.globalAlpha = this.light[i]
-        ctx.drawImage(this.spotlight, i * half, 0, half, height)
+        drawLayer(ctx, this.spotlight, i * half, 0)
       }
       ctx.globalAlpha = 1
     }
