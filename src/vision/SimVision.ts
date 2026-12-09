@@ -1,0 +1,285 @@
+import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame } from '../pose/PoseDetector'
+import { coverRect } from '../renderer/body'
+import type { VisionSource } from './VisionSource'
+
+/**
+ * Simulated players for development without a camera: open the game with `?sim` in the URL.
+ * No models load and no camera starts; stick figures stand in for the players.
+ *
+ *   Player 1: ← → move, ↑ jump, ↓ squat (hold), mouse = right hand (hold Shift: left hand)
+ *   Player 2: J L move, I jump, K squat (hold)
+ *   `?sim=auto`: everyone moves on their own (sways, jumps, squats, waves).
+ *
+ * `window.sim.people[i]` can be changed from the browser console or a test script.
+ */
+export interface SimPerson {
+  x: number          // body center, 0-1 across the camera frame (mirrored, like landmarks)
+  squat: number      // 0 standing - 1 deep squat
+  lift: number       // jump height, fraction of the frame height
+  leftArm: number    // radians away from hanging down; Math.PI is straight up
+  rightArm: number
+  leftHand: { x: number; y: number } | null  // pins the wrist here (mirrored camera coords)
+  rightHand: { x: number; y: number } | null
+}
+
+declare global {
+  interface Window {
+    /** The simulator, when the game runs with `?sim`. */
+    sim?: SimVision
+  }
+}
+
+const WIDTH = 640
+const HEIGHT = 480
+const ASPECT = WIDTH / HEIGHT
+const GLOW_WIDTH = 64
+const FRAME_MS = 33
+const JUMP_MS = 550
+const JUMP_HEIGHT = 0.12
+const MOVE_PER_FRAME = 0.012
+const COLORS = ['#4FA3FF', '#FF7EB6']
+const SKIN = '#F5C9A0'
+
+const BONES: [number, number][] = [
+  [LM.leftShoulder, LM.leftElbow], [LM.leftElbow, LM.leftWrist],
+  [LM.rightShoulder, LM.rightElbow], [LM.rightElbow, LM.rightWrist],
+  [LM.leftHip, LM.leftKnee], [LM.leftKnee, LM.leftAnkle],
+  [LM.rightHip, LM.rightKnee], [LM.rightKnee, LM.rightAnkle]
+]
+
+interface Controls {
+  left: string
+  right: string
+  jump: string
+  squat: string
+}
+
+const CONTROLS: Controls[] = [
+  { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', squat: 'ArrowDown' },
+  { left: 'j', right: 'l', jump: 'i', squat: 'k' }
+]
+
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Could not get 2D context for the simulator')
+  return ctx
+}
+
+export class SimVision implements VisionSource {
+  readonly layers = {
+    bodyCanvas: document.createElement('canvas'),
+    glowCanvas: document.createElement('canvas')
+  }
+  readonly aspect = ASPECT
+
+  private readonly bodyCtx = context2d(this.layers.bodyCanvas)
+  private readonly glowCtx = context2d(this.layers.glowCanvas)
+  private readonly frames = new PoseFrameBuilder()
+  private readonly keys = new Set<string>()
+  private readonly jumpStart: number[] = []
+  private readonly auto: boolean
+  people: SimPerson[] = []
+  private onFrame: (frame: PoseFrame) => void = () => {}
+  private timer = 0
+
+  constructor() {
+    this.auto = new URLSearchParams(location.search).get('sim') === 'auto'
+    this.layers.bodyCanvas.width = WIDTH
+    this.layers.bodyCanvas.height = HEIGHT
+    this.layers.glowCanvas.width = GLOW_WIDTH
+    this.layers.glowCanvas.height = Math.round(GLOW_WIDTH / ASPECT)
+    window.sim = this
+
+    window.addEventListener('keydown', (e) => {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+      if (!this.keys.has(key)) {
+        CONTROLS.forEach((c, i) => { if (key === c.jump) this.jump(i) })
+      }
+      this.keys.add(key)
+    })
+    window.addEventListener('keyup', (e) => this.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key))
+    window.addEventListener('mousemove', (e) => {
+      const person = this.people[0]
+      if (!person) return
+      const rect = coverRect(window.innerWidth, window.innerHeight, ASPECT)
+      const hand = { x: (e.clientX - rect.x) / rect.width, y: (e.clientY - rect.y) / rect.height }
+      if (e.shiftKey) person.leftHand = hand
+      else person.rightHand = hand
+    })
+  }
+
+  async init(): Promise<void> {}
+
+  async open(maxPeople: number, onFrame: (frame: PoseFrame) => void): Promise<void> {
+    this.onFrame = onFrame
+    this.people = Array.from({ length: maxPeople }, (_, i) => ({
+      x: maxPeople === 1 ? 0.5 : 0.3 + 0.4 * i,
+      squat: 0,
+      lift: 0,
+      leftArm: 0.25,
+      rightArm: 0.25,
+      leftHand: null,
+      rightHand: null
+    }))
+    this.resume()
+  }
+
+  close(): void {
+    this.pause()
+  }
+
+  pause(): void {
+    clearInterval(this.timer)
+  }
+
+  resume(): void {
+    clearInterval(this.timer)
+    this.timer = window.setInterval(() => this.tick(performance.now()), FRAME_MS)
+  }
+
+  destroy(): void {
+    this.pause()
+  }
+
+  /** Starts a jump for person i. */
+  jump(i: number, now: number = performance.now()): void {
+    if (now - (this.jumpStart[i] ?? -Infinity) > JUMP_MS) this.jumpStart[i] = now
+  }
+
+  private tick(now: number): void {
+    this.people.forEach((person, i) => {
+      if (this.auto) {
+        this.animate(person, i, now)
+      } else {
+        const c = CONTROLS[i]
+        if (this.keys.has(c.left)) person.x -= MOVE_PER_FRAME
+        if (this.keys.has(c.right)) person.x += MOVE_PER_FRAME
+        person.x = Math.max(0.1, Math.min(0.9, person.x))
+        person.squat = this.keys.has(c.squat) ? Math.min(1, person.squat + 0.2) : Math.max(0, person.squat - 0.2)
+      }
+      const t = (now - (this.jumpStart[i] ?? -Infinity)) / JUMP_MS
+      person.lift = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * JUMP_HEIGHT : 0
+    })
+
+    const skeletons = this.people.map(skeleton)
+    this.draw(skeletons)
+    this.onFrame(this.frames.build(skeletons, now))
+  }
+
+  /** `?sim=auto`: sway, wave, jump every few seconds and squat now and then. */
+  private animate(person: SimPerson, i: number, now: number): void {
+    const t = now / 1000 + i * 1.7
+    const home = this.people.length === 1 ? 0.5 : 0.3 + 0.4 * i
+    person.x = home + Math.sin(t * 0.9) * (this.people.length === 1 ? 0.3 : 0.12)
+    person.leftArm = 1.6 + Math.sin(t * 2.1) * 1.3
+    person.rightArm = 1.6 + Math.sin(t * 2.1 + 2) * 1.3
+    person.squat = Math.max(0, Math.sin(t * 0.7) * 2 - 1.2)
+    if (Math.floor(t / 2.6) !== Math.floor((t - FRAME_MS / 1000) / 2.6)) this.jump(i, now)
+  }
+
+  /** Draws the stick figures into the body layers, like a camera cut-out (not mirrored). */
+  private draw(skeletons: Landmark[][]): void {
+    const ctx = this.bodyCtx
+    ctx.clearRect(0, 0, WIDTH, HEIGHT)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    skeletons.forEach((lm, i) => {
+      const px = (p: Landmark) => (1 - p.x) * WIDTH
+      const py = (p: Landmark) => p.y * HEIGHT
+      ctx.fillStyle = ctx.strokeStyle = COLORS[i % COLORS.length]
+
+      // Torso
+      ctx.beginPath()
+      for (const index of [LM.leftShoulder, LM.rightShoulder, LM.rightHip, LM.leftHip]) {
+        ctx.lineTo(px(lm[index]), py(lm[index]))
+      }
+      ctx.closePath()
+      ctx.lineWidth = HEIGHT * 0.05
+      ctx.fill()
+      ctx.stroke()
+
+      // Limbs
+      ctx.lineWidth = HEIGHT * 0.045
+      ctx.beginPath()
+      for (const [a, b] of BONES) {
+        ctx.moveTo(px(lm[a]), py(lm[a]))
+        ctx.lineTo(px(lm[b]), py(lm[b]))
+      }
+      ctx.stroke()
+
+      // Head and hands
+      ctx.fillStyle = SKIN
+      ctx.beginPath()
+      ctx.arc(px(lm[LM.nose]), py(lm[LM.nose]), HEIGHT * 0.055, 0, Math.PI * 2)
+      ctx.moveTo(px(lm[LM.leftWrist]), py(lm[LM.leftWrist]))
+      ctx.arc(px(lm[LM.leftWrist]), py(lm[LM.leftWrist]), HEIGHT * 0.028, 0, Math.PI * 2)
+      ctx.moveTo(px(lm[LM.rightWrist]), py(lm[LM.rightWrist]))
+      ctx.arc(px(lm[LM.rightWrist]), py(lm[LM.rightWrist]), HEIGHT * 0.028, 0, Math.PI * 2)
+      ctx.fill()
+    })
+
+    const glow = this.glowCtx
+    const { width, height } = this.layers.glowCanvas
+    glow.globalCompositeOperation = 'copy'
+    glow.drawImage(this.layers.bodyCanvas, 0, 0, width, height)
+    glow.globalCompositeOperation = 'source-in'
+    glow.fillStyle = 'white'
+    glow.fillRect(0, 0, width, height)
+  }
+}
+
+/** All 33 MediaPipe landmarks for a simulated person, in mirrored camera coordinates. */
+function skeleton(person: SimPerson): Landmark[] {
+  // Lengths are in frame heights; divide x offsets by the aspect ratio
+  const lm: Landmark[] = Array.from({ length: LANDMARK_COUNT }, () => ({ x: 0, y: 0, z: 0, visibility: 1 }))
+  const set = (index: number, x: number, y: number) => { lm[index].x = x; lm[index].y = y }
+  const cx = person.x
+  const hipY = 0.6 + person.squat * 0.14 - person.lift
+  const shoulderY = hipY - 0.25
+  const noseY = shoulderY - 0.11
+
+  set(LM.nose, cx, noseY)
+  for (let i = 1; i <= 10; i++) {
+    const side = i <= 3 || i === 7 || i === 9 ? -1 : 1
+    const spread = i <= 6 ? 0.015 + (i % 3) * 0.005 : 0.035
+    set(i, cx + (side * spread) / ASPECT, noseY + (i <= 6 ? -0.015 : i <= 8 ? -0.005 : 0.025))
+  }
+
+  for (const side of [-1, 1] as const) {
+    const left = side === -1
+    const shoulder = { x: cx + (side * 0.085) / ASPECT, y: shoulderY }
+    set(left ? LM.leftShoulder : LM.rightShoulder, shoulder.x, shoulder.y)
+
+    const angle = left ? person.leftArm : person.rightArm
+    const pinned = left ? person.leftHand : person.rightHand
+    let elbow = {
+      x: shoulder.x + (side * Math.sin(angle) * 0.13) / ASPECT,
+      y: shoulder.y + Math.cos(angle) * 0.13
+    }
+    let wrist = {
+      x: elbow.x + (side * Math.sin(angle + 0.2) * 0.12) / ASPECT,
+      y: elbow.y + Math.cos(angle + 0.2) * 0.12
+    }
+    if (pinned) {
+      wrist = pinned
+      elbow = { x: (shoulder.x + pinned.x) / 2 + (side * 0.03) / ASPECT, y: (shoulder.y + pinned.y) / 2 + 0.04 }
+    }
+    set(left ? LM.leftElbow : LM.rightElbow, elbow.x, elbow.y)
+    set(left ? LM.leftWrist : LM.rightWrist, wrist.x, wrist.y)
+    // Pinky, index, thumb: just past the wrist
+    for (const index of left ? [17, 19, 21] : [18, 20, 22]) {
+      set(index, wrist.x + (wrist.x - elbow.x) * 0.25, wrist.y + (wrist.y - elbow.y) * 0.25)
+    }
+
+    const hip = { x: cx + (side * 0.06) / ASPECT, y: hipY }
+    const kneeOut = 0.03 + person.squat * 0.07
+    const knee = { x: hip.x + (side * kneeOut) / ASPECT, y: hip.y + 0.19 - person.squat * 0.08 }
+    const ankle = { x: hip.x + (side * 0.025) / ASPECT, y: 0.95 - person.lift }
+    set(left ? LM.leftHip : LM.rightHip, hip.x, hip.y)
+    set(left ? LM.leftKnee : LM.rightKnee, knee.x, knee.y)
+    set(left ? LM.leftAnkle : LM.rightAnkle, ankle.x, ankle.y)
+    set(left ? 29 : 30, ankle.x, ankle.y + 0.015)
+    set(left ? LM.leftFootIndex : LM.rightFootIndex, ankle.x + (side * 0.03) / ASPECT, ankle.y + 0.02)
+  }
+  return lm
+}

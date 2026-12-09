@@ -1,8 +1,8 @@
-import { depthScreenY, HORIZON_Y, laneScreenX, type RunnerGameState } from '../game/RunnerGameState'
-import type { RunnerObject, RunnerObjectType, RunnerParticle } from '../game/types'
-import { drawBody, type BodyLayers } from './body'
-import { createLayer, drawOutlinedText, FONT_FAMILY, Shake, type Viewport } from './canvas'
-import { drawHills, drawSprite, type SpriteName } from './sprites'
+import { depthScreenY, HORIZON_Y, laneScreenX, type RunnerGameState } from './RunnerState'
+import type { RunnerObject, RunnerObjectType, RunnerParticle } from './types'
+import { drawBody, type BodyLayers } from '../../renderer/body'
+import { createLayer, drawOutlinedText, FONT_FAMILY, Shake, type Viewport } from '../../renderer/canvas'
+import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 const OBJECT_SPRITES: Record<RunnerObjectType, SpriteName> = {
   coin: 'coin',
@@ -78,9 +78,6 @@ export class RunnerRenderer {
     })
   }
 
-  getBackButtonBounds(): { x: number; y: number; width: number; height: number } {
-    return { x: 15, y: 70, width: 100, height: 40 } // Below lives
-  }
 
   triggerShake(intensity: number, duration: number): void {
     this.shake.trigger(intensity, duration)
@@ -100,7 +97,6 @@ export class RunnerRenderer {
     this.drawParticles(state.particles)
     this.drawPlayer(state, viewX, now)
     this.drawHUD(state.score, state.config.lives, state.config.level, highScore)
-    this.drawBackButton()
 
     ctx.restore()
   }
@@ -256,19 +252,6 @@ export class RunnerRenderer {
     drawOutlinedText(ctx, `Level ${level}`, this.width - 20, 24, '#E7D4FF', 5)
   }
 
-  private drawBackButton(): void {
-    const ctx = this.ctx
-    const { x, y, width, height } = this.getBackButtonBounds()
-    ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
-    ctx.beginPath()
-    ctx.roundRect(x, y, width, height, 20)
-    ctx.fill()
-    ctx.fillStyle = 'white'
-    ctx.font = `800 18px ${FONT_FAMILY}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('← Back', x + width / 2, y + height / 2 + 1)
-  }
 
   /** Debug view (press D): player and object hitboxes, as used by RunnerGameState. */
   drawDebugCollision(state: RunnerGameState): void {

@@ -45,25 +45,45 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
 
+## Play Without a Camera
+
+Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figures play instead of people, and no models load. Use it to try changes quickly.
+
+| Player | Move | Jump | Squat | Hands |
+|--------|------|------|-------|-------|
+| 1 | ← → | ↑ | ↓ (hold) | Mouse moves the right hand. Hold Shift to move the left hand. |
+| 2 | J L | I | K (hold) | – |
+
+With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
+
 ## Project Structure
 
 ```
 src/
+├── assets/sprites/ # Game art, rendered in Blender
 ├── audio/          # Sound effects and audio management
 ├── camera/         # Camera access and video handling
-├── game/           # Game logic and state management
-│   ├── Game.ts           # Main game controller
-│   ├── GameState.ts      # Stars mode state
-│   └── RunnerGameState.ts # Runner mode state
-├── pose/           # MediaPipe pose detection
-├── renderer/       # Canvas rendering for both games
+├── game/           # Menu, countdown, game over, saved scores
+├── modes/          # One folder per game
+│   ├── stars/      # Catch the Stars
+│   └── runner/     # Rainbow Runner
+├── pose/           # MediaPipe pose detection (up to 2 people)
+├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
-├── vision/         # Shared MediaPipe setup and the per-camera-frame model loop
+├── vision/         # Camera + models, and the camera-free simulator
 ├── main.ts         # Entry point
 └── styles.css      # Styling
-public/sprites/     # Game art, rendered in Blender
 scripts/blender/    # Script that builds and renders the game art
 ```
+
+## Add a Game
+
+1. Make a folder `src/modes/<name>/`.
+2. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` (see `src/modes/types.ts`). The menu finds it by itself.
+3. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name.
+4. Use `audio.tone()` and `audio.noise()` for new sounds.
+
+The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel.
 
 ## Game Art
 
@@ -73,7 +93,7 @@ The objects and the hills are 3D models rendered to WebP images. A Blender scrip
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python scripts/blender/render_sprites.py
 ```
 
-To make only some images again, add their names after `--`, for example `-- star heart`.
+To make only some images again, add their names after `--`, for example `-- star heart`. A game adds its own art in `scripts/blender/sprites_<game>.py`; the script finds these files by itself.
 
 ## Tech Stack
 

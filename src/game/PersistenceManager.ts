@@ -1,98 +1,54 @@
-import type { GameStats, GameMode } from './types'
-
 const STORAGE_KEY = 'camera-game-stats'
 
-const DEFAULT_STATS: GameStats = {
-  starsHighScore: 0,
-  starsMaxLevel: 1,
-  starsMaxCombo: 0,
-  runnerHighScore: 0,
-  runnerHighLevel: 1,
-  totalPlayTime: 0,
-  gamesPlayed: 0
+interface Stats {
+  best: Record<string, number> // best score per game id
+  gamesPlayed: number
 }
 
+/** Saves best scores per game in localStorage. */
 export class PersistenceManager {
-  private stats: GameStats
+  private readonly stats: Stats = this.load()
 
-  constructor() {
-    this.stats = this.loadStats()
-  }
-
-  private loadStats(): GameStats {
+  private load(): Stats {
+    const stats: Stats = { best: {}, gamesPlayed: 0 }
     try {
-      const stored = localStorage.getItem(STORAGE_KEY)
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        // Merge with defaults in case new fields were added
-        return { ...DEFAULT_STATS, ...parsed }
+      const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+      if (!stored || typeof stored !== 'object') return stats
+      if ('best' in stored && stored.best && typeof stored.best === 'object') {
+        for (const [id, score] of Object.entries(stored.best)) {
+          if (typeof score === 'number') stats.best[id] = score
+        }
+      }
+      // Scores saved before the games had their own folders
+      if ('starsHighScore' in stored && typeof stored.starsHighScore === 'number') {
+        stats.best.stars ??= stored.starsHighScore
+      }
+      if ('runnerHighScore' in stored && typeof stored.runnerHighScore === 'number') {
+        stats.best.runner ??= stored.runnerHighScore
+      }
+      if ('gamesPlayed' in stored && typeof stored.gamesPlayed === 'number') {
+        stats.gamesPlayed = stored.gamesPlayed
       }
     } catch {
       // localStorage unavailable or corrupted - use defaults
     }
-    return { ...DEFAULT_STATS }
+    return stats
   }
 
-  private saveStats(): void {
+  getBest(id: string): number {
+    return this.stats.best[id] ?? 0
+  }
+
+  /** Records a finished round. Returns true for a new best score. */
+  submit(id: string, score: number, record: boolean = true): boolean {
+    this.stats.gamesPlayed++
+    const isBest = record && score > this.getBest(id)
+    if (isBest) this.stats.best[id] = score
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.stats))
     } catch {
       // localStorage unavailable - fail silently
     }
-  }
-
-  getStats(): GameStats {
-    return { ...this.stats }
-  }
-
-  getHighScore(mode: GameMode): number {
-    return mode === 'stars' ? this.stats.starsHighScore : this.stats.runnerHighScore
-  }
-
-  getHighLevel(mode: GameMode): number {
-    return mode === 'stars' ? this.stats.starsMaxLevel : this.stats.runnerHighLevel
-  }
-
-  updateStarsScore(score: number, level: number, maxCombo: number): boolean {
-    let isNewHighScore = false
-
-    if (score > this.stats.starsHighScore) {
-      this.stats.starsHighScore = score
-      isNewHighScore = true
-    }
-
-    if (level > this.stats.starsMaxLevel) {
-      this.stats.starsMaxLevel = level
-    }
-
-    if (maxCombo > this.stats.starsMaxCombo) {
-      this.stats.starsMaxCombo = maxCombo
-    }
-
-    this.stats.gamesPlayed++
-    this.saveStats()
-    return isNewHighScore
-  }
-
-  updateRunnerScore(score: number, level: number): boolean {
-    let isNewHighScore = false
-
-    if (score > this.stats.runnerHighScore) {
-      this.stats.runnerHighScore = score
-      isNewHighScore = true
-    }
-
-    if (level > this.stats.runnerHighLevel) {
-      this.stats.runnerHighLevel = level
-    }
-
-    this.stats.gamesPlayed++
-    this.saveStats()
-    return isNewHighScore
-  }
-
-  addPlayTime(seconds: number): void {
-    this.stats.totalPlayTime += seconds
-    this.saveStats()
+    return isBest
   }
 }

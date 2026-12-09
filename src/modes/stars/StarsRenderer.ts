@@ -1,8 +1,8 @@
-import type { GameState } from '../game/GameState'
-import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from '../game/types'
-import { drawBody, type BodyLayers } from './body'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from './canvas'
-import { drawHills, drawSprite, type SpriteName } from './sprites'
+import type { GameState } from './StarsState'
+import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
+import { drawBody, type BodyLayers } from '../../renderer/body'
+import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /** Where the player is drawn; smoothed every display frame by the game loop. */
 export interface PlayerView {
@@ -52,7 +52,7 @@ const MILESTONE_FONT = `800 120px ${FONT_FAMILY}`
 const FLASH_DURATION = 200
 const MILESTONE_DURATION = 600
 
-export class Renderer {
+export class StarsRenderer {
   private ctx: CanvasRenderingContext2D
   private body: BodyLayers | null = null
   private width = 0
@@ -111,9 +111,6 @@ export class Renderer {
     this.initClouds()
   }
 
-  getBackButtonBounds(): { x: number; y: number; width: number; height: number } {
-    return { x: 15, y: 15, width: 100, height: 40 }
-  }
 
   triggerShake(intensity: number, duration: number): void {
     this.shake.trigger(intensity, duration)
@@ -158,7 +155,6 @@ export class Renderer {
     this.drawLevel(state.level)
     this.drawCombo(state.combo, now)
     this.drawActivePowerUp(power, now)
-    this.drawBackButton()
     this.drawMilestone(now)
 
     ctx.restore()
@@ -395,19 +391,6 @@ export class Renderer {
     drawSprite(ctx, POWER_UP_SPRITES[power.type], x, y, radius * 2.1)
   }
 
-  private drawBackButton(): void {
-    const ctx = this.ctx
-    const { x, y, width, height } = this.getBackButtonBounds()
-    ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
-    ctx.beginPath()
-    ctx.roundRect(x, y, width, height, 20)
-    ctx.fill()
-    ctx.fillStyle = 'white'
-    ctx.font = `800 18px ${FONT_FAMILY}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('← Back', x + width / 2, y + height / 2 + 1)
-  }
 
   private drawMilestone(now: number): void {
     const progress = (now - this.milestone.startTime) / MILESTONE_DURATION

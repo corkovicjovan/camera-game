@@ -5,9 +5,10 @@ import {
   type RunnerObjectType,
   type RunnerParticle,
   type RunnerPlayerState,
-  DEFAULT_RUNNER_CONFIG,
-  FRAME_MS
+  DEFAULT_RUNNER_CONFIG
+
 } from './types'
+import { FRAME_MS } from '../../game/types'
 
 /**
  * Screen X (0-1) of a lane at depth z. Lanes meet at the vanishing point (z = 0)

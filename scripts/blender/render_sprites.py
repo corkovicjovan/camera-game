@@ -5,7 +5,11 @@ Run:
       --python scripts/blender/render_sprites.py [-- name1 name2 ...]
 
 Builds every asset from primitives, curves and metaballs (no external models or
-textures) and writes transparent WebP files to public/sprites/.
+textures) and writes transparent WebP files to src/assets/sprites/.
+
+A game adds its own art in scripts/blender/sprites_<game>.py: that file starts with
+`from render_sprites import *` (for the helpers) and defines an ASSETS dict of
+sprite name -> function. This script finds those files by itself.
 """
 import math
 import os
@@ -15,7 +19,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.normpath(os.path.join(HERE, "..", "..", "public", "sprites"))
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "src", "assets", "sprites"))
 FONT = "/System/Library/Fonts/Supplemental/Arial Rounded Bold.ttf"
 TAU = math.tau
 
@@ -588,7 +592,18 @@ ASSETS = {
     "coin": a_coin, "gem": a_gem, "barrier": a_barrier, "rock": a_rock, "hills": a_hills,
 }
 
+
+def load_game_assets():
+    """Adds the ASSETS of every scripts/blender/sprites_*.py file."""
+    import glob
+    import importlib
+    sys.path.insert(0, HERE)
+    for path in sorted(glob.glob(os.path.join(HERE, "sprites_*.py"))):
+        ASSETS.update(importlib.import_module(os.path.basename(path)[:-3]).ASSETS)
+
+
 if __name__ == "__main__":
+    load_game_assets()
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for key in argv or ASSETS:
         ASSETS[key]()

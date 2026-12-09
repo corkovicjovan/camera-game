@@ -1,26 +1,32 @@
 // Pre-rendered 3D sprites (made in Blender, see scripts/blender/render_sprites.py).
 // One drawImage per object is much cheaper than paths + gradients + shadowBlur.
+//
+// Every WebP in src/assets/sprites is a sprite named after its file, so a game
+// adds art by adding a file: no list to edit.
 
-const SPRITE_NAMES = [
-  'star', 'heart', 'storm', 'x',
-  'pu-magnet', 'pu-shield', 'pu-slowmo', 'pu-double',
-  'coin', 'gem', 'barrier', 'rock',
-  'hills'
-] as const
+const URLS: Record<string, string> = {}
+for (const [path, url] of Object.entries(
+  import.meta.glob<string>('../assets/sprites/*.webp', { eager: true, query: '?url', import: 'default' })
+)) {
+  URLS[path.slice(path.lastIndexOf('/') + 1, -'.webp'.length)] = url
+}
 
-export type SpriteName = (typeof SPRITE_NAMES)[number]
+/** File name of a sprite in src/assets/sprites, without ".webp". */
+export type SpriteName = string
 
 const images = new Map<SpriteName, HTMLImageElement>()
 
 export function spriteUrl(name: SpriteName): string {
-  return `/sprites/${name}.webp`
+  const url = URLS[name]
+  if (!url) throw new Error(`Sprite "${name}" does not exist in src/assets/sprites`)
+  return url
 }
 
 /** Loads and decodes every sprite. Call once before the first frame. */
 export async function loadSprites(): Promise<void> {
-  await Promise.all(SPRITE_NAMES.map(async (name) => {
+  await Promise.all(Object.keys(URLS).map(async (name) => {
     const img = new Image()
-    img.src = spriteUrl(name)
+    img.src = URLS[name]
     await img.decode()
     images.set(name, img)
   }))

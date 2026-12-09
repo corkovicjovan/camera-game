@@ -1,5 +1,5 @@
 import type { FallingObject, GameConfig, ObjectType, Particle, PlayerState, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
-import { FRAME_MS } from './types'
+import { FRAME_MS } from '../../game/types'
 
 export class GameState {
   score: number = 0

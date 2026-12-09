@@ -1,4 +1,4 @@
-import type { BodyBounds, PoseDetector } from '../pose/PoseDetector'
+import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
 
 /**
@@ -15,7 +15,7 @@ export class VisionLoop {
     private readonly video: HTMLVideoElement,
     private readonly pose: PoseDetector,
     private readonly segmenter: BodySegmenter,
-    private readonly onPose: (bounds: BodyBounds | null) => void
+    private readonly onPose: (frame: PoseFrame) => void
   ) {}
 
   start(): void {
