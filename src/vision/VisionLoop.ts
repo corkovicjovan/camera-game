@@ -1,6 +1,8 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
+import type { FrameCropper } from './FrameCropper'
+import type { Framing } from './Framing'
 import { visionStats } from './VisionStats'
 
 /**
@@ -14,9 +16,10 @@ const MAX_SKIPS = 3
 const MAX_SAMPLE_MS = 60
 
 /**
- * Runs the pose model once per new camera frame (not per display frame). The pose
- * model also makes the players' silhouettes, so one model run gives both, in step.
- * When a run takes longer than the device can afford, frames are skipped.
+ * Runs the pose model once per new camera frame (not per display frame), on the view
+ * the room setup picked (see Framing). The pose model also makes the players'
+ * silhouettes, so one model run gives both, in step. When a run takes longer than the
+ * device can afford, frames are skipped.
  */
 export class VisionLoop {
   private handle = 0
@@ -27,13 +30,20 @@ export class VisionLoop {
   private lastFrameAt = 0
   private lastPresented = 0
   private skips = 0
+  private image: HTMLVideoElement | HTMLCanvasElement
+  /** Zoom the camera itself applies, around the center of its widest picture. */
+  cameraZoom = 1
 
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly pose: PoseDetector,
     private readonly segmenter: BodySegmenter,
+    private readonly framing: Framing,
+    private readonly cropper: FrameCropper,
     private readonly onPose: (frame: PoseFrame) => void
-  ) {}
+  ) {
+    this.image = video
+  }
 
   start(): void {
     if (this.running) return
@@ -48,7 +58,7 @@ export class VisionLoop {
 
   private onMasks = (masks: MPMask[]): void => {
     const start = performance.now()
-    this.segmenter.update(masks, this.video, this.lastTimestamp)
+    this.segmenter.update(masks, this.image, this.lastTimestamp)
     if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - start)
   }
 
@@ -76,15 +86,20 @@ export class VisionLoop {
     // Capture time gives the filters the true spacing of the frames
     const captured = meta.captureTime ?? now
     this.lastTimestamp = captured
-    const frame = this.pose.detect(this.video, captured, this.onMasks)
+    this.framing.step(start)
+    this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
+    const cropped = performance.now()
+    const frame = this.pose.detect(this.image, captured, this.onMasks)
     const end = performance.now()
+    this.framing.observe(frame, end)
     this.onPose(frame)
 
     const sample = Math.min(MAX_SAMPLE_MS, end - start)
     this.workMs = this.workMs ? this.workMs * 0.8 + sample * 0.2 : sample
     if (visionStats.enabled) {
       visionStats.firstDetectMs ||= end - start
-      visionStats.pose(end - start, end - captured, frame.people.length, captured)
+      visionStats.pose(end - cropped, end - captured, frame.people.length, captured)
+      visionStats.crop(this.image === this.video ? 0 : cropped - start, this.framing.view.zoom)
       visionStats.cameraFrame(end - start)
       const first = frame.people[0]
       visionStats.points(first?.rawLandmarks ?? null, first?.landmarks ?? null)

@@ -1,15 +1,20 @@
 import type { PoseFrame } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
+import type { Framing } from './Framing'
 
 /**
  * Where the game gets players from: the real camera, or the simulator (`?sim` in the URL)
  * for development without a camera.
  */
 export interface VisionSource {
-  /** The players cut out of the camera frame. */
+  /** The players cut out of the view (the part of the camera frame the room setup picked). */
   readonly layers: BodyLayers
-  /** Camera frame width / height. */
+  /** View width / height; the view has the shape of the camera frame at any zoom. */
   readonly aspect: number
+  /** Room setup: zoom and pan of the view, auto fit, and the lock during a round. */
+  readonly framing: Framing
+  /** Draws the camera's widest picture, mirrored, into this rectangle (setup screen). */
+  drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void
   /** Loads the models. */
   init(): Promise<void>
   /** Starts the camera and looks for up to `maxPeople` people; frames go to `onFrame`. */

@@ -44,15 +44,18 @@ export class BodySegmenter {
     this.glowCanvas.width = 0
   }
 
-  /** Updates bodyCanvas and glowCanvas from this frame's masks (one per person). */
-  update(masks: readonly MPMask[], video: HTMLVideoElement, timestamp: number): void {
+  /**
+   * Updates bodyCanvas and glowCanvas from this frame's masks (one per person). `image`
+   * is the picture the model saw: the video, or the view cut out of it.
+   */
+  update(masks: readonly MPMask[], image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): void {
     if (masks.length === 0) {
       if (timestamp - this.lastMaskAt > HOLD_MS) this.bodyCanvas.width = this.glowCanvas.width = 0
       return
     }
     this.lastMaskAt = timestamp
     this.writeMask(masks)
-    this.compose(video)
+    this.compose(image)
   }
 
   /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
@@ -87,9 +90,9 @@ export class BodySegmenter {
   }
 
   /** Cuts the players out of the video with the mask, all on the GPU via compositing. */
-  private compose(video: HTMLVideoElement): void {
-    const width = video.videoWidth
-    const height = video.videoHeight
+  private compose(image: HTMLVideoElement | HTMLCanvasElement): void {
+    const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width
+    const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height
     if (this.bodyCanvas.width !== width || this.bodyCanvas.height !== height) {
       this.bodyCanvas.width = width
       this.bodyCanvas.height = height
@@ -101,7 +104,7 @@ export class BodySegmenter {
     body.globalCompositeOperation = 'copy'
     body.drawImage(this.maskCanvas, 0, 0, width, height)
     body.globalCompositeOperation = 'source-in'
-    body.drawImage(video, 0, 0, width, height)
+    body.drawImage(image, 0, 0, width, height)
 
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(this.maskCanvas, 0, 0, this.glowCanvas.width, this.glowCanvas.height)

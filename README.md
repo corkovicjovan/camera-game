@@ -101,6 +101,12 @@ Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figur
 
 With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
 
+## Room Setup and Zoom
+
+In a big room, kids stand far from the camera and look small. The **📷 Room** button on the menu opens the room setup: a live camera picture where the bright frame is what the games see. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
+
+The zoom happens before the pose model runs, so far players look bigger to the model. Games need no changes: the view always has the shape of the camera picture. A camera that can zoom by itself does part of the zoom. Software cannot show more than the camera's widest view: if you do not fit at 1x, step back. In `?sim`, set `sim.people[0].size = 0.5` to make a player stand farther away.
+
 ## Tracking Performance
 
 One pose model runs on every camera frame (about 30 times a second). It also makes the players' silhouettes, so no second model runs. The points are matched to the same person from frame to frame and lightly smoothed. On slow devices the loop skips camera frames so the game still draws smoothly.

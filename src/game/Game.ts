@@ -8,6 +8,7 @@ import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
 import type { VisionSource } from '../vision/VisionSource'
 import { PersistenceManager } from './PersistenceManager'
+import { RoomSetup } from './RoomSetup'
 import type { GamePhase } from './types'
 
 /** Before play: wait until the camera sees the players, then count down 3-2-1. */
@@ -44,6 +45,7 @@ export class Game {
   private lastFrameTime = 0
   private showDebug = false
   private isPaused = false
+  private setup: RoomSetup | null = null
 
   private overlay!: HTMLDivElement
   private hint!: HTMLDivElement
@@ -178,11 +180,37 @@ export class Game {
       <h1 class="title">Choose a game</h1>
       <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
+      <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷 Room</button>
     `, 'menu')
 
+    this.overlay.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
       button.addEventListener('click', () => this.startGame(button.dataset.mode!))
     }
+  }
+
+  /** Zoom and pan the camera view to fit the room, with a live picture. */
+  private async showRoomSetup(): Promise<void> {
+    if (this.phase !== 'READY') return
+    this.phase = 'STARTING'
+    this.setOverlay('<p class="loading-text">Starting the camera…</p>')
+    try {
+      await this.vision.open(2, () => {})
+    } catch (error) {
+      this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', 'menu')
+      return
+    }
+    this.phase = 'READY'
+    // Frame whoever stands there: one player or two
+    this.vision.framing.need = 1
+    this.vision.framing.unlock()
+    this.setOverlay('', 'setup')
+    this.setup = new RoomSetup(this.overlay, this.vision, () => {
+      this.setup?.stop()
+      this.setup = null
+      this.vision.close()
+      this.showModeSelect()
+    })
   }
 
   /** Camera errors can be fixed by the player and retried; load errors need a page reload. */
@@ -208,9 +236,10 @@ export class Game {
   }
 
   /** `menu` lays out the game cards; `scrim` keeps the frozen game visible behind a veil. */
-  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' = 'plain'): void {
+  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' | 'setup' = 'plain'): void {
     this.overlay.innerHTML = html
     this.overlay.classList.toggle('menu', kind === 'menu')
+    this.overlay.classList.toggle('setup-screen', kind === 'setup')
     this.overlay.classList.toggle('scrim', kind === 'scrim')
     this.overlay.classList.remove('hidden')
     this.overlay.scrollTop = 0
@@ -243,6 +272,7 @@ export class Game {
     this.backButton.classList.remove('hidden')
 
     this.game.reset()
+    this.vision.framing.unlock()
     this.stage = 'find'
     this.lastPoseAt = -Infinity
     this.phase = 'PLAYING'
@@ -254,12 +284,17 @@ export class Game {
     if (!this.game || frame.people.length < this.mode.players) return
     const now = performance.now()
     this.lastPoseAt = now
-    if (this.stage === 'find') this.startCountdown(now)
+    // Auto fit frames the players first; the view then stays put for the round
+    if (this.stage === 'find') {
+      if (!this.vision.framing.settled) return
+      this.startCountdown(now)
+    }
     this.game.onPose(frame, now)
   }
 
   private startCountdown(now: number): void {
     this.stage = 'countdown'
+    this.vision.framing.lock()
     this.countdownStart = now
     this.lastCount = 0
   }
@@ -388,6 +423,7 @@ export class Game {
     this.audio.stopMusic()
     // Stop the camera and models while in the menu; startGame turns them back on
     this.vision.close()
+    this.vision.framing.unlock()
     this.hintText = ''
     this.hint.classList.remove('visible')
     this.backButton.classList.add('hidden')
