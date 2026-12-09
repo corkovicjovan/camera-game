@@ -11,8 +11,9 @@ export const NAMES = ['Blue', 'Pink'] as const
 const ICE = '#8FE3FF'
 const GOLD = '#FFC93C'
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF', '#FF7EB6']
-const NEUTRAL_SPRITES: SpriteName[] = ['balloon-green', 'balloon-orange', 'balloon-purple']
-const NEUTRAL_COLORS = ['#3DDC97', '#FF8A1C', '#B57BFF']
+// No purple: it looks too much like pink and like the spiky balloon
+const NEUTRAL_SPRITES: SpriteName[] = ['balloon-green', 'balloon-orange']
+const NEUTRAL_COLORS = ['#3DDC97', '#FF8A1C']
 const OWN_SPRITES: SpriteName[] = ['balloon-blue', 'balloon-pink']
 
 /** Balloon sprites: the round body is 2/3 of the sprite wide and sits a bit above its center. */
@@ -120,6 +121,9 @@ export class DuelRenderer {
   private readonly popups: Popup[] = []
   /** Left side, right side, whole screen. */
   private readonly banners: Banner[] = [0, 1, 2].map(() => ({ text: '', color: 'white', start: -Infinity, duration: 0 }))
+  /** Set when the round is over: the winning side (0, 1), or 2 for a tie. */
+  private winner: 0 | 1 | 2 | undefined
+  private winnerStart = 0
 
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
@@ -264,6 +268,18 @@ export class DuelRenderer {
     for (const r of this.rings) r.active = false
     for (const p of this.popups) p.active = false
     for (const b of this.banners) b.start = -Infinity
+    this.winner = undefined
+  }
+
+  /** Round over: every balloon left pops and the winner's side throws a party. */
+  celebrate(state: DuelState, winner: 0 | 1 | 2): void {
+    this.winner = winner
+    this.winnerStart = performance.now()
+    for (const b of state.balloons) {
+      if (!b.active) continue
+      b.active = false
+      this.burst(b, balloonColor(b), false)
+    }
   }
 
   private emit(shape: number, x: number, y: number, vx: number, vy: number, size: number, color: string, life: number): void {
@@ -297,14 +313,22 @@ export class DuelRenderer {
 
     if (this.background) ctx.drawImage(this.background, -20, -20, width + 40, height + 40)
 
-    // Each kid glows in their color on their own side
+    if (this.winner !== undefined) this.drawRays(now)
+
+    // Each kid glows in their own color. The color line sits between the two kids, so a
+    // kid who steps or leans past the middle keeps their color.
     const rect = coverRect(width, height, this.cameraAspect())
+    const [blue, pink] = state.players
+    const tracked = !Number.isNaN(blue.centerX) && !Number.isNaN(pink.centerX)
+    const split = tracked ? (blue.centerX + pink.centerX) / 2 : half
+    const leftPlayer = tracked && blue.centerX > pink.centerX ? 1 : 0
     for (let i = 0; i < 2; i++) {
       ctx.save()
       ctx.beginPath()
-      ctx.rect(i * half - (i === 0 ? 40 : 0), -40, half + 40, height + 80)
+      if (i === 0) ctx.rect(-40, -40, split + 40, height + 80)
+      else ctx.rect(split, -40, width - split + 40, height + 80)
       ctx.clip()
-      drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
+      drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i === 0 ? leftPlayer : 1 - leftPlayer])
       ctx.restore()
     }
 
@@ -316,13 +340,15 @@ export class DuelRenderer {
       const side = i as 0 | 1
       if (state.isFrozen(side)) this.drawFrozen(side, state, now)
     }
-    if (state.inFinal) this.drawFinalGlow(now)
+    if (state.inFinal && !state.finished) this.drawFinalGlow(now)
     for (let i = 0; i < 2; i++) this.drawHands(state, i as 0 | 1, now, debug)
     this.drawPopups(now)
+    if (this.winner !== undefined) this.drawWinner(state, now)
 
     for (let i = 0; i < 2; i++) {
+      const side = i as 0 | 1
       const presence = state.players[i].presence
-      if (state.running && presence < 0.99) this.drawAway(i as 0 | 1, presence)
+      if (state.running && !state.finished && presence < 0.99) this.drawAway(side, presence, state.isCrossed(side, now))
     }
 
     ctx.restore()
@@ -534,7 +560,7 @@ export class DuelRenderer {
     ctx.strokeRect(0, 0, this.width, this.height)
   }
 
-  private drawAway(i: 0 | 1, presence: number): void {
+  private drawAway(i: 0 | 1, presence: number, crossed: boolean): void {
     const ctx = this.ctx
     const half = this.width / 2
     ctx.globalAlpha = 1 - presence
@@ -543,8 +569,81 @@ export class DuelRenderer {
     ctx.font = SMALL_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, 'Come back!', i * half + half / 2, this.height * 0.62, COLORS[i], 7)
+    // A kid who walked over to the other side is asked back to their own side
+    const text = crossed ? `${NAMES[i]}, stand here!` : 'Come back!'
+    const scale = Math.min(1, (half * 0.9) / ctx.measureText(text).width)
+    ctx.save()
+    ctx.translate(i * half + half / 2, this.height * 0.62)
+    ctx.scale(scale, scale)
+    drawOutlinedText(ctx, text, 0, 0, COLORS[i], 7)
+    ctx.restore()
     ctx.globalAlpha = 1
+  }
+
+  /** Slowly turning golden rays behind the winner. */
+  private drawRays(now: number): void {
+    const ctx = this.ctx
+    const half = this.width / 2
+    const fade = Math.min(1, (now - this.winnerStart) / 500)
+    const reach = Math.hypot(half, this.height)
+    for (let s = 0; s < 2; s++) {
+      if (this.winner !== 2 && this.winner !== s) continue
+      const cx = s * half + half / 2
+      const cy = this.height * 0.3
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(s * half, 0, half, this.height)
+      ctx.clip()
+      ctx.globalAlpha = 0.28 * fade
+      ctx.fillStyle = '#FFD23F'
+      ctx.beginPath()
+      const turn = now / 4000
+      for (let k = 0; k < 12; k++) {
+        const a = turn + (k / 12) * Math.PI * 2
+        ctx.moveTo(cx, cy)
+        ctx.arc(cx, cy, reach, a, a + Math.PI / 12)
+        ctx.closePath()
+      }
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+
+  /** "Winner!" over the winning side, a star over the winner's head and confetti rain. */
+  private drawWinner(state: DuelState, now: number): void {
+    const ctx = this.ctx
+    const half = this.width / 2
+    const elapsed = now - this.winnerStart
+    for (let s = 0; s < 2; s++) {
+      const side = s as 0 | 1
+      const won = this.winner === 2 || this.winner === side
+      const x0 = s * half
+      if (won && elapsed < 7000 && Math.random() < 0.7) {
+        const colors = [COLORS[side], GOLD, 'white', DEEP[side]]
+        this.emit(CONFETTI, x0 + Math.random() * half, -12, (Math.random() - 0.5) * 2, 1 + Math.random() * 2,
+          8 + Math.random() * 6, colors[Math.floor(Math.random() * colors.length)], 200)
+      }
+
+      const head = state.players[side].points[2]
+      if (won && head.visible) {
+        const bob = Math.sin(now / 220 + s) * head.radius * 0.15
+        // Stays on screen when the head is near the top
+        const y = Math.max(head.y - head.radius * 2, head.radius * 1.3) + bob
+        drawSprite(ctx, 'star', head.x, y, head.radius * 2.2, Math.sin(now / 400) * 0.15)
+      }
+
+      const grow = elapsed < 350 ? 0.4 + (elapsed / 350) * 0.6 : 1 + Math.sin(now / 260 + s) * 0.05
+      const text = won ? 'Winner!' : 'Great try!'
+      ctx.font = won ? BANNER_FONT : SMALL_BANNER_FONT
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const fit = Math.min(1, (half * 0.85) / ctx.measureText(text).width)
+      ctx.save()
+      ctx.translate(x0 + half / 2, this.height * 0.3)
+      ctx.scale(grow * fit, grow * fit)
+      drawOutlinedText(ctx, text, 0, 0, won ? COLORS[side] : 'white', 8)
+      ctx.restore()
+    }
   }
 
   private drawPopups(now: number): void {
