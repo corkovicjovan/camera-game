@@ -1,89 +1,91 @@
 import type { ModeDefinition } from '../types'
+import { PoseInput } from './PoseInput'
 import { RunnerRenderer } from './RunnerRenderer'
-import { RunnerGameState } from './RunnerState'
+import { RunnerWorld } from './RunnerState'
+import { RunnerSounds } from './sounds'
 
-/** Time constant for smoothing the drawn player between pose updates. */
-const VIEW_SMOOTHING_MS = 70
+const COIN_COLORS = ['#FFD700', '#FFA500', '#FFF3A0']
+const POOF_COLORS = ['#FFFFFF', '#FFD23F', '#FF9EBB', '#8FD3FE']
+const SHIELD_COLORS = ['#4A9BFF', '#BFE0FF', '#FFFFFF']
 
 export const mode: ModeDefinition = {
   id: 'runner',
   title: 'Rainbow Runner',
-  description: 'Move left and right to collect coins. Raise both hands to jump.',
+  description: 'Step left and right to change lanes. Jump over hurdles and squat under bars.',
   art: 'coin',
   card: { color: '#FF5D8F', deep: '#C93367' },
   players: 1,
   order: 20,
+  findHint: 'Step back so the camera sees all of you',
 
-  create({ ctx, audio, body, best }) {
-    const renderer = new RunnerRenderer(ctx)
-    renderer.setBody(body)
-    const state = new RunnerGameState(0, 0)
-    let targetX = 0.5
-    let viewX = 0.5
+  create({ ctx, audio, body, best, cameraAspect }) {
+    const renderer = new RunnerRenderer(ctx, body, cameraAspect)
+    const world = new RunnerWorld()
+    const input = new PoseInput()
+    const sounds = new RunnerSounds(audio)
     let lastRender = performance.now()
-    let wasJumping = false
+    // With ?sim, test scripts can set up a scene, e.g. runner.powers.magnet = 10
+    if (window.sim) Object.assign(window, { runner: world })
 
     return {
       resize(viewport) {
         renderer.resize(viewport)
-        state.updateDimensions(viewport.width, viewport.height)
       },
 
       reset() {
-        state.reset()
+        world.reset()
+        input.reset()
       },
 
-      onPose({ people: [{ bounds }] }, now) {
-        targetX = bounds.centerX
-        // Raw position for collision: immediate response, no center drift
-        state.setPlayerPosition(bounds.rawCenterX, bounds.rawBodyWidth)
-
-        // Jump on the rising edge of "both hands up"
-        if (bounds.isJumping && !wasJumping) {
-          state.triggerJump(now)
-          audio.playJump()
-        }
-        wasJumping = bounds.isJumping
+      onPose({ people: [person] }) {
+        input.update(person)
       },
 
       update(deltaTime, now) {
-        const result = state.update(deltaTime, now)
+        const events = world.update(deltaTime, input)
 
-        for (const obj of result.collected) {
-          if (obj.type === 'gem') {
-            audio.playGemCollect()
-          } else {
-            audio.playCoinCollect()
-          }
+        if (events.coins > 0) sounds.coin(now)
+        if (events.sparkles.length > 0) renderer.burst(events.sparkles, COIN_COLORS, 8, 7)
+        if (events.jumped) sounds.jump()
+        if (events.rolled) sounds.roll()
+        if (events.landed) sounds.land()
+        if (events.laneChanged) sounds.lane()
+        if (events.bumped) {
+          sounds.bump()
+          renderer.triggerShake(5, 150)
         }
-
-        if (result.crashed.length > 0) {
-          audio.playCrash()
-          renderer.triggerShake(12, 300)
+        if (events.shieldSaved) {
+          sounds.shield()
+          renderer.burst(events.poofs, SHIELD_COLORS, 16, 12)
+          renderer.triggerShake(8, 200)
+        } else if (events.crashed) {
+          sounds.crash()
+          sounds.bark()
+          renderer.burst(events.poofs, POOF_COLORS, 18, 12)
+          renderer.triggerShake(14, 320)
           navigator.vibrate?.(200)
         }
+        if (events.powerUp) sounds.powerUp()
+        if (events.powerEnded) sounds.powerEnd()
 
-        if (result.leveledUp) {
-          audio.playLevelUp()
-          renderer.triggerShake(6, 200)
-        }
-
-        if (!result.gameOver) return null
-        const score = state.score
+        if (!world.finished) return null
+        const score = Math.floor(world.score)
         return {
           score,
-          detail: `Level ${state.config.level}`,
-          // 1 star = 100 points, 2 stars = 300, 3 stars = 500
-          rating: score >= 500 ? 3 : score >= 300 ? 2 : score >= 100 ? 1 : 0
+          detail: `${Math.floor(world.distance)} m · ${world.coins} coins`,
+          rating: score >= 8000 ? 3 : score >= 3000 ? 2 : score >= 800 ? 1 : 0,
+          headline: world.endReason === 'caught' ? 'The puppy caught you!' : 'Out of hearts!'
         }
       },
 
       render(now, debug) {
-        const k = 1 - Math.exp(-Math.min(now - lastRender, 50) / VIEW_SMOOTHING_MS)
+        if (!world.running) world.idle(now - lastRender, input)
         lastRender = now
-        viewX += (targetX - viewX) * k
-        renderer.render(state, viewX, best())
-        if (debug) renderer.drawDebugCollision(state)
+        renderer.render(world, input, now, best(), debug)
+      },
+
+      quitScore() {
+        return Math.floor(world.score)
       }
     }
   }
