@@ -1,140 +1,108 @@
-import { ImageSegmenter, FilesetResolver } from '@mediapipe/tasks-vision'
+import { ImageSegmenter } from '@mediapipe/tasks-vision'
+import { getVisionFileset } from '../vision/fileset'
+
+/** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
+const GLOW_WIDTH = 64
+
+/** Mask confidence ramp: below LOW is background, above LOW + 1/RAMP is fully the player. */
+const LOW = 0.25
+const RAMP = 2
+
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Could not get 2D context for segmentation')
+  return ctx
+}
 
 export class BodySegmenter {
-  private segmenter: ImageSegmenter | null = null
-  private outputCanvas: HTMLCanvasElement
-  private outputCtx: CanvasRenderingContext2D
-  private isRunning: boolean = false
-  private animationId: number | null = null
-  private frameCounter: number = 0
-  private skipFrames: number = 3 // Process every 3rd frame (~20fps at 60fps)
+  /** The player cut out of the camera frame (not mirrored, camera resolution). */
+  readonly bodyCanvas = document.createElement('canvas')
+  /** Small white silhouette of the player, for glow effects. */
+  readonly glowCanvas = document.createElement('canvas')
 
-  // Cached ImageData to avoid allocation every frame
-  private cachedImageData: ImageData | null = null
-  private cachedWidth: number = 0
-  private cachedHeight: number = 0
+  private segmenter: ImageSegmenter | null = null
+  private readonly bodyCtx = context2d(this.bodyCanvas)
+  private readonly glowCtx = context2d(this.glowCanvas)
+  private readonly maskCanvas = document.createElement('canvas')
+  private readonly maskCtx = context2d(this.maskCanvas)
+  private maskImage: ImageData | null = null
+  private maskPixels: Uint32Array | null = null
 
   constructor() {
-    // Create offscreen canvas for segmentation output
-    this.outputCanvas = document.createElement('canvas')
-    const ctx = this.outputCanvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) throw new Error('Could not get 2D context for segmentation')
-    this.outputCtx = ctx
+    // Empty until the first mask arrives, so nothing is drawn before then
+    this.bodyCanvas.width = 0
+    this.glowCanvas.width = 0
   }
 
   async init(): Promise<void> {
-    const vision = await FilesetResolver.forVisionTasks(
-      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
-    )
-
-    this.segmenter = await ImageSegmenter.createFromOptions(vision, {
+    this.segmenter = await ImageSegmenter.createFromOptions(await getVisionFileset(), {
       baseOptions: {
         modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
         delegate: 'GPU'
       },
       runningMode: 'VIDEO',
-      outputCategoryMask: true,
-      outputConfidenceMasks: false
+      outputCategoryMask: false,
+      outputConfidenceMasks: true
     })
   }
 
-  start(video: HTMLVideoElement): void {
-    this.isRunning = true
-    this.outputCanvas.width = video.videoWidth || 640
-    this.outputCanvas.height = video.videoHeight || 480
-    this.segmentLoop(video)
+  /** Segments the current video frame and updates bodyCanvas and glowCanvas. */
+  segment(video: HTMLVideoElement, timestamp: number): void {
+    if (!this.segmenter) return
+
+    const masks = this.segmenter.segmentForVideo(video, timestamp).confidenceMasks
+    if (!masks || masks.length === 0) return
+
+    // Two-class models put the person last; one-class models only have the person
+    const person = masks[masks.length - 1]
+    this.writeMask(person.getAsFloat32Array(), person.width, person.height)
+    for (const mask of masks) mask.close()
+
+    this.compose(video)
   }
 
-  stop(): void {
-    this.isRunning = false
-    if (this.animationId) {
-      cancelAnimationFrame(this.animationId)
-      this.animationId = null
-    }
-  }
-
-  private segmentLoop(video: HTMLVideoElement): void {
-    if (!this.isRunning || !this.segmenter) return
-
-    const process = () => {
-      if (!this.isRunning || !this.segmenter) return
-
-      // Only process every Nth frame for performance (~20fps at 60fps)
-      if (++this.frameCounter % this.skipFrames === 0 && video.readyState >= 2) {
-        // Update canvas size if video size changed
-        if (this.outputCanvas.width !== video.videoWidth) {
-          this.outputCanvas.width = video.videoWidth
-          this.outputCanvas.height = video.videoHeight
-        }
-
-        const result = this.segmenter.segmentForVideo(video, performance.now())
-
-        if (result.categoryMask) {
-          this.applySegmentation(video, result.categoryMask)
-          result.categoryMask.close()
-        }
-      }
-
-      this.animationId = requestAnimationFrame(process)
+  /** Confidence -> white pixels with soft alpha. No pixel readback from the GPU. */
+  private writeMask(confidence: Float32Array, width: number, height: number): void {
+    if (!this.maskImage || this.maskImage.width !== width || this.maskImage.height !== height) {
+      this.maskCanvas.width = width
+      this.maskCanvas.height = height
+      this.maskImage = this.maskCtx.createImageData(width, height)
+      this.maskPixels = new Uint32Array(this.maskImage.data.buffer)
     }
 
-    process()
+    const pixels = this.maskPixels!
+    const scale = 255 * RAMP
+    for (let i = 0; i < confidence.length; i++) {
+      const alpha = (confidence[i] - LOW) * scale
+      // RGBA bytes on little-endian: alpha is the high byte, white in the rest
+      pixels[i] = ((alpha <= 0 ? 0 : alpha >= 255 ? 255 : alpha) << 24) | 0xffffff
+    }
+    this.maskCtx.putImageData(this.maskImage!, 0, 0)
   }
 
-  private applySegmentation(video: HTMLVideoElement, mask: any): void {
-    const width = this.outputCanvas.width
-    const height = this.outputCanvas.height
-
-    // Draw the video frame
-    this.outputCtx.drawImage(video, 0, 0, width, height)
-
-    // Get the mask data
-    const maskData = mask.getAsUint8Array()
-
-    // Reuse cached ImageData if dimensions match, otherwise create new
-    if (!this.cachedImageData || this.cachedWidth !== width || this.cachedHeight !== height) {
-      this.cachedImageData = this.outputCtx.createImageData(width, height)
-      this.cachedWidth = width
-      this.cachedHeight = height
+  /** Cuts the player out of the video with the mask, all on the GPU via compositing. */
+  private compose(video: HTMLVideoElement): void {
+    const width = video.videoWidth
+    const height = video.videoHeight
+    if (this.bodyCanvas.width !== width || this.bodyCanvas.height !== height) {
+      this.bodyCanvas.width = width
+      this.bodyCanvas.height = height
+      this.glowCanvas.width = GLOW_WIDTH
+      this.glowCanvas.height = Math.round((GLOW_WIDTH * height) / width)
     }
 
-    // Get fresh pixel data into cached ImageData
-    const sourceData = this.outputCtx.getImageData(0, 0, width, height)
-    const pixels = this.cachedImageData.data
+    const body = this.bodyCtx
+    body.globalCompositeOperation = 'copy'
+    body.drawImage(this.maskCanvas, 0, 0, width, height)
+    body.globalCompositeOperation = 'source-in'
+    body.drawImage(video, 0, 0, width, height)
 
-    // Copy source pixels and apply mask in single pass
-    // Using Uint32Array view for faster 4-byte operations
-    const src32 = new Uint32Array(sourceData.data.buffer)
-    const dst32 = new Uint32Array(pixels.buffer)
-    const len = maskData.length
-
-    for (let i = 0; i < len; i++) {
-      // Copy pixel (all 4 bytes at once)
-      dst32[i] = src32[i]
-      // If background, set alpha to 0 (clear the alpha byte)
-      // Selfie segmenter: 0 = person, 255 = background
-      if (maskData[i] > 128) {
-        // Clear alpha byte (depends on endianness, but works for transparency)
-        pixels[i * 4 + 3] = 0
-      }
-    }
-
-    this.outputCtx.putImageData(this.cachedImageData, 0, 0)
-  }
-
-  getOutputCanvas(): HTMLCanvasElement {
-    return this.outputCanvas
-  }
-
-  isReady(): boolean {
-    return this.segmenter !== null
+    this.glowCtx.globalCompositeOperation = 'copy'
+    this.glowCtx.drawImage(this.maskCanvas, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
   }
 
   destroy(): void {
-    this.stop()
-    if (this.segmenter) {
-      this.segmenter.close()
-      this.segmenter = null
-    }
+    this.segmenter?.close()
+    this.segmenter = null
   }
 }

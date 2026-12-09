@@ -1,6 +1,26 @@
+// Background music: a gentle C - G - Am - F arpeggio over a soft bass, one chord per bar
+const MUSIC_TEMPO = 112 // beats per minute
+const MUSIC_CHORDS = [
+  { bass: 36, notes: [72, 76, 79, 84] }, // C
+  { bass: 43, notes: [67, 71, 74, 79] }, // G
+  { bass: 45, notes: [69, 72, 76, 81] }, // Am
+  { bass: 41, notes: [65, 69, 72, 77] }  // F
+]
+const ARPEGGIO = [0, 1, 2, 1, 3, 2, 1, 2] // chord-note index per eighth note
+const MUSIC_VOLUME = 0.07
+const SCHEDULE_AHEAD = 0.15 // seconds
+
+function midiToFrequency(note: number): number {
+  return 440 * Math.pow(2, (note - 69) / 12)
+}
+
 export class AudioManager {
   private context: AudioContext | null = null
   private isMuted: boolean = false
+  private musicGain: GainNode | null = null
+  private musicTimer: number | null = null
+  private musicStep = 0
+  private nextNoteTime = 0
 
   init(): void {
     // Lazy init - will be created on first user interaction
@@ -102,12 +122,99 @@ export class AudioManager {
   }
 
   toggleMute(): boolean {
-    this.isMuted = !this.isMuted
+    this.setMuted(!this.isMuted)
     return this.isMuted
   }
 
   setMuted(muted: boolean): void {
     this.isMuted = muted
+    if (this.musicGain) this.musicGain.gain.value = muted ? 0 : MUSIC_VOLUME
+  }
+
+  /** Pauses or resumes all sound, e.g. while the tab is hidden. */
+  setSuspended(suspended: boolean): void {
+    if (!this.context) return
+    if (suspended) {
+      this.context.suspend()
+    } else {
+      this.context.resume()
+    }
+  }
+
+  /** Short beep for 3-2-1, and a brighter chord for "Go!". */
+  playCountdown(go: boolean): void {
+    if (this.isMuted) return
+    const ctx = this.ensureContext()
+    const now = ctx.currentTime
+    const frequencies = go ? [523.25, 659.25, 783.99] : [440]
+
+    for (const freq of frequencies) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.value = freq
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(0.25, now + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.01, now + (go ? 0.6 : 0.25))
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + (go ? 0.65 : 0.3))
+    }
+  }
+
+  startMusic(): void {
+    if (this.musicTimer !== null) return
+    const ctx = this.ensureContext()
+    if (!this.musicGain) {
+      this.musicGain = ctx.createGain()
+      this.musicGain.connect(ctx.destination)
+    }
+    this.musicGain.gain.value = this.isMuted ? 0 : MUSIC_VOLUME
+    this.musicStep = 0
+    this.nextNoteTime = ctx.currentTime + 0.05
+    // Notes are scheduled slightly ahead on the audio clock, so timer jitter is inaudible
+    this.musicTimer = window.setInterval(() => this.scheduleMusic(), 50)
+    this.scheduleMusic()
+  }
+
+  stopMusic(): void {
+    if (this.musicTimer === null) return
+    window.clearInterval(this.musicTimer)
+    this.musicTimer = null
+  }
+
+  private scheduleMusic(): void {
+    const ctx = this.context
+    const out = this.musicGain
+    if (!ctx || !out) return
+    const eighth = 60 / MUSIC_TEMPO / 2
+
+    while (this.nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {
+      const chord = MUSIC_CHORDS[Math.floor(this.musicStep / 8) % MUSIC_CHORDS.length]
+      const beat = this.musicStep % 8
+      this.playMusicNote(out, midiToFrequency(chord.notes[ARPEGGIO[beat]]), 'triangle', 0.5, this.nextNoteTime, eighth * 1.6)
+      if (beat % 4 === 0) {
+        this.playMusicNote(out, midiToFrequency(chord.bass), 'sine', 1, this.nextNoteTime, eighth * 3.5)
+      }
+      this.nextNoteTime += eighth
+      this.musicStep++
+    }
+  }
+
+  private playMusicNote(out: AudioNode, frequency: number, type: OscillatorType, volume: number, time: number, length: number): void {
+    const ctx = this.context!
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = type
+    osc.frequency.value = frequency
+    gain.gain.setValueAtTime(0, time)
+    gain.gain.linearRampToValueAtTime(volume, time + 0.015)
+    gain.gain.exponentialRampToValueAtTime(0.001, time + length)
+    osc.connect(gain)
+    gain.connect(out)
+    osc.start(time)
+    osc.stop(time + length + 0.02)
   }
 
   // ============================================
@@ -272,5 +379,139 @@ export class AudioManager {
       osc.start(now + time)
       osc.stop(now + time + 0.35)
     })
+  }
+
+  // ============================================
+  // Power-up Sounds
+  // ============================================
+
+  playPowerUpSpawn(): void {
+    if (this.isMuted) return
+    const ctx = this.ensureContext()
+    const now = ctx.currentTime
+
+    // Magical sparkle sound - rising arpeggio
+    const frequencies = [784, 988, 1175, 1319] // G5, B5, D6, E6
+    frequencies.forEach((freq, i) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+
+      osc.type = 'sine'
+      osc.frequency.value = freq
+
+      const delay = i * 0.06
+      gain.gain.setValueAtTime(0, now + delay)
+      gain.gain.linearRampToValueAtTime(0.15, now + delay + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.2)
+
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+
+      osc.start(now + delay)
+      osc.stop(now + delay + 0.25)
+    })
+  }
+
+  playPowerUpCollect(): void {
+    if (this.isMuted) return
+    const ctx = this.ensureContext()
+    const now = ctx.currentTime
+
+    // Satisfying whoosh with sparkle
+    // Low sweep
+    const sweepOsc = ctx.createOscillator()
+    const sweepGain = ctx.createGain()
+    sweepOsc.type = 'sine'
+    sweepOsc.frequency.setValueAtTime(200, now)
+    sweepOsc.frequency.exponentialRampToValueAtTime(800, now + 0.15)
+    sweepGain.gain.setValueAtTime(0.2, now)
+    sweepGain.gain.exponentialRampToValueAtTime(0.01, now + 0.2)
+    sweepOsc.connect(sweepGain)
+    sweepGain.connect(ctx.destination)
+    sweepOsc.start(now)
+    sweepOsc.stop(now + 0.25)
+
+    // High sparkle
+    const sparkleFreqs = [1047, 1319, 1568] // C6, E6, G6
+    sparkleFreqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+
+      osc.type = 'sine'
+      osc.frequency.value = freq
+
+      const delay = 0.05 + i * 0.04
+      gain.gain.setValueAtTime(0, now + delay)
+      gain.gain.linearRampToValueAtTime(0.2, now + delay + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.3)
+
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+
+      osc.start(now + delay)
+      osc.stop(now + delay + 0.35)
+    })
+  }
+
+  playPowerUpExpire(): void {
+    if (this.isMuted) return
+    const ctx = this.ensureContext()
+    const now = ctx.currentTime
+
+    // Gentle fade out sound - descending
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(600, now)
+    osc.frequency.exponentialRampToValueAtTime(300, now + 0.3)
+
+    gain.gain.setValueAtTime(0.15, now)
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35)
+
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+
+    osc.start(now)
+    osc.stop(now + 0.4)
+  }
+
+  playShieldBlock(): void {
+    if (this.isMuted) return
+    const ctx = this.ensureContext()
+    const now = ctx.currentTime
+
+    // Shield deflect sound - metallic ping
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(1200, now)
+    osc.frequency.exponentialRampToValueAtTime(800, now + 0.1)
+
+    gain.gain.setValueAtTime(0.25, now)
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2)
+
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+
+    osc.start(now)
+    osc.stop(now + 0.25)
+
+    // Secondary ring
+    const osc2 = ctx.createOscillator()
+    const gain2 = ctx.createGain()
+
+    osc2.type = 'sine'
+    osc2.frequency.value = 1600
+
+    gain2.gain.setValueAtTime(0.1, now + 0.05)
+    gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.3)
+
+    osc2.connect(gain2)
+    gain2.connect(ctx.destination)
+
+    osc2.start(now + 0.05)
+    osc2.stop(now + 0.35)
   }
 }

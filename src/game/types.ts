@@ -1,3 +1,6 @@
+/** Game tuning values are written per 60 Hz frame; updates scale them by deltaTime / FRAME_MS. */
+export const FRAME_MS = 1000 / 60
+
 export type ObjectType = 'star' | 'heart' | 'cloud' | 'x'
 
 export interface FallingObject {
@@ -10,6 +13,7 @@ export interface FallingObject {
   rotation: number
   isGood: boolean
   caught?: boolean   // Track if already caught to avoid double-counting
+  active: boolean    // Object pooling - false = available for reuse
 }
 
 export interface Particle {
@@ -21,6 +25,7 @@ export interface Particle {
   maxLife: number
   color: string
   size: number
+  active: boolean  // Object pooling - false = available for reuse
 }
 
 export interface ScorePopup {
@@ -39,7 +44,7 @@ export interface BackgroundCloud {
   opacity: number
 }
 
-export type GamePhase = 'LOADING' | 'READY' | 'PLAYING' | 'ERROR'
+export type GamePhase = 'LOADING' | 'READY' | 'STARTING' | 'PLAYING' | 'ERROR'
 
 // Player state with continuous position and bounds
 export interface PlayerState {
@@ -86,6 +91,7 @@ export interface RunnerObject {
   isCollectible: boolean
   collected: boolean
   size: number
+  active: boolean        // Object pooling - false = available for reuse
 }
 
 export interface RunnerPlayerState {
@@ -118,6 +124,7 @@ export interface RunnerParticle {
   life: number
   color: string
   size: number
+  active: boolean  // Object pooling - false = available for reuse
 }
 
 export const DEFAULT_RUNNER_CONFIG: Omit<RunnerGameConfig, 'canvasWidth' | 'canvasHeight'> = {
@@ -128,4 +135,34 @@ export const DEFAULT_RUNNER_CONFIG: Omit<RunnerGameConfig, 'canvasWidth' | 'canv
   maxLives: 3,
   level: 1,
   obstacleChance: 0.2
+}
+
+// ============================================
+// Power-up Types
+// ============================================
+
+export type PowerUpType = 'magnet' | 'shield' | 'slowmo' | 'double'
+
+export interface PowerUpState {
+  type: PowerUpType | null
+  endTime: number
+  active: boolean
+}
+
+export interface PowerUpObject extends FallingObject {
+  powerUpType: PowerUpType
+}
+
+// ============================================
+// Persistence Types
+// ============================================
+
+export interface GameStats {
+  starsHighScore: number
+  starsMaxLevel: number
+  starsMaxCombo: number
+  runnerHighScore: number
+  runnerHighLevel: number
+  totalPlayTime: number
+  gamesPlayed: number
 }

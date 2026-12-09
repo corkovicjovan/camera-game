@@ -1,17 +1,25 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const mediapipeVersion: string = JSON.parse(
+  readFileSync(new URL('./node_modules/@mediapipe/tasks-vision/package.json', import.meta.url), 'utf8')
+).version
+
 export default defineConfig({
+  define: {
+    __MEDIAPIPE_VERSION__: JSON.stringify(mediapipeVersion)
+  },
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.svg'],
       manifest: {
-        name: 'Catch the Stars',
-        short_name: 'CatchStars',
-        description: 'A gesture-controlled game for kids',
-        theme_color: '#4FC3F7',
-        background_color: '#E3F2FD',
+        name: 'Camera Games',
+        short_name: 'Camera Games',
+        description: 'Move your body to play: camera games for kids',
+        theme_color: '#5EC8F2',
+        background_color: '#BFEAFB',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
@@ -34,7 +42,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,wasm}'],
+        globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
@@ -44,6 +52,18 @@ export default defineConfig({
               expiration: {
                 maxEntries: 10,
                 maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+              }
+            }
+          },
+          {
+            // Pose and segmentation models, so the games also start offline
+            urlPattern: /^https:\/\/storage\.googleapis\.com\/mediapipe-models\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mediapipe-models',
+              expiration: {
+                maxEntries: 4,
+                maxAgeSeconds: 60 * 60 * 24 * 30
               }
             }
           }
