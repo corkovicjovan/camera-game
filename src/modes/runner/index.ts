@@ -43,8 +43,8 @@ export const mode: ModeDefinition = {
         lastPose = performance.now()
       },
 
-      onPose({ people: [person] }) {
-        input.update(person)
+      onPose({ people: [person], timestamp }) {
+        input.update(person, timestamp)
         lastPose = performance.now()
       },
 
