@@ -13,10 +13,15 @@ const DUCK_RELEASE = 0.12
 /** Hands-up fallback: both wrists this many torso lengths above the shoulders. */
 const HANDS_UP = 0.25
 
-/** Baseline smoothing per pose frame: fast for the first frames (countdown), then slow. */
-const FAST_SAMPLES = 12
-const FAST_RATE = 0.35
-const SLOW_RATE = 0.03
+/**
+ * Baseline smoothing as time constants, so it works the same at any pose rate: fast for the
+ * first moments (countdown), then slow. The values match the old per-frame rates at 15 Hz.
+ */
+const FAST_MS = 800
+const FAST_TAU_MS = 155
+const SLOW_TAU_MS = 2200
+/** Longest step between two pose frames that the baseline follows (after a gap or a pause). */
+const MAX_STEP_MS = 200
 
 /** Full body height (head top to feet) in torso lengths, and feet below the hips. */
 export const BODY_TORSOS = 3.1
@@ -34,7 +39,7 @@ export class PoseInput {
   jumpQueued = false
   /** True once a pose has been seen, so the cut-out can be placed. */
   seen = false
-  /** Body center x in the camera frame (mirrored, 0-1), unsmoothed so it matches the cut-out. */
+  /** Body center x in the camera frame (mirrored, 0-1), from the raw points so it matches the cut-out. */
   bodyX = 0.5
   baseShoulderY = 0.35
   baseHipY = 0.6
@@ -43,7 +48,8 @@ export class PoseInput {
   rise = 0
   drop = 0
 
-  private samples = 0
+  private firstPose = -1
+  private lastPose = 0
   private jumpArmed = true
   private handsArmed = true
 
@@ -51,7 +57,7 @@ export class PoseInput {
     this.lane = 1
     this.ducking = false
     this.jumpQueued = false
-    this.samples = 0
+    this.firstPose = -1
     this.jumpArmed = true
     this.handsArmed = true
   }
@@ -61,20 +67,28 @@ export class PoseInput {
     return this.baseHipY + this.torso * FEET_BELOW_HIPS
   }
 
-  update(person: TrackedPerson): void {
-    const lm = person.landmarks
+  /** `timestamp` is the pose frame time in ms. */
+  update(person: TrackedPerson, timestamp: number): void {
+    // Moves use the raw points: a jump lasts only a few frames, and smoothing would shave its
+    // peak and add lag. The baseline below uses the smoothed points, which hold still better.
+    const lm = person.rawLandmarks ?? person.landmarks
     const shoulderY = (lm[LM.leftShoulder].y + lm[LM.rightShoulder].y) / 2
     const hipY = (lm[LM.leftHip].y + lm[LM.rightHip].y) / 2
     this.bodyX = (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x + lm[LM.leftHip].x + lm[LM.rightHip].x) / 4
     this.seen = true
     this.updateLane(this.bodyX)
 
-    if (this.samples === 0) {
-      this.baseShoulderY = shoulderY
-      this.baseHipY = hipY
-      this.torso = Math.max(0.08, hipY - shoulderY)
+    const smooth = person.landmarks
+    const smoothShoulderY = (smooth[LM.leftShoulder].y + smooth[LM.rightShoulder].y) / 2
+    const smoothHipY = (smooth[LM.leftHip].y + smooth[LM.rightHip].y) / 2
+    if (this.firstPose < 0) {
+      this.firstPose = this.lastPose = timestamp
+      this.baseShoulderY = smoothShoulderY
+      this.baseHipY = smoothHipY
+      this.torso = Math.max(0.08, smoothHipY - smoothShoulderY)
     }
-    this.samples++
+    const step = Math.min(MAX_STEP_MS, Math.max(0, timestamp - this.lastPose))
+    this.lastPose = timestamp
 
     const torso = this.torso
     const rise = (this.baseShoulderY - shoulderY + this.baseHipY - hipY) / 2 / torso
@@ -104,10 +118,11 @@ export class PoseInput {
 
     // Follow slow changes (stepping closer or back) only while standing normally
     if (Math.abs(rise) < JUMP_REARM && drop < DUCK_RELEASE) {
-      const rate = this.samples <= FAST_SAMPLES ? FAST_RATE : SLOW_RATE
-      this.baseShoulderY += (shoulderY - this.baseShoulderY) * rate
-      this.baseHipY += (hipY - this.baseHipY) * rate
-      this.torso += (Math.max(0.08, hipY - shoulderY) - this.torso) * rate
+      const tau = timestamp - this.firstPose < FAST_MS ? FAST_TAU_MS : SLOW_TAU_MS
+      const rate = 1 - Math.exp(-step / tau)
+      this.baseShoulderY += (smoothShoulderY - this.baseShoulderY) * rate
+      this.baseHipY += (smoothHipY - this.baseHipY) * rate
+      this.torso += (Math.max(0.08, smoothHipY - smoothShoulderY) - this.torso) * rate
     }
   }
 
