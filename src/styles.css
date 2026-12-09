@@ -165,8 +165,9 @@ html, body {
   100% { transform: rotate(360deg) scale(1); }
 }
 
-/* Menu: one group per player count, each a grid two cards wide. The groups sit side
-   by side when they fit, and one above the other on phones. */
+/* Menu: one group per player count. On wide screens the groups sit side by side and each
+   group is two rows high, so more games add columns (--cols per group, --columns in all;
+   set by Game.ts). Portrait screens stack the groups and scroll when needed. */
 .overlay.menu {
   gap: clamp(10px, 2.5vh, 24px);
   padding-top: 16px;
@@ -178,7 +179,7 @@ html, body {
 }
 
 .mode-groups {
-  --card-w: clamp(140px, calc((100vw - 140px) / 4), 230px);
+  --card-w: clamp(100px, calc((100vw - 96px - (var(--columns) - 2) * 12px) / var(--columns)), 210px);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -204,13 +205,9 @@ html, body {
 
 .mode-buttons {
   display: grid;
-  grid-template-columns: repeat(2, var(--card-w));
+  grid-template-columns: repeat(var(--cols), var(--card-w));
   grid-auto-rows: 1fr;
-  gap: 14px;
-}
-
-.mode-buttons:has(> :only-child) {
-  grid-template-columns: var(--card-w);
+  gap: 12px;
 }
 
 /* Toy-like press buttons: a solid "base" shadow that the button sinks into */
@@ -223,16 +220,18 @@ html, body {
   transition: transform 0.08s, box-shadow 0.08s;
 }
 
+/* Each card is a size container, so its text and picture scale with the card width */
 .mode-card {
+  container-type: inline-size;
   background: var(--card);
   color: var(--card-ink);
-  box-shadow: 0 8px 0 var(--card-deep);
+  box-shadow: 0 7px 0 var(--card-deep);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 14px 12px 18px;
-  border-radius: 24px;
+  gap: 4px;
+  padding: 10px 8px 12px;
+  border-radius: 22px;
   text-align: center;
 }
 
@@ -247,6 +246,7 @@ html, body {
 .mode-best {
   margin-top: 4px;
   padding: 2px 10px;
+  white-space: nowrap;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.85);
   color: var(--ink);
@@ -268,8 +268,8 @@ html, body {
 }
 
 .mode-art {
-  width: clamp(56px, 10vh, 88px);
-  height: clamp(56px, 10vh, 88px);
+  width: min(clamp(48px, 9vh, 84px), 60cqi);
+  height: min(clamp(48px, 9vh, 84px), 60cqi);
   object-fit: contain;
   filter: drop-shadow(0 6px 0 rgba(43, 45, 91, 0.2));
   animation: bob 2.4s ease-in-out infinite;
@@ -280,38 +280,72 @@ html, body {
 }
 
 .mode-name {
-  font-size: clamp(18px, 2vw, 23px);
+  font-size: clamp(14px, 11cqi, 21px);
   font-weight: 800;
   line-height: 1.1;
 }
 
+/* The one-line how-to: small, at most three lines. The start screen shows it again. */
 .mode-desc {
-  font-size: 15px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: clamp(12px, 8cqi, 14px);
   font-weight: 600;
   line-height: 1.3;
 }
 
-/* Short laptop screens: the find-players hint tells kids to step back, so the tip can go */
-@media (max-height: 760px) {
+/* Narrow cards: picture and name only, the how-to would be cut off */
+@container (max-width: 109px) {
+  .mode-desc {
+    display: none;
+  }
+}
+
+/* Start screen while the camera turns on: the game picture and how to play */
+.overlay .start-art {
+  width: 120px;
+  height: 120px;
+}
+
+.how-to {
+  max-width: 24ch;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* Short laptop screens and portrait: the find-players hint tells kids to step back, so the tip can go */
+@media (max-height: 760px), (orientation: portrait) {
   .overlay.menu .tip {
     display: none;
   }
 }
 
-/* Phone portrait: the groups stack, the cards get smaller */
+/* Portrait: the groups stack, each four cards wide on tablets */
+@media (orientation: portrait) {
+  .mode-groups {
+    --card-w: min(190px, calc((100vw - 84px) / 4));
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .mode-buttons {
+    grid-template-columns: repeat(4, var(--card-w));
+  }
+}
+
+/* Phone portrait: three small cards in a row, picture and name only */
 @media (orientation: portrait) and (max-width: 599px) {
   .overlay.menu {
     padding: 16px 16px 12vh;
     background-size: auto 12vh, auto;
   }
 
-  /* The find-players hint tells kids to step back, so the tip can go */
-  .overlay.menu .tip {
-    display: none;
-  }
-
   .mode-groups {
-    --card-w: min(200px, calc((100vw - 44px) / 2));
+    --card-w: calc((100vw - 52px) / 3);
     gap: 14px;
   }
 
@@ -320,13 +354,13 @@ html, body {
   }
 
   .mode-buttons {
-    gap: 12px;
+    grid-template-columns: repeat(3, var(--card-w));
+    gap: 10px;
   }
 
   .mode-card {
-    gap: 4px;
-    padding: 10px 8px 12px;
-    border-radius: 20px;
+    padding: 8px 6px 10px;
+    border-radius: 18px;
   }
 
   .mode-art {
@@ -335,15 +369,15 @@ html, body {
   }
 
   .mode-name {
-    font-size: 17px;
+    font-size: 15px;
   }
 
   .mode-desc {
-    font-size: 13px;
+    display: none;
   }
 }
 
-/* Phone landscape: little height, so each card is a row with the picture on the left */
+/* Phone landscape: little height, so tiny cards with picture and name only */
 @media (orientation: landscape) and (max-height: 500px) {
   .overlay.menu {
     gap: 8px;
@@ -357,7 +391,7 @@ html, body {
   }
 
   .mode-groups {
-    --card-w: min(260px, calc((100vw - 90px) / 4));
+    --card-w: clamp(70px, calc((100vw - 48px - (var(--columns) - 2) * 8px) / var(--columns)), 170px);
     gap: 6px 16px;
   }
 
@@ -371,42 +405,32 @@ html, body {
   }
 
   .mode-buttons {
-    gap: 10px;
+    gap: 8px;
   }
 
   .mode-card {
-    flex-direction: row;
-    gap: 8px;
-    padding: 8px 10px 10px 8px;
-    border-radius: 18px;
-    box-shadow: 0 6px 0 var(--card-deep);
-    text-align: left;
-  }
-
-  .mode-text {
-    align-items: flex-start;
     gap: 2px;
+    padding: 6px 4px 8px;
+    border-radius: 16px;
+    box-shadow: 0 5px 0 var(--card-deep);
   }
 
   .mode-art {
-    flex: none;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
 
   .mode-name {
-    font-size: 16px;
+    font-size: 13px;
   }
 
-  .mode-desc {
-    font-size: 12px;
-  }
-}
-
-/* Very small phones in landscape: no room for the how-to line */
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
   .mode-desc {
     display: none;
+  }
+
+  .mode-best {
+    margin-top: 2px;
+    font-size: 11px;
   }
 }
 
