@@ -1,0 +1,433 @@
+import { FRAME_MS } from '../../game/types'
+import { LM, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
+
+/** Length of the race in meters. One step moves a racer about one meter. */
+export const TRACK_M = 100
+/** Most steps per second that still make the racer faster. */
+const MAX_CADENCE = 4.4
+const STRIDE_M = 1.0
+/** A racer who steps at all moves at least this fast. */
+const MIN_RUN_SPEED = 0.8
+/** Speed after the finish line, while the racer slows down and waves. */
+const COAST_SPEED = 1.6
+
+/** Knee lift needed for a step, as a share of the torso length, and the lower mark that re-arms it. */
+const KNEE_UP = 0.24
+const KNEE_DOWN = 0.12
+/** The standing knee height is the lowest knee seen lately; it creeps up by this much per pose frame. */
+const KNEE_BASE_DECAY = 0.0008
+/** Wrist height under the shoulder, in torso lengths: above UP is a pump up, below DOWN re-arms it. */
+const ARM_UP = 0.55
+const ARM_DOWN = 0.75
+/** Arm pumps count only when no knee step came for this long, so legs lead when the camera sees them. */
+const ARM_FALLBACK_MS = 1000
+/** The same leg (or arm) twice in a row counts only after this gap; a new side counts after STEP_GAP_MS. */
+const SAME_SIDE_MS = 400
+const STEP_GAP_MS = 110
+/** Steps older than this no longer count for the step rate. */
+const STEP_WINDOW_MS = 1500
+
+/** Rise of the shoulders and hips over the standing pose, in torso lengths, that counts as a jump. */
+const JUMP_RISE = 0.16
+const JUMP_REARM = 0.07
+/** The standing pose follows the kid slowly while they stand still, e.g. when they step closer. */
+const BASE_FOLLOW = 0.03
+
+const MIN_VISIBILITY = 0.5
+/** A player counts as gone after this long without a pose. */
+const LOST_MS = 600
+
+/** Plain jump length; a jump near a hurdle stretches so its top is over the hurdle. */
+const JUMP_MS = 650
+const MIN_JUMP_MS = 480
+const MAX_JUMP_MS = 1300
+/** A hurdle is cleared while the jump is at least this high (0-1). */
+const CLEAR_HEIGHT = 0.2
+/** Tripping on a hurdle keeps this share of the speed and slows the racer for TRIP_MS. */
+const TRIP_KEEP = 0.5
+export const TRIP_MS = 700
+
+/** Slow motion when both racers are this close (m) near the finish. */
+const PHOTO_GAP_M = 1.6
+const PHOTO_ZONE_M = 2.5
+const SLOW_SCALE = 0.3
+/** Two finish times closer than this (s) are a photo finish. */
+export const PHOTO_FINISH_S = 0.35
+/** After the first racer finishes, the other gets this long (real ms) before the race ends. */
+const LATE_MS = 12_000
+/** Celebration time after the last finish, before the result panel. */
+const CHEER_MS = 3000
+/** Safety cap on the whole race. */
+const MAX_RACE_MS = 150_000
+
+export interface Runner {
+  // Standing pose, from the countdown, in camera frame units
+  calibrated: boolean
+  baseShoulder: number
+  baseHip: number
+  baseTorso: number
+  baseFoot: number
+  baseKnee: [number, number]
+  /** Body center in the camera frame: target from the pose and the eased value for drawing. */
+  centerX: number
+  drawX: number
+  seenAt: number
+  presence: number
+
+  kneeUp: [boolean, boolean]
+  armUp: [boolean, boolean]
+  lastSide: number
+  lastStepAt: number
+  lastKneeStepAt: number
+  /** Recent step times (real ms), a ring. */
+  steps: number[]
+  stepCount: number
+  cadence: number
+  legsSeen: boolean
+  jumpUp: boolean
+  jumpWanted: boolean
+
+  distance: number
+  speed: number
+  /** Jump progress in race ms, and its length; airDur 0 means on the ground. */
+  air: number
+  airDur: number
+  trippedUntil: number
+  nextHurdle: number
+  /** Race clock when each hurdle in this lane was knocked over, or -1. */
+  knocked: number[]
+  finishTime: number
+  place: number
+}
+
+/** What happened during an update, for sounds and effects. */
+export interface RaceEvents {
+  step(player: 0 | 1, leg: boolean): void
+  jump(player: 0 | 1): void
+  clear(player: 0 | 1, hurdle: number): void
+  trip(player: 0 | 1, hurdle: number): void
+  finish(player: 0 | 1, place: number, seconds: number): void
+  photo(): void
+}
+
+function runner(): Runner {
+  return {
+    calibrated: false, baseShoulder: 0.35, baseHip: 0.6, baseTorso: 0.25, baseFoot: 0.95,
+    baseKnee: [NaN, NaN], centerX: 0.5, drawX: 0.5, seenAt: -Infinity, presence: 1,
+    kneeUp: [false, false], armUp: [false, false], lastSide: -1, lastStepAt: -Infinity,
+    lastKneeStepAt: -Infinity, steps: [0, 0, 0, 0, 0], stepCount: 0, cadence: 0, legsSeen: false,
+    jumpUp: false, jumpWanted: false,
+    distance: 0, speed: 0, air: 0, airDur: 0, trippedUntil: 0, nextHurdle: 0, knocked: [],
+    finishTime: NaN, place: 0
+  }
+}
+
+function visible(p: Landmark): boolean {
+  return p.visibility > MIN_VISIBILITY && p.y < 0.98
+}
+
+export class RaceState {
+  readonly runners: [Runner, Runner] = [runner(), runner()]
+  /** Hurdle distances in meters, the same for both lanes. */
+  readonly hurdles: number[] = []
+  /** Race time in ms (slows down during slow motion, stops while a player is away). */
+  clock = 0
+  started = false
+  /** 1 = normal speed; below 1 during the photo-finish slow motion. */
+  timeScale = 1
+  slowMotion = false
+  photoFinish = false
+  private finished = 0
+  private firstFinishAt = 0
+  private doneAt = 0
+
+  constructor(private readonly events: RaceEvents) {}
+
+  reset(): void {
+    this.clock = 0
+    this.started = false
+    this.timeScale = 1
+    this.slowMotion = false
+    this.photoFinish = false
+    this.finished = 0
+    this.firstFinishAt = 0
+    this.doneAt = 0
+    this.hurdles.length = 0
+    // Fair: both lanes get the same hurdles, a little different every race
+    for (let d = 14 + Math.random() * 3; d < TRACK_M - 9; d += 11 + Math.random() * 4) this.hurdles.push(d)
+    for (const r of this.runners) {
+      r.calibrated = false
+      r.baseKnee[0] = r.baseKnee[1] = NaN
+      r.kneeUp[0] = r.kneeUp[1] = false
+      r.armUp[0] = r.armUp[1] = false
+      r.lastSide = -1
+      r.lastStepAt = r.lastKneeStepAt = -Infinity
+      r.stepCount = 0
+      r.cadence = 0
+      r.jumpUp = false
+      r.jumpWanted = false
+      r.distance = 0
+      r.speed = 0
+      r.air = r.airDur = 0
+      r.trippedUntil = 0
+      r.nextHurdle = 0
+      r.knocked.length = 0
+      for (let h = 0; h < this.hurdles.length; h++) r.knocked.push(-1)
+      r.finishTime = NaN
+      r.place = 0
+      r.presence = 1
+    }
+  }
+
+  isPresent(i: number, now: number): boolean {
+    return now - this.runners[i].seenAt < LOST_MS
+  }
+
+  /** 0-1 height of the racer's jump. */
+  jumpHeight(r: Runner): number {
+    return r.airDur > 0 ? Math.sin(Math.PI * Math.min(1, r.air / r.airDur)) : 0
+  }
+
+  isTripped(r: Runner): boolean {
+    return r.trippedUntil > this.clock
+  }
+
+  /** True once the race is over and the celebration has played. */
+  isDone(now: number): boolean {
+    if (this.doneAt > 0) return now >= this.doneAt
+    if (this.clock > MAX_RACE_MS) return true
+    return this.finished === 1 && now - this.firstFinishAt > LATE_MS
+  }
+
+  /** Reads steps and jumps from the camera. Before the race it learns how each kid stands. */
+  setPeople(people: readonly TrackedPerson[], now: number): void {
+    for (let i = 0; i < 2; i++) {
+      const person = people[i]
+      if (person) this.readPose(i as 0 | 1, person.landmarks, now)
+    }
+  }
+
+  private readPose(i: 0 | 1, lm: readonly Landmark[], now: number): void {
+    const r = this.runners[i]
+    const ls = lm[LM.leftShoulder], rs = lm[LM.rightShoulder]
+    const lh = lm[LM.leftHip], rh = lm[LM.rightHip]
+    const shoulder = (ls.y + rs.y) / 2
+    const hip = (lh.y + rh.y) / 2
+    const torso = hip - shoulder
+    if (torso < 0.03) return
+    r.seenAt = now
+    r.centerX = (ls.x + rs.x + lh.x + rh.x) / 4
+
+    // Feet: the ankles when the camera sees them, else a guess from the torso
+    const la = lm[LM.leftAnkle], ra = lm[LM.rightAnkle]
+    const foot = visible(la) && visible(ra) ? Math.max(la.y, ra.y) + 0.02 : hip + torso * 1.8
+
+    if (!this.started || !r.calibrated) {
+      // Standing pose: average it while the kids wait for "Go"
+      const k = r.calibrated ? 0.25 : 1
+      if (!r.calibrated) r.drawX = r.centerX
+      r.baseShoulder += (shoulder - r.baseShoulder) * k
+      r.baseHip += (hip - r.baseHip) * k
+      r.baseTorso += (torso - r.baseTorso) * k
+      r.baseFoot += (foot - r.baseFoot) * k
+      r.calibrated = true
+    }
+
+    // Jump: shoulders and hips both rise over the standing pose
+    const rise = ((r.baseShoulder - shoulder) + (r.baseHip - hip)) / 2 / r.baseTorso
+    if (!r.jumpUp && rise > JUMP_RISE) {
+      r.jumpUp = true
+      if (this.started) r.jumpWanted = true
+    } else if (r.jumpUp && rise < JUMP_REARM) {
+      r.jumpUp = false
+    }
+    if (this.started && Math.abs(rise) < JUMP_REARM) {
+      r.baseShoulder += (shoulder - r.baseShoulder) * BASE_FOLLOW
+      r.baseHip += (hip - r.baseHip) * BASE_FOLLOW
+      r.baseTorso += (torso - r.baseTorso) * BASE_FOLLOW
+      r.baseFoot += (foot - r.baseFoot) * BASE_FOLLOW
+    }
+
+    // Knees: height over the hip on the same side; the lowest one seen lately is "standing"
+    let legs = 0
+    for (let leg = 0; leg < 2; leg++) {
+      const knee = lm[leg === 0 ? LM.leftKnee : LM.rightKnee]
+      if (!visible(knee)) continue
+      legs++
+      const drop = (knee.y - (leg === 0 ? lh.y : rh.y)) / torso
+      const base = r.baseKnee[leg]
+      r.baseKnee[leg] = Number.isNaN(base) ? drop : Math.max(drop, base - KNEE_BASE_DECAY)
+      const lift = r.baseKnee[leg] - drop
+      if (!r.kneeUp[leg] && lift > KNEE_UP) {
+        r.kneeUp[leg] = true
+        if (this.countStep(r, leg, now)) {
+          r.lastKneeStepAt = now
+          if (this.started) this.events.step(i, true)
+        }
+      } else if (r.kneeUp[leg] && lift < KNEE_DOWN) {
+        r.kneeUp[leg] = false
+      }
+    }
+    r.legsSeen = legs === 2
+
+    // Arm pumps: the fallback when the camera cannot see the legs, or the legs stand still
+    for (let arm = 0; arm < 2; arm++) {
+      const wrist = lm[arm === 0 ? LM.leftWrist : LM.rightWrist]
+      if (wrist.visibility < MIN_VISIBILITY) continue
+      const below = (wrist.y - (arm === 0 ? ls.y : rs.y)) / torso
+      if (!r.armUp[arm] && below < ARM_UP) {
+        r.armUp[arm] = true
+        if (now - r.lastKneeStepAt > ARM_FALLBACK_MS && this.countStep(r, 2 + arm, now) && this.started) {
+          this.events.step(i, false)
+        }
+      } else if (r.armUp[arm] && below > ARM_DOWN) {
+        r.armUp[arm] = false
+      }
+    }
+  }
+
+  /** Counts a step on side 0-1 (legs) or 2-3 (arms) unless it came too soon. */
+  private countStep(r: Runner, side: number, now: number): boolean {
+    if (now - r.lastStepAt < STEP_GAP_MS) return false
+    if (side === r.lastSide && now - r.lastStepAt < SAME_SIDE_MS) return false
+    r.lastSide = side
+    r.lastStepAt = now
+    if (!this.started) return true
+    r.steps[r.stepCount % r.steps.length] = now
+    r.stepCount++
+    return true
+  }
+
+  /** Steps per second over the last moments, falling off when the steps stop. */
+  private cadence(r: Runner, now: number): number {
+    const ring = r.steps.length
+    let count = 0
+    let oldest = now
+    for (let k = 0; k < Math.min(r.stepCount, ring); k++) {
+      const t = r.steps[k]
+      if (now - t > STEP_WINDOW_MS) continue
+      count++
+      if (t < oldest) oldest = t
+    }
+    if (count < 2) return count === 1 ? 1000 / STEP_WINDOW_MS : 0
+    const newest = r.lastStepAt
+    let rate = ((count - 1) * 1000) / Math.max(1, newest - oldest)
+    // A pause since the last step lowers the rate right away
+    const since = now - newest
+    if (since > 0) rate = Math.min(rate, (count * 1000) / (newest - oldest + since))
+    return Math.min(rate, MAX_CADENCE)
+  }
+
+  update(deltaTime: number, now: number): void {
+    const f = deltaTime / FRAME_MS
+    this.started = true
+
+    // A missing player pauses the race gently; the shell asks them to come back
+    let pace = 1
+    for (let i = 0; i < 2; i++) {
+      const r = this.runners[i]
+      const target = this.isPresent(i, now) || this.doneAt > 0 ? 1 : 0
+      r.presence += (target - r.presence) * Math.min(1, 0.12 * f)
+      if (Math.abs(target - r.presence) < 0.01) r.presence = target
+      pace = Math.min(pace, r.presence)
+    }
+
+    this.updateSlowMotion(now)
+    this.timeScale += ((this.slowMotion ? SLOW_SCALE : 1) - this.timeScale) * Math.min(1, 0.15 * f)
+    const dt = deltaTime * pace * this.timeScale
+    const before = this.clock
+    this.clock += dt
+
+    for (let i = 0; i < 2; i++) this.move(i as 0 | 1, dt, before, now)
+  }
+
+  private updateSlowMotion(now: number): void {
+    const [a, b] = this.runners
+    const lead = Math.max(a.distance, b.distance)
+    const close = Math.abs(a.distance - b.distance) < PHOTO_GAP_M && a.speed > 0.5 && b.speed > 0.5
+    if (this.finished === 0) {
+      this.slowMotion = close && lead > TRACK_M - PHOTO_ZONE_M
+    } else if (this.finished === 1) {
+      // Keep the slow motion until the second racer crosses, but not for long
+      this.slowMotion = this.slowMotion && now - this.firstFinishAt < 1800
+    } else {
+      this.slowMotion = false
+    }
+  }
+
+  private move(i: 0 | 1, dt: number, before: number, now: number): void {
+    const r = this.runners[i]
+    const done = !Number.isNaN(r.finishTime)
+
+    r.cadence = this.cadence(r, now)
+    let target = r.cadence * STRIDE_M
+    if (target > 0) target = Math.max(target, MIN_RUN_SPEED)
+    if (done) target = COAST_SPEED
+    if (this.isTripped(r)) target *= TRIP_KEEP
+    // Speed up quickly, slow down a bit more gently
+    const tau = target > r.speed ? 350 : 650
+    r.speed += (target - r.speed) * (1 - Math.exp(-dt / tau))
+
+    // Jump: a jump close to a hurdle lasts until the racer is past it
+    if (r.jumpWanted) {
+      r.jumpWanted = false
+      if (r.airDur === 0 && !done) {
+        let dur = JUMP_MS
+        const hurdle = this.hurdles[r.nextHurdle]
+        if (hurdle !== undefined) {
+          const ahead = hurdle - r.distance
+          const v = Math.max(r.speed, 1.2)
+          if (ahead > 0 && ahead < v * 1.2 + 1.2) {
+            dur = Math.min(MAX_JUMP_MS, Math.max(MIN_JUMP_MS, (2 * ahead * 1000) / v + 150))
+          }
+        }
+        r.air = 0
+        r.airDur = dur
+        this.events.jump(i)
+      }
+    }
+    if (r.airDur > 0) {
+      r.air += dt
+      if (r.air >= r.airDur) r.air = r.airDur = 0
+    }
+
+    const last = r.distance
+    r.distance += (r.speed * dt) / 1000
+
+    // Hurdles: over them in the air, or a small trip
+    while (r.nextHurdle < this.hurdles.length && r.distance >= this.hurdles[r.nextHurdle]) {
+      const h = r.nextHurdle++
+      if (this.jumpHeight(r) >= CLEAR_HEIGHT) {
+        this.events.clear(i, h)
+      } else {
+        r.knocked[h] = this.clock
+        r.speed *= TRIP_KEEP
+        r.trippedUntil = this.clock + TRIP_MS
+        this.events.trip(i, h)
+      }
+    }
+
+    if (!done && r.distance >= TRACK_M) {
+      // Exact crossing time inside this frame, so close races are fair
+      const k = r.distance > last ? (TRACK_M - last) / (r.distance - last) : 1
+      r.finishTime = (before + dt * k) / 1000
+      r.place = ++this.finished
+      r.air = r.airDur = 0
+      if (r.place === 1) {
+        this.firstFinishAt = now
+      } else {
+        const other = this.runners[1 - i]
+        this.photoFinish = Math.abs(other.finishTime - r.finishTime) < PHOTO_FINISH_S
+        if (this.photoFinish) this.events.photo()
+        this.doneAt = now + CHEER_MS
+      }
+      this.events.finish(i, r.place, r.finishTime)
+    }
+  }
+
+  /** Eases the drawn body centers toward the camera; runs every display frame. */
+  track(deltaTime: number): void {
+    const k = 1 - Math.exp(-deltaTime / 60)
+    for (const r of this.runners) r.drawX += (r.centerX - r.drawX) * k
+  }
+}
