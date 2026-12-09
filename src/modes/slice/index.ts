@@ -6,7 +6,7 @@ import { SliceSounds } from './sounds'
 export const mode: ModeDefinition = {
   id: 'slice',
   title: 'Super Slice',
-  description: 'Swipe your hands to slice the fruit. Do not touch the bombs.',
+  description: 'Swipe to slice fruit. Miss the bombs!',
   art: 'slice-watermelon',
   card: { color: '#3DDC97', deep: '#1FA86C', ink: '#2B2D5B' },
   players: 1,
@@ -20,6 +20,8 @@ export const mode: ModeDefinition = {
       sounds: new SliceSounds(audio),
       shake: (intensity, duration) => renderer.triggerShake(intensity, duration)
     })
+    // With ?sim, test scripts can set up a scene, e.g. slice.lives = 1
+    if (window.sim) Object.assign(window, { slice: state })
 
     return {
       resize(viewport) {
@@ -44,8 +46,8 @@ export const mode: ModeDefinition = {
           detail: state.bestCombo >= 3
             ? `${state.sliced} fruit, best combo ${state.bestCombo}`
             : `${state.sliced} fruit sliced`,
-          // 1 star = 30 points, 2 stars = 80, 3 stars = 150
-          rating: score >= 150 ? 3 : score >= 80 ? 2 : score >= 30 ? 1 : 0
+          // Test rounds: a so-so player ends near 25, a good one near 90, a very good one 100 to 140
+          rating: score >= 120 ? 3 : score >= 60 ? 2 : score >= 25 ? 1 : 0
         }
       },
 
