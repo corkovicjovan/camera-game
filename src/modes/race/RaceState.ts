@@ -14,8 +14,8 @@ const COAST_SPEED = 1.6
 /** Knee lift needed for a step, as a share of the torso length, and the lower mark that re-arms it. */
 const KNEE_UP = 0.24
 const KNEE_DOWN = 0.12
-/** The standing knee height is the lowest knee seen lately; it creeps up by this much per pose frame. */
-const KNEE_BASE_DECAY = 0.0008
+/** The standing knee height is the lowest knee seen lately; it creeps up by this much per second. */
+const KNEE_BASE_DECAY_PER_S = 0.012
 /** Wrist height under the shoulder, in torso lengths: above UP is a pump up, below DOWN re-arms it. */
 const ARM_UP = 0.55
 const ARM_DOWN = 0.75
@@ -30,8 +30,12 @@ const STEP_WINDOW_MS = 1500
 /** Rise of the shoulders and hips over the standing pose, in torso lengths, that counts as a jump. */
 const JUMP_RISE = 0.16
 const JUMP_REARM = 0.07
-/** The standing pose follows the kid slowly while they stand still, e.g. when they step closer. */
-const BASE_FOLLOW = 0.03
+/** Time constant (ms) of the standing pose following the kid while they stand still, e.g. when they step closer. */
+const BASE_FOLLOW_MS = 2200
+/** Time constant (ms) for learning the standing pose during the countdown. */
+const CALIBRATE_MS = 230
+/** Longest gap between two pose frames that still counts as one stream. */
+const MAX_POSE_GAP_MS = 250
 
 const MIN_VISIBILITY = 0.5
 /** A player counts as gone after this long without a pose. */
@@ -72,6 +76,8 @@ export interface Runner {
   centerX: number
   drawX: number
   seenAt: number
+  /** frame.timestamp of the last pose, for time-based rates. */
+  poseAt: number
   presence: number
 
   kneeUp: [boolean, boolean]
@@ -113,7 +119,7 @@ export interface RaceEvents {
 function runner(): Runner {
   return {
     calibrated: false, baseShoulder: 0.35, baseHip: 0.6, baseTorso: 0.25, baseFoot: 0.95,
-    baseKnee: [NaN, NaN], centerX: 0.5, drawX: 0.5, seenAt: -Infinity, presence: 1,
+    baseKnee: [NaN, NaN], centerX: 0.5, drawX: 0.5, seenAt: -Infinity, poseAt: 0, presence: 1,
     kneeUp: [false, false], armUp: [false, false], lastSide: -1, lastStepAt: -Infinity,
     lastKneeStepAt: -Infinity, steps: [0, 0, 0, 0, 0], stepCount: 0, cadence: 0, legsSeen: false,
     jumpUp: false, jumpWanted: false,
@@ -199,11 +205,12 @@ export class RaceState {
     return this.finished === 1 && now - this.firstFinishAt > LATE_MS
   }
 
-  /** Reads steps and jumps from the camera. Before the race it learns how each kid stands. */
-  setPeople(people: readonly TrackedPerson[], now: number): void {
+  /** Reads steps and jumps from the camera. Before the race it learns how each kid stands.
+   *  `time` is frame.timestamp (ms, the same clock as performance.now). */
+  setPeople(people: readonly TrackedPerson[], time: number): void {
     for (let i = 0; i < 2; i++) {
       const person = people[i]
-      if (person) this.readPose(i as 0 | 1, person.landmarks, now)
+      if (person) this.readPose(i as 0 | 1, person.landmarks, time)
     }
   }
 
@@ -216,6 +223,8 @@ export class RaceState {
     const torso = hip - shoulder
     if (torso < 0.03) return
     r.seenAt = now
+    const dt = r.poseAt > 0 ? Math.min(MAX_POSE_GAP_MS, Math.max(0, now - r.poseAt)) : 0
+    r.poseAt = now
     r.centerX = (ls.x + rs.x + lh.x + rh.x) / 4
 
     // Feet: the ankles when the camera sees them, else a guess from the torso
@@ -224,7 +233,7 @@ export class RaceState {
 
     if (!this.started || !r.calibrated) {
       // Standing pose: average it while the kids wait for "Go"
-      const k = r.calibrated ? 0.25 : 1
+      const k = r.calibrated ? 1 - Math.exp(-dt / CALIBRATE_MS) : 1
       if (!r.calibrated) r.drawX = r.centerX
       r.baseShoulder += (shoulder - r.baseShoulder) * k
       r.baseHip += (hip - r.baseHip) * k
@@ -242,10 +251,11 @@ export class RaceState {
       r.jumpUp = false
     }
     if (this.started && Math.abs(rise) < JUMP_REARM) {
-      r.baseShoulder += (shoulder - r.baseShoulder) * BASE_FOLLOW
-      r.baseHip += (hip - r.baseHip) * BASE_FOLLOW
-      r.baseTorso += (torso - r.baseTorso) * BASE_FOLLOW
-      r.baseFoot += (foot - r.baseFoot) * BASE_FOLLOW
+      const follow = 1 - Math.exp(-dt / BASE_FOLLOW_MS)
+      r.baseShoulder += (shoulder - r.baseShoulder) * follow
+      r.baseHip += (hip - r.baseHip) * follow
+      r.baseTorso += (torso - r.baseTorso) * follow
+      r.baseFoot += (foot - r.baseFoot) * follow
     }
 
     // Knees: height over the hip on the same side; the lowest one seen lately is "standing"
@@ -256,7 +266,7 @@ export class RaceState {
       legs++
       const drop = (knee.y - (leg === 0 ? lh.y : rh.y)) / torso
       const base = r.baseKnee[leg]
-      r.baseKnee[leg] = Number.isNaN(base) ? drop : Math.max(drop, base - KNEE_BASE_DECAY)
+      r.baseKnee[leg] = Number.isNaN(base) ? drop : Math.max(drop, base - (KNEE_BASE_DECAY_PER_S * dt) / 1000)
       const lift = r.baseKnee[leg] - drop
       if (!r.kneeUp[leg] && lift > KNEE_UP) {
         r.kneeUp[leg] = true

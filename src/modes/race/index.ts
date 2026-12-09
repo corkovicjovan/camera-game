@@ -127,12 +127,12 @@ export const mode: ModeDefinition = {
         simHurdle[0] = simHurdle[1] = -1
       },
 
-      onPose({ people }, now) {
+      onPose({ people, timestamp }) {
         const hook = window.raceSim
         if (hook && state.started) {
-          for (let i = 0; i < 2; i++) liftKnees(people[i], hook.run[i], now)
+          for (let i = 0; i < 2; i++) liftKnees(people[i], hook.run[i], timestamp)
         }
-        state.setPeople(people, now)
+        state.setPeople(people, timestamp)
       },
 
       update(deltaTime, now) {
@@ -157,7 +157,8 @@ export const mode: ModeDefinition = {
           score: Number.isNaN(best) ? 0 : Math.round(best),
           detail: `Blue ${show(blue)} – Pink ${show(pink)}`,
           rating: (Number.isNaN(best) ? 0 : Math.max(1, RATING_TIMES.filter((t) => best <= t).length)) as 0 | 1 | 2 | 3,
-          headline: winner < 0 ? 'It’s a tie!' : winner === 0 ? 'Player 1 wins!' : 'Player 2 wins!',
+          headline: winner < 0 ? 'It’s a tie!' : winner === 0 ? 'Blue wins!' : 'Pink wins!',
+          headlineColor: winner < 0 ? undefined : COLORS[winner],
           cheer: close ? 'What a photo finish!' : 'Great race, both of you!',
           record: false
         }

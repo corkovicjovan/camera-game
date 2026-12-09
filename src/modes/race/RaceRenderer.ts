@@ -138,12 +138,13 @@ export class RaceRenderer {
         ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
         ctx.fillRect(0, trackTop, width, 5)
         ctx.fillRect(0, bottom - 14, width, 4)
-        // A band of the player's color along the lane's left edge
-        const band = ctx.createLinearGradient(0, 0, 90, 0)
-        band.addColorStop(0, COLORS[i] + 'AA')
+        // A band of the player's color on their own side of the screen: Blue left, Pink right
+        const edge = i === 0 ? 0 : width
+        const band = ctx.createLinearGradient(edge, 0, i === 0 ? 110 : width - 110, 0)
+        band.addColorStop(0, COLORS[i] + 'CC')
         band.addColorStop(1, COLORS[i] + '00')
         ctx.fillStyle = band
-        ctx.fillRect(0, top, 90, this.laneH)
+        ctx.fillRect(i === 0 ? 0 : width - 110, top, 110, this.laneH)
       }
       // Line between the lanes
       ctx.fillStyle = INK
@@ -572,7 +573,9 @@ export class RaceRenderer {
   private drawLaneBadge(state: RaceState, i: number): void {
     const ctx = this.ctx
     const r = state.runners[i]
-    const x = 40
+    // Each kid's badge sits on the side of the screen where they stand
+    const right = i === 1
+    const x = right ? this.width - 40 : 40
     const y = this.laneTop(i) + 40
     ctx.beginPath()
     ctx.arc(x, y, 26, 0, Math.PI * 2)
@@ -585,11 +588,28 @@ export class RaceRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, String(i + 1), x, y + 2, 'white', 5)
+    // "Left" or "Right" with an arrow to that side, under the badge
+    const ly = y + 50
+    const tip = right ? x + 30 : x - 30
+    const back = right ? x + 14 : x - 14
+    ctx.beginPath()
+    ctx.moveTo(tip, ly)
+    ctx.lineTo(back, ly - 11)
+    ctx.lineTo(back, ly + 11)
+    ctx.closePath()
+    ctx.fillStyle = COLORS[i]
+    ctx.fill()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = 'white'
+    ctx.stroke()
+    ctx.font = TAG_FONT
+    ctx.textAlign = right ? 'right' : 'left'
+    drawOutlinedText(ctx, right ? 'Right' : 'Left', right ? back - 6 : back + 6, ly + 1, COLORS[i], 5)
 
     // Speed meter: fills up when the kid runs faster
     const w = Math.min(220, this.width * 0.18)
     const h = 22
-    const mx = x + 40
+    const mx = right ? x - 40 - w : x + 40
     const my = y - h / 2
     ctx.beginPath()
     ctx.roundRect(mx - 3, my - 3, w + 6, h + 6, h / 2 + 3)
