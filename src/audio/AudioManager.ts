@@ -14,6 +14,14 @@ function midiToFrequency(note: number): number {
   return 440 * Math.pow(2, (note - 69) / 12)
 }
 
+export interface ToneOptions {
+  duration?: number      // seconds
+  type?: OscillatorType
+  volume?: number        // 0-1
+  slideTo?: number       // Hz at the end of the note
+  delay?: number         // seconds from now
+}
+
 export class AudioManager {
   private context: AudioContext | null = null
   private isMuted: boolean = false
@@ -119,6 +127,52 @@ export class AudioManager {
       osc.start(now + time)
       osc.stop(now + time + 0.45)
     })
+  }
+
+  /**
+   * One synth note, for game-specific sounds built in a game's own folder.
+   * `slideTo` glides the pitch to that frequency over the note; `delay` is in seconds.
+   */
+  tone(frequency: number, options: ToneOptions = {}): void {
+    if (this.isMuted) return
+    const { duration = 0.2, type = 'sine', volume = 0.25, slideTo, delay = 0 } = options
+    const ctx = this.ensureContext()
+    const start = ctx.currentTime + delay
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = type
+    osc.frequency.setValueAtTime(frequency, start)
+    if (slideTo !== undefined) osc.frequency.exponentialRampToValueAtTime(slideTo, start + duration)
+    gain.gain.setValueAtTime(0, start)
+    gain.gain.linearRampToValueAtTime(volume, start + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(start)
+    osc.stop(start + duration + 0.02)
+  }
+
+  /** Filtered white noise: whooshes, splats and pops. `filter` is the low-pass cutoff in Hz. */
+  noise(duration: number = 0.2, volume: number = 0.2, filter: number = 2000, delay: number = 0): void {
+    if (this.isMuted) return
+    const ctx = this.ensureContext()
+    const start = ctx.currentTime + delay
+    const length = Math.max(1, Math.round(ctx.sampleRate * duration))
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const lowpass = ctx.createBiquadFilter()
+    lowpass.type = 'lowpass'
+    lowpass.frequency.value = filter
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(volume, start)
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration)
+    source.connect(lowpass)
+    lowpass.connect(gain)
+    gain.connect(ctx.destination)
+    source.start(start)
   }
 
   toggleMute(): boolean {

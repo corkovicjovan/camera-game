@@ -43,3 +43,26 @@ export function drawBody(
   ctx.drawImage(bodyCanvas, -width / 2, top, width, height)
   ctx.restore()
 }
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
+ * Screen rectangle of the whole camera frame when it covers a width x height view.
+ * A landmark (x, y) is at (rect.x + x * rect.width, rect.y + y * rect.height), and
+ * `drawBody(ctx, layers, rect.x + rect.width / 2, rect.y, rect.height, glow)` draws the
+ * players exactly there. Games that show the whole camera frame use this.
+ */
+export function coverRect(width: number, height: number, aspect: number): Rect {
+  const scale = Math.max(width / aspect, height)
+  return {
+    x: (width - aspect * scale) / 2,
+    y: (height - scale) / 2,
+    width: aspect * scale,
+    height: scale
+  }
+}

@@ -71,7 +71,7 @@ html, body {
   gap: 24px;
   padding: 24px 24px 22vh;
   background:
-    url("/sprites/hills.webp") bottom center / auto 20vh repeat-x,
+    url("./assets/sprites/hills.webp") bottom center / auto 20vh repeat-x,
     linear-gradient(180deg, var(--sky) 0%, var(--sky-light) 100%);
   z-index: 20;
 }
@@ -120,6 +120,13 @@ html, body {
   flex-wrap: wrap;
   justify-content: center;
   gap: 20px;
+  max-width: 1000px;
+}
+
+/* Many games: the menu scrolls instead of squeezing the cards */
+.overlay:has(.mode-buttons) {
+  justify-content: safe center;
+  overflow-y: auto;
 }
 
 /* Toy-like press buttons: a solid "base" shadow that the button sinks into */
@@ -133,6 +140,10 @@ html, body {
 }
 
 .mode-card {
+  position: relative;
+  background: var(--card);
+  color: var(--card-ink);
+  box-shadow: 0 8px 0 var(--card-deep);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -143,15 +154,17 @@ html, body {
   text-align: center;
 }
 
-.stars-card {
-  background: var(--sun);
+/* "2 players" badge in the top corner of a card */
+.mode-players {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: white;
   color: var(--ink);
-  box-shadow: 0 8px 0 var(--sun-deep);
-}
-
-.runner-card {
-  background: var(--bubblegum);
-  box-shadow: 0 8px 0 var(--bubblegum-deep);
+  font-size: 14px;
+  font-weight: 800;
 }
 
 .mode-card:active,
@@ -162,7 +175,7 @@ html, body {
 
 .mode-card:focus-visible,
 .game-over-button:focus-visible,
-.sound-toggle:focus-visible {
+.corner-button:focus-visible {
   outline: 4px solid white;
   outline-offset: 4px;
 }
@@ -174,7 +187,7 @@ html, body {
   animation: bob 2.4s ease-in-out infinite;
 }
 
-.runner-card .mode-art {
+.mode-card:nth-child(even) .mode-art {
   animation-delay: -1.2s;
 }
 
@@ -303,18 +316,34 @@ html, body {
   100% { transform: translate(-50%, -50%) scale(1); }
 }
 
-.sound-toggle {
+.corner-button {
   position: absolute;
-  right: 16px;
   bottom: 16px;
-  width: 52px;
   height: 52px;
   border: none;
-  border-radius: 50%;
+  border-radius: 26px;
   background: rgba(43, 45, 91, 0.55);
+  color: white;
+  font-family: inherit;
   font-size: 24px;
   cursor: pointer;
   z-index: 30;
+}
+
+.sound-toggle {
+  right: 16px;
+  width: 52px;
+}
+
+.back-button {
+  left: 16px;
+  padding: 0 20px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.back-button.hidden {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
