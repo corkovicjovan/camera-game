@@ -1,7 +1,8 @@
+import { HAND_POINT_COUNT, HandFrameBuilder, type RawHand } from '../pose/HandDetector'
 import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame } from '../pose/PoseDetector'
 import { coverRect } from '../renderer/body'
 import { Framing } from './Framing'
-import type { VisionSource } from './VisionSource'
+import type { VisionNeeds, VisionSource } from './VisionSource'
 
 /**
  * Simulated players for development without a camera: open the game with `?sim` in the URL.
@@ -13,6 +14,10 @@ import type { VisionSource } from './VisionSource'
  *
  * `window.sim.people[i]` can be changed from the browser console or a test script.
  * Set `size` below 1 to make a player stand farther away, to try the room zoom.
+ *
+ * Games that need hands also get simulated hands, two per person, in `window.sim.hands`:
+ *   Hand 1: the mouse moves it; mouse button or Space (hold) closes its mouth
+ *   Hand 2: W A S D move it; Q (hold) closes its mouth
  */
 export interface SimPerson {
   x: number          // body center, 0-1 across the camera frame (mirrored, like landmarks)
@@ -23,6 +28,17 @@ export interface SimPerson {
   leftHand: { x: number; y: number } | null  // pins the wrist here (mirrored camera coords)
   rightHand: { x: number; y: number } | null
   size: number       // 1 = normal; smaller stands farther from the camera (feet stay at the bottom)
+}
+
+/** A simulated hand, held like a sock puppet: the fingers are the upper jaw, the thumb the lower jaw. */
+export interface SimHand {
+  x: number         // centre of the hand, 0-1 across the camera frame (mirrored, like landmarks)
+  y: number
+  open: number      // mouth: 0 closed (thumb tip on the finger tips) - 1 wide open
+  tilt: number      // radians, clockwise on screen; 0: side view, fingers point to the middle
+  side?: 'Left' | 'Right' // the player's own hand; default: even entries right, odd entries left
+  palm?: boolean    // palm toward the camera with the fingers up, instead of the side view
+  size?: number     // 1 = a child an arm's length from the camera
 }
 
 declare global {
@@ -42,6 +58,13 @@ const JUMP_HEIGHT = 0.12
 const MOVE_PER_FRAME = 0.012
 const COLORS = ['#4FA3FF', '#FF7EB6']
 const SKIN = '#F5C9A0'
+const HAND_MOVE_PER_FRAME = 0.015
+/** Wrist to middle knuckle, in frame heights, for a hand of size 1. */
+const PALM = 0.085
+/** Mouth fully open: angle between the fingers and the thumb, radians. */
+const JAW = 0.9
+/** How fast a simulated mouth opens or closes, full travel per second. */
+const JAW_SPEED = 9
 
 const BONES: [number, number][] = [
   [LM.leftShoulder, LM.leftElbow], [LM.leftElbow, LM.leftWrist],
@@ -82,10 +105,16 @@ export class SimVision implements VisionSource {
   private readonly bodyCtx = context2d(this.layers.bodyCanvas)
   private readonly glowCtx = context2d(this.layers.glowCanvas)
   private readonly frames = new PoseFrameBuilder()
+  private readonly handFrames = new HandFrameBuilder(false)
+  private needs: VisionNeeds = { people: 1, hands: 0 }
   private readonly keys = new Set<string>()
   private readonly jumpStart: number[] = []
   private readonly auto: boolean
   people: SimPerson[] = []
+  /** Simulated hands, only while a game that needs hands runs. */
+  hands: SimHand[] = []
+  /** Mouth opening as drawn, moving toward each hand's `open`. */
+  private readonly shownOpen: number[] = []
   private onFrame: (frame: PoseFrame) => void = () => {}
   private timer = 0
 
@@ -101,32 +130,49 @@ export class SimVision implements VisionSource {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
       if (!this.keys.has(key)) {
         CONTROLS.forEach((c, i) => { if (key === c.jump) this.jump(i) })
+        this.closeMouth(key, true)
       }
       this.keys.add(key)
     })
-    window.addEventListener('keyup', (e) => this.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key))
+    window.addEventListener('keyup', (e) => {
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+      this.keys.delete(key)
+      this.closeMouth(key, false)
+    })
+    window.addEventListener('mousedown', (e) => { if (e.button === 0 && this.hands[0]) this.hands[0].open = 0 })
+    window.addEventListener('mouseup', (e) => { if (e.button === 0 && this.hands[0]) this.hands[0].open = 1 })
     window.addEventListener('mousemove', (e) => {
       const person = this.people[0]
       if (!person) return
       const rect = coverRect(window.innerWidth, window.innerHeight, ASPECT)
       const crop = this.framing.crop
       // Screen -> view -> whole picture
-      const hand = {
+      const point = {
         x: crop.x + ((e.clientX - rect.x) / rect.width) * crop.w,
         y: crop.y + ((e.clientY - rect.y) / rect.height) * crop.h
       }
-      if (e.shiftKey) person.leftHand = hand
-      else person.rightHand = hand
+      if (this.hands[0]) Object.assign(this.hands[0], point)
+      else if (e.shiftKey) person.leftHand = point
+      else person.rightHand = point
     })
+  }
+
+  /** Space closes the mouth of hand 1, Q the mouth of hand 2, while held. */
+  private closeMouth(key: string, down: boolean): void {
+    const hand = key === ' ' ? this.hands[0] : key === 'q' ? this.hands[1] : undefined
+    if (hand) hand.open = down ? 0 : 1
   }
 
   async init(): Promise<void> {}
 
-  async open(maxPeople: number, onFrame: (frame: PoseFrame) => void): Promise<void> {
+  async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
-    this.framing.need = maxPeople
-    this.people = Array.from({ length: maxPeople }, (_, i) => ({
-      x: maxPeople === 1 ? 0.5 : 0.3 + 0.4 * i,
+    this.needs = needs
+    this.framing.need = needs.people
+    // A hands-only game still shows a stick figure behind the hands
+    const count = Math.max(1, needs.people)
+    this.people = Array.from({ length: count }, (_, i) => ({
+      x: count === 1 ? 0.5 : 0.3 + 0.4 * i,
       squat: 0,
       lift: 0,
       leftArm: 0.25,
@@ -135,6 +181,14 @@ export class SimVision implements VisionSource {
       rightHand: null,
       size: 1
     }))
+    // Two hands per person, held up in front of the chest
+    this.hands = Array.from({ length: Math.min(needs.hands, count * 2) }, (_, i) => ({
+      x: this.people[i >> 1].x + (i % 2 === 0 ? 0.17 : -0.17),
+      y: 0.5,
+      open: 1,
+      tilt: 0
+    }))
+    this.shownOpen.length = 0
     this.resume()
   }
 
@@ -161,6 +215,7 @@ export class SimVision implements VisionSource {
   }
 
   private tick(now: number): void {
+    this.moveHands(now)
     this.people.forEach((person, i) => {
       if (this.auto) {
         this.animate(person, i, now)
@@ -175,8 +230,10 @@ export class SimVision implements VisionSource {
       person.lift = t >= 0 && t < 1 ? Math.sin(t * Math.PI) * JUMP_HEIGHT : 0
     })
 
+    // Hands first: they set where the arms reach
+    const hands = this.hands.map((hand, i) => this.handPoints(hand, i))
     const skeletons = this.people.map(skeleton)
-    this.draw(skeletons)
+    this.draw(skeletons, hands)
 
     // Cut the view out, like CameraVision does with the camera frame
     this.framing.step(now)
@@ -191,15 +248,99 @@ export class SimVision implements VisionSource {
     glow.fillStyle = 'white'
     glow.fillRect(0, 0, width, height)
 
-    for (const lm of skeletons) {
+    for (const lm of [...skeletons, ...hands.map(h => h.points)]) {
       for (const p of lm) {
         p.x = (p.x - crop.x) / crop.w
         p.y = (p.y - crop.y) / crop.h
       }
     }
     const frame = this.frames.build(skeletons, now)
+    // Like the camera: no pose model, no people
+    if (this.needs.people === 0) frame.people = []
+    if (this.needs.hands > 0) frame.hands = this.handFrames.build(hands, now)
     this.framing.observe(frame, now)
     this.onFrame(frame)
+  }
+
+  /** Keys and `?sim=auto` move the hands; arms reach for them; mouths move toward `open`. */
+  private moveHands(now: number): void {
+    const second = this.hands[1]
+    if (second && !this.auto) {
+      if (this.keys.has('a')) second.x -= HAND_MOVE_PER_FRAME
+      if (this.keys.has('d')) second.x += HAND_MOVE_PER_FRAME
+      if (this.keys.has('w')) second.y -= HAND_MOVE_PER_FRAME
+      if (this.keys.has('s')) second.y += HAND_MOVE_PER_FRAME
+    }
+    this.hands.forEach((hand, i) => {
+      if (this.auto) {
+        const t = now / 1000 + i * 2.3
+        const home = (this.people[i >> 1]?.x ?? 0.5) + (i % 2 === 0 ? 0.17 : -0.17)
+        hand.x = home + Math.sin(t * 0.8) * 0.12
+        hand.y = 0.45 + Math.sin(t * 1.3) * 0.15
+        hand.open = Math.sin(t * 4) > 0 ? 1 : 0
+        hand.tilt = Math.sin(t * 0.9) * 0.35
+      }
+      const shown = this.shownOpen[i] ?? hand.open
+      const step = (JAW_SPEED * FRAME_MS) / 1000
+      this.shownOpen[i] = shown + Math.max(-step, Math.min(step, hand.open - shown))
+    })
+  }
+
+  /** The 21 MediaPipe hand points of a simulated hand, in mirrored camera coordinates. */
+  private handPoints(hand: SimHand, i: number): RawHand {
+    const side = hand.side ?? (i % 2 === 0 ? 'Right' : 'Left')
+    const right = side === 'Right'
+    const unit = PALM * (hand.size ?? 1)
+    // Forward (where the fingers point) and up (from the thumb to the fingers), on screen
+    let f = hand.palm ? { x: 0, y: -1 } : { x: right ? -1 : 1, y: 0 }
+    let u = hand.palm ? { x: right ? 1 : -1, y: 0 } : { x: 0, y: -1 }
+    const c = Math.cos(hand.tilt)
+    const s = Math.sin(hand.tilt)
+    f = { x: f.x * c - f.y * s, y: f.x * s + f.y * c }
+    u = { x: u.x * c - u.y * s, y: u.x * s + u.y * c }
+    // Points are built along forward (a) and up (b), in palm lengths from the wrist
+    const at = (a: number, b: number): Landmark => ({
+      x: hand.x + ((f.x * (a - 0.85) + u.x * b) * unit) / ASPECT,
+      y: hand.y + (f.y * (a - 0.85) + u.y * b) * unit,
+      z: 0,
+      visibility: 1
+    })
+    const open = Math.max(0, Math.min(1, this.shownOpen[i] ?? hand.open)) * JAW
+    const points: Landmark[] = new Array(HAND_POINT_COUNT)
+    points[0] = at(0, 0)
+    // Fingers: knuckles across the hand, then three bones each; they lift as the mouth opens
+    const knuckles = hand.palm ? [-0.25, 0, 0.22, 0.42] : [0, 0.06, 0.12, 0.18]
+    const lengths = [1, 1.05, 0.95, 0.8]
+    const lift = open * 0.35
+    const tips: { a: number; b: number }[] = []
+    knuckles.forEach((b0, k) => {
+      let a = 1
+      let b = b0
+      points[5 + k * 4] = at(a, b)
+      for (const [j, bone] of [0.45, 0.28, 0.24].entries()) {
+        a += Math.cos(lift) * bone * lengths[k]
+        b += Math.sin(lift) * bone * lengths[k]
+        points[6 + k * 4 + j] = at(a, b)
+      }
+      tips.push({ a, b })
+    })
+    // Thumb: from its base below the fingers to the finger tips when closed, swinging down to open
+    const base = { a: 0.25, b: hand.palm ? -0.45 : -0.3 }
+    const target = { a: (tips[0].a + tips[1].a) / 2 - Math.cos(lift) * 0.02, b: (tips[0].b + tips[1].b) / 2 - 0.04 }
+    const reach = Math.hypot(target.a - base.a, target.b - base.b)
+    const angle = Math.atan2(target.b - base.b, target.a - base.a) - lift - open * 0.65
+    points[1] = at(base.a, base.b)
+    let a = base.a
+    let b = base.b
+    for (const [j, part] of [0.38, 0.33, 0.29].entries()) {
+      a += Math.cos(angle) * part * reach
+      b += Math.sin(angle) * part * reach
+      points[2 + j] = at(a, b)
+    }
+    // Arms reach for the hands
+    const person = this.people[i >> 1]
+    if (person) person[right ? 'rightHand' : 'leftHand'] = { x: points[0].x, y: points[0].y }
+    return { points, handedness: side, score: 1 }
   }
 
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
@@ -221,8 +362,8 @@ export class SimVision implements VisionSource {
     if (Math.floor(t / 2.6) !== Math.floor((t - FRAME_MS / 1000) / 2.6)) this.jump(i, now)
   }
 
-  /** Draws the stick figures into the whole picture, like a camera cut-out (not mirrored). */
-  private draw(skeletons: Landmark[][]): void {
+  /** Draws the stick figures and hands into the whole picture, like a camera cut-out (not mirrored). */
+  private draw(skeletons: Landmark[][], hands: RawHand[]): void {
     const ctx = this.wideCtx
     ctx.clearRect(0, 0, WIDTH, HEIGHT)
     ctx.lineCap = 'round'
@@ -262,6 +403,26 @@ export class SimVision implements VisionSource {
       ctx.arc(px(lm[LM.rightWrist]), py(lm[LM.rightWrist]), unit * 0.028, 0, Math.PI * 2)
       ctx.fill()
     })
+
+    // Hands: a palm and five fingers, in skin color
+    const px = (p: Landmark) => (1 - p.x) * WIDTH
+    const py = (p: Landmark) => p.y * HEIGHT
+    ctx.strokeStyle = ctx.fillStyle = SKIN
+    for (const { points } of hands) {
+      const palm = Math.hypot(px(points[0]) - px(points[9]), py(points[0]) - py(points[9]))
+      ctx.lineWidth = palm * 0.28
+      ctx.beginPath()
+      for (const finger of [1, 5, 9, 13, 17]) {
+        ctx.moveTo(px(points[0]), py(points[0]))
+        for (let j = finger; j < finger + 4; j++) ctx.lineTo(px(points[j]), py(points[j]))
+      }
+      ctx.stroke()
+      ctx.beginPath()
+      for (const index of [0, 1, 5, 9, 13, 17]) ctx.lineTo(px(points[index]), py(points[index]))
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
   }
 }
 

@@ -1,12 +1,13 @@
 import type { Landmark } from './PoseDetector'
 
 /*
- * Keeps each person's identity from frame to frame and smooths their points.
+ * Keeps each person's (or hand's) identity from frame to frame and smooths their points.
  *
  * Identity: each new frame's people are matched to the people of the last frame by
  * torso position (moved on by their speed) and torso size, so two kids who cross keep
  * their own smoothing and jump state. A person the model misses for a moment is held
- * for HOLD_MS, so games do not lose a player for one bad frame.
+ * for HOLD_MS, so games do not lose a player for one bad frame. Hands use the same code
+ * with their own shape: matched by palm position and size (see HAND_SHAPE).
  *
  * Smoothing: a One Euro filter per point. It smooths hard when a point is still (no
  * shake) and lets go when it moves fast (little lag). Points the model is not sure
@@ -20,8 +21,6 @@ const R_SHOULDER = 12
 const L_HIP = 23
 const R_HIP = 24
 
-const COUNT = 33
-
 /** One Euro tuning, in normalized frame units per second. */
 // MediaPipe already smooths a little in video mode, so this filter is light: on test
 // clips it cuts the shake of still points by about 15% and trails moving points by
@@ -32,17 +31,29 @@ const D_CUTOFF = 1.0 // Hz, for the speed estimate
 /** Visibility below which a point starts to be held. */
 const SURE = 0.6
 
-/** A detection matches a track when the torso is closer than this (frame widths). */
-const MATCH_MAX = 0.3
-/** How much a torso size difference counts against a match. */
+/** How much a torso (or palm) size difference counts against a match. */
 const SIZE_WEIGHT = 1.5
+
+interface Anchor {
+  x: number
+  y: number
+  size: number
+}
+
+/** What is tracked: how many points, and the centre and size used to match detections. */
+export interface TrackShape {
+  count: number
+  anchor(points: readonly Landmark[], out: Anchor): void
+  /** A detection matches a track when its anchor is closer than this (frame widths). */
+  matchMax: number
+}
 
 function alpha(cutoff: number, dt: number): number {
   return 1 / (1 + 1 / (2 * Math.PI * cutoff * dt))
 }
 
 /** Torso centre and size of a set of points. */
-function torso(points: readonly Landmark[], out: { x: number; y: number; size: number }): void {
+function torso(points: readonly Landmark[], out: Anchor): void {
   const sx = (points[L_SHOULDER].x + points[R_SHOULDER].x) / 2
   const sy = (points[L_SHOULDER].y + points[R_SHOULDER].y) / 2
   const hx = (points[L_HIP].x + points[R_HIP].x) / 2
@@ -52,21 +63,45 @@ function torso(points: readonly Landmark[], out: { x: number; y: number; size: n
   out.size = Math.hypot(sx - hx, sy - hy)
 }
 
+/** A person: 33 pose points, matched by torso. */
+export const BODY_SHAPE: TrackShape = { count: 33, anchor: torso, matchMax: 0.3 }
+
+/** A hand: 21 points, matched by the palm (wrist, index, middle and pinky knuckles). */
+export const HAND_SHAPE: TrackShape = {
+  count: 21,
+  anchor(points, out) {
+    const w = points[0]
+    const m = points[9]
+    out.x = (w.x + points[5].x + m.x + points[17].x) / 4
+    out.y = (w.y + points[5].y + m.y + points[17].y) / 4
+    out.size = Math.hypot(w.x - m.x, w.y - m.y)
+  },
+  matchMax: 0.2
+}
+
 export class Track {
   /** Points the games get. */
   points: readonly Landmark[] = []
   /** Points as the model saw them last. */
   raw: readonly Landmark[] = []
   lastSeen = 0
-  readonly torso = { x: 0, y: 0, size: 0 }
+  readonly anchor: Anchor = { x: 0, y: 0, size: 0 }
   private vx = 0
   private vy = 0
   // Per point: x, y, z, then speed estimates dx, dy, dz
-  private readonly state = new Float64Array(COUNT * 6)
-  private readonly visibility = new Float64Array(COUNT)
+  private readonly state: Float64Array
+  private readonly visibility: Float64Array
 
-  constructor(readonly id: number, raw: readonly Landmark[], timestamp: number, readonly smooth: boolean) {
-    for (let i = 0; i < COUNT; i++) {
+  constructor(
+    readonly id: number,
+    raw: readonly Landmark[],
+    timestamp: number,
+    readonly smooth: boolean,
+    private readonly shape: TrackShape
+  ) {
+    this.state = new Float64Array(shape.count * 6)
+    this.visibility = new Float64Array(shape.count)
+    for (let i = 0; i < shape.count; i++) {
       const p = raw[i]
       this.state[i * 6] = p.x
       this.state[i * 6 + 1] = p.y
@@ -75,26 +110,26 @@ export class Track {
     }
     this.points = this.raw = raw
     this.lastSeen = timestamp
-    torso(raw, this.torso)
+    shape.anchor(raw, this.anchor)
   }
 
   /** How badly a detection fits this track; Infinity when it cannot be this person. */
-  cost(detection: { x: number; y: number; size: number }, timestamp: number): number {
+  cost(detection: Anchor, timestamp: number): number {
     const dt = Math.min(0.2, (timestamp - this.lastSeen) / 1000)
-    const distance = Math.hypot(this.torso.x + this.vx * dt - detection.x, this.torso.y + this.vy * dt - detection.y)
-    const cost = distance + Math.abs(this.torso.size - detection.size) * SIZE_WEIGHT
-    return distance < MATCH_MAX ? cost : Infinity
+    const distance = Math.hypot(this.anchor.x + this.vx * dt - detection.x, this.anchor.y + this.vy * dt - detection.y)
+    const cost = distance + Math.abs(this.anchor.size - detection.size) * SIZE_WEIGHT
+    return distance < this.shape.matchMax ? cost : Infinity
   }
 
   update(raw: readonly Landmark[], timestamp: number): void {
     const dt = Math.max(1e-3, (timestamp - this.lastSeen) / 1000)
-    const x = this.torso.x
-    const y = this.torso.y
-    torso(raw, this.torso)
-    // Torso speed, lightly smoothed, for matching the next frame
+    const x = this.anchor.x
+    const y = this.anchor.y
+    this.shape.anchor(raw, this.anchor)
+    // Anchor speed, lightly smoothed, for matching the next frame
     const k = Math.min(1, dt * 15)
-    this.vx += ((this.torso.x - x) / dt - this.vx) * k
-    this.vy += ((this.torso.y - y) / dt - this.vy) * k
+    this.vx += ((this.anchor.x - x) / dt - this.vx) * k
+    this.vy += ((this.anchor.y - y) / dt - this.vy) * k
     this.lastSeen = timestamp
     this.raw = raw
     this.points = this.smooth ? this.filter(raw, dt) : raw
@@ -103,8 +138,9 @@ export class Track {
   private filter(raw: readonly Landmark[], dt: number): Landmark[] {
     const s = this.state
     const ad = alpha(D_CUTOFF, dt)
-    const out: Landmark[] = new Array(COUNT)
-    for (let i = 0; i < COUNT; i++) {
+    const count = this.shape.count
+    const out: Landmark[] = new Array(count)
+    for (let i = 0; i < count; i++) {
       const p = raw[i]
       const o = i * 6
       s[o + 3] += ad * ((p.x - s[o]) / dt - s[o + 3])
@@ -129,16 +165,20 @@ export class Tracker {
   /** Tracks updated by the last frame; the others are being held. */
   readonly seen = new Set<Track>()
   private nextId = 1
-  private readonly detection = { x: 0, y: 0, size: 0 }
+  private readonly detection: Anchor = { x: 0, y: 0, size: 0 }
 
-  constructor(private readonly smooth: boolean, private readonly holdMs: number) {}
+  constructor(
+    private readonly smooth: boolean,
+    private readonly holdMs: number,
+    private readonly shape: TrackShape = BODY_SHAPE
+  ) {}
 
   update(people: readonly (readonly Landmark[])[], timestamp: number): void {
     this.seen.clear()
-    // Greedy matching by lowest cost; optimal for the one or two people we track
+    // Greedy matching by lowest cost; good enough for the few people or hands we track
     const pairs: { cost: number; track: Track; person: number }[] = []
     for (let p = 0; p < people.length; p++) {
-      torso(people[p], this.detection)
+      this.shape.anchor(people[p], this.detection)
       for (const track of this.tracks) {
         const cost = track.cost(this.detection, timestamp)
         if (cost < Infinity) pairs.push({ cost, track, person: p })
@@ -154,7 +194,7 @@ export class Tracker {
     }
     for (let p = 0; p < people.length; p++) {
       if (used.has(p)) continue
-      const track = new Track(this.nextId++, people[p], timestamp, this.smooth)
+      const track = new Track(this.nextId++, people[p], timestamp, this.smooth, this.shape)
       this.tracks.push(track)
       this.seen.add(track)
     }

@@ -58,6 +58,28 @@ export class BodySegmenter {
     this.compose(image)
   }
 
+  /** Without the pose model there are no masks: show the whole view, with a full glow. */
+  copy(image: HTMLVideoElement | HTMLCanvasElement): void {
+    const { width, height } = this.fit(image)
+    this.bodyCtx.globalCompositeOperation = 'copy'
+    this.bodyCtx.drawImage(image, 0, 0, width, height)
+    this.glowCtx.fillStyle = 'white'
+    this.glowCtx.fillRect(0, 0, this.glowCanvas.width, this.glowCanvas.height)
+  }
+
+  /** Sizes the layers to the picture the model saw. */
+  private fit(image: HTMLVideoElement | HTMLCanvasElement): { width: number; height: number } {
+    const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width
+    const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height
+    if (this.bodyCanvas.width !== width || this.bodyCanvas.height !== height) {
+      this.bodyCanvas.width = width
+      this.bodyCanvas.height = height
+      this.glowCanvas.width = GLOW_WIDTH
+      this.glowCanvas.height = Math.round((GLOW_WIDTH * height) / width)
+    }
+    return { width, height }
+  }
+
   /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
   private writeMask(masks: readonly MPMask[]): void {
     const { width, height } = masks[0]
@@ -91,14 +113,7 @@ export class BodySegmenter {
 
   /** Cuts the players out of the video with the mask, all on the GPU via compositing. */
   private compose(image: HTMLVideoElement | HTMLCanvasElement): void {
-    const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width
-    const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height
-    if (this.bodyCanvas.width !== width || this.bodyCanvas.height !== height) {
-      this.bodyCanvas.width = width
-      this.bodyCanvas.height = height
-      this.glowCanvas.width = GLOW_WIDTH
-      this.glowCanvas.height = Math.round((GLOW_WIDTH * height) / width)
-    }
+    const { width, height } = this.fit(image)
 
     const body = this.bodyCtx
     body.globalCompositeOperation = 'copy'

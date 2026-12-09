@@ -8,7 +8,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Rainbow Runner, Robot Boxing, Bow Hero, Super Slice, Dance Party.
+1 player: Catch the Stars, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Dance Party.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 ### Catch the Stars
@@ -22,6 +22,9 @@ Box three robots, one after the other, in a first-person ring. Punch the glowing
 
 ### Bow Hero
 Archery with your body. Hold one arm out to the side as the bow. Bring the other hand to it, pull it back to draw, then let go with a quick snap to shoot; a full draw held still for a second also shoots. Move the bow arm to aim. Hit targets (moving ones give 3 extra points), balloons (gold ones give 15) and the apple on the scarecrow. Watch the wind. A game has 10 rounds of 3 arrows, or 90 seconds.
+
+### Puppet Show
+Each hand is a sock puppet on a little theater stage: a dragon, a monster, a frog and a cat. Hold your hand like a sock puppet, with the thumb below the fingers, or with the palm to the camera. Open and close the hand to open and close the mouth. Snacks float and fly across the stage: open wide, then close your hand on a snack to eat it. Eat snacks in a row for a combo. The gold star gives 5 points, and the cat loves fish. Do not eat the stinky sock: the puppet turns green and says "Bleh!". Puppets talk when you open and close their mouths, and they grow a little as they eat. Friends can join: every hand the camera sees becomes a puppet (up to 4), and all snacks count for the same score. You can sit close to the screen for this game. A round lasts 70 seconds.
 
 ### Super Slice
 Swipe your hands through the air to slice the flying fruit. A hand cuts only when it moves fast, so a still hand is safe. Slice several fruits in one swipe for a combo. Do not touch the bombs. A bomb costs a heart, and after the first 20 seconds a dropped fruit costs a heart too. Slice a power-up for a fruit party or slow motion. The round ends when all three hearts are gone.
@@ -79,6 +82,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Punch (Robot Boxing) | Punch a glowing spot on the robot |
 | Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
 | Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to draw, snap it away (or hold still) to shoot |
+| Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
@@ -101,6 +105,8 @@ Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figur
 
 With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
 
+Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
+
 ## Room Setup and Zoom
 
 In a big room, kids stand far from the camera and look small. The **📷 Room** button on the menu opens the room setup: a live camera picture where the bright frame is what the games see. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
@@ -112,6 +118,8 @@ The zoom happens before the pose model runs, so far players look bigger to the m
 One pose model runs on every camera frame (about 30 times a second). It also makes the players' silhouettes, so no second model runs. The points are matched to the same person from frame to frame and lightly smoothed. On slow devices the loop skips camera frames so the game still draws smoothly.
 
 Add `?stats` to the address to see pose rate, time per frame and delay on screen. `?model=full` tries the bigger pose model, and `?people=2` looks for two people in any game.
+
+Games that use hands (Puppet Show) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model, and the faded camera picture behind the puppets is the whole view, not a cut-out. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz.
 
 To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
 
@@ -132,6 +140,7 @@ src/
 │   ├── runner/     # Rainbow Runner
 │   ├── boxing/     # Robot Boxing
 │   ├── archery/    # Bow Hero
+│   ├── puppets/    # Puppet Show
 │   ├── slice/      # Super Slice
 │   ├── dance/      # Dance Party
 │   ├── duel/       # Balloon Battle (2 players)
@@ -139,7 +148,7 @@ src/
 │   ├── mirror/     # Copy Cat (2 players)
 │   ├── race/       # Sprint Race (2 players)
 │   └── bowling/    # Bowling Party (2 players)
-├── pose/           # MediaPipe pose detection (up to 2 people)
+├── pose/           # MediaPipe pose detection (up to 2 people) and hand detection
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
 ├── vision/         # Camera + models, and the camera-free simulator
@@ -155,7 +164,7 @@ scripts/blender/    # Script that builds and renders the game art
 3. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name.
 4. Use `audio.tone()` and `audio.noise()` for new sounds.
 
-The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel.
+The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel.
 
 ## Game Art
 

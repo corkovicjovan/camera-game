@@ -2,12 +2,23 @@ import type { PoseFrame } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
 import type { Framing } from './Framing'
 
+/** What the running game needs the camera to find. */
+export interface VisionNeeds {
+  /** Look for up to this many people with the pose model. 0: the pose model does not run. */
+  people: number
+  /** Look for up to this many hands. 0: the hand model does not load or run. */
+  hands: number
+}
+
 /**
  * Where the game gets players from: the real camera, or the simulator (`?sim` in the URL)
  * for development without a camera.
  */
 export interface VisionSource {
-  /** The players cut out of the view (the part of the camera frame the room setup picked). */
+  /**
+   * The players cut out of the view (the part of the camera frame the room setup picked).
+   * Without the pose model (hands-only games) this is the whole view, not cut out.
+   */
   readonly layers: BodyLayers
   /** View width / height; the view has the shape of the camera frame at any zoom. */
   readonly aspect: number
@@ -17,8 +28,8 @@ export interface VisionSource {
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void
   /** Loads the models. */
   init(): Promise<void>
-  /** Starts the camera and looks for up to `maxPeople` people; frames go to `onFrame`. */
-  open(maxPeople: number, onFrame: (frame: PoseFrame) => void): Promise<void>
+  /** Starts the camera and looks for what the game needs; frames go to `onFrame`. */
+  open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void>
   /** Stops the camera. */
   close(): void
   /** Stops and restarts detection while the camera stays on, e.g. while the tab is hidden. */

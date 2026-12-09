@@ -17,6 +17,17 @@ export interface ModeDefinition {
   players: 1 | 2        // the round starts only when the camera sees this many people
   order: number         // menu position, low first
   findHint?: string     // shown while waiting for the players; there is a default per player count
+  /**
+   * Track up to this many hands (21 points each, see HAND in pose/HandDetector); pose
+   * frames then have `hands`. Only such games load and run the hand model.
+   */
+  hands?: number
+  /**
+   * 'hands': the round starts as soon as the camera sees a hand, the body need not be in
+   * view, and the pose model does not run (body.bodyCanvas is then the whole camera view).
+   * Default 'body': the round starts when the camera sees `players` people.
+   */
+  needs?: 'body' | 'hands'
   create(context: ModeContext): ModeInstance
 }
 
@@ -40,7 +51,10 @@ export interface ModeInstance {
   resize(view: Viewport): void
   /** Starts a new round: clear the score and the world. */
   reset(): void
-  /** Every pose frame that has at least `players` people, sorted left to right on screen. */
+  /**
+   * Every pose frame that has at least `players` people, sorted left to right on screen.
+   * Games with `needs: 'hands'` get every frame once the round starts, also without hands.
+   */
   onPose(frame: PoseFrame, now: number): void
   /** Game time, only while the round runs (after the countdown). Return a result to end the round. */
   update(deltaTime: number, now: number): RoundResult | null
