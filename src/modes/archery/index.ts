@@ -22,6 +22,7 @@ export const mode: ModeDefinition = {
   players: 1,
   order: 26,
   findHint: 'Step back so the camera can see both your arms',
+  calibration: ['tpose', 'reach'],
 
   create({ ctx, audio, body, cameraAspect }) {
     const renderer = new ArcheryRenderer(ctx, body, cameraAspect)
@@ -39,6 +40,10 @@ export const mode: ModeDefinition = {
 
       reset() {
         state.reset()
+      },
+
+      calibrated([profile]) {
+        state.input.body = profile ?? null
       },
 
       onPose({ people: [person] }, now) {

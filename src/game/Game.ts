@@ -8,12 +8,14 @@ import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
 import type { VisionSource } from '../vision/VisionSource'
+import { CalibrationWizard } from './CalibrationWizard'
 import { PersistenceManager } from './PersistenceManager'
 import { RoomSetup } from './RoomSetup'
 import type { GamePhase } from './types'
 
-/** Before play: wait until the camera sees the players, then count down 3-2-1. */
-type Stage = 'find' | 'countdown' | 'play' | 'over'
+/** Before play: wait until the camera sees the players, calibrate them if the game reads
+ *  body sizes, then count down 3-2-1. */
+type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'over'
 
 const COUNT_MS = 800
 const GO_MS = 700
@@ -66,7 +68,11 @@ export class Game {
   private readonly sizedFor = new Map<ModeInstance, Viewport>()
   private isPaused = false
   private setup: RoomSetup | null = null
+  private wizard: CalibrationWizard | null = null
+  /** The game reads body sizes and has not had them since it was started from the menu. */
+  private needCalibration = false
 
+  private app!: HTMLElement
   private overlay!: HTMLDivElement
   private hint!: HTMLDivElement
   private hintText = ''
@@ -125,7 +131,7 @@ export class Game {
   }
 
   private createDom(): void {
-    const app = document.getElementById('app')!
+    const app = this.app = document.getElementById('app')!
 
     this.hint = document.createElement('div')
     this.hint.className = 'hint'
@@ -257,6 +263,7 @@ export class Game {
   private showError(message: string, retry: 'menu' | 'reload'): void {
     this.phase = 'ERROR'
     this.introRun++
+    this.stopWizard()
     this.voice.stop()
     const label = retry === 'menu' ? 'Back to the games' : 'Reload'
     this.setOverlay(`
@@ -324,6 +331,7 @@ export class Game {
     this.backButton.classList.remove('hidden')
 
     this.game.reset()
+    this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
     this.vision.framing.unlock()
     this.stage = 'find'
     this.lastPoseAt = -Infinity
@@ -341,10 +349,33 @@ export class Game {
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
       if (!seen || !this.vision.framing.settled || this.introPending) return
-      this.startCountdown(now)
+      if (this.needCalibration) this.startCalibration()
+      else this.startCountdown(now)
+    }
+    // The calibration moves would play the game: it gets no poses until the countdown
+    if (this.stage === 'calibrate') {
+      this.wizard?.update(frame.people, this.vision.aspect, now)
+      return
     }
     // A hands game also hears when all hands are gone, so its puppets can leave
     if (seen || handsOnly) this.game.onPose(frame, now)
+  }
+
+  private startCalibration(): void {
+    this.stage = 'calibrate'
+    // The arms go wide: keep the view as auto fit left it
+    this.vision.framing.lock()
+    this.wizard = new CalibrationWizard(this.app, this.voice, this.mode.calibration ?? [], this.mode.players, (bodies) => {
+      this.wizard = null
+      this.needCalibration = false
+      this.game?.calibrated?.(bodies)
+      this.startCountdown(performance.now())
+    })
+  }
+
+  private stopWizard(): void {
+    this.wizard?.stop()
+    this.wizard = null
   }
 
   private startCountdown(now: number): void {
@@ -355,6 +386,10 @@ export class Game {
   }
 
   private updateStage(now: number): void {
+    if (this.stage === 'calibrate') {
+      this.wizard?.tick(now)
+      return
+    }
     if (this.stage === 'find') {
       if (!this.introPending && now - this.lastPoseAt > FIND_SPEAK_MS) {
         void this.voice.say(this.findHint(), { repeatAfter: FIND_REPEAT_MS })
@@ -492,6 +527,7 @@ export class Game {
     this.phase = 'READY'
     this.game = null
     this.introRun++
+    this.stopWizard()
     this.introPending = false
     this.voice.stop()
     if (this.animationId) {

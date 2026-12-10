@@ -979,7 +979,7 @@ export class BowlingRenderer {
     ctx.fillStyle = 'white'
     const t = game.lastThrow
     ctx.fillText(`phase ${game.phase} ${Math.round(game.phaseTime)}ms  wound ${game.swing.wound}  aim ${game.aimX.toFixed(2)}`, 12, 120)
-    if (t) ctx.fillText(`last swing ${t.speed.toFixed(1)} torso/s  target ${game.lane.ball.target.toFixed(2)}`, 12, 140)
+    if (t) ctx.fillText(`last swing ${Math.round((t.angle * 180) / Math.PI)}° ${t.rate.toFixed(1)} rad/s power ${t.power.toFixed(2)}  target ${game.lane.ball.target.toFixed(2)}`, 12, 140)
     for (const p of game.lane.pins) {
       if (!p.standing || !this.project(p.x, 0, p.z)) continue
       ctx.strokeStyle = game.lane.isDown(p) ? 'red' : 'lime'
