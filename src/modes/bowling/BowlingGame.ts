@@ -1,3 +1,4 @@
+import { clamp } from '../../game/math'
 import type { BodyProfile } from '../../pose/calibration'
 import type { TrackedPerson } from '../../pose/PoseDetector'
 import { AIM_RANGE, Lane, MAX_SPEED, MIN_SPEED, type LaneEvents } from './physics'
@@ -99,7 +100,8 @@ export class BowlingGame {
     return this.clock - this.phaseStart
   }
 
-  setPeople(people: TrackedPerson[], aspect: number, now: number, dt: number): void {
+  /** Poses by player number (pose/players); null for a player out of view, who may wait for their turn. */
+  setPeople(people: readonly (TrackedPerson | null)[], aspect: number, now: number, dt: number): void {
     for (let i = 0; i < this.players.length; i++) {
       const person = people[i]
       const p = this.players[i]
@@ -230,8 +232,4 @@ export class BowlingGame {
     this.setPhase('aim')
     if (!first) this.events.turn(this.active, this.frame, this.roll)
   }
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v
 }

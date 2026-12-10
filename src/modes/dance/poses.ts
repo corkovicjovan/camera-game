@@ -1,28 +1,18 @@
 /**
  * The dance moves and the song routine.
  *
- * A pose is a direction for each body segment. Directions are screen angles in radians:
- * 0 points down, +PI/2 points to the right of the screen, PI points up. The view is
+ * A pose is a direction for each body part (see pose/poseMatch). Directions are screen angles
+ * in radians: 0 points down, +PI/2 points to the right of the screen, PI points up. The view is
  * mirrored, so the player's left arm is on the left of the screen, just like the dancer.
  */
 
-export const SEG_COUNT = 9
-export const L_UPPER = 0
-export const L_FORE = 1
-export const R_UPPER = 2
-export const R_FORE = 3
-export const L_THIGH = 4
-export const L_SHIN = 5
-export const R_THIGH = 6
-export const R_SHIN = 7
-/** Hip middle to shoulder middle. */
-export const TORSO = 8
+import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
 
 export interface DancePose {
   id: string
   label: string
   color: string
-  /** Screen angle of each segment, see SEG_COUNT. */
+  /** Screen angle of each part, see PART_COUNT. */
   angles: Float32Array
   /** How much each segment counts for the match; 0 = free. */
   weights: Float32Array
@@ -43,8 +33,8 @@ type Arms = [number, number, number, number]
 type Legs = [number, number, number, number]
 
 function pose(id: string, label: string, color: string, arms: Arms, legs?: Legs, lean?: number): DancePose {
-  const angles = new Float32Array(SEG_COUNT)
-  const weights = new Float32Array(SEG_COUNT)
+  const angles = new Float32Array(PART_COUNT)
+  const weights = new Float32Array(PART_COUNT)
   const l = legs ?? STANDING
   // The left side is on the left of the screen: outward is the negative screen direction
   const out = [-arms[0], -arms[1], arms[2], arms[3], -l[0], -l[1], l[2], l[3]]

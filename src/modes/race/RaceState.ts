@@ -1,5 +1,5 @@
 import { FRAME_MS } from '../../game/types'
-import { LM, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
+import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
 
 /** Length of the race in meters. One step moves a racer about one meter. */
 export const TRACK_M = 100
@@ -37,7 +37,6 @@ const CALIBRATE_MS = 230
 /** Longest gap between two pose frames that still counts as one stream. */
 const MAX_POSE_GAP_MS = 250
 
-const MIN_VISIBILITY = 0.5
 /** A player counts as gone after this long without a pose. */
 const LOST_MS = 600
 
@@ -205,9 +204,9 @@ export class RaceState {
     return this.finished === 1 && now - this.firstFinishAt > LATE_MS
   }
 
-  /** Reads steps and jumps from the camera. Before the race it learns how each kid stands.
-   *  `time` is frame.timestamp (ms, the same clock as performance.now). */
-  setPeople(people: readonly TrackedPerson[], time: number): void {
+  /** Reads steps and jumps from the camera, by player number (pose/players). Before the race
+   *  it learns how each kid stands. `time` is frame.timestamp (ms, the same clock as performance.now). */
+  setPeople(people: readonly (TrackedPerson | null)[], time: number): void {
     for (let i = 0; i < 2; i++) {
       const person = people[i]
       if (person) this.readPose(i as 0 | 1, person.landmarks, time)

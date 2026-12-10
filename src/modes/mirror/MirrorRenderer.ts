@@ -5,7 +5,8 @@ import { drawSprite } from '../../renderer/sprites'
 import {
   BEAT_MS, FREEZE_MS, GOOD, GREAT, RESULT_MS, TURNS, type Grade, type MirrorState
 } from './MirrorState'
-import { MID_HIP, MID_SHOULDER, PARTS, PART_COUNT } from './pose'
+import { LIMB_JOINTS, PART_COUNT } from '../../pose/poseMatch'
+import { MID_HIP, MID_SHOULDER } from './pose'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
@@ -296,7 +297,7 @@ export class MirrorRenderer {
     this.drawFlash(state, now)
     this.drawHud(state, now)
     this.drawPopups(now)
-    if (state.running && state.presence < 0.99) this.drawAway(state.presence)
+    if (state.running && state.presence < 0.99) this.drawAway(state.presence, state.active)
   }
 
   /** A bobbing star over the leader's head while they get ready. */
@@ -341,8 +342,7 @@ export class MirrorRenderer {
       for (let k = 0; k < count; k++) {
         let a: number, b: number, score: number
         if (k < PART_COUNT - 1) {
-          a = PARTS[k].from
-          b = PARTS[k].to
+          ;[a, b] = LIMB_JOINTS[k]
           score = state.partScores[k]
         } else {
           ;[a, b] = EXTRA_BONES[k - PART_COUNT + 1]
@@ -434,7 +434,7 @@ export class MirrorRenderer {
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
       ctx.beginPath()
-      for (let k = 0; k < PART_COUNT - 1; k++) this.cardLine(PARTS[k].from, PARTS[k].to, frozen, seen, cx, cy, mx, my, s)
+      for (let k = 0; k < PART_COUNT - 1; k++) this.cardLine(LIMB_JOINTS[k][0], LIMB_JOINTS[k][1], frozen, seen, cx, cy, mx, my, s)
       for (const [a, b] of EXTRA_BONES) this.cardLine(a, b, frozen, seen, cx, cy, mx, my, s)
       ctx.stroke()
       if (seen[LM.nose]) {
@@ -712,7 +712,8 @@ export class MirrorRenderer {
     }
   }
 
-  private drawAway(presence: number): void {
+  /** The player whose turn it is has left: the round waits for them. */
+  private drawAway(presence: number, waiting: 0 | 1): void {
     const ctx = this.ctx
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
@@ -720,7 +721,7 @@ export class MirrorRenderer {
     ctx.font = AWAY_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, 'Come back, both of you!', this.width / 2, this.height * 0.55, 'white', 8)
+    drawOutlinedText(ctx, `${NAMES[waiting]}, it’s your turn!`, this.width / 2, this.height * 0.55, 'white', 8)
     ctx.globalAlpha = 1
   }
 

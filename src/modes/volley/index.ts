@@ -101,8 +101,8 @@ export const mode: ModeDefinition = {
         renderer.clearEffects()
       },
 
-      onPose({ people }, now) {
-        state.setPeople(people, cameraAspect(), now)
+      onPose(frame, now) {
+        state.setPeople(frame.players, cameraAspect(), now)
       },
 
       update(deltaTime, now) {

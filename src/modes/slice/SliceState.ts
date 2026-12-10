@@ -1,5 +1,5 @@
 import { FRAME_MS } from '../../game/types'
-import { LM, type Landmark } from '../../pose/PoseDetector'
+import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import type { SliceSounds } from './sounds'
 import {
@@ -20,7 +20,6 @@ const BLADE_SMOOTH_MS = 28
 /** A hand jump bigger than this (screen heights) is a tracking glitch, not a swipe. */
 const GLITCH_JUMP = 0.6
 const HAND_LOST_MS = 500
-const MIN_VISIBILITY = 0.3
 /** Extra reach of the blade around its line, px. */
 const BLADE_PAD = 14
 /** Cuts closer than this in time count as one combo. */
@@ -184,12 +183,12 @@ export class SliceState {
   }
 
   private setHand(blade: Blade, wrist: Landmark, index: Landmark, rx: number, ry: number, rw: number, rh: number, now: number): void {
-    if (wrist.visibility < MIN_VISIBILITY) {
+    if (wrist.visibility < MIN_HAND_VISIBILITY) {
       this.hideBlade(blade)
       return
     }
     // The index point sits on the knuckles; reach a bit past it toward the finger tips
-    const useIndex = index.visibility >= MIN_VISIBILITY
+    const useIndex = index.visibility >= MIN_HAND_VISIBILITY
     const nx = useIndex ? index.x + (index.x - wrist.x) * 0.4 : wrist.x
     const ny = useIndex ? index.y + (index.y - wrist.y) * 0.4 : wrist.y
     const tx = rx + nx * rw

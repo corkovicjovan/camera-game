@@ -98,6 +98,8 @@ function createBowling({ ctx, audio, body, cameraAspect, best }: ModeContext, pl
 
   const game = new BowlingGame(events, players)
   const sim = new URLSearchParams(location.search).has('sim')
+  /** activePlayers() answers, by whose turn it is. */
+  const bowler = [[0], [1]]
 
   return {
     resize(viewport) {
@@ -115,10 +117,15 @@ function createBowling({ ctx, audio, body, cameraAspect, best }: ModeContext, pl
       game.setBodies(bodies)
     },
 
-    onPose({ people }, now) {
+    onPose(frame, now) {
       const dt = lastPoseAt ? now - lastPoseAt : 0
       lastPoseAt = now
-      game.setPeople(people, cameraAspect(), now, dt)
+      game.setPeople(frame.players, cameraAspect(), now, dt)
+    },
+
+    // Only the bowler must stay in view; the other kid may step away until their turn
+    activePlayers() {
+      return bowler[game.active]
     },
 
     update(deltaTime, now) {

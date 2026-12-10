@@ -127,12 +127,15 @@ export const mode: ModeDefinition = {
         simHurdle[0] = simHurdle[1] = -1
       },
 
-      onPose({ people, timestamp }) {
+      onPose({ players, timestamp }) {
         const hook = window.raceSim
         if (hook && state.started) {
-          for (let i = 0; i < 2; i++) liftKnees(people[i], hook.run[i], timestamp)
+          for (let i = 0; i < 2; i++) {
+            const person = players[i]
+            if (person) liftKnees(person, hook.run[i], timestamp)
+          }
         }
-        state.setPeople(people, timestamp)
+        state.setPeople(players, timestamp)
       },
 
       update(deltaTime, now) {

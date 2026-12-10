@@ -1,4 +1,5 @@
-import { LM, type Landmark, type PoseFrame } from '../../pose/PoseDetector'
+import type { GameFrame } from '../types'
+import { LM, MIN_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 
 /** Hearts per player; moving during a freeze costs one. */
 export const LIVES = 3
@@ -24,7 +25,6 @@ const POINTS = [
   LM.leftHip, LM.rightHip, LM.leftKnee, LM.rightKnee, LM.leftAnkle, LM.rightAnkle
 ]
 const TOP_POINTS = 3
-const MIN_VISIBILITY = 0.5
 /** Fastest point speed counted, so a tracking jump does not count as a huge move. */
 const MAX_SPEED = 8
 /** Smoothing time of the motion, ms. */
@@ -46,17 +46,15 @@ export const LAZY_MS = 2000
 export const AWAY_MS = 400
 /** The game ends early when every player seen in this time is out of hearts. */
 const ALIVE_WINDOW_MS = 5000
-/** A new person this close (view widths) to a missing player takes that player's place. */
-const REJOIN_DISTANCE = 0.25
 /** Time after a freeze to show who moved. */
 export const RESULT_MS = 2000
 
 export type Phase = 'wait' | 'dance' | 'freeze' | 'result' | 'over'
 
 export interface Player {
-  /** Tracker number of the person (TrackedPerson.id). */
+  /** Tracker number of the person (TrackedPerson.id) now in this player's place. */
   id: number
-  /** Color and name: 0 Blue, 1 Pink, 2 Green, 3 Orange. */
+  /** Player number (pose/players), also the color and name: 0 Blue, 1 Pink, 2 Green, 3 Orange. */
   slot: number
   lives: number
   score: number
@@ -138,36 +136,30 @@ export class FreezeState {
     return now - player.lastSeen < AWAY_MS
   }
 
-  onPose(frame: PoseFrame, now: number, aspect: number): void {
-    for (const person of frame.people) {
+  onPose(frame: GameFrame, now: number, aspect: number): void {
+    frame.players.forEach((person, slot) => {
+      if (!person) return
       const lm = person.landmarks
       const centerX = (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2
       // Half out of the picture: the points are guesses
-      if (centerX < 0 || centerX > 1) continue
+      if (centerX < 0 || centerX > 1) return
       const id = person.id ?? -1
-      const player = this.players.find((p) => p.id === id) ?? this.join(frame, id, centerX, now)
-      if (!player) continue
+      const player = this.players.find((p) => p.slot === slot) ?? this.join(slot, id, centerX, now)
+      if (!player) return
+      if (player.id !== id) {
+        // The player came back with a new tracker number: no speed across the gap
+        player.id = id
+        player.prevAt = 0
+      }
       this.measure(player, lm, frame.timestamp, aspect)
       player.lastSeen = now
-    }
+    })
   }
 
-  /** A new person: a missing player who came back with a new tracker number, or a new player. */
-  private join(frame: PoseFrame, id: number, x: number, now: number): Player | null {
-    let back: Player | null = null
-    for (const p of this.players) {
-      if (now - p.lastSeen < AWAY_MS || frame.people.some((q) => q.id === p.id)) continue
-      if (Math.abs(p.head.x - x) < REJOIN_DISTANCE && (!back || Math.abs(p.head.x - x) < Math.abs(back.head.x - x))) back = p
-    }
-    if (back) {
-      back.id = id
-      back.prevAt = 0
-      return back
-    }
+  /** Somebody in a new player place joins the game. */
+  private join(slot: number, id: number, x: number, now: number): Player | null {
     // Joining in the middle of a freeze would be judged without warning: wait for the music
-    if (this.players.length >= MAX_PLAYERS || this.phase === 'freeze') return null
-    let slot = 0
-    while (this.players.some((p) => p.slot === slot)) slot++
+    if (this.phase === 'freeze') return null
     const player: Player = {
       id, slot, lives: LIVES, score: 0, held: 0, motion: 0, wobble: 0, caught: false, caughtAt: 0,
       lazyMs: 0, danceMs: 0, lastSeen: now, head: { x, y: 0.3 }, chest: { x, y: 0.5 }, torso: 0.25,

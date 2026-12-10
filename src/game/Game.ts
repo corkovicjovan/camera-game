@@ -1,8 +1,9 @@
 import { AudioManager } from '../audio/AudioManager'
 import { Voice } from '../audio/Voice'
 import { MODES } from '../modes'
-import type { ModeDefinition, ModeInstance, RoundResult } from '../modes/types'
-import type { PoseFrame } from '../pose/PoseDetector'
+import type { GameFrame, ModeDefinition, ModeInstance, RoundResult } from '../modes/types'
+import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
+import { PlayerSlots } from '../pose/players'
 import { fitCanvas, getGameContext, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { CameraVision } from '../vision/CameraVision'
@@ -71,6 +72,8 @@ export class Game {
   private wizard: CalibrationWizard | null = null
   /** The game reads body sizes and has not had them since it was started from the menu. */
   private needCalibration = false
+  /** Which person is which player, see pose/players. */
+  private readonly slots = new PlayerSlots()
 
   private app!: HTMLElement
   private overlay!: HTMLDivElement
@@ -316,6 +319,7 @@ export class Game {
     })
 
     const people = this.mode.needs === 'hands' ? 0 : this.mode.maxPeople ?? this.mode.players
+    this.slots.reset(people)
     try {
       await this.vision.open({ people, hands: this.mode.hands ?? 0 }, (frame) => this.handlePose(frame))
     } catch (error) {
@@ -343,8 +347,9 @@ export class Game {
   private handlePose(frame: PoseFrame): void {
     if (!this.game) return
     const handsOnly = this.mode.needs === 'hands'
-    const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : frame.people.length >= this.mode.players
     const now = performance.now()
+    const players = this.slots.update(frame.people, now)
+    const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : this.playersInView(players)
     if (seen) this.lastPoseAt = now
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
@@ -354,15 +359,34 @@ export class Game {
     }
     // The calibration moves would play the game: it gets no poses until the countdown
     if (this.stage === 'calibrate') {
-      this.wizard?.update(frame.people, this.vision.aspect, now)
+      this.wizard?.update(players, this.vision.aspect, now)
       return
     }
     // A hands game also hears when all hands are gone, so its puppets can leave
-    if (seen || handsOnly) this.game.onPose(frame, now)
+    if (seen || handsOnly) this.game.onPose(Object.assign(frame, { players }) satisfies GameFrame, now)
+  }
+
+  /**
+   * The players the round needs are in view: once the round is set up, the game's active
+   * players (turn-based games), else at least `players` of them.
+   */
+  private playersInView(players: readonly (TrackedPerson | null)[]): boolean {
+    const active = this.stage === 'countdown' || this.stage === 'play' ? this.game?.activePlayers?.() : undefined
+    if (active) return active.every((i) => players[i])
+    return this.slots.filled >= this.mode.players
+  }
+
+  /** In a turn-based 2-player game: the player whose turn it is and who is out of view, else -1. */
+  private waitingFor(): number {
+    if (this.mode.players < 2) return -1
+    const active = this.game?.activePlayers?.()
+    return active?.find((i) => !this.slots.players[i]) ?? -1
   }
 
   private startCalibration(): void {
     this.stage = 'calibrate'
+    // From now on each player number stays with its kid, so the sizes stay with the right player
+    this.slots.lock()
     // The arms go wide: keep the view as auto fit left it
     this.vision.framing.lock()
     this.wizard = new CalibrationWizard(this.app, this.voice, this.mode.calibration ?? [], this.mode.players, (bodies) => {
@@ -380,6 +404,7 @@ export class Game {
 
   private startCountdown(now: number): void {
     this.stage = 'countdown'
+    this.slots.lock()
     this.vision.framing.lock()
     this.countdownStart = now
     this.lastCount = 0
@@ -430,9 +455,11 @@ export class Game {
       text = 'Go!'
       big = true
     } else if (this.stage === 'play' && now - this.lastPoseAt > LOST_MS) {
+      const waiting = this.waitingFor()
       text = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
-        : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
-      void this.voice.say(text, { repeatAfter: LOST_REPEAT_MS })
+        : waiting >= 0 ? `Waiting for player ${waiting + 1}`
+          : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
+      void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : text, { repeatAfter: LOST_REPEAT_MS })
     }
 
     if (text === this.hintText) return

@@ -1,5 +1,7 @@
 import type { AudioManager } from '../../audio/AudioManager'
-import { LM, type PoseFrame } from '../../pose/PoseDetector'
+import { angleDiff } from '../../game/math'
+import { LM, type Landmark } from '../../pose/PoseDetector'
+import { L_THIGH, LIMB_JOINTS, matchPose, PART_COUNT, PoseAngles, R_THIGH, TORSO, type Tolerance } from '../../pose/poseMatch'
 import { drawBody, type BodyLayers, type Rect } from '../../renderer/body'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import type { RoundResult } from '../types'
@@ -7,8 +9,7 @@ import {
   HEAD, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, R_AN, R_EL, R_HIP, R_KN, R_SH, R_WR,
   drawDancer, drawStickFigure, layoutFigure
 } from './figure'
-import { angleDiff, PoseMatcher, SEG_JOINTS } from './match'
-import { buildRoutine, L_THIGH, OUTRO_BEATS, POSES, R_THIGH, REST, SEG_COUNT, TORSO, type DancePose, type Note } from './poses'
+import { buildRoutine, OUTRO_BEATS, POSES, REST, type DancePose, type Note } from './poses'
 import { DanceSounds } from './sounds'
 
 // ---------------------------------------------------------------- tuning
@@ -36,6 +37,10 @@ const LEAD_BEATS = 4
 const COACH_LEAD = 1
 /** Without visible legs, a leg move can score at most Good. */
 const LEGS_UNSEEN_MAX = 0.75
+/** Angle error that still scores full, and the error that scores nothing: arms, then legs and torso. */
+const ARM_TOLERANCE: Tolerance = { full: 22 * Math.PI / 180, zero: 70 * Math.PI / 180 }
+const LEG_TOLERANCE: Tolerance = { full: 28 * Math.PI / 180, zero: 85 * Math.PI / 180 }
+const TOLERANCE: readonly Tolerance[] = Array.from({ length: PART_COUNT }, (_, i) => (i < 4 ? ARM_TOLERANCE : LEG_TOLERANCE))
 
 const COMBO_BONUS = 5
 const COMBO_BONUS_MAX = 20
@@ -133,7 +138,9 @@ export class DanceGame {
   private readonly glowGold = createGlow('rgba(255, 220, 90, 0.9)', 128)
 
   private readonly sounds: DanceSounds
-  private readonly matcher = new PoseMatcher()
+  /** The player's part angles, and each part's match with the move (see matchPose). */
+  private readonly angles = new PoseAngles()
+  private readonly partScores = new Float32Array(PART_COUNT)
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
 
@@ -169,8 +176,8 @@ export class DanceGame {
   private readonly dash = [0, 0]
 
   // Dancer
-  private readonly coachAngles = new Float32Array(SEG_COUNT)
-  private readonly coachTarget = new Float32Array(SEG_COUNT)
+  private readonly coachAngles = new Float32Array(PART_COUNT)
+  private readonly coachTarget = new Float32Array(PART_COUNT)
   private readonly coachJoints = new Float32Array(JOINT_COUNT * 2)
   /** Last move the dancer has started, -1 before the first. */
   private coachIndex = -1
@@ -274,9 +281,9 @@ export class DanceGame {
     for (const p of this.particles) p.active = false
   }
 
-  onPose(frame: PoseFrame): void {
-    const landmarks = frame.people[0].landmarks
-    this.matcher.measure(landmarks, this.cameraAspect())
+  /** One pose frame of the player. */
+  onPose(landmarks: readonly Landmark[]): void {
+    this.angles.measure(landmarks, this.cameraAspect())
     for (const i of VIEW_LANDMARKS) {
       this.rawView[i * 2] = landmarks[i].x
       this.rawView[i * 2 + 1] = landmarks[i].y
@@ -375,9 +382,9 @@ export class DanceGame {
 
   /** Match with a move. A leg move with no thigh in view tops out at Good, so arms alone cannot earn Perfect. */
   private matchPose(pose: DancePose): number {
-    const visible = this.matcher.visible
-    this.legsSeen = visible[L_THIGH] === 1 || visible[R_THIGH] === 1
-    const match = this.matcher.compare(pose)
+    const seen = this.angles.ok
+    this.legsSeen = seen[L_THIGH] === 1 || seen[R_THIGH] === 1
+    const match = matchPose(pose.angles, null, this.angles, pose.weights, TOLERANCE, this.partScores)
     return pose.legs && !this.legsSeen ? Math.min(match, LEGS_UNSEEN_MAX) : match
   }
 
@@ -573,7 +580,7 @@ export class DanceGame {
     const torso = Math.max(Math.hypot(neckX - hipX, neckY - hipY), rect.height * 0.08)
 
     for (const [seg, from, to, minLength] of GHOST_LIMBS) {
-      const [a, b] = SEG_JOINTS[seg]
+      const [a, b] = LIMB_JOINTS[seg]
       const measured = Math.hypot((v[b * 2] - v[a * 2]) * rect.width, (v[b * 2 + 1] - v[a * 2 + 1]) * rect.height)
       const length = Math.max(measured, torso * minLength)
       const angle = pose.angles[seg]
@@ -602,14 +609,14 @@ export class DanceGame {
     ctx.stroke()
 
     // Colored core: green when that limb matches, else the move's color, dashed
-    this.matcher.compare(pose)
-    const scores = this.matcher.scores
+    matchPose(pose.angles, null, this.angles, pose.weights, TOLERANCE, this.partScores)
+    const scores = this.partScores
     this.dash[0] = width * 1.4
     this.dash[1] = width * 1.1
     for (let i = 0; i < limbs; i++) {
       const [seg, from, to] = GHOST_LIMBS[i]
       // A limb the camera cannot see never turns green
-      const ok = scores[seg] >= SEGMENT_OK && this.matcher.visible[seg] === 1
+      const ok = scores[seg] >= SEGMENT_OK && this.angles.ok[seg] === 1
       ctx.setLineDash(ok ? NO_DASH : this.dash)
       ctx.beginPath()
       ctx.moveTo(g[from * 2], g[from * 2 + 1])
@@ -665,7 +672,7 @@ export class DanceGame {
     }
     const k = 1 - Math.exp(-Math.min(now - this.coachLast, 50) / COACH_SMOOTHING_MS)
     this.coachLast = now
-    for (let i = 0; i < SEG_COUNT; i++) {
+    for (let i = 0; i < PART_COUNT; i++) {
       this.coachAngles[i] += angleDiff(this.coachTarget[i], this.coachAngles[i]) * k
     }
 
@@ -913,9 +920,9 @@ export class DanceGame {
     ctx.font = `700 16px ${FONT_FAMILY}`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
-    const scores = this.matcher.scores
+    const scores = this.partScores
     let text = `match ${this.liveMatch.toFixed(2)} |`
-    for (let i = 0; i < SEG_COUNT; i++) text += ` ${scores[i].toFixed(1)}`
+    for (let i = 0; i < PART_COUNT; i++) text += ` ${scores[i].toFixed(1)}`
     drawOutlinedText(ctx, text, 16, this.trackBottom + 8, 'white', 4)
   }
 }

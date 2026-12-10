@@ -1,5 +1,7 @@
+import { clamp } from '../../game/math'
 import { DEFAULT_ARM, type BodyProfile } from '../../pose/calibration'
-import { LM, type Landmark } from '../../pose/PoseDetector'
+import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
+import { OneEuro } from '../../pose/tracking'
 
 /** Bow arm counts as held out when the wrist is this many shoulder widths from its shoulder. */
 const BOW_OUT = 1.0
@@ -43,7 +45,6 @@ const PEAK_MS = 280
 const AIM_FROM_MS = 150
 /** After a shot, a new arrow can be nocked after this long. */
 const NOCK_LOCK_MS = 600
-const MIN_VISIBILITY = 0.3
 /** Pose frames kept for the draw and aim history: more than PEAK_MS at 60 frames per second. */
 const HISTORY = 24
 
@@ -56,42 +57,6 @@ const AIM_X_RANGE = 0.57
 const BODY_AIM = 0.25
 
 export type BowPhase = 'idle' | 'ready' | 'drawing'
-
-/** One Euro filter: smooth when the hand is still, quick when it moves. Rates in Hz. */
-class OneEuro {
-  private x = 0
-  private dx = 0
-  private primed = false
-
-  constructor(private readonly minCutoff: number, private readonly beta: number) {}
-
-  reset(): void {
-    this.primed = false
-  }
-
-  filter(value: number, dt: number): number {
-    if (!this.primed || dt <= 0) {
-      this.primed = true
-      this.x = value
-      this.dx = 0
-      return value
-    }
-    const ad = alpha(1, dt)
-    this.dx += ((value - this.x) / dt - this.dx) * ad
-    const a = alpha(this.minCutoff + this.beta * Math.abs(this.dx), dt)
-    this.x += (value - this.x) * a
-    return this.x
-  }
-}
-
-function alpha(cutoff: number, dt: number): number {
-  const tau = 1 / (2 * Math.PI * cutoff)
-  return 1 / (1 + tau / dt)
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v
-}
 
 /**
  * Turns the pose into a bow. One arm held out is the bow arm (either side). The other hand
@@ -177,8 +142,8 @@ export class BowInput {
     const rw = lm[LM.rightWrist]
     // Work in frame heights on both axes, so distances are round
     const sw = Math.max(0.03, Math.hypot((ls.x - rs.x) * aspect, ls.y - rs.y))
-    const extL = lw.visibility < MIN_VISIBILITY ? 0 : Math.hypot((lw.x - ls.x) * aspect, lw.y - ls.y) / sw
-    const extR = rw.visibility < MIN_VISIBILITY ? 0 : Math.hypot((rw.x - rs.x) * aspect, rw.y - rs.y) / sw
+    const extL = lw.visibility < MIN_HAND_VISIBILITY ? 0 : Math.hypot((lw.x - ls.x) * aspect, lw.y - ls.y) / sw
+    const extR = rw.visibility < MIN_HAND_VISIBILITY ? 0 : Math.hypot((rw.x - rs.x) * aspect, rw.y - rs.y) / sw
     // Arm held out: long, out to its own side, and not hanging down
     const outL = extL >= BOW_OUT && (lw.y - ls.y) / sw < BOW_LOW ? ((ls.x - lw.x) * aspect) / sw : 0
     const outR = extR >= BOW_OUT && (rw.y - rs.y) / sw < BOW_LOW ? ((rw.x - rs.x) * aspect) / sw : 0
@@ -232,7 +197,7 @@ export class BowInput {
     this.aimX = clamp(this.armX + this.offX, -1.2, 1.2)
     this.aimY = clamp(this.armY + this.offY, -1, 1.2)
 
-    const pullSeen = pw.visibility >= MIN_VISIBILITY
+    const pullSeen = pw.visibility >= MIN_HAND_VISIBILITY
     const d = Math.hypot((pw.x - bw.x) * aspect, pw.y - bw.y) / sw
 
     if (this.phase === 'ready') {

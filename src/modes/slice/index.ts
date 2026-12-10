@@ -33,7 +33,8 @@ export const mode: ModeDefinition = {
         state.reset()
       },
 
-      onPose({ people: [person] }, now) {
+      onPose({ players: [person] }, now) {
+        if (!person) return
         state.setAspect(cameraAspect())
         state.setHands(person.landmarks, now)
       },

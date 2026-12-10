@@ -8,6 +8,7 @@ import { drawBody, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
+import { clamp } from '../../game/math'
 
 // Camera: behind the runner and a little above a train roof, so trains read as boxes, not walls.
 const CAM_BACK = 5.4
@@ -71,10 +72,6 @@ const SPEED_LINES = 26
 
 const RAILS = [[RAIL_SHADE, 0, 0.09], [RAIL, 0.06, 0.055]] as const
 const SIDES = [-1, 1] as const
-
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v
-}
 
 /** Building look from its index: same building every time it comes into view. */
 function hash(k: number, side: number): number {
@@ -165,7 +162,7 @@ export class RunnerRenderer {
     // 65° vertical field of view, narrowed on tall screens so the side lanes stay visible
     this.focal = Math.min(view.height / 2 / Math.tan(FOV_Y / 2), view.width * 0.62)
     // On tall screens, move the view down so the runner is not lost above a sea of track
-    const shift = 0.13 * clamp01((view.height / view.width - 1) / 0.5)
+    const shift = 0.13 * clamp((view.height / view.width - 1) / 0.5, 0, 1)
     this.cx = view.width / 2
     this.cy = view.height * (CENTER + shift)
     const pitch = Math.atan((CENTER - HORIZON) * view.height / this.focal)
@@ -274,7 +271,7 @@ export class RunnerRenderer {
   }
 
   private fade(z: number): number {
-    return clamp01((DRAW_DISTANCE - z) / FADE_DISTANCE)
+    return clamp((DRAW_DISTANCE - z) / FADE_DISTANCE, 0, 1)
   }
 
   render(world: RunnerWorld, input: PoseInput, now: number, best: number, debug: boolean): void {
@@ -754,7 +751,7 @@ export class RunnerRenderer {
 
     // Shadow on whatever is below, smaller when high up
     if (this.project(world.x, world.groundY + 0.02, 0)) {
-      const air = clamp01(1 - (world.y - world.groundY) / 4)
+      const air = clamp(1 - (world.y - world.groundY) / 4, 0, 1)
       ctx.fillStyle = 'rgba(60, 30, 90, 0.28)'
       ctx.beginPath()
       ctx.ellipse(this.px, this.py, 0.55 * this.ps * air, 0.16 * this.ps * air, 0, 0, Math.PI * 2)
@@ -819,7 +816,7 @@ export class RunnerRenderer {
   private drawChaser(world: RunnerWorld, now: number, behind: boolean): void {
     if (this.chaser < 0.02) return
     const caught = world.ending
-    const catchT = caught ? clamp01(world.endTimer / 0.7) : 0
+    const catchT = caught ? clamp(world.endTimer / 0.7, 0, 1) : 0
     // Runs just behind the runner, jumps on at the end
     const z = -0.6 + catchT * 0.9
     if ((z > 0) !== behind) return
@@ -842,7 +839,7 @@ export class RunnerRenderer {
 
   private drawSpeedLines(speed: number, f: number): void {
     if (speed <= 0) return
-    const strength = 0.45 * clamp01(speed / 11) + 0.55 * clamp01((speed - 11) / 8)
+    const strength = 0.45 * clamp(speed / 11, 0, 1) + 0.55 * clamp((speed - 11) / 8, 0, 1)
     const ctx = this.ctx
     const vx = this.cx
     const vy = this.horizonY
@@ -860,7 +857,7 @@ export class RunnerRenderer {
       const dy = Math.sin(line.angle)
       const r0 = line.r * reach
       const r1 = r0 + 90 + line.speed * 60
-      ctx.globalAlpha = 0.9 * strength * clamp01((line.r - 0.35) / 0.3)
+      ctx.globalAlpha = 0.9 * strength * clamp((line.r - 0.35) / 0.3, 0, 1)
       ctx.lineWidth = 3 + line.speed * 3
       ctx.beginPath()
       ctx.moveTo(vx + dx * r0, vy + dy * r0)
@@ -923,7 +920,7 @@ export class RunnerRenderer {
     // Coins; the coin pops when one is picked up
     if (world.coins > this.shownCoins) this.coinAt = now
     this.shownCoins = world.coins
-    const coinPop = 1 + 0.4 * clamp01(1 - (now - this.coinAt) / 250)
+    const coinPop = 1 + 0.4 * clamp(1 - (now - this.coinAt) / 250, 0, 1)
     ctx.font = COIN_FONT
     ctx.textAlign = 'right'
     const coinText = world.coins.toString()
@@ -982,7 +979,7 @@ export class RunnerRenderer {
       const fit = Math.min(1, (this.width - 32) / this.hintWidth)
       const pop = (1 + Math.max(0, t - 1.2) * 1.5) * fit
       ctx.save()
-      ctx.globalAlpha = clamp01(t / 0.3)
+      ctx.globalAlpha = clamp(t / 0.3, 0, 1)
       ctx.translate(this.cx, Math.max(175, this.height * 0.22))
       ctx.scale(pop, pop)
       ctx.textAlign = 'center'

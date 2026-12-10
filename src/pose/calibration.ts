@@ -1,4 +1,5 @@
-import { LM, type Landmark } from './PoseDetector'
+import { clamp } from '../game/math'
+import { LM, MIN_HAND_VISIBILITY, type Landmark } from './PoseDetector'
 
 /*
  * Body sizes per player, measured once in a short calibration (see game/CalibrationWizard)
@@ -34,7 +35,6 @@ export const DEFAULT_ARM = 1.4
 export const DEFAULT_SWING = (50 * Math.PI) / 180
 const DEFAULT_HANG = 1.1
 
-const MIN_VISIBILITY = 0.3
 /** An arm is straight when the elbow angle on screen is at least this. A straight arm stays
  *  straight on screen from any side, so a bent elbow on screen is a bent arm. */
 export const STRAIGHT_ELBOW = (130 * Math.PI) / 180
@@ -57,8 +57,6 @@ const SWING_MAX = (80 * Math.PI) / 180
 /** Two players are the same when torso and head ratios differ by less than this share. */
 const SAME_TORSO = 0.1
 const SAME_HEAD = 0.15
-
-const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v)
 
 export function newProfile(): BodyProfile {
   return { torso: 0, head: 0, arm: DEFAULT_ARM, level: [0, 0], swing: DEFAULT_SWING, hang: [DEFAULT_HANG, DEFAULT_HANG], steps: [] }
@@ -189,7 +187,7 @@ export class SwingArm {
     this.angle = Math.atan2(forward, Math.max(0, c))
     const fromDrop = Math.acos(c)
     this.size = Math.max(Math.abs(this.angle), fromDrop >= DROP_ANGLE_MIN ? fromDrop : 0)
-    this.straight = c > 0.3 && w.visibility >= MIN_VISIBILITY && elbowAngle(lm, aspect, this.side) >= STRAIGHT_ELBOW
+    this.straight = c > 0.3 && w.visibility >= MIN_HAND_VISIBILITY && elbowAngle(lm, aspect, this.side) >= STRAIGHT_ELBOW
   }
 }
 
@@ -265,7 +263,7 @@ class TPoseMeter extends HoldMeter {
     for (const side of [0, 1] as const) {
       const s = lm[side === 0 ? LM.leftShoulder : LM.rightShoulder]
       const w = lm[side === 0 ? LM.leftWrist : LM.rightWrist]
-      if (w.visibility < MIN_VISIBILITY) return false
+      if (w.visibility < MIN_HAND_VISIBILITY) return false
       const out = ((side === 0 ? s.x - w.x : w.x - s.x) * aspect) / sw
       const up = (s.y - w.y) / sw
       const len = Math.hypot(out, up)
@@ -310,7 +308,7 @@ class ReachMeter extends HoldMeter {
     for (const side of [0, 1] as const) {
       const s = lm[side === 0 ? LM.leftShoulder : LM.rightShoulder]
       const w = lm[side === 0 ? LM.leftWrist : LM.rightWrist]
-      if (w.visibility < MIN_VISIBILITY || (s.y - w.y) / sw < REACH_UP) continue
+      if (w.visibility < MIN_HAND_VISIBILITY || (s.y - w.y) / sw < REACH_UP) continue
       if (elbowAngle(lm, aspect, side) < STRAIGHT_ELBOW) continue
       best = Math.max(best, Math.hypot((w.x - s.x) * aspect, w.y - s.y) / sw)
     }
