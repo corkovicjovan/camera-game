@@ -219,7 +219,7 @@ export class SimVision implements VisionSource {
     this.people.forEach((person, i) => {
       if (this.auto) {
         this.animate(person, i, now)
-      } else {
+      } else if (CONTROLS[i]) { // Only players 1 and 2 have keys; more people stand still
         const c = CONTROLS[i]
         if (this.keys.has(c.left)) person.x -= MOVE_PER_FRAME
         if (this.keys.has(c.right)) person.x += MOVE_PER_FRAME

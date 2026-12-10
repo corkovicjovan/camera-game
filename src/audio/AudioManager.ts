@@ -30,6 +30,7 @@ export class AudioManager {
   private musicTimer: number | null = null
   private musicStep = 0
   private nextNoteTime = 0
+  private tempo = MUSIC_TEMPO
 
   init(): void {
     // Lazy init - will be created on first user interaction
@@ -181,6 +182,10 @@ export class AudioManager {
     return this.isMuted
   }
 
+  get muted(): boolean {
+    return this.isMuted
+  }
+
   setMuted(muted: boolean): void {
     this.isMuted = muted
     if (this.musicGain) this.musicGain.gain.value = muted ? 0 : MUSIC_VOLUME
@@ -220,7 +225,7 @@ export class AudioManager {
 
   /** Beats per minute of the background music, for games that move on the beat. */
   get musicTempo(): number {
-    return MUSIC_TEMPO
+    return this.tempo
   }
 
   /** Milliseconds from startMusic() to the first beat of the music. */
@@ -228,7 +233,8 @@ export class AudioManager {
     return MUSIC_START_DELAY * 1000
   }
 
-  startMusic(): void {
+  /** Starts the music loop from its first bar; `tempo` in beats per minute. */
+  startMusic(tempo: number = MUSIC_TEMPO): void {
     if (this.musicTimer !== null) return
     const ctx = this.ensureContext()
     if (!this.musicGain) {
@@ -236,6 +242,7 @@ export class AudioManager {
       this.musicGain.connect(ctx.destination)
     }
     this.musicGain.gain.value = this.isMuted ? 0 : MUSIC_VOLUME
+    this.tempo = tempo
     this.musicStep = 0
     this.nextNoteTime = ctx.currentTime + MUSIC_START_DELAY
     // Notes are scheduled slightly ahead on the audio clock, so timer jitter is inaudible
@@ -243,7 +250,15 @@ export class AudioManager {
     this.scheduleMusic()
   }
 
-  stopMusic(): void {
+  /**
+   * Stops scheduling new notes; the notes already scheduled ring out. `cut` silences them
+   * too, for a sudden stop (Freeze Dance).
+   */
+  stopMusic(cut: boolean = false): void {
+    if (cut && this.musicGain) {
+      this.musicGain.disconnect()
+      this.musicGain = null
+    }
     if (this.musicTimer === null) return
     window.clearInterval(this.musicTimer)
     this.musicTimer = null
@@ -253,7 +268,7 @@ export class AudioManager {
     const ctx = this.context
     const out = this.musicGain
     if (!ctx || !out) return
-    const eighth = 60 / MUSIC_TEMPO / 2
+    const eighth = 60 / this.tempo / 2
 
     while (this.nextNoteTime < ctx.currentTime + SCHEDULE_AHEAD) {
       const chord = MUSIC_CHORDS[Math.floor(this.musicStep / 8) % MUSIC_CHORDS.length]
