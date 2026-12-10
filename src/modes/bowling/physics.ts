@@ -13,36 +13,45 @@ export const KICKBACK = LANE_HALF + GUTTER_WIDTH  // side walls along the pin de
 export const BALL_R = 0.11
 export const PIN_R = 0.061
 export const PIN_HEIGHT = 0.38
-const BALL_MASS = 7.5
-const PIN_MASS = 1.55
+const BALL_MASS = 5
+const PIN_MASS = 1.74
 
-/** Ball start: the aim can move it this far from the middle. */
-export const AIM_RANGE = 0.36
+/**
+ * The aim moves the ball's target at the head pin this far from the middle. At the edge the
+ * ball still meets the 3 (or 2) pin and the 6 and 10 (or 4 and 7). A little farther out it
+ * passes the 3 pin, and the count drops by 3 pins in one step.
+ */
+export const AIM_RANGE = 0.3
+/** The ball starts this share of the way to its target, so a step also moves the start. */
+export const START_SHARE = 0.5
 /** Weakest and strongest roll, m/s. Even the weakest roll reaches the pins. */
 export const MIN_SPEED = 3.6
 export const MAX_SPEED = 9.5
-/** The hook starts here; side spin then bends the path by up to HOOK_MAX m at the pins. */
-const HOOK_START = 4
-const HOOK_MAX = 0.2
-/** Start angle from side motion of the swing, radians at full side motion. */
-const ANGLE_MAX = 0.008
 
-const BALL_E = 0.62
-const PIN_E = 0.8
+// The pin action below is tuned together with a sweep of aim (2 cm steps) and speed: aiming at
+// the pocket, about 6 cm off the middle, strikes at every speed, and 4 cm more or less aim never
+// changes the count by more than 2 pins. Change these values together and sweep again.
+const BALL_E = 0.39
+const PIN_E = 0.67
 const WALL_E = 0.45
 /** A pin hit harder than this (m/s) tips over. Below it, it wobbles and slides. */
-const TOPPLE_SPEED = 0.32
+const TOPPLE_SPEED = 0.72
 /** Sliding friction, m/s². */
-const PIN_FRICTION = 1.8
-const FALLEN_FRICTION = 2.4
+const PIN_FRICTION = 1
+const FALLEN_FRICTION = 1.2
 /** Pendulum constant of a tipping pin (g / effective length), 1/s². */
-const TIP_RATE = 34
+const TIP_RATE = 54.6
 const FALLEN_TILT = Math.PI / 2
+/** Tip speed (rad/s) of a knocked pin per m/s of the hit. */
+const TIP_KICK = 1.45
 /** A tipping pin's top reaches this far (fraction of its height) and pushes pins it touches. */
-const TOP_REACH = 0.95
+const TOP_REACH = 0.7
+/** The push of a falling top, m/s: a base plus a part of the fall speed (rad/s). */
+const TOP_PUSH = 0.54
+const TOP_PUSH_PER_TIP = 0.3
 /** A lying pin's middle is this far from its base, and it collides this much wider. */
-const LYING_MIDDLE = PIN_HEIGHT * 0.4
-const LYING_GROWTH = 0.07
+const LYING_MIDDLE = PIN_HEIGHT * 0.45
+const LYING_GROWTH = 0.12
 const STEP = 1 / 240
 
 export interface Pin {
@@ -71,7 +80,7 @@ export interface Ball {
   z: number
   vx: number
   vz: number
-  hook: number       // lateral acceleration per meter of travel
+  target: number     // x where the ball reaches the head pin row; the path there is straight
   roll: number       // rolled angle, for drawing the finger holes
   gutter: boolean
   active: boolean    // false before release and after it drops into the pit
@@ -97,7 +106,7 @@ function pinHome(index: number): [number, number] {
 
 export class Lane {
   readonly pins: Pin[] = []
-  readonly ball: Ball = { x: 0, z: 0, vx: 0, vz: 0, hook: 0, roll: 0, gutter: false, active: false, inPit: false }
+  readonly ball: Ball = { x: 0, z: 0, vx: 0, vz: 0, target: 0, roll: 0, gutter: false, active: false, inPit: false }
   bumpers = false
   /** Seconds since the ball reached the pins (0 before). */
   deckTime = 0
@@ -158,10 +167,11 @@ export class Lane {
     return n
   }
 
-  /** Puts the ball at the foul line. */
-  place(x: number): void {
+  /** Puts the ball at the foul line, aimed at `target` (x at the head pin row). */
+  aim(target: number): void {
     const b = this.ball
-    b.x = x
+    b.target = target
+    b.x = target * START_SHARE
     b.z = 0
     b.vx = b.vz = 0
     b.gutter = false
@@ -171,16 +181,13 @@ export class Lane {
     this.deckTime = 0
   }
 
-  /** speed in m/s, side -1..1 from the sideways motion of the swing. */
-  release(speed: number, side: number): void {
+  /** Rolls the ball at speed m/s along the straight line to its target. No spin, no hook. */
+  release(speed: number): void {
     const b = this.ball
     const s = Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed))
-    const angle = side * ANGLE_MAX
+    const angle = Math.atan2(b.target - b.x, LANE_LENGTH)
     b.vx = Math.sin(angle) * s
     b.vz = Math.cos(angle) * s
-    // Lateral offset grows with the square of the distance after HOOK_START
-    const d = LANE_LENGTH - HOOK_START
-    b.hook = (side * HOOK_MAX * 2) / (d * d)
     b.active = true
   }
 
@@ -222,7 +229,6 @@ export class Lane {
       if (b.z > DECK_END) this.dropBall()
       return
     }
-    if (b.z > HOOK_START && b.z < LANE_LENGTH) b.vx += b.hook * b.vz * b.vz * h
     // The lane is slightly slower on the deck, where there is no oil
     if (b.z > LANE_LENGTH) b.vz *= 1 - 0.2 * h
 
@@ -231,7 +237,6 @@ export class Lane {
       if (this.bumpers) {
         b.x = Math.sign(b.x) * edge
         b.vx = -b.vx * 0.5
-        b.hook = 0
         this.events.bumper()
       } else if (Math.abs(b.x) > LANE_HALF - BALL_R * 0.3) {
         b.gutter = true
@@ -298,7 +303,7 @@ export class Lane {
     p.dirX = p.vx / v
     p.dirZ = p.vz / v
     p.tilt = 0.12
-    p.tiltSpeed = Math.min(9, speed * 2.2)
+    p.tiltSpeed = Math.min(9, speed * TIP_KICK)
     p.spinSpeed = (Math.random() - 0.5) * speed * 3
   }
 
@@ -368,7 +373,7 @@ export class Lane {
         const min = PIN_R * 2.1
         if (dx * dx + dz * dz > min * min) continue
         // The falling top shoves the pin along the fall direction
-        const push = 1.1 + a.tiltSpeed * 0.18
+        const push = TOP_PUSH + a.tiltSpeed * TOP_PUSH_PER_TIP
         c.vx += a.dirX * push
         c.vz += a.dirZ * push
         this.knock(c, push)
