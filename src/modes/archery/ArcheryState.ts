@@ -1,6 +1,6 @@
 import { FRAME_MS } from '../../game/types'
 import type { Landmark } from '../../pose/PoseDetector'
-import { BowInput, type BowPhase } from './BowInput'
+import { BowInput, FULL_DRAW, type BowPhase } from './BowInput'
 import type { ArcherySounds } from './sounds'
 import {
   APPLE_POINTS, APPLE_R, ARROW_SPEED, ARROWS_PER_ROUND, BALLOON_POINTS, BALLOON_R, BULLSEYE, EYE_Y, FLETCH_COLORS,
@@ -33,7 +33,6 @@ const SETTLE_SIDE = 1.4
 const SETTLE_UP = 0.5
 /** Arrows that leave a weak draw fly at this fraction of full speed. */
 const WEAK_SPEED = 0.55
-const FULL_DRAW = 0.8
 /** Hits a little outside the drawn edge still count. */
 const TARGET_SLACK = 1.08
 const BALLOON_SLACK = 1.2
@@ -92,7 +91,7 @@ export class ArcheryState {
   round = 0
   arrowsLeft = ARROWS_PER_ROUND
   wind = 0
-  /** Play time in ms; it stops during the slow-motion camera. */
+  /** Aiming time used in this round, ms. It runs only while aiming, not while arrows fly. */
   time = 0
   turn: Turn = 'aim'
   /** Real ms since reset, and when the turn started. */
@@ -136,6 +135,9 @@ export class ArcheryState {
   draw = 0
   private aimX = 0
   private aimY = 0
+  /** Output of aimPoint(). */
+  private pointX = 0
+  private pointY = 0
   private lastView = 0
   private shotCount = 0
   private lastPhase: BowPhase = 'idle'
@@ -160,7 +162,6 @@ export class ArcheryState {
     this.bullseyes = 0
     this.hits = 0
     this.shots = 0
-    this.time = 0
     this.clock = 0
     this.worldT = 0
     this.shotCount = 0
@@ -186,19 +187,20 @@ export class ArcheryState {
     const scale = follow && (this.turn !== 'flight' || this.flight.t > SLOWMO_AFTER) ? SLOWMO : 1
     const dt = (deltaTime / 1000) * scale
     this.worldT += dt
-    if (!follow && this.turn !== 'over') this.time += deltaTime
+    if (this.turn === 'aim') this.time += deltaTime
 
     this.drawSounds()
     const shot = this.input.shot
     this.input.shot = 0
-    if (shot > 0 && this.turn === 'aim') {
-      this.stepView(now)
-      this.shoot(shot)
-    }
+    if (shot > 0 && this.turn === 'aim') this.shoot(shot)
+    else if (shot > 0 && this.turn !== 'over') this.input.say('Wait for the next arrow!', now)
 
     switch (this.turn) {
       case 'aim':
-        if (this.time >= ROUND_MS) this.end('Time!')
+        if (this.time >= ROUND_MS) {
+          this.input.say("Time's up!", now)
+          this.nextRound()
+        }
         break
       case 'flight':
         this.flight.t += dt
@@ -214,7 +216,6 @@ export class ArcheryState {
         break
       case 'banner':
         if (this.clock - this.turnAt > BANNER_MS) this.turn = 'aim'
-        else if (this.time >= ROUND_MS) this.end('Time!')
         break
       case 'over':
         if (this.clock - this.turnAt > OVER_DELAY_MS) return true
@@ -243,16 +244,11 @@ export class ArcheryState {
     this.aimY += (input.aimY - this.aimY) * k
     this.draw += ((input.phase === 'drawing' ? input.draw : 0) - this.draw) * k
 
-    // Shaky when the draw is weak, steady at full draw
-    const weak = 1 - this.draw
-    const amp = (input.phase === 'drawing' ? 2.5 + 30 * weak * weak : 30) * (this.height / 800)
-    const t = now / 1000
-    const sx = amp * (Math.sin(t * 5.1) * 0.6 + Math.sin(t * 8.7 + 1.3) * 0.4)
-    const sy = amp * (Math.sin(t * 4.3 + 2) * 0.6 + Math.sin(t * 9.9 + 0.4) * 0.4)
-    const centerY = this.horizonY - (this.focal * (TARGET_Y - EYE_Y)) / 16
+    const amp = this.shakeAmp(this.draw, input.phase === 'drawing')
     this.reticleShake = amp
-    this.reticleX = Math.min(this.width * 0.97, Math.max(this.width * 0.03, this.width / 2 + this.aimX * this.width * 0.42 + sx))
-    this.reticleY = Math.min(this.height * 0.95, Math.max(this.height * 0.05, centerY - this.aimY * this.height * 0.4 + sy))
+    this.aimPoint(this.aimX, this.aimY, amp, now)
+    this.reticleX = this.pointX
+    this.reticleY = this.pointY
 
     // Camera: chase the arrow in slow motion, else stand at the shooting line
     let tx = 0
@@ -273,11 +269,28 @@ export class ArcheryState {
     this.slow += ((this.followActive ? 1 : 0) - this.slow) * c
   }
 
+  /** Reticle shake radius in px: steady at full draw, shaky when the draw is weak or not drawn. */
+  private shakeAmp(draw: number, drawing: boolean): number {
+    const weak = 1 - draw
+    return (drawing ? 2.5 + 30 * weak * weak : 30) * (this.height / 800)
+  }
+
+  /** Screen point of an aim, shaken by amp px at time now (ms), into pointX and pointY. */
+  private aimPoint(aimX: number, aimY: number, amp: number, now: number): void {
+    const t = now / 1000
+    const sx = amp * (Math.sin(t * 5.1) * 0.6 + Math.sin(t * 8.7 + 1.3) * 0.4)
+    const sy = amp * (Math.sin(t * 4.3 + 2) * 0.6 + Math.sin(t * 9.9 + 0.4) * 0.4)
+    const centerY = this.horizonY - (this.focal * (TARGET_Y - EYE_Y)) / 16
+    this.pointX = Math.min(this.width * 0.97, Math.max(this.width * 0.03, this.width / 2 + aimX * this.width * 0.42 + sx))
+    this.pointY = Math.min(this.height * 0.95, Math.max(this.height * 0.05, centerY - aimY * this.height * 0.4 + sy))
+  }
+
   // ------------------------------------------------------------- rounds
 
   private startRound(index: number): void {
     this.round = index
     this.arrowsLeft = ARROWS_PER_ROUND
+    this.time = 0
     this.wind = WINDS[index % WINDS.length]
     for (const thing of this.things) thing.active = false
     for (const s of this.stuck) s.active = false
@@ -319,10 +332,6 @@ export class ArcheryState {
 
   private nextArrow(): void {
     this.flight.active = false
-    if (this.time >= ROUND_MS) {
-      this.end('Time!')
-      return
-    }
     let open = false
     for (const thing of this.things) {
       if (thing.active && (thing.kind !== 'scarecrow' || thing.apple)) open = true
@@ -331,21 +340,21 @@ export class ArcheryState {
       this.turn = 'aim'
       return
     }
+    this.nextRound()
+  }
+
+  /** The next round, or the end after the last one. */
+  private nextRound(): void {
+    this.turnAt = this.clock
     if (this.round + 1 >= ROUNDS) {
-      this.end('Great shooting!')
+      this.turn = 'over'
+      this.overText = this.hits > 0 ? 'Great shooting!' : 'All done!'
+      this.fx.sounds.over()
       return
     }
     this.startRound(this.round + 1)
     this.turn = 'banner'
-    this.turnAt = this.clock
     this.fx.sounds.round()
-  }
-
-  private end(text: string): void {
-    this.turn = 'over'
-    this.turnAt = this.clock
-    this.overText = text
-    this.fx.sounds.over()
   }
 
   // ------------------------------------------------------------- shooting
@@ -361,10 +370,13 @@ export class ArcheryState {
   }
 
   private shoot(power: number): void {
-    const side = this.input.side
-    // Ray from the eye through the reticle; z = 1 along it
-    const ux = (this.reticleX - this.width / 2) / this.focal
-    const uy = (this.horizonY - this.reticleY) / this.focal
+    const input = this.input
+    const side = input.side
+    // Ray from the eye through the reticle where it was before the release, with the shake of
+    // this draw: a still aim hits where the player saw it
+    this.aimPoint(input.shotAimX, input.shotAimY, this.shakeAmp(power, true), input.shotAimAt)
+    const ux = (this.pointX - this.width / 2) / this.focal
+    const uy = (this.horizonY - this.pointY) / this.focal
     const depth = this.aimDepth(ux, uy)
     const px = ux * depth
     const py = EYE_Y + uy * depth
