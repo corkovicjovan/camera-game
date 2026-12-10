@@ -671,6 +671,19 @@ html, body {
   font-weight: 800;
 }
 
+/* Voice coach switch on the menu, next to the sound button */
+.voice-button {
+  position: fixed;
+  right: 80px;
+  padding: 0 18px;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.voice-button[aria-pressed='false'] {
+  opacity: 0.75;
+}
+
 .overlay.setup-screen {
   justify-content: flex-start;
   gap: 12px;

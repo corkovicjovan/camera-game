@@ -32,6 +32,9 @@ Swipe your hands through the air to slice the flying fruit. A hand cuts only whe
 ### Dance Party
 A dancer shows a move, and a card with the move slides toward a ring. Copy the pose with your arms and legs when the card reaches the ring, on the beat. The game says Perfect, Good or OK, and colors your body parts green when they match. Some moves are holds: keep the pose for extra points. The moves come faster as the song goes on, and the round ends with the song. Your stars depend on how well you matched the moves.
 
+### Freeze Dance
+Dance while the music plays. When the music stops, freeze! The game measures how fast your body points move. If you move during the freeze, you lose a heart, the game shows "MOVED!" on you, and your body glows red. Each freeze you hold gives 25 points, and dancing to the music gives points too. If you stand still while the music plays, the game tells you to dance. Each round, the music gets faster, the dance gets shorter, and the freeze gets longer. Friends can join: the camera follows up to 4 dancers, each with a color, a name and 3 hearts. The game ends after 10 freezes, or when everybody is out of hearts. Your stars depend on how many freezes you held.
+
 ### Balloon Battle (2 players)
 Two players stand side by side: Blue on the left, Pink on the right. Pop balloons on your own side with your hands or your head. Your own color gives 2 points, other balloons 1 point and gold balloons 5 points. An ice balloon freezes the other player for a moment. A spiky balloon stuns you, so avoid it. After 60 seconds the player with more points wins. In the last 10 seconds more and faster balloons come.
 
@@ -85,6 +88,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
+| Dance and freeze (Freeze Dance) | Dance while the music plays; stand still as a statue when it stops |
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
 | Hit the ball (Beach Volley) | Bump the ball over the net with a hand or your head |
 | Lead / copy (Copy Cat) | Strike a pose when you lead; copy your friend's pose when you follow |
@@ -93,6 +97,15 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Leave a game | Press the Back button in the bottom-left corner |
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
+| Voice coach on/off | Use the Voice button on the menu |
+
+## Voice Coach
+
+A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints, counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
+
+The voice uses the speech synthesis of the browser. It needs no audio files and loads nothing. It prefers a voice that runs on the device. It says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The voice is silent while the sound is muted. The Voice button on the menu turns it off, and the browser saves that choice. When the voice is on, the first countdown of a game waits until the how-to line ends.
+
+A game speaks its own hints through `voice.say(text)` in its `ModeContext` (see `src/audio/Voice.ts`).
 
 ## Play Without a Camera
 
@@ -103,9 +116,13 @@ Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figur
 | 1 | ← → | ↑ | ↓ (hold) | Mouse moves the right hand. Hold Shift to move the left hand. |
 | 2 | J L | I | K (hold) | – |
 
+Players 3 and 4 have no keys. Games that look for more than 2 people (Freeze Dance) also get players 3 and 4. They stand outside the picture, and Freeze Dance ignores people outside the picture.
+
 With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
 
 Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
+
+In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`, `'result'` or `'over'`) and `freeze.players` (lives, points, motion and wobble of each player). For example, `freeze.players[0].lives = 1` ends the game at the next move.
 
 ## Room Setup and Zoom
 
@@ -164,7 +181,7 @@ scripts/blender/    # Script that builds and renders the game art
 3. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name.
 4. Use `audio.tone()` and `audio.noise()` for new sounds.
 
-The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel.
+The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
 ## Game Art
 

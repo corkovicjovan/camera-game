@@ -1,4 +1,5 @@
 import { AudioManager } from '../audio/AudioManager'
+import { Voice } from '../audio/Voice'
 import { MODES } from '../modes'
 import type { ModeDefinition, ModeInstance, RoundResult } from '../modes/types'
 import type { PoseFrame } from '../pose/PoseDetector'
@@ -18,17 +19,32 @@ const COUNT_MS = 800
 const GO_MS = 700
 /** Show the "come back" hint after the players have been out of view this long. */
 const LOST_MS = 1500
+/** The voice repeats the "find the players" and "come back" hints this often while they apply. */
+const FIND_REPEAT_MS = 12000
+const LOST_REPEAT_MS = 8000
+/** The voice says the find hint once nobody has been seen for this long. */
+const FIND_SPEAK_MS = 1000
 
 const FIND_HINTS: Record<1 | 2, string> = {
   1: 'Step back until the camera can see you',
   2: 'Two players: stand side by side so the camera sees you both'
+}
+const COUNT_WORDS = ['Go!', 'One', 'Two', 'Three']
+
+/** Joins short texts into sentences for the voice: "Game over" + "Great try!" -> "Game over. Great try!" */
+function sentences(...parts: string[]): string {
+  return parts.map((s) => (/[.!?]$/.test(s) ? s : `${s}.`)).join(' ')
 }
 
 export class Game {
   private canvas!: HTMLCanvasElement
   private vision!: VisionSource
   private audio = new AudioManager()
+  private voice = new Voice(() => this.audio.muted)
   private persistence = new PersistenceManager()
+  /** The voice reads the how-to line before the first countdown; the countdown waits for it. */
+  private introPending = false
+  private introRun = 0
 
   /** One instance per game, made once the sprites have loaded. */
   private readonly instances = new Map<string, ModeInstance>()
@@ -95,6 +111,7 @@ export class Game {
       this.instances.set(mode.id, mode.create({
         ctx,
         audio: this.audio,
+        voice: this.voice,
         body: this.vision.layers,
         cameraAspect: () => this.vision.aspect,
         best: () => this.persistence.getBest(mode.id)
@@ -132,7 +149,9 @@ export class Game {
   }
 
   private toggleSound(): void {
-    this.updateSoundButton(this.audio.toggleMute())
+    const muted = this.audio.toggleMute()
+    if (muted) this.voice.stop()
+    this.updateSoundButton(muted)
   }
 
   private updateSoundButton(muted: boolean): void {
@@ -185,12 +204,29 @@ export class Game {
       <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
       <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷 Room</button>
+      ${this.voice.available ? '<button class="corner-button voice-button"></button>' : ''}
     `, 'menu')
 
     this.overlay.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
+    const voiceButton = this.overlay.querySelector<HTMLButtonElement>('.voice-button')
+    if (voiceButton) {
+      this.updateVoiceButton(voiceButton)
+      voiceButton.addEventListener('click', () => {
+        this.voice.setEnabled(!this.voice.enabled)
+        this.updateVoiceButton(voiceButton)
+        void this.voice.say('Voice on!', { interrupt: true })
+      })
+    }
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
       button.addEventListener('click', () => this.startGame(button.dataset.mode!))
     }
+  }
+
+  private updateVoiceButton(button: HTMLButtonElement): void {
+    const on = this.voice.enabled
+    button.textContent = on ? '🗣️ Voice on' : '🤫 Voice off'
+    button.setAttribute('aria-pressed', String(on))
+    button.setAttribute('aria-label', on ? 'Voice coach is on. Turn it off' : 'Voice coach is off. Turn it on')
   }
 
   /** Zoom and pan the camera view to fit the room, with a live picture. */
@@ -220,6 +256,8 @@ export class Game {
   /** Camera errors can be fixed by the player and retried; load errors need a page reload. */
   private showError(message: string, retry: 'menu' | 'reload'): void {
     this.phase = 'ERROR'
+    this.introRun++
+    this.voice.stop()
     const label = retry === 'menu' ? 'Back to the games' : 'Reload'
     this.setOverlay(`
       <div class="panel">
@@ -263,14 +301,22 @@ export class Game {
       <p class="how-to">${this.mode.description}</p>
       <p class="loading-text">Starting the camera…</p>
     `)
+    // ...and say it, for kids who cannot read yet
+    const run = ++this.introRun
+    this.introPending = true
+    void this.voice.say(sentences(this.mode.title, this.mode.description)).then(() => {
+      if (run === this.introRun) this.introPending = false
+    })
 
+    const people = this.mode.needs === 'hands' ? 0 : this.mode.maxPeople ?? this.mode.players
     try {
-      const needs = { people: this.mode.needs === 'hands' ? 0 : this.mode.players, hands: this.mode.hands ?? 0 }
-      await this.vision.open(needs, (frame) => this.handlePose(frame))
+      await this.vision.open({ people, hands: this.mode.hands ?? 0 }, (frame) => this.handlePose(frame))
     } catch (error) {
       this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', 'menu')
       return
     }
+    // Look for everyone who joins, but auto fit and the start wait only for the players needed
+    if (people > 0) this.vision.framing.need = this.mode.players
 
     // Audio may only start after a user gesture; the mode button click counts
     this.audio.init()
@@ -294,7 +340,7 @@ export class Game {
     if (seen) this.lastPoseAt = now
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
-      if (!seen || !this.vision.framing.settled) return
+      if (!seen || !this.vision.framing.settled || this.introPending) return
       this.startCountdown(now)
     }
     // A hands game also hears when all hands are gone, so its puppets can leave
@@ -309,26 +355,39 @@ export class Game {
   }
 
   private updateStage(now: number): void {
+    if (this.stage === 'find') {
+      if (!this.introPending && now - this.lastPoseAt > FIND_SPEAK_MS) {
+        void this.voice.say(this.findHint(), { repeatAfter: FIND_REPEAT_MS })
+      }
+      return
+    }
     if (this.stage !== 'countdown') return
     const count = 3 - Math.floor((now - this.countdownStart) / COUNT_MS)
     if (count <= 0) {
       this.stage = 'play'
       this.playStart = now
       this.audio.playCountdown(true)
+      void this.voice.say(COUNT_WORDS[0], { interrupt: true })
       this.audio.startMusic()
       return
     }
     if (count !== this.lastCount) {
       this.lastCount = count
       this.audio.playCountdown(false)
+      void this.voice.say(COUNT_WORDS[count], { interrupt: true })
     }
+  }
+
+  /** Shown and spoken while the shell waits for the players. */
+  private findHint(): string {
+    return this.mode.findHint ?? FIND_HINTS[this.mode.players]
   }
 
   private updateHint(now: number): void {
     let text = ''
     let big = false
     if (this.stage === 'find') {
-      text = this.mode.findHint ?? FIND_HINTS[this.mode.players]
+      text = this.findHint()
     } else if (this.stage === 'countdown') {
       text = String(this.lastCount)
       big = true
@@ -338,6 +397,7 @@ export class Game {
     } else if (this.stage === 'play' && now - this.lastPoseAt > LOST_MS) {
       text = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
         : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
+      void this.voice.say(text, { repeatAfter: LOST_REPEAT_MS })
     }
 
     if (text === this.hintText) return
@@ -393,14 +453,17 @@ export class Game {
       stars += `<img class="rating-star${earned ? ' earned' : ' empty'}" style="--i: ${i}" src="${spriteUrl('star')}" alt="">`
     }
 
+    const headline = result.headline ?? 'Game over'
+    const cheer = result.cheer ?? (isBest ? 'New high score!' : 'Great try!')
+    void this.voice.say(sentences(headline, cheer), { interrupt: true })
     this.backButton.classList.add('hidden')
     this.setOverlay(`
       <div class="panel${isBest ? ' new-best' : ''}">
-        <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${result.headline ?? 'Game over'}</h1>
+        <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline}</h1>
         <p class="final-score">${result.score}</p>
         <p class="final-level">${result.detail}</p>
         <div class="rating" role="img" aria-label="${result.rating} of 3 stars">${stars}</div>
-        <p class="cheer">${result.cheer ?? (isBest ? 'New high score!' : 'Great try!')}</p>
+        <p class="cheer">${cheer}</p>
         ${record && !isBest && best > 0 ? `<p class="final-best">Best ${best}</p>` : ''}
         <div class="game-over-buttons">
           <button class="game-over-button play-again-button">Play again</button>
@@ -428,6 +491,9 @@ export class Game {
 
     this.phase = 'READY'
     this.game = null
+    this.introRun++
+    this.introPending = false
+    this.voice.stop()
     if (this.animationId) {
       cancelAnimationFrame(this.animationId)
       this.animationId = null
@@ -462,6 +528,7 @@ export class Game {
     }
     this.vision.pause()
     this.audio.setSuspended(true)
+    this.voice.stop()
   }
 
   private resume(): void {

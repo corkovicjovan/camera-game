@@ -1,4 +1,5 @@
 import type { AudioManager } from '../audio/AudioManager'
+import type { Voice } from '../audio/Voice'
 import type { PoseFrame } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
 import type { Viewport } from '../renderer/canvas'
@@ -15,6 +16,8 @@ export interface ModeDefinition {
   art: SpriteName       // picture on the menu card
   card: { color: string; deep: string; ink?: string } // card fill, its 3D edge, text color (default white)
   players: 1 | 2        // the round starts only when the camera sees this many people
+  /** Look for up to this many people, for games that friends can join; default `players`. */
+  maxPeople?: number
   order: number         // menu position, low first
   findHint?: string     // shown while waiting for the players; there is a default per player count
   /**
@@ -35,6 +38,8 @@ export interface ModeDefinition {
 export interface ModeContext {
   readonly ctx: CanvasRenderingContext2D
   readonly audio: AudioManager
+  /** Speaks short hints; the shell already says the countdown, "Go!" and the game-over line. */
+  readonly voice: Voice
   /** The players cut out of the camera frame, see renderer/body. */
   readonly body: BodyLayers
   /** Camera frame width / height, for coverRect. */
