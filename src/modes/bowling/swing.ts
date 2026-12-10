@@ -36,7 +36,6 @@ interface Arm {
 
 export interface Throw {
   speed: number   // peak wrist speed, torso lengths per second
-  side: number    // -1..1, sideways part of the wrist motion at release (+ is right on screen)
 }
 
 function newArm(shoulder: number, wrist: number): Arm {
@@ -118,9 +117,8 @@ export class SwingDetector {
           arm.peak = Math.max(arm.peak, speed)
           arm.lowest = Math.max(arm.lowest, drop)
           if (drop < arm.lowest - RISE_TO_RELEASE) {
-            // Swinging forward: the ball goes. Side motion compared with the whole motion.
-            const total = Math.abs(arm.vx) + Math.abs(arm.vy)
-            result ??= { speed: arm.peak, side: total > 0 ? arm.vx / total : 0 }
+            // Swinging forward: the ball goes. Only the speed counts; the aim comes from the step.
+            result ??= { speed: arm.peak }
           } else if (now - arm.bottomSince > BOTTOM_TIMEOUT_MS) {
             arm.stage = Stage.Ready
           }

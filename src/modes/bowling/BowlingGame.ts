@@ -40,17 +40,16 @@ export interface GameEvents extends LaneEvents {
 
 export class BowlingGame {
   readonly lane: Lane
-  readonly players: Player[] = [0, 1].map(() => ({
-    rolls: [], seen: false, centerX: 0.5, homeX: 0.5, gutterBefore: false, landmarks: null
-  }))
+  readonly players: Player[]
   readonly swing = new SwingDetector()
   phase: Phase = 'aim'
-  /** Whose turn it is: 0 Blue (left), 1 Pink (right). */
+  /** Whose turn it is: 0 Blue (left), 1 Pink (right). A solo game has only player 0. */
   active = 0
   frame = 0
   roll = 0
   phaseStart = 0
   clock = 0
+  /** Where the ball goes at the head pin row; the step away from the home spot sets it. */
   aimX = 0
   outcome: Outcome = 'pins'
   lastPins = 0
@@ -59,8 +58,11 @@ export class BowlingGame {
   /** Pins standing at the start of this roll. */
   private before = 10
 
-  constructor(private readonly events: GameEvents) {
+  constructor(private readonly events: GameEvents, count: 1 | 2) {
     this.lane = new Lane(events)
+    this.players = Array.from({ length: count }, () => ({
+      rolls: [], seen: false, centerX: 0.5, homeX: 0.5, gutterBefore: false, landmarks: null
+    }))
   }
 
   reset(): void {
@@ -73,13 +75,14 @@ export class BowlingGame {
     this.startTurn(true)
   }
 
+  /** The 2-player winner: 0 Blue, 1 Pink, 2 a tie. */
   get winner(): 0 | 1 | 2 {
     const [a, b] = this.scores()
     return a === b ? 2 : a > b ? 0 : 1
   }
 
-  scores(): [number, number] {
-    return [total(this.players[0].rolls), total(this.players[1].rolls)]
+  scores(): number[] {
+    return this.players.map((p) => total(p.rolls))
   }
 
   /** Time in the current phase, ms. */
@@ -88,7 +91,7 @@ export class BowlingGame {
   }
 
   setPeople(people: TrackedPerson[], aspect: number, now: number, dt: number): void {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.players.length; i++) {
       const person = people[i]
       const p = this.players[i]
       if (!person) {
@@ -112,12 +115,12 @@ export class BowlingGame {
     if (!this.swing.wound) {
       const target = clamp((me.centerX - me.homeX) / AIM_STEP, -1, 1) * AIM_RANGE
       this.aimX += (target - this.aimX) * 0.35
-      this.lane.place(this.aimX)
+      this.lane.aim(this.aimX)
     }
     if (shot && this.phaseTime > AIM_GRACE_MS) {
       this.lastThrow = shot
       const t = clamp((shot.speed - SLOW_SWING) / (FAST_SWING - SLOW_SWING), 0, 1)
-      this.throwBall(MIN_SPEED + t * (MAX_SPEED - MIN_SPEED), shot.side * 0.85, false)
+      this.throwBall(MIN_SPEED + t * (MAX_SPEED - MIN_SPEED), false)
     }
   }
 
@@ -125,7 +128,7 @@ export class BowlingGame {
     this.clock += deltaTime
     switch (this.phase) {
       case 'aim':
-        if (this.phaseTime > AUTO_ROLL_MS) this.throwBall(MIN_SPEED + 1, 0, true)
+        if (this.phaseTime > AUTO_ROLL_MS) this.throwBall(MIN_SPEED + 1, true)
         break
       case 'roll':
         this.lane.update(deltaTime / 1000)
@@ -150,8 +153,8 @@ export class BowlingGame {
     this.phaseStart = this.clock
   }
 
-  private throwBall(speed: number, side: number, auto: boolean): void {
-    this.lane.release(speed, side)
+  private throwBall(speed: number, auto: boolean): void {
+    this.lane.release(speed)
     this.setPhase('roll')
     this.events.release(this.active, speed, auto)
   }
@@ -172,7 +175,7 @@ export class BowlingGame {
     this.events.result(this.active, outcome, pins)
   }
 
-  /** After the result: the same player rolls again, the other player's frame, or the end. */
+  /** After the result: the same player rolls again, the next player's frame, or the end. */
   private next(): void {
     const me = this.players[this.active]
     const pos = position(me.rolls)
@@ -184,15 +187,15 @@ export class BowlingGame {
       this.beginRoll(false)
       return
     }
-    const blue = position(this.players[0].rolls).frame
-    const pink = position(this.players[1].rolls).frame
-    if (blue >= FRAMES && pink >= FRAMES) {
+    const frames = this.players.map((p) => position(p.rolls).frame)
+    const behind = Math.min(...frames)
+    if (behind >= FRAMES) {
       this.lane.sweep()
       this.setPhase('over')
       return
     }
     // Blue and Pink take turns frame by frame; Blue starts each frame
-    this.active = blue <= pink ? 0 : 1
+    this.active = frames.indexOf(behind)
     this.startTurn(false)
   }
 
@@ -214,7 +217,7 @@ export class BowlingGame {
     // The aim starts where the player stands now
     me.homeX = me.centerX
     this.aimX = 0
-    this.lane.place(0)
+    this.lane.aim(0)
     this.setPhase('aim')
     if (!first) this.events.turn(this.active, this.frame, this.roll)
   }

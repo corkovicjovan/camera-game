@@ -30,9 +30,14 @@ const PIN_BASE = 0.02 / 1.04
 /** The ball sprite: the ball is 0.92 of the sprite wide. */
 const BALL_FRAC = 0.92
 
-/** Camera picture of both kids: this tall, placed in the bottom corners. */
+/** Camera picture of the kids: this tall, placed in the bottom corners (a solo kid on the left). */
 const BODY_HEIGHT = 0.6
 const BODY_SPOTS = [0.14, 0.86]
+/** One loop of the swing hint, ms: swing back, swing forward toward the camera, the ball flies. */
+const HINT_MS = 1700
+/** Swing hint arm angles from hanging down, radians: back, and forward at the release. */
+const HINT_BACK = 1.0
+const HINT_FORWARD = 1.15
 
 const WOOD = '#F3C98C'
 const WOOD_DARK = '#E2B072'
@@ -452,15 +457,18 @@ export class BowlingRenderer {
     }
   }
 
+  /** The aim line: the true straight path from the ball's start to where it meets the head pin. */
   private drawAim(game: BowlingGame, now: number): void {
     const ctx = this.ctx
-    const x = game.lane.ball.x
+    const ball = game.lane.ball
     const color = COLORS[game.active]
-    if (!this.project(x, 0.005, 0.25)) return
+    const z0 = 0.25
+    const z1 = LANE_LENGTH - BALL_R - PIN_R
+    if (!this.project(ball.x + ((ball.target - ball.x) * z0) / LANE_LENGTH, 0.005, z0)) return
     const x0 = this.px
     const y0 = this.py
     const s0 = this.ps
-    this.project(x, 0.005, LANE_LENGTH - 0.35)
+    this.project(ball.x + ((ball.target - ball.x) * z1) / LANE_LENGTH, 0.005, z1)
     ctx.save()
     ctx.lineCap = 'round'
     ctx.globalAlpha = 0.65 + Math.sin(now / 200) * 0.2
@@ -634,9 +642,11 @@ export class BowlingRenderer {
 
   private drawBodies(game: BowlingGame, now: number): void {
     const ctx = this.ctx
-    const [blue, pink] = game.players
-    const split = (blue.centerX + pink.centerX) / 2
-    for (let i = 0; i < 2; i++) {
+    const players = game.players
+    const solo = players.length === 1
+    // Two kids: each picture is cut where the two meet, so nobody shows up twice
+    const split = solo ? 0 : (players[0].centerX + players[1].centerX) / 2
+    for (let i = 0; i < players.length; i++) {
       const r = this.frameRect(game, i)
       const active = i === game.active && game.phase !== 'over'
       const cut = r.x + split * r.w
@@ -652,24 +662,26 @@ export class BowlingRenderer {
         ctx.globalAlpha = 1
       }
       ctx.save()
-      ctx.beginPath()
-      if (i === 0) ctx.rect(-40, 0, cut + 40, this.height + 40)
-      else ctx.rect(cut, 0, this.width - cut + 40, this.height + 40)
-      ctx.clip()
+      if (!solo) {
+        ctx.beginPath()
+        if (i === 0) ctx.rect(-40, 0, cut + 40, this.height + 40)
+        else ctx.rect(cut, 0, this.width - cut + 40, this.height + 40)
+        ctx.clip()
+      }
       ctx.globalAlpha = active || game.phase === 'over' ? 1 : 0.5
       drawBody(ctx, this.body, r.x + r.w / 2, r.y, r.h, active || game.phase === 'over' ? COLORS[i] : 'rgba(210, 210, 225, 0.7)')
       ctx.restore()
       ctx.globalAlpha = 1
 
       // Name tag over the head of the kid whose turn it is
-      const lm = game.players[i].landmarks
+      const lm = players[i].landmarks
       if (active && lm) {
         const hx = r.x + lm[LM.nose].x * r.w
         const hy = r.y + lm[LM.nose].y * r.h - r.h * 0.16 + Math.sin(now / 220) * 5
         ctx.font = NAME_FONT
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        const label = `${NAMES[i]}'s turn`
+        const label = solo ? 'Your turn' : `${NAMES[i]}'s turn`
         const tw = ctx.measureText(label).width + 28
         ctx.fillStyle = COLORS[i]
         ctx.strokeStyle = 'white'
@@ -710,27 +722,79 @@ export class BowlingRenderer {
     }
     this.drawBallSprite(i, x, y, size, 0.3)
 
-    // Hint: a ghost ball swings like a pendulum beside the kid, to show the move
-    if (!game.swing.wound && game.phaseTime > 2500) {
-      const lm = p.landmarks
-      const side = i === 0 ? 1 : -1
-      const sx = r.x + lm[i === 0 ? LM.rightShoulder : LM.leftShoulder].x * r.w
-      const sy = r.y + lm[LM.leftShoulder].y * r.h
-      const cxp = sx + side * r.h * 0.22
-      const len = r.h * 0.2
-      ctx.save()
-      ctx.globalAlpha = 0.5
-      ctx.strokeStyle = 'white'
-      ctx.lineWidth = 4
-      ctx.setLineDash(DASH)
-      ctx.beginPath()
-      ctx.arc(cxp, sy, len, Math.PI * 0.2, Math.PI * 0.8)
-      ctx.stroke()
-      ctx.setLineDash(NO_DASH)
-      const a = Math.PI / 2 + Math.sin(now / 260) * Math.PI * 0.3
-      this.drawBallSprite(i, cxp + Math.cos(a) * len, sy + Math.sin(a) * len, size * 0.8, 0.3)
-      ctx.restore()
+    if (!game.swing.wound && game.phaseTime > 2500) this.drawSwingHint(i, p.landmarks, r, size, now)
+  }
+
+  /**
+   * The move to copy, from the front, like the kid sees it on screen: a ghost arm swings the
+   * ball back (it shrinks behind the body), down, and forward toward the camera (it grows),
+   * then the ball flies on toward the camera. Not sideways: a sideways swing does not roll.
+   */
+  private drawSwingHint(
+    i: number, lm: NonNullable<BowlingGame['players'][number]['landmarks']>,
+    r: { x: number; y: number; w: number; h: number }, size: number, now: number
+  ): void {
+    const ctx = this.ctx
+    // A ghost arm beside the kid on the lane side, at shoulder height, clear of the body
+    const shoulder = lm[i === 0 ? LM.rightShoulder : LM.leftShoulder]
+    const sx = r.x + shoulder.x * r.w + (i === 0 ? 1 : -1) * r.h * 0.2
+    const sy = r.y + shoulder.y * r.h
+    const arm = r.h * 0.2
+    const t = (now % HINT_MS) / HINT_MS
+    let angle: number
+    let fly = -1
+    if (t < 0.4) {
+      // Back, smoothly
+      angle = (-HINT_BACK * (1 - Math.cos((t / 0.4) * Math.PI))) / 2
+    } else if (t < 0.7) {
+      // Forward, faster and faster
+      const k = (t - 0.4) / 0.3
+      angle = -HINT_BACK + (HINT_BACK + HINT_FORWARD) * k * k
+    } else {
+      // Let go: the ball flies on toward the camera, the arm drops back down
+      fly = (t - 0.7) / 0.3
+      angle = HINT_FORWARD * (1 - fly)
     }
+    // Seen from the front, the swing only moves the hand up and down; its depth shows as size
+    const hx = sx
+    const hy = sy + Math.cos(angle) * arm
+    const depth = Math.sin(angle)
+    ctx.save()
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = 'white'
+    ctx.fillStyle = 'white'
+    ctx.globalAlpha = 0.7
+    ctx.beginPath()
+    ctx.arc(sx, sy, size * 0.22, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.lineWidth = size * 0.3
+    ctx.beginPath()
+    ctx.moveTo(sx, sy)
+    ctx.lineTo(hx, hy)
+    ctx.stroke()
+    if (fly < 0) {
+      // Behind the body the ball is small and faint, in front of it big and bright
+      ctx.globalAlpha = depth < 0 ? 0.55 : 0.95
+      this.drawBallSprite(i, hx, hy, size * (1 + depth * 0.7), 0.3)
+    } else {
+      // Out of the hand, the ball keeps coming at the camera: it grows, with zoom lines around it
+      const y = sy + Math.cos(HINT_FORWARD) * arm - fly * arm * 0.2
+      const ball = size * (1 + Math.sin(HINT_FORWARD) * 0.7 + fly * 1.8)
+      ctx.globalAlpha = 0.8 * (1 - fly)
+      ctx.lineWidth = 4
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + 0.4
+        const r0 = ball * (0.6 + fly * 0.3)
+        const r1 = r0 + size * 0.5
+        ctx.beginPath()
+        ctx.moveTo(sx + Math.cos(a) * r0, y + Math.sin(a) * r0)
+        ctx.lineTo(sx + Math.cos(a) * r1, y + Math.sin(a) * r1)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 0.95 * (1 - fly * fly)
+      this.drawBallSprite(i, sx, y, ball, 0.3 + fly * 2)
+    }
+    ctx.restore()
   }
 
   // ------------------------------------------------------------------ HUD
@@ -748,7 +812,7 @@ export class BowlingRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < game.players.length; i++) {
       const y = top + i * (rowH + 6)
       const active = i === game.active && game.phase !== 'over'
       const sheet = this.sheet(game, i)
@@ -766,7 +830,7 @@ export class BowlingRenderer {
       ctx.fill()
       ctx.font = NAME_FONT
       ctx.fillStyle = 'white'
-      ctx.fillText(NAMES[i], x0 + nameW / 2, y + rowH / 2 + 1)
+      ctx.fillText(game.players.length === 1 ? 'You' : NAMES[i], x0 + nameW / 2, y + rowH / 2 + 1)
 
       for (let fIdx = 0; fIdx < FRAMES; fIdx++) {
         const cx = x0 + nameW + fIdx * cellW
@@ -915,7 +979,7 @@ export class BowlingRenderer {
     ctx.fillStyle = 'white'
     const t = game.lastThrow
     ctx.fillText(`phase ${game.phase} ${Math.round(game.phaseTime)}ms  wound ${game.swing.wound}  aim ${game.aimX.toFixed(2)}`, 12, 120)
-    if (t) ctx.fillText(`last swing ${t.speed.toFixed(1)} torso/s  side ${t.side.toFixed(2)}`, 12, 140)
+    if (t) ctx.fillText(`last swing ${t.speed.toFixed(1)} torso/s  target ${game.lane.ball.target.toFixed(2)}`, 12, 140)
     for (const p of game.lane.pins) {
       if (!p.standing || !this.project(p.x, 0, p.z)) continue
       ctx.strokeStyle = game.lane.isDown(p) ? 'red' : 'lime'
