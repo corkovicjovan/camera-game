@@ -15,21 +15,29 @@ const DRAW_START = 0.75
 const DRAW_FULL = 1.75
 /** A shot needs at least this much draw. */
 export const MIN_DRAW = 0.25
-/** A release flick: the pull hand moves faster than this, in shoulder widths per second.
- *  Pulling further away from full draw needs a faster snap, so a quick draw does not shoot. */
+/** From this draw on, the arrow flies at full speed and the game says "Let go!". */
+export const FULL_DRAW = 0.8
+/** A release: the pull hand moves faster than this, in shoulder widths per second, and mostly
+ *  (this fraction of its speed) down (it drops), or away from the bow hand (it flies back off
+ *  the string) from BACK_DRAW or more, where pulling further adds nothing. Other directions,
+ *  and pulling further from a weaker draw, never shoot. */
 const FLICK_SPEED = 3.6
-const SNAP_SPEED = 7
-/** Holding the draw still this long fires by itself. */
-export const HOLD_FIRE_MS = 1000
-/** The hold timer restarts when the draw changes more than this, or is weaker than HOLD_MIN. */
+const FLICK_DIRECTION = 0.6
+const BACK_DRAW = 0.9
+/** A release counts only after the draw was held this long without changing more than
+ *  HOLD_WOBBLE: a fast pull is drawing, not letting go. */
+const ANCHOR_MS = 200
 const HOLD_WOBBLE = 0.12
-const HOLD_MIN = 0.4
 /** The draw used for a shot is the best draw in this window before the release. */
 const PEAK_MS = 280
+/** The aim used for a shot is the mean aim from AIM_FROM_MS to PEAK_MS before the release,
+ *  before letting go jerks the arms. */
+const AIM_FROM_MS = 150
 /** After a shot, a new arrow can be nocked after this long. */
 const NOCK_LOCK_MS = 600
 const MIN_VISIBILITY = 0.3
-const HISTORY = 12
+/** Pose frames kept for the draw and aim history: more than PEAK_MS at 60 frames per second. */
+const HISTORY = 24
 
 /** Aim: shoulder widths of hand movement for a full half-screen of reticle movement. */
 const AIM_X_RANGE = 0.8
@@ -79,9 +87,9 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * Turns the pose into a bow. One arm held out is the bow arm (either side). The other hand
- * comes next to it to nock an arrow, then pulls back: the hand distance is the draw. A quick
- * flick of the pull hand (back past full draw, down, or forward) shoots, and so does holding
- * a strong draw still for a second. The bow hand aims.
+ * comes next to it to nock an arrow, then pulls back: the hand distance is the draw. Once the
+ * draw is held still, a quick flick of the pull hand back or down shoots. The bow hand aims;
+ * the shot uses the aim from just before the flick.
  */
 export class BowInput {
   phase: BowPhase = 'idle'
@@ -92,10 +100,17 @@ export class BowInput {
   /** Aim, about -1..1 on each axis (y up), filtered. */
   aimX = 0
   aimY = 0
-  /** 0-1 progress of the hold-to-fire timer. */
-  hold = 0
+  /** The draw is strong and held still: letting go now shoots well. */
+  letGo = false
   /** Set when a shot is released, with its draw; the game clears it. */
   shot = 0
+  /** Aim for the shot, taken before the release, and its time (ms). */
+  shotAimX = 0
+  shotAimY = 0
+  shotAimAt = 0
+  /** Why the last draw did not shoot, for the player, and when (ms). */
+  notice = ''
+  noticeAt = -Infinity
   /** Wrists and shoulder width in the camera frame (mirrored 0-1), for the self view. */
   bowX = 0
   bowY = 0
@@ -104,14 +119,15 @@ export class BowInput {
   seen = false
 
   private bowLostAt = 0
-  private holdStart = 0
-  private holdDraw = 0
+  private drawStart = 0
   private nockLockUntil = 0
   private lastAt = 0
   private lastPullX = 0
   private lastPullY = 0
   private readonly drawT = new Float64Array(HISTORY)
   private readonly drawV = new Float32Array(HISTORY)
+  private readonly aimXV = new Float32Array(HISTORY)
+  private readonly aimYV = new Float32Array(HISTORY)
   private head = 0
   private readonly fx = new OneEuro(0.8, 1.2)
   private readonly fy = new OneEuro(0.8, 1.2)
@@ -119,8 +135,10 @@ export class BowInput {
   reset(): void {
     this.phase = 'idle'
     this.draw = 0
-    this.hold = 0
+    this.letGo = false
     this.shot = 0
+    this.notice = ''
+    this.noticeAt = -Infinity
     this.nockLockUntil = 0
     this.fx.reset()
     this.fy.reset()
@@ -165,9 +183,10 @@ export class BowInput {
     if (bowExt < BOW_OUT * 0.8) {
       if (this.bowLostAt === 0) this.bowLostAt = now
       if (now - this.bowLostAt > BOW_LOST_MS) {
+        if (this.phase === 'drawing' && this.draw >= MIN_DRAW) this.say('Keep your bow arm up!', now)
         this.phase = 'idle'
         this.draw = 0
-        this.hold = 0
+        this.letGo = false
         return
       }
     } else {
@@ -188,8 +207,7 @@ export class BowInput {
       if (pullSeen && d < NOCK_DIST && now >= this.nockLockUntil) {
         this.phase = 'drawing'
         this.draw = 0
-        this.holdStart = now
-        this.holdDraw = 0
+        this.drawStart = now
         this.head = 0
         this.drawT.fill(-Infinity)
         this.lastPullX = pw.x
@@ -203,11 +221,15 @@ export class BowInput {
     const prev = this.draw
     const draw = clamp((d - DRAW_START) / (DRAW_FULL - DRAW_START), 0, 1)
     this.draw = draw
+    // Held still before this frame: the release frame itself moves
+    const anchored = this.steady(now)
     this.head = (this.head + 1) % HISTORY
     this.drawT[this.head] = now
     this.drawV[this.head] = draw
+    this.aimXV[this.head] = this.aimX
+    this.aimYV[this.head] = this.aimY
 
-    // Pull hand speed, and how much of it goes away from the bow hand (drawing further)
+    // Pull hand speed, how much of it goes away from the bow hand, and how much goes down
     const vx = ((pw.x - this.lastPullX) * aspect) / sw
     const vy = (pw.y - this.lastPullY) / sw
     this.lastPullX = pw.x
@@ -216,31 +238,75 @@ export class BowInput {
     const ux = ((pw.x - bw.x) * aspect) / sw / Math.max(d, 0.01)
     const uy = (pw.y - bw.y) / sw / Math.max(d, 0.01)
     const away = dt > 0 ? (vx * ux + vy * uy) / dt : 0
+    const down = dt > 0 ? vy / dt : 0
 
-    // A fast move that is not just pulling further, or a fast pull past full draw, lets go
-    if ((speed > FLICK_SPEED && away < speed * 0.6) || (speed > SNAP_SPEED && prev >= 0.9)) {
-      this.fire(now)
-      return
+    const drop = down > speed * FLICK_DIRECTION
+    const back = away > speed * FLICK_DIRECTION
+    if (speed > FLICK_SPEED && (drop || (back && prev >= BACK_DRAW))) {
+      if (anchored) {
+        this.fire(now)
+        return
+      }
+      // A drop before the draw was held: say so. A fast pull back is just drawing.
+      if (!back && prev >= MIN_DRAW) this.say('Hold still, then let go!', now)
     }
+    this.letGo = draw >= FULL_DRAW && this.steady(now)
+  }
 
-    if (Math.abs(draw - this.holdDraw) > HOLD_WOBBLE || draw < HOLD_MIN) {
-      this.holdStart = now
-      this.holdDraw = draw
+  /** The draw has been at least MIN_DRAW and within HOLD_WOBBLE for the last ANCHOR_MS. */
+  private steady(now: number): boolean {
+    if (now - this.drawStart < ANCHOR_MS) return false
+    let lo = Infinity
+    let hi = -Infinity
+    for (let i = 0; i < HISTORY; i++) {
+      if (now - this.drawT[i] > ANCHOR_MS) continue
+      lo = Math.min(lo, this.drawV[i])
+      hi = Math.max(hi, this.drawV[i])
     }
-    this.hold = draw < HOLD_MIN ? 0 : clamp((now - this.holdStart) / HOLD_FIRE_MS, 0, 1)
-    if (this.hold >= 1) this.fire(now)
+    return hi >= lo && lo >= MIN_DRAW && hi - lo <= HOLD_WOBBLE
+  }
+
+  /** Shows a short message to the player. */
+  say(text: string, now: number): void {
+    this.notice = text
+    this.noticeAt = now
   }
 
   private fire(now: number): void {
-    // The release frame itself does not count: a flick away from the bow is not a draw
+    // The release frame itself does not count: a flick away from the bow is not a draw, and
+    // letting go jerks the arms. Aim: the mean of the samples AIM_FROM_MS to PEAK_MS old, or the
+    // oldest sample in PEAK_MS when pose frames are slow.
     let peak = 0
+    let sumX = 0
+    let sumY = 0
+    let sumT = 0
+    let count = 0
+    let oldest = this.head
     for (let i = 0; i < HISTORY; i++) {
-      if (i !== this.head && now - this.drawT[i] <= PEAK_MS && this.drawV[i] > peak) peak = this.drawV[i]
+      const age = now - this.drawT[i]
+      if (i === this.head || age > PEAK_MS) continue
+      if (this.drawV[i] > peak) peak = this.drawV[i]
+      if (this.drawT[i] < this.drawT[oldest]) oldest = i
+      if (age < AIM_FROM_MS) continue
+      sumX += this.aimXV[i]
+      sumY += this.aimYV[i]
+      sumT += this.drawT[i]
+      count++
+    }
+    if (count > 0) {
+      this.shotAimX = sumX / count
+      this.shotAimY = sumY / count
+      this.shotAimAt = sumT / count
+    } else {
+      this.shotAimX = this.aimXV[oldest]
+      this.shotAimY = this.aimYV[oldest]
+      this.shotAimAt = this.drawT[oldest]
     }
     this.phase = 'ready'
-    this.hold = 0
+    this.letGo = false
     this.draw = 0
     this.nockLockUntil = now + NOCK_LOCK_MS
-    if (peak >= MIN_DRAW) this.shot = peak
+    // steady() before the release saw MIN_DRAW or more inside PEAK_MS
+    this.shot = peak
   }
 }

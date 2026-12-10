@@ -36,6 +36,8 @@ const POPUP_BIG_FONT = `900 48px ${FONT_FAMILY}`
 const HINT_FONT = `900 40px ${FONT_FAMILY}`
 const BANNER_FONT = `900 84px ${FONT_FAMILY}`
 const SIGN_FONT = `800 20px ${FONT_FAMILY}`
+/** How long a message about a draw that did not shoot stays up, ms. */
+const NOTICE_MS = 1600
 
 const TREES: [number, number, number][] = []   // x, z, size
 for (let z = 11; z < HEDGE_Z; z += 5.5) {
@@ -126,7 +128,7 @@ export class ArcheryRenderer {
     if (showBow && (state.turn === 'aim' || state.turn === 'banner')) this.drawReticle(state)
     this.drawHud(state)
     this.drawSelfView(state)
-    this.drawMessages(state)
+    this.drawMessages(state, now)
     if (debug) this.drawDebug(state)
   }
 
@@ -706,14 +708,18 @@ export class ArcheryRenderer {
     ctx.beginPath()
     ctx.arc(x, y, pr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * draw)
     ctx.stroke()
-    // Hold-to-fire ring
-    const hold = state.input.hold
-    if (hold > 0.05) {
-      ctx.strokeStyle = 'white'
-      ctx.lineWidth = 5 * k
+    // Held still at a strong draw: tell the player to let go
+    if (state.input.letGo) {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 120)
+      ctx.strokeStyle = '#3DDC97'
+      ctx.lineWidth = (4 + 3 * pulse) * k
       ctx.beginPath()
-      ctx.arc(x, y, pr + 12 * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hold)
+      ctx.arc(x, y, pr + (12 + 4 * pulse) * k, 0, Math.PI * 2)
       ctx.stroke()
+      ctx.font = POPUP_FONT
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      drawOutlinedText(ctx, 'Let go!', x, y + pr + 46 * k, '#3DDC97', 7)
     }
   }
 
@@ -873,7 +879,7 @@ export class ArcheryRenderer {
     ctx.stroke()
   }
 
-  private drawMessages(state: ArcheryState): void {
+  private drawMessages(state: ArcheryState, now: number): void {
     const ctx = this.ctx
     const W = this.width
     const H = this.height
@@ -881,8 +887,9 @@ export class ArcheryRenderer {
     ctx.textBaseline = 'middle'
 
     let hint = ''
-    if (state.turn === 'aim') {
-      const input = state.input
+    const input = state.input
+    if (now - input.noticeAt < NOTICE_MS && state.turn !== 'over') hint = input.notice
+    else if (state.turn === 'aim') {
       if (input.phase === 'idle') hint = 'Hold one arm out to the side'
       else if (input.phase === 'ready') hint = state.shots === 0 ? 'Bring your other hand to it' : ''
       else if (state.draw < 0.3) hint = 'Pull back!'
@@ -890,7 +897,9 @@ export class ArcheryRenderer {
     if (hint) {
       const bob = Math.sin(performance.now() / 260) * 4
       ctx.font = HINT_FONT
-      drawOutlinedText(ctx, hint, W / 2, H * 0.24 + bob, '#FFD23F', 8)
+      // Above the round banner while it shows
+      const y = state.turn === 'banner' ? H * 0.32 - 76 : H * 0.24
+      drawOutlinedText(ctx, hint, W / 2, y + bob, '#FFD23F', 8)
     }
 
     const bigAge = state.clock - state.bigHitAt
@@ -928,7 +937,7 @@ export class ArcheryRenderer {
     ctx.font = SMALL_FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
-    drawOutlinedText(ctx, `${i.phase} side ${i.side} draw ${i.draw.toFixed(2)} hold ${i.hold.toFixed(2)} aim ${i.aimX.toFixed(2)},${i.aimY.toFixed(2)}`, 24, this.height - 90, 'white', 4)
+    drawOutlinedText(ctx, `${i.phase} side ${i.side} draw ${i.draw.toFixed(2)}${i.letGo ? ' let go' : ''} aim ${i.aimX.toFixed(2)},${i.aimY.toFixed(2)}`, 24, this.height - 90, 'white', 4)
   }
 }
 

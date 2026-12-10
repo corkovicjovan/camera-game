@@ -35,7 +35,9 @@ export const SCARECROW_TOP = 2.2
 
 export const ROUNDS = 10
 export const ARROWS_PER_ROUND = 3
-export const ROUND_MS = 90000
+/** Aiming time for each round's arrows. The clock stops while arrows fly and between rounds,
+ *  and a round whose time runs out goes on to the next, so every game reaches the last round. */
+export const ROUND_MS = 20000
 
 export type ThingKind = 'target' | 'balloon' | 'scarecrow'
 export type BalloonColor = 'red' | 'blue' | 'gold'

@@ -21,7 +21,7 @@ A train-track runner in a 3D candy city. Step left or right to change between th
 Box three robots, one after the other, in a first-person ring. Punch the glowing spots on the robot. When a robot winds up a punch, block with both gloves up in front of your face or lean to the side to dodge. Every 5 hits in a row charge a power punch. Knock out all three robots to become the Champion. The round lasts 75 seconds; the clock stops while a robot is knocked out or walks in.
 
 ### Bow Hero
-Archery with your body. Hold one arm out to the side as the bow. Bring the other hand to it, pull it back to draw, then let go with a quick snap to shoot; a full draw held still for a second also shoots. Move the bow arm to aim. Hit targets (moving ones give 3 extra points), balloons (gold ones give 15) and the apple on the scarecrow. Watch the wind. A game has 10 rounds of 3 arrows, or 90 seconds.
+Archery with your body. Hold one arm out to the side as the bow. Bring the other hand to it and pull it back to draw. Hold the draw still: "Let go!" shows when a full draw is steady. Then snap the hand back or drop it to shoot. The arrow goes where the reticle was just before you let go. Move the bow arm to aim. Hit targets (moving ones give 3 extra points), balloons (gold ones give 15) and the apple on the scarecrow. Watch the wind. A game has 10 rounds of 3 arrows. Each round gives 20 seconds of aiming time, and the clock stops while arrows fly. When the time runs out, the game goes on to the next round.
 
 ### Puppet Show
 Each hand is a sock puppet on a little theater stage: a dragon, a monster, a frog and a cat. Hold your hand like a sock puppet, with the thumb below the fingers, or with the palm to the camera. Open and close the hand to open and close the mouth. Snacks float and fly across the stage: open wide, then close your hand on a snack to eat it. Eat snacks in a row for a combo. The gold star gives 5 points, and the cat loves fish. Do not eat the stinky sock: the puppet turns green and says "Bleh!". Puppets talk when you open and close their mouths, and they grow a little as they eat. Friends can join: every hand the camera sees becomes a puppet (up to 4), and all snacks count for the same score. You can sit close to the screen for this game. A round lasts 70 seconds.
@@ -81,7 +81,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Duck (Runner) | Squat down |
 | Punch (Robot Boxing) | Punch a glowing spot on the robot |
 | Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
-| Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to draw, snap it away (or hold still) to shoot |
+| Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to draw, hold still, then snap it back or drop it to shoot |
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
