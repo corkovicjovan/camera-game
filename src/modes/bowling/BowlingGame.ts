@@ -1,7 +1,8 @@
+import type { BodyProfile } from '../../pose/calibration'
 import type { TrackedPerson } from '../../pose/PoseDetector'
 import { AIM_RANGE, Lane, MAX_SPEED, MIN_SPEED, type LaneEvents } from './physics'
 import { FRAMES, position, total } from './scoring'
-import { FAST_SWING, SLOW_SWING, SwingDetector, type Throw } from './swing'
+import { SwingDetector, type Throw } from './swing'
 
 export type Phase = 'aim' | 'roll' | 'result' | 'over'
 export type Outcome = 'strike' | 'spare' | 'gutter' | 'miss' | 'pins'
@@ -29,6 +30,8 @@ export interface Player {
   homeX: number       // where the player stands normally; aim is the step away from it
   gutterBefore: boolean
   landmarks: TrackedPerson['landmarks'] | null
+  /** Body sizes from the calibration; null: average sizes. */
+  body: BodyProfile | null
 }
 
 export interface GameEvents extends LaneEvents {
@@ -61,7 +64,7 @@ export class BowlingGame {
   constructor(private readonly events: GameEvents, count: 1 | 2) {
     this.lane = new Lane(events)
     this.players = Array.from({ length: count }, () => ({
-      rolls: [], seen: false, centerX: 0.5, homeX: 0.5, gutterBefore: false, landmarks: null
+      rolls: [], seen: false, centerX: 0.5, homeX: 0.5, gutterBefore: false, landmarks: null, body: null
     }))
   }
 
@@ -73,6 +76,12 @@ export class BowlingGame {
     this.clock = 0
     this.active = 0
     this.startTurn(true)
+  }
+
+  /** Body sizes per player, from the calibration, in player order. */
+  setBodies(bodies: readonly (BodyProfile | null)[]): void {
+    this.players.forEach((p, i) => { p.body = bodies[i] ?? null })
+    this.swing.configure(this.players[this.active].body)
   }
 
   /** The 2-player winner: 0 Blue, 1 Pink, 2 a tie. */
@@ -119,8 +128,7 @@ export class BowlingGame {
     }
     if (shot && this.phaseTime > AIM_GRACE_MS) {
       this.lastThrow = shot
-      const t = clamp((shot.speed - SLOW_SWING) / (FAST_SWING - SLOW_SWING), 0, 1)
-      this.throwBall(MIN_SPEED + t * (MAX_SPEED - MIN_SPEED), false)
+      this.throwBall(MIN_SPEED + shot.power * (MAX_SPEED - MIN_SPEED), false)
     }
   }
 
@@ -213,6 +221,7 @@ export class BowlingGame {
     const bumpers = this.frame < BUMPER_FRAMES || me.gutterBefore
     if (bumpers && !this.lane.bumpers && !first) this.events.bumpersUp()
     this.lane.bumpers = bumpers
+    this.swing.configure(me.body)
     this.swing.reset()
     // The aim starts where the player stands now
     me.homeX = me.centerX

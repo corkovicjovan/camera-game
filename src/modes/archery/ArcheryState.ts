@@ -154,7 +154,33 @@ export class ArcheryState {
   }
 
   setPose(landmarks: readonly Landmark[], aspect: number, now: number): void {
+    this.homeAim()
     this.input.update(landmarks, aspect, now)
+  }
+
+  /**
+   * Where a nocked arrow starts to aim: the round's main target (the first target, else an
+   * apple, else the gold balloon, else anything left), at the middle of its rail. Inverse of
+   * aimPoint, so a still arm shoots through its center.
+   */
+  private homeAim(): void {
+    if (this.width === 0) return
+    let main: Thing | null = null
+    let rank = 4
+    for (const thing of this.things) {
+      if (!thing.active || (thing.kind === 'scarecrow' && !thing.apple)) continue
+      const r = thing.kind === 'target' ? 0 : thing.kind === 'scarecrow' ? 1 : thing.color === 'gold' ? 2 : 3
+      if (r < rank) {
+        rank = r
+        main = thing
+      }
+    }
+    if (!main) return
+    const y = main.kind === 'scarecrow' ? SCARECROW_TOP + APPLE_R * 0.85 : main.y
+    const centerY = this.horizonY - (this.focal * (TARGET_Y - EYE_Y)) / 16
+    const screenY = this.horizonY - (this.focal * (y - EYE_Y)) / main.z
+    this.input.homeX = (this.focal * main.x) / main.z / (this.width * 0.42)
+    this.input.homeY = (centerY - screenY) / (this.height * 0.4)
   }
 
   reset(): void {

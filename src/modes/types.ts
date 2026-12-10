@@ -1,5 +1,6 @@
 import type { AudioManager } from '../audio/AudioManager'
 import type { Voice } from '../audio/Voice'
+import type { BodyProfile, CalStep } from '../pose/calibration'
 import type { PoseFrame } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
 import type { Viewport } from '../renderer/canvas'
@@ -31,6 +32,11 @@ export interface ModeDefinition {
    * Default 'body': the round starts when the camera sees `players` people.
    */
   needs?: 'body' | 'hands'
+  /**
+   * Calibration steps this game reads (see pose/calibration). The shell runs them before the
+   * first round, once per player and session, and hands the result to `calibrated`.
+   */
+  calibration?: readonly CalStep[]
   create(context: ModeContext): ModeInstance
 }
 
@@ -67,6 +73,11 @@ export interface ModeInstance {
   render(now: number, debug: boolean): void
   /** Score to save when the player leaves for the menu during a round, for games without an end. */
   quitScore?(): number
+  /**
+   * Body sizes per player, in the order of `onPose` people, after the calibration; null for a
+   * player who skipped it. Called before the first countdown of a game started from the menu.
+   */
+  calibrated?(bodies: readonly (BodyProfile | null)[]): void
 }
 
 export interface RoundResult {

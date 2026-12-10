@@ -21,7 +21,7 @@ A train-track runner in a 3D candy city. Step left or right to change between th
 Box three robots, one after the other, in a first-person ring. Punch the glowing spots on the robot. When a robot winds up a punch, block with both gloves up in front of your face or lean to the side to dodge. Every 5 hits in a row charge a power punch. Knock out all three robots to become the Champion. The round lasts 75 seconds; the clock stops while a robot is knocked out or walks in.
 
 ### Bow Hero
-Archery with your body. Hold one arm out to the side as the bow. Bring the other hand to it and pull it back to draw. Hold the draw still: "Let go!" shows when a full draw is steady. Then snap the hand back or drop it to shoot. The arrow goes where the reticle was just before you let go. Move the bow arm to aim. Hit targets (moving ones give 3 extra points), balloons (gold ones give 15) and the apple on the scarecrow. Watch the wind. A game has 10 rounds of 3 arrows. Each round gives 20 seconds of aiming time, and the clock stops while arrows fly. When the time runs out, the game goes on to the next round.
+Archery with your body. Hold one arm out to the side as the bow. Bring the other hand to it, then pull that hand back to your cheek to draw. Only the pull hand counts for the draw, so you can move the bow arm to aim and keep the full draw. Hold the draw still: "Let go!" shows when a full draw is steady. Then snap the hand back or drop it to shoot. The arrow goes where the reticle was just before you let go. When you nock an arrow, the reticle starts on the main target of the round. Then it moves with the bow arm: raise or lower the arm to aim up or down, and move the hand in or out (or step) to aim left or right. Hit targets (moving ones give 3 extra points), balloons (gold ones give 15) and the apple on the scarecrow. Watch the wind. A game has 10 rounds of 3 arrows. Each round gives 20 seconds of aiming time, and the clock stops while arrows fly. When the time runs out, the game goes on to the next round.
 
 ### Puppet Show
 Each hand is a sock puppet on a little theater stage: a dragon, a monster, a frog and a cat. Hold your hand like a sock puppet, with the thumb below the fingers, or with the palm to the camera. Open and close the hand to open and close the mouth. Snacks float and fly across the stage: open wide, then close your hand on a snack to eat it. Eat snacks in a row for a combo. The gold star gives 5 points, and the cat loves fish. Do not eat the stinky sock: the puppet turns green and says "Bleh!". Puppets talk when you open and close their mouths, and they grow a little as they eat. Friends can join: every hand the camera sees becomes a puppet (up to 4), and all snacks count for the same score. You can sit close to the screen for this game. A round lasts 70 seconds.
@@ -48,7 +48,7 @@ Players take turns. The leader strikes a pose on the beat, then the other player
 A 100 m race side by side. Run on the spot: lift your knees, and the faster you step, the faster you run. Pumping your arms also works when the camera cannot see your legs. Jump over the hurdles; tripping on one slows you down. The first over the finish line wins.
 
 ### Bowling Party (2 players)
-Players take turns, 5 frames each. Step left or right to aim, then swing your arm low, like a real bowling throw, to roll the ball. A faster swing rolls faster. Bumpers help in the first 2 frames and after a gutter ball. The higher score after 5 frames wins.
+Players take turns, 5 frames each. Step left or right to aim, then swing your arm back and forward, like a real bowling throw, to roll the ball. The ball goes when the arm starts to swing forward. A swing of about 30 degrees is enough. A faster and bigger swing rolls faster, measured against your own swing from the calibration. Waving or scratching does not throw. Bumpers help in the first 2 frames and after a gutter ball. The higher score after 5 frames wins.
 
 ## Features
 
@@ -84,7 +84,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Duck (Runner) | Squat down |
 | Punch (Robot Boxing) | Punch a glowing spot on the robot |
 | Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
-| Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to draw, hold still, then snap it back or drop it to shoot |
+| Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to your cheek to draw, hold still, then snap it back or drop it to shoot |
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
@@ -93,7 +93,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Hit the ball (Beach Volley) | Bump the ball over the net with a hand or your head |
 | Lead / copy (Copy Cat) | Strike a pose when you lead; copy your friend's pose when you follow |
 | Run (Sprint Race) | Run on the spot with high knees, or pump your arms; jump over hurdles |
-| Aim and roll (Bowling Party) | Step left or right to aim, then swing your arm low to roll |
+| Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
 | Leave a game | Press the Back button in the bottom-left corner |
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
@@ -106,6 +106,18 @@ A voice reads the how-to line of a game when it starts, says the "step back" and
 The voice uses the speech synthesis of the browser. It needs no audio files and loads nothing. It prefers a voice that runs on the device. It says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The voice is silent while the sound is muted. The Voice button on the menu turns it off, and the browser saves that choice. When the voice is on, the first countdown of a game waits until the how-to line ends.
 
 A game speaks its own hints through `voice.say(text)` in its `ModeContext` (see `src/audio/Voice.ts`).
+
+## Calibration
+
+Bow Hero, Solo Bowling and Bowling Party read the body sizes of each player. Before the first round, a short calibration runs. A card at the top of the screen shows a stick figure, the step and a bar that fills while you hold the move. The voice coach says each step.
+
+1. Arms out like a T: the arm length, the "level" arm of the player, and the body shape.
+2. Reach up high (Bow Hero): a second arm length, with no arm turned toward the camera.
+3. Swing one arm forward and back (bowling): the widest swing and the hanging arm.
+
+The game keeps the sizes for this browser session. When the same player starts a game again, the game knows the player by body shape (torso and head size against the shoulder width). It shows "Welcome back!" and runs only the steps that the new game needs. "New player" on that card measures again. "Skip" uses average sizes. A step that nobody does in 20 seconds keeps the average sizes. "Play again" uses the same sizes and does not calibrate.
+
+Bow Hero uses the arm length and the level arm for the aim and the full draw. The bowling games use the swing size: a small swing of a small kid rolls as hard as a big swing of an adult. The code is in `src/pose/calibration.ts` (the measures) and `src/game/CalibrationWizard.ts` (the card). A game asks for steps with `calibration` in its `ModeDefinition` and gets the result in `calibrated(bodies)`.
 
 ## Play Without a Camera
 
@@ -121,6 +133,8 @@ Players 3 and 4 have no keys. Games that look for more than 2 people (Freeze Dan
 With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
 
 Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
+
+In `?sim`, the calibration steps work with the stick figure: set `sim.people[0].leftArm` and `rightArm` to `Math.PI / 2` for the T, to `Math.PI` to reach up, and change `rightArm` back and forth to swing.
 
 In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`, `'result'` or `'over'`) and `freeze.players` (lives, points, motion and wobble of each player). For example, `freeze.players[0].lives = 1` ends the game at the next move.
 

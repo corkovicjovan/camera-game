@@ -889,10 +889,10 @@ export class ArcheryRenderer {
     let hint = ''
     const input = state.input
     if (now - input.noticeAt < NOTICE_MS && state.turn !== 'over') hint = input.notice
-    else if (state.turn === 'aim') {
+    else if (state.turn === 'aim' && input.seen) {
       if (input.phase === 'idle') hint = 'Hold one arm out to the side'
       else if (input.phase === 'ready') hint = state.shots === 0 ? 'Bring your other hand to it' : ''
-      else if (state.draw < 0.3) hint = 'Pull back!'
+      else if (state.draw < 0.3) hint = 'Pull back to your cheek!'
     }
     if (hint) {
       const bob = Math.sin(performance.now() / 260) * 4

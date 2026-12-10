@@ -29,6 +29,7 @@ export const mode: ModeDefinition = {
   players: 2,
   order: 54,
   findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
+  calibration: ['tpose', 'swing'],
   create: (context) => createBowling(context, 2)
 }
 
@@ -41,6 +42,7 @@ export const soloMode: ModeDefinition = {
   card: { color: '#FF9F4A', deep: '#D9661F' },
   players: 1,
   order: 35,
+  calibration: ['tpose', 'swing'],
   create: (context) => createBowling(context, 1)
 }
 
@@ -107,6 +109,10 @@ function createBowling({ ctx, audio, body, cameraAspect, best }: ModeContext, pl
       renderer.clearEffects()
       // Both bowling modes exist from the start; the handle points at the one that runs
       if (sim) window.bowling = game
+    },
+
+    calibrated(bodies) {
+      game.setBodies(bodies)
     },
 
     onPose({ people }, now) {

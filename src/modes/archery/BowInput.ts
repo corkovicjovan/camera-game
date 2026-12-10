@@ -1,3 +1,4 @@
+import { DEFAULT_ARM, type BodyProfile } from '../../pose/calibration'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 
 /** Bow arm counts as held out when the wrist is this many shoulder widths from its shoulder. */
@@ -10,9 +11,16 @@ const BOW_LOW = 0.9
 const BOW_LOST_MS = 450
 /** The pull hand nocks the arrow when it comes this close to the bow hand, in shoulder widths. */
 const NOCK_DIST = 0.9
-/** Hand distance (shoulder widths) where the draw starts, and where it is full. */
-const DRAW_START = 0.75
-const DRAW_FULL = 1.75
+/** The draw is the pull hand coming back to its anchor by the cheek: a point this far from the
+ *  pull-side shoulder toward the body middle, and up, in shoulder widths. The bow hand does
+ *  not count, so aiming with it never weakens the draw. */
+const ANCHOR_IN = 0.4
+const ANCHOR_UP = 0.2
+/** The draw is full when the pull hand is this close to the anchor (shoulder widths), and
+ *  starts at DRAW_REACH + DRAW_REACH_ARM arm lengths: next to a straight bow arm. */
+const ANCHOR_FULL = 0.6
+const DRAW_REACH = 0.4
+const DRAW_REACH_ARM = 0.9
 /** A shot needs at least this much draw. */
 export const MIN_DRAW = 0.25
 /** From this draw on, the arrow flies at full speed and the game says "Let go!". */
@@ -39,12 +47,12 @@ const MIN_VISIBILITY = 0.3
 /** Pose frames kept for the draw and aim history: more than PEAK_MS at 60 frames per second. */
 const HISTORY = 24
 
-/** Aim: shoulder widths of hand movement for a full half-screen of reticle movement. */
-const AIM_X_RANGE = 0.8
-const AIM_Y_RANGE = 0.8
-/** Where the bow hand rests, shoulder widths out from the body center: aim center. */
-const AIM_X_REST = 1.9
-/** How much moving the whole body sideways adds to the aim. */
+/** Aim: arm angle (radians) above the player's own level for a full half-screen of reticle
+ *  movement up, and hand movement out (arm lengths) for a half screen sideways. Angles and
+ *  arm lengths are the same for kids and adults. */
+const AIM_Y_RANGE = 0.55
+const AIM_X_RANGE = 0.57
+/** How much moving the whole body sideways (shoulder widths) adds to the aim. */
 const BODY_AIM = 0.25
 
 export type BowPhase = 'idle' | 'ready' | 'drawing'
@@ -87,9 +95,11 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * Turns the pose into a bow. One arm held out is the bow arm (either side). The other hand
- * comes next to it to nock an arrow, then pulls back: the hand distance is the draw. Once the
- * draw is held still, a quick flick of the pull hand back or down shoots. The bow hand aims;
- * the shot uses the aim from just before the flick.
+ * comes next to it to nock an arrow, then pulls back to the cheek: how close it gets to that
+ * anchor is the draw. Once the draw is held still, a quick flick of the pull hand back or down
+ * shoots. The bow arm aims by its angle; at the nock the reticle starts on the round's main
+ * target (`homeX`, `homeY`) and then moves with the arm and the body. The shot uses the aim
+ * from just before the flick.
  */
 export class BowInput {
   phase: BowPhase = 'idle'
@@ -100,6 +110,11 @@ export class BowInput {
   /** Aim, about -1..1 on each axis (y up), filtered. */
   aimX = 0
   aimY = 0
+  /** Where the reticle starts when an arrow is nocked: the round's main target. Set by the game. */
+  homeX = 0
+  homeY = 0
+  /** The player's body sizes from the calibration; null: average proportions. */
+  body: BodyProfile | null = null
   /** The draw is strong and held still: letting go now shoots well. */
   letGo = false
   /** Set when a shot is released, with its draw; the game clears it. */
@@ -131,15 +146,24 @@ export class BowInput {
   private head = 0
   private readonly fx = new OneEuro(0.8, 1.2)
   private readonly fy = new OneEuro(0.8, 1.2)
+  /** Aim from the arm alone, and what the nock added to it to start on the target. */
+  private armX = 0
+  private armY = 0
+  private offX = 0
+  private offY = 0
 
   reset(): void {
     this.phase = 'idle'
+    // No pose yet: the game shows no hints until it sees the player (not during the calibration)
+    this.seen = false
     this.draw = 0
     this.letGo = false
     this.shot = 0
     this.notice = ''
     this.noticeAt = -Infinity
     this.nockLockUntil = 0
+    this.offX = 0
+    this.offY = 0
     this.fx.reset()
     this.fy.reset()
   }
@@ -165,6 +189,8 @@ export class BowInput {
       this.side = outL >= outR ? -1 : 1
       this.phase = 'ready'
       this.bowLostAt = 0
+      this.offX = 0
+      this.offY = 0
       this.fx.reset()
       this.fy.reset()
     }
@@ -193,12 +219,18 @@ export class BowInput {
       this.bowLostAt = 0
     }
 
-    // Aim from the bow hand relative to the body, plus a little of the body position
-    const midX = (ls.x + rs.x) / 2
-    const handX = ((bw.x - midX) * aspect) / sw - this.side * AIM_X_REST
-    const bodyX = ((midX - 0.5) * aspect) / sw
-    this.aimX = clamp(this.fx.filter(handX / AIM_X_RANGE + bodyX * BODY_AIM, dt), -1.2, 1.2)
-    this.aimY = clamp(this.fy.filter((bs.y - bw.y) / sw / AIM_Y_RANGE, dt), -1, 1.2)
+    // Aim by the bow arm: up and down by its angle above the player's own level, in and out by
+    // the reach of the hand in arm lengths, plus a little of the body position. Both measures
+    // are the same for any body size, once the calibration knows the arm.
+    const arm = this.body?.arm ?? DEFAULT_ARM
+    const level = this.body?.level[left ? 0 : 1] ?? 0
+    const out = ((left ? bs.x - bw.x : bw.x - bs.x) * aspect) / (arm * sw)
+    const up = Math.asin(clamp((bs.y - bw.y) / (arm * sw), -1, 1))
+    const bodyX = (((ls.x + rs.x) / 2 - 0.5) * aspect) / sw
+    this.armX = this.fx.filter((this.side * (out - Math.cos(level))) / AIM_X_RANGE + bodyX * BODY_AIM, dt)
+    this.armY = this.fy.filter((up - level) / AIM_Y_RANGE, dt)
+    this.aimX = clamp(this.armX + this.offX, -1.2, 1.2)
+    this.aimY = clamp(this.armY + this.offY, -1, 1.2)
 
     const pullSeen = pw.visibility >= MIN_VISIBILITY
     const d = Math.hypot((pw.x - bw.x) * aspect, pw.y - bw.y) / sw
@@ -212,6 +244,11 @@ export class BowInput {
         this.drawT.fill(-Infinity)
         this.lastPullX = pw.x
         this.lastPullY = pw.y
+        // The reticle starts on the target; from here on only changes of the arm and body aim
+        this.offX = this.homeX - this.armX
+        this.offY = this.homeY - this.armY
+        this.aimX = this.homeX
+        this.aimY = this.homeY
       }
       return
     }
@@ -219,13 +256,22 @@ export class BowInput {
     // Drawing
     if (!pullSeen) return
     const prev = this.draw
-    const draw = clamp((d - DRAW_START) / (DRAW_FULL - DRAW_START), 0, 1)
+    // The anchor: by the cheek on the pull side
+    const ps = left ? rs : ls
+    const anchorX = ps.x * aspect + this.side * ANCHOR_IN * sw
+    const anchorY = ps.y - ANCHOR_UP * sw
+    const toAnchor = Math.hypot(pw.x * aspect - anchorX, pw.y - anchorY) / sw
+    const reach = DRAW_REACH + DRAW_REACH_ARM * arm
+    // Past full the draw is 1, but the history keeps how far past, so a hand still moving in
+    // to the cheek is not "held still"
+    const pulled = Math.max(0, (reach - toAnchor) / (reach - ANCHOR_FULL))
+    const draw = Math.min(1, pulled)
     this.draw = draw
     // Held still before this frame: the release frame itself moves
     const anchored = this.steady(now)
     this.head = (this.head + 1) % HISTORY
     this.drawT[this.head] = now
-    this.drawV[this.head] = draw
+    this.drawV[this.head] = pulled
     this.aimXV[this.head] = this.aimX
     this.aimYV[this.head] = this.aimY
 
@@ -307,6 +353,6 @@ export class BowInput {
     this.draw = 0
     this.nockLockUntil = now + NOCK_LOCK_MS
     // steady() before the release saw MIN_DRAW or more inside PEAK_MS
-    this.shot = peak
+    this.shot = Math.min(1, peak)
   }
 }

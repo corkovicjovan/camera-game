@@ -1,58 +1,90 @@
+import { DEFAULT_SWING, SwingArm, type BodyProfile } from '../../pose/calibration'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 
-// All heights are in torso lengths (shoulder middle to hip middle), so near and far
-// kids work the same. "Drop" is how far the wrist is below its shoulder.
+// Angles in radians, from the hanging arm. See SwingArm in pose/calibration for how the angle
+// comes from the wrist height and the wrist depth (MediaPipe z).
 
-/** The arm counts as swung back (or up) when the wrist rises above this drop. */
-const WOUND_DROP = 0.78
-/** The wrist is at the bottom of the swing below this drop. */
-const BOTTOM_DROP = 0.86
-/** After the bottom, the wrist must rise this much to release the ball. */
-const RISE_TO_RELEASE = 0.1
+const DEG = Math.PI / 180
+/** The arm is swung back once its angle passes this share of the player's widest swing (from
+ *  the calibration), kept between WIND_MIN and WIND_MAX, so a 30° swing always counts. */
+const WIND_SHARE = 0.45
+const WIND_MIN = 15 * DEG
+const WIND_MAX = 20 * DEG
+/** The arm is at the bottom when its angle falls below this share of the back swing, or BOTTOM_MIN. */
+const BOTTOM_SHARE = 0.4
+const BOTTOM_MIN = 10 * DEG
+/** After the bottom, the angle grows by this share of the back swing (at least RISE_MIN):
+ *  the forward swing starts, and the ball goes. */
+const RISE_SHARE = 0.25
+const RISE_MIN = 8 * DEG
+/** A rise this far behind the body (by depth) is the back swing, not the forward swing. */
+const BACK_ANGLE = -4 * DEG
+/** A swing starts from a hanging arm: the angle must pass the wind angle this soon after the
+ *  straight arm last hung near the bottom. An arm lowered from waving or scratching does not. */
+const FROM_HANG_MS = 700
+/** Swung back this long without coming down: the arm was raised, not swung. */
+const WOUND_MS = 1500
 /** An arm that hangs at the bottom this long was lowered, not swung. */
 const BOTTOM_TIMEOUT_MS = 900
 /** A gap in the pose longer than this starts the arm over. */
 const GAP_MS = 400
-/** Peak wrist speed (torso lengths per second) of a gentle and of a strong swing. */
-export const SLOW_SWING = 1.5
-export const FAST_SWING = 7
+/** No throw below this arm speed at the bottom (radians per second): an arm lowered slowly. */
+const MIN_RATE = 0.9
+/** Arm speed (radians per second) of a full-power roll, per radian of the player's widest
+ *  swing: a kid with a small swing rolls as hard as an adult with a big one. A quarter of it
+ *  rolls the slowest ball. */
+const FULL_RATE_PER_RANGE = 3.5
+/** After a throw, no new swing starts for this long: the follow-through is not a swing back. */
+const COOLDOWN_MS = 700
 
 const enum Stage { Ready, Wound, Bottom }
 
 interface Arm {
-  shoulder: number
-  wrist: number
+  readonly angle: SwingArm
+  readonly shoulder: number
+  readonly wrist: number
   stage: Stage
-  lastX: number
-  lastY: number
   lastT: number
-  vx: number          // last wrist velocity, torso lengths per second (x already in frame heights)
-  vy: number
-  peak: number        // fastest wrist speed since the arm was wound
-  lowest: number      // deepest drop at the bottom
-  bottomSince: number
+  /** Largest angle of the back swing, and when. */
+  peak: number
+  peakAt: number
+  woundAt: number
+  bottomAt: number
+  /** Last time the straight arm hung near the bottom. */
+  hangAt: number
+  /** Smallest angle at the bottom. */
+  low: number
+  /** Arm speed at the bottom, radians per second. */
+  rate: number
   drop: number
 }
 
 export interface Throw {
-  speed: number   // peak wrist speed, torso lengths per second
+  /** 0: the slowest roll, 1: the fastest. */
+  power: number
+  /** Back swing angle, radians, and arm speed at the bottom, radians per second. */
+  angle: number
+  rate: number
 }
 
-function newArm(shoulder: number, wrist: number): Arm {
+function newArm(side: 0 | 1): Arm {
   return {
-    shoulder, wrist, stage: Stage.Ready, lastX: 0, lastY: 0, lastT: -Infinity,
-    vx: 0, vy: 0, peak: 0, lowest: 0, bottomSince: 0, drop: 1
+    angle: new SwingArm(side),
+    shoulder: side === 0 ? LM.leftShoulder : LM.rightShoulder,
+    wrist: side === 0 ? LM.leftWrist : LM.rightWrist,
+    stage: Stage.Ready, lastT: -Infinity, peak: 0, peakAt: 0, woundAt: 0, bottomAt: 0, hangAt: -Infinity, low: 0, rate: 0, drop: 1
   }
 }
 
 /**
- * Finds an underarm bowling swing in either arm: the wrist goes up (swing back), comes
- * down through the bottom, and starts to rise again (swing forward). The ball leaves the
- * hand at that moment. Works on any pose rate: it uses timestamps and does not need a
- * sample exactly at the bottom.
+ * Finds an underarm bowling swing in either arm: a straight arm swings from hanging back (or
+ * up), comes down through the bottom, and starts forward. The ball leaves the hand at that moment.
+ * A bent elbow (waving, scratching) or a hand above the shoulder starts the arm over.
+ * The angles scale with the player's calibrated swing, so small swings of small kids work.
+ * Works on any pose rate: it uses timestamps and does not need a sample at the bottom.
  */
 export class SwingDetector {
-  private readonly arms = [newArm(LM.leftShoulder, LM.leftWrist), newArm(LM.rightShoulder, LM.rightWrist)]
+  private readonly arms = [newArm(0), newArm(1)]
   /** True while an arm is swung back, ready to come down. */
   wound = false
   /** Wrist of the arm that moves most, mirrored camera coords, for drawing the ball in hand. */
@@ -60,66 +92,76 @@ export class SwingDetector {
   handY = 0.6
   private hand = 1
   private cooldownUntil = 0
+  private range = DEFAULT_SWING
+
+  /** Sets the player who bowls next: their widest swing and hanging arms, or the defaults. */
+  configure(body: BodyProfile | null): void {
+    this.range = body?.steps.includes('swing') ? body.swing : DEFAULT_SWING
+    this.arms.forEach((arm, i) => arm.angle.reset(body?.steps.includes('swing') ? body.hang[i] : 0))
+  }
 
   reset(): void {
     for (const arm of this.arms) {
       arm.stage = Stage.Ready
       arm.lastT = -Infinity
-      arm.peak = 0
     }
     this.wound = false
   }
 
   /** Feeds one pose. Returns a throw when a swing has just finished. aspect = frame width / height. */
   update(lm: readonly Landmark[], aspect: number, now: number): Throw | null {
-    const shoulderY = (lm[LM.leftShoulder].y + lm[LM.rightShoulder].y) / 2
-    const hipY = (lm[LM.leftHip].y + lm[LM.rightHip].y) / 2
-    const torso = Math.max(0.05, hipY - shoulderY)
     let result: Throw | null = null
     this.wound = false
+    const wind = Math.min(WIND_MAX, Math.max(WIND_MIN, WIND_SHARE * this.range))
 
     for (const arm of this.arms) {
-      const s = lm[arm.shoulder]
-      const w = lm[arm.wrist]
-      const x = (w.x * aspect) / torso
-      const y = w.y / torso
-      const drop = (w.y - s.y) / torso
-      arm.drop = drop
-      const dt = (now - arm.lastT) / 1000
+      let dt = (now - arm.lastT) / 1000
       if (dt > GAP_MS / 1000 || dt <= 0) {
         arm.stage = Stage.Ready
-        arm.vx = arm.vy = 0
-      } else {
-        arm.vx = (x - arm.lastX) / dt
-        arm.vy = (y - arm.lastY) / dt
+        dt = 0
       }
-      arm.lastX = x
-      arm.lastY = y
       arm.lastT = now
-      const speed = Math.hypot(arm.vx, arm.vy)
+      const a = arm.angle
+      a.update(lm, aspect, dt)
+      arm.drop = lm[arm.wrist].y - lm[arm.shoulder].y
+      if (!a.straight) arm.stage = Stage.Ready
+      else if (a.size < BOTTOM_MIN) arm.hangAt = now
 
       switch (arm.stage) {
         case Stage.Ready:
-          if (drop < WOUND_DROP) {
-            arm.stage = Stage.Wound
-            arm.peak = 0
-          }
+          if (a.straight && a.size > wind && now - arm.hangAt < FROM_HANG_MS) this.wind(arm, a.size, now)
           break
-        case Stage.Wound:
-          arm.peak = Math.max(arm.peak, speed)
-          if (drop > BOTTOM_DROP) {
+        case Stage.Wound: {
+          if (a.size > arm.peak) {
+            arm.peak = a.size
+            arm.peakAt = now
+          }
+          const bottom = Math.max(BOTTOM_MIN, BOTTOM_SHARE * arm.peak)
+          if (a.size < bottom) {
+            // Down from the peak like a pendulum, angle = peak · cos(ω t): ω from the time it took
+            arm.rate = (arm.peak * Math.acos(bottom / arm.peak)) / Math.max(0.03, (now - arm.peakAt) / 1000)
             arm.stage = Stage.Bottom
-            arm.lowest = drop
-            arm.bottomSince = now
+            arm.bottomAt = now
+            arm.low = a.size
+          } else if (now - arm.woundAt > WOUND_MS) {
+            arm.stage = Stage.Ready
           }
           break
+        }
         case Stage.Bottom:
-          arm.peak = Math.max(arm.peak, speed)
-          arm.lowest = Math.max(arm.lowest, drop)
-          if (drop < arm.lowest - RISE_TO_RELEASE) {
-            // Swinging forward: the ball goes. Only the speed counts; the aim comes from the step.
-            result ??= { speed: arm.peak }
-          } else if (now - arm.bottomSince > BOTTOM_TIMEOUT_MS) {
+          arm.low = Math.min(arm.low, a.size)
+          if (a.size > arm.low + Math.max(RISE_MIN, RISE_SHARE * arm.peak)) {
+            if (a.angle < BACK_ANGLE) {
+              // Going back, not forward: that was a push away, this is the back swing
+              this.wind(arm, a.size, now)
+            } else if (arm.rate >= MIN_RATE) {
+              const full = FULL_RATE_PER_RANGE * this.range
+              const power = Math.min(1, Math.max(0, (arm.rate - 0.25 * full) / (0.75 * full)))
+              result ??= { power, angle: arm.peak, rate: arm.rate }
+            } else {
+              arm.stage = Stage.Ready
+            }
+          } else if (now - arm.bottomAt > BOTTOM_TIMEOUT_MS) {
             arm.stage = Stage.Ready
           }
           break
@@ -128,13 +170,10 @@ export class SwingDetector {
     }
     // The ball sits in the hand that is higher, with some stickiness against jitter
     const other = 1 - this.hand
-    if (this.arms[other].drop < this.arms[this.hand].drop - 0.15) this.hand = other
-    if (result) {
-      // Both arms start over. The cooldown keeps the follow-through from counting as a new swing back.
-      for (const arm of this.arms) arm.stage = Stage.Ready
-      this.cooldownUntil = now + 700
-    }
+    if (this.arms[other].drop < this.arms[this.hand].drop - 0.04) this.hand = other
+    if (result) this.cooldownUntil = now + COOLDOWN_MS
     if (now < this.cooldownUntil) {
+      // Both arms start over; the follow-through does not count as a new swing back
       for (const arm of this.arms) arm.stage = Stage.Ready
       this.wound = false
     }
@@ -142,5 +181,12 @@ export class SwingDetector {
     this.handX = w.x
     this.handY = w.y
     return result
+  }
+
+  private wind(arm: Arm, angle: number, now: number): void {
+    arm.stage = Stage.Wound
+    arm.peak = angle
+    arm.peakAt = now
+    arm.woundAt = now
   }
 }

@@ -17,6 +17,8 @@
 //     'click:[data-mode=runner]' wait:4000 shot:runner.png
 //
 // Set CHROME to use another browser binary. The page console is printed with a "[page]" prefix.
+// The page never speaks: speechSynthesis.speak is stubbed, and each line it would say is printed
+// with a "[voice]" prefix.
 // Set FAKE_VIDEO to a .y4m or .mjpeg file to use it as the camera (it loops), and
 // WINDOW to set the window size (default 1280,800), and
 // CHROME_FLAGS to add Chrome flags (space separated), for example --enable-unsafe-swiftshader.
@@ -98,6 +100,10 @@ try {
 
   await send('Runtime.enable')
   await send('Page.enable')
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `speechSynthesis.speak = (u) => { console.log('[voice] ' + u.text); setTimeout(() => u.onend?.(new Event('end')), 400) }
+      speechSynthesis.cancel = () => {}`
+  })
   await send('Page.navigate', { url })
   await sleep(1500)
 
