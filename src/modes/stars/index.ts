@@ -34,7 +34,9 @@ export const mode: ModeDefinition = {
         lastMilestone = 0
       },
 
-      onPose({ people: [{ bounds }] }) {
+      onPose({ players: [person] }) {
+        if (!person) return
+        const { bounds } = person
         target.x = bounds.centerX
         target.headY = bounds.headY
         state.setPlayerPosition(bounds.centerX, bounds.leftEdge, bounds.rightEdge, bounds.headY)

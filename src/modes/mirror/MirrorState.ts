@@ -1,9 +1,8 @@
-import { LANDMARK_COUNT, type TrackedPerson } from '../../pose/PoseDetector'
+import { LANDMARK_COUNT, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
+import { PART_COUNT, PoseAngles } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
-import {
-  boldness, createAngles, JOINT_COUNT, match, measure, MID_HIP, MID_SHOULDER, PART_COUNT, type Angles
-} from './pose'
+import { boldness, JOINT_COUNT, match, MID_HIP, MID_SHOULDER } from './pose'
 
 export type Phase = 'show' | 'pose' | 'freeze' | 'copy' | 'result'
 
@@ -33,9 +32,8 @@ export const BOLD_POINTS = 1
 
 export type Grade = 'great' | 'good' | 'try'
 
-/** Both players count as gone after this long without a pose frame with two people. */
+/** A player counts as gone after this long without a pose. */
 const LOST_MS = 600
-const MIN_VISIBILITY = 0.5
 /** Share of each new pose frame in the smoothed joints: less jitter for the match. */
 const POSE_SMOOTHING = 0.6
 /** Time constants for the drawn joints and the match meter. */
@@ -49,7 +47,8 @@ export interface Player {
   readonly drawn: Float32Array
   readonly seen: Uint8Array
   hasPose: boolean
-  readonly angles: Angles
+  seenAt: number
+  readonly angles: PoseAngles
 }
 
 /** What happened during an update, for sounds and effects. */
@@ -69,7 +68,8 @@ function player(): Player {
     drawn: new Float32Array(JOINT_COUNT * 2),
     seen: new Uint8Array(JOINT_COUNT),
     hasPose: false,
-    angles: createAngles()
+    seenAt: -Infinity,
+    angles: new PoseAngles()
   }
 }
 
@@ -90,13 +90,13 @@ export class MirrorState {
   phaseTime = 0
   /** True once the round runs (after the shell's countdown). */
   running = false
-  /** 1 while both players are in view, eases to 0 while they are gone. */
+  /** 1 while the player whose turn it is (see `active`) is in view, eases to 0 while they are gone. */
   presence = 1
 
   /** The leader's frozen pose: joints in screen px, what was seen, and the angles. */
   readonly frozen = new Float32Array(JOINT_COUNT * 2)
   readonly frozenSeen = new Uint8Array(JOINT_COUNT)
-  readonly frozenAngles = createAngles()
+  readonly frozenAngles = new PoseAngles()
   frozenBold = false
 
   /** Live match of the copier: raw from the camera, and eased for the meter. */
@@ -110,7 +110,6 @@ export class MirrorState {
   private greatFor = 0
   private lastBeat = -1
   private matchedOnce = false
-  private seenAt = -Infinity
   private lastDraw = performance.now()
 
   constructor(private readonly events: MirrorEvents) {
@@ -123,6 +122,11 @@ export class MirrorState {
 
   get copier(): 0 | 1 {
     return (1 - this.leader) as 0 | 1
+  }
+
+  /** The player the round waits for: the leader until the pose freezes, then the copier. */
+  get active(): 0 | 1 {
+    return this.phase === 'show' || this.phase === 'pose' ? this.leader : this.copier
   }
 
   get finished(): boolean {
@@ -156,14 +160,16 @@ export class MirrorState {
   }
 
   isPresent(now: number): boolean {
-    return now - this.seenAt < LOST_MS
+    return now - this.players[this.active].seenAt < LOST_MS
   }
 
-  /** New joints from the camera: people[0] is Blue on the left, people[1] is Pink. */
-  setPeople(people: readonly TrackedPerson[], aspect: number, now: number): void {
+  /** New joints from the camera, by player: 0 Blue, 1 Pink; null while out of view. */
+  setPeople(people: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
     for (let i = 0; i < 2; i++) {
-      const lm = people[i].landmarks
+      const person = people[i]
+      if (!person) continue
+      const lm = person.landmarks
       const p = this.players[i]
       const fresh = !p.hasPose
       for (let j = 0; j < LANDMARK_COUNT; j++) {
@@ -184,9 +190,9 @@ export class MirrorState {
       setMid(p.target, p.seen, MID_HIP, 23, 24)
       if (fresh) p.drawn.set(p.target)
       p.hasPose = true
-      measure(p.target, p.seen, p.angles)
+      p.seenAt = now
+      p.angles.measurePixels(p.target, p.seen)
     }
-    this.seenAt = now
 
     if (this.phase === 'copy') this.rawMatch = match(this.frozenAngles, this.players[this.copier].angles, this.partScores)
   }
@@ -278,8 +284,7 @@ export class MirrorState {
     const leader = this.players[this.leader]
     this.frozen.set(leader.target)
     this.frozenSeen.set(leader.seen)
-    this.frozenAngles.angle.set(leader.angles.angle)
-    this.frozenAngles.ok.set(leader.angles.ok)
+    this.frozenAngles.copy(leader.angles)
     this.frozenBold = boldness(this.frozenAngles) >= BOLD
     if (this.frozenBold) leader.score += BOLD_POINTS
     this.rawMatch = this.meter = this.best = 0

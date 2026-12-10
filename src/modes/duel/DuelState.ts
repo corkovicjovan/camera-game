@@ -1,4 +1,7 @@
-import { LM, type TrackedPerson } from '../../pose/PoseDetector'
+import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoints } from '../../game/hitPoints'
+import { segmentDistanceSq } from '../../game/math'
+import type { TrackedPerson } from '../../pose/PoseDetector'
+import { bodyCenter } from '../../pose/players'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
 
@@ -20,20 +23,8 @@ const KIND_ODDS: [BalloonKind, number][] = [
 const MAX_BALLOONS = 48
 /** A player counts as gone after this long without a pose. */
 const LOST_MS = 500
-/** Time constant for drawn hands between pose updates. */
-const HAND_SMOOTHING_MS = 45
-const MIN_VISIBILITY = 0.35
-/** A body this far past the middle line (fraction of the screen width) is on the other side. */
-const CROSS_MARGIN = 0.04
-/** Being on the other side this long pauses the round; shorter crosses are ignored. */
-const CROSS_MS = 450
-/**
- * Both kids on the wrong side this long: they swapped for good, or the matching got them
- * wrong. Either way the colors go back to left = Blue, so the round never stays paused.
- */
-const SWAP_GIVE_UP_MS = 2500
-/** Longest gap between frames that the walking speed is carried over. */
-const PREDICT_MS = 700
+/** Where the head point sits for popping: on the nose, a bit bigger than a hand. */
+const HEAD = { lift: 0, size: 1.4 }
 
 export interface Balloon {
   active: boolean
@@ -50,19 +41,6 @@ export interface Balloon {
   tilt: number      // drawn rotation
 }
 
-export interface HandPoint {
-  visible: boolean
-  x: number
-  y: number
-  /** Position at the last collision check: hands sweep a line, so fast swings still pop. */
-  lastX: number
-  lastY: number
-  targetX: number
-  targetY: number
-  targetVisible: boolean
-  radius: number
-}
-
 export interface Player {
   score: number
   pops: number
@@ -73,15 +51,8 @@ export interface Player {
   presence: number
   /** Body middle on screen in px, NaN before the first pose. */
   centerX: number
-  /** Body middle in camera coordinates, to find the same kid in the next frame. */
-  anchor: number
-  anchorAt: number
-  /** Sideways speed of the body middle, camera widths per ms. */
-  velocity: number
-  /** Since when the body stands on the other player's side, NaN when it does not. */
-  crossedSince: number
   /** Left hand, right hand, head. */
-  points: [HandPoint, HandPoint, HandPoint]
+  points: HitPoints
 }
 
 /** What happened during an update, for sounds and effects. */
@@ -93,34 +64,11 @@ export interface DuelEvents {
   finalStretch(): void
 }
 
-function point(radius: number): HandPoint {
-  return { visible: false, x: 0, y: 0, lastX: 0, lastY: 0, targetX: 0, targetY: 0, targetVisible: false, radius }
-}
-
 function player(): Player {
   return {
-    score: 0, pops: 0, seenAt: -Infinity, frozenUntil: 0, stunnedUntil: 0, presence: 1,
-    centerX: NaN, anchor: NaN, anchorAt: 0, velocity: 0, crossedSince: NaN,
-    points: [point(1), point(1), point(1.4)]
+    score: 0, pops: 0, seenAt: -Infinity, frozenUntil: 0, stunnedUntil: 0, presence: 1, centerX: NaN,
+    points: newHitPoints()
   }
-}
-
-/** Squared distance from (px, py) to the segment (ax, ay)-(bx, by). */
-function segmentDistanceSq(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax
-  const dy = by - ay
-  const lengthSq = dx * dx + dy * dy
-  let t = lengthSq > 0 ? ((px - ax) * dx + (py - ay) * dy) / lengthSq : 0
-  t = t < 0 ? 0 : t > 1 ? 1 : t
-  const cx = ax + dx * t - px
-  const cy = ay + dy * t - py
-  return cx * cx + cy * cy
-}
-
-/** Middle of the shoulders and hips, in camera coordinates. */
-function bodyCenter(person: TrackedPerson): number {
-  const lm = person.landmarks
-  return (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x + lm[LM.leftHip].x + lm[LM.rightHip].x) / 4
 }
 
 export class DuelState {
@@ -128,11 +76,15 @@ export class DuelState {
   height = 0
   /** Game time of this round in ms; stops while a player is gone. */
   clock = 0
+  /** Players by side: 0 Blue on the left, 1 Pink on the right. */
   readonly players: [Player, Player] = [player(), player()]
   readonly balloons: Balloon[] = []
   /** Blue's share of the score, eased for the tug-of-war bar. */
   share = 0.5
 
+  /** Which kid plays which side. */
+  private readonly sides = new Sides()
+  private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
   private spawnTimer = 0
   private lastSecond = 0
   private final = false
@@ -195,10 +147,9 @@ export class DuelState {
       p.frozenUntil = 0
       p.stunnedUntil = 0
       p.presence = 1
-      // Who is Blue is decided again from where the kids stand
-      p.anchor = NaN
-      p.crossedSince = NaN
     }
+    // Who is Blue is decided again from where the kids stand
+    this.sides.reset()
   }
 
   isFrozen(i: 0 | 1): boolean {
@@ -215,7 +166,7 @@ export class DuelState {
 
   /** The player has stood on the other player's side for a while. */
   isCrossed(i: 0 | 1, now: number): boolean {
-    return now - this.players[i].crossedSince >= CROSS_MS
+    return this.sides.isCrossed(i, now)
   }
 
   get finished(): boolean {
@@ -223,84 +174,20 @@ export class DuelState {
   }
 
   /**
-   * Which person is which player. The frame is sorted left to right, so when the kids
-   * cross or lean past each other the order flips; matching each body to where that
-   * player stood last frame keeps every kid's hands and score their own.
+   * New hand and head positions from the camera, by player number (pose/players). Each kid
+   * keeps their hands and score when they cross or lean past each other.
    */
-  private matchPeople(people: readonly TrackedPerson[], now: number): [TrackedPerson, TrackedPerson] | null {
-    if (people.length < 2) return null
-    const [blue, pink] = this.players
-    if (Number.isNaN(blue.anchor) || Number.isNaN(pink.anchor)) return [people[0], people[1]]
-    // Where each kid should be now if they keep walking: at the moment two kids cross,
-    // the last positions alone cannot tell them apart
-    const a0 = blue.anchor + blue.velocity * Math.min(now - blue.anchorAt, PREDICT_MS)
-    const a1 = pink.anchor + pink.velocity * Math.min(now - pink.anchorAt, PREDICT_MS)
-    let best: [TrackedPerson, TrackedPerson] = [people[0], people[1]]
-    let bestCost = Infinity
-    for (let i = 0; i < people.length; i++) {
-      const ci = Math.abs(bodyCenter(people[i]) - a0)
-      for (let j = 0; j < people.length; j++) {
-        if (i === j) continue
-        const cost = ci + Math.abs(bodyCenter(people[j]) - a1)
-        if (cost < bestCost) {
-          bestCost = cost
-          best = [people[i], people[j]]
-        }
-      }
-    }
-    return best
-  }
-
-  /** New hand and head positions from the camera. */
-  setPeople(people: readonly TrackedPerson[], aspect: number, now: number): void {
-    const [blue, pink] = this.players
-    if (now - blue.crossedSince >= SWAP_GIVE_UP_MS && now - pink.crossedSince >= SWAP_GIVE_UP_MS) {
-      blue.anchor = pink.anchor = NaN
-    }
-    const matched = this.matchPeople(people, now)
-    if (!matched) return
+  setPeople(players: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
+    const bySide = this.bySide
+    this.sides.assign(players, rect, this.width, now, bySide)
     const r = this.handRadius
-    const half = this.width / 2
-    const margin = this.width * CROSS_MARGIN
     for (let i = 0; i < 2; i++) {
-      const person = matched[i]
+      const person = bySide[i]
+      if (!person) continue
       const p = this.players[i]
-      const center = bodyCenter(person)
-      const dt = now - p.anchorAt
-      p.velocity = Number.isNaN(p.anchor) || dt <= 0 || dt > PREDICT_MS ? 0 : p.velocity * 0.5 + ((center - p.anchor) / dt) * 0.5
-      p.anchor = center
-      p.anchorAt = now
-      p.centerX = rect.x + center * rect.width
-      const crossed = i === 0 ? p.centerX > half + margin : p.centerX < half - margin
-      if (!crossed) p.crossedSince = NaN
-      else if (Number.isNaN(p.crossedSince)) p.crossedSince = now
-      const lm = person.landmarks
-      let seen = false
-      for (let k = 0; k < 3; k++) {
-        const pt = p.points[k]
-        let x: number, y: number, visible: boolean
-        if (k === 2) {
-          const nose = lm[LM.nose]
-          x = nose.x
-          y = nose.y
-          visible = nose.visibility > MIN_VISIBILITY
-        } else {
-          const wrist = lm[k === 0 ? LM.leftWrist : LM.rightWrist]
-          const index = lm[k === 0 ? LM.leftIndex : LM.rightIndex]
-          visible = wrist.visibility > MIN_VISIBILITY
-          // The middle of the hand sits between the wrist and the finger tips
-          const useIndex = index.visibility > MIN_VISIBILITY
-          x = useIndex ? (wrist.x + index.x) / 2 : wrist.x
-          y = useIndex ? (wrist.y + index.y) / 2 : wrist.y
-        }
-        pt.radius = k === 2 ? r * 1.4 : r
-        pt.targetX = rect.x + x * rect.width
-        pt.targetY = rect.y + y * rect.height
-        pt.targetVisible = visible
-        if (visible) seen = true
-      }
-      if (seen) p.seenAt = now
+      p.centerX = rect.x + bodyCenter(person) * rect.width
+      if (aimHitPoints(p.points, person, rect, r, HEAD)) p.seenAt = now
     }
   }
 
@@ -308,26 +195,7 @@ export class DuelState {
   trackHands(now: number): void {
     const dt = Math.min(now - this.lastTick, 50)
     this.lastTick = now
-    const k = 1 - Math.exp(-dt / HAND_SMOOTHING_MS)
-    for (let i = 0; i < 2; i++) {
-      const p = this.players[i]
-      const present = this.isPresent(i as 0 | 1, now)
-      for (const pt of p.points) {
-        if (!pt.targetVisible || !present) {
-          pt.visible = false
-          continue
-        }
-        if (!pt.visible) {
-          // Back in view: appear in place instead of sweeping across the screen
-          pt.x = pt.lastX = pt.targetX
-          pt.y = pt.lastY = pt.targetY
-          pt.visible = true
-          continue
-        }
-        pt.x += (pt.targetX - pt.x) * k
-        pt.y += (pt.targetY - pt.y) * k
-      }
-    }
+    for (let i = 0; i < 2; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
   update(deltaTime: number, now: number): void {

@@ -1,7 +1,7 @@
 import type { AudioManager } from '../audio/AudioManager'
 import type { Voice } from '../audio/Voice'
 import type { BodyProfile, CalStep } from '../pose/calibration'
-import type { PoseFrame } from '../pose/PoseDetector'
+import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
 import type { Viewport } from '../renderer/canvas'
 import type { SpriteName } from '../renderer/sprites'
@@ -16,7 +16,7 @@ export interface ModeDefinition {
   description: string   // one short sentence on the menu card: how to play
   art: SpriteName       // picture on the menu card
   card: { color: string; deep: string; ink?: string } // card fill, its 3D edge, text color (default white)
-  players: 1 | 2        // the round starts only when the camera sees this many people
+  players: 1 | 2        // the round starts only when the camera sees this many players
   /** Look for up to this many people, for games that friends can join; default `players`. */
   maxPeople?: number
   order: number         // menu position, low first
@@ -54,6 +54,16 @@ export interface ModeContext {
   best(): number
 }
 
+/** A pose frame for a game. `people` is everyone in view, sorted left to right on screen. */
+export interface GameFrame extends PoseFrame {
+  /**
+   * The players by number (0 Blue, 1 Pink, ...; length `maxPeople ?? players`), see
+   * pose/players: the same kid all game, also when kids cross or swap places, and nobody
+   * who walks in later. null while that player is out of view. Valid during the call only.
+   */
+  readonly players: readonly (TrackedPerson | null)[]
+}
+
 /**
  * One running game. The shell owns the menu, the camera, "step back" hints, the 3-2-1
  * countdown, music, the back button and the game-over panel.
@@ -63,10 +73,11 @@ export interface ModeInstance {
   /** Starts a new round: clear the score and the world. */
   reset(): void
   /**
-   * Every pose frame that has at least `players` people, sorted left to right on screen.
-   * Games with `needs: 'hands'` get every frame once the round starts, also without hands.
+   * Every pose frame while at least `players` players are in view, or, with `activePlayers`,
+   * while those players are. Games with `needs: 'hands'` get every frame once the round starts,
+   * also without hands.
    */
-  onPose(frame: PoseFrame, now: number): void
+  onPose(frame: GameFrame, now: number): void
   /** Game time, only while the round runs (after the countdown). Return a result to end the round. */
   update(deltaTime: number, now: number): RoundResult | null
   /** Every display frame, also before the round and behind the game-over panel. */
@@ -74,10 +85,16 @@ export interface ModeInstance {
   /** Score to save when the player leaves for the menu during a round, for games without an end. */
   quitScore?(): number
   /**
-   * Body sizes per player, in the order of `onPose` people, after the calibration; null for a
-   * player who skipped it. Called before the first countdown of a game started from the menu.
+   * Body sizes per player number (as in `GameFrame.players`), after the calibration; null for
+   * a player who skipped it. Called before the first countdown of a game started from the menu.
    */
   calibrated?(bodies: readonly (BodyProfile | null)[]): void
+  /**
+   * Turn-based games: the player numbers that must be in view now, for example only the
+   * player whose turn it is. The others may leave without stopping the round; the shell asks a
+   * missing active player to come back. Default: all players.
+   */
+  activePlayers?(): readonly number[]
 }
 
 export interface RoundResult {

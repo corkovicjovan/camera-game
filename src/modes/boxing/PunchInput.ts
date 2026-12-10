@@ -7,7 +7,13 @@ import { LM, type Landmark } from '../../pose/PoseDetector'
  * in milliseconds, so it works at 15 and at 30 pose frames per second.
  */
 
-const MIN_VISIBILITY = 0.4
+/**
+ * Gloves and elbows count as seen from this visibility. Robot Boxing keeps its own tuned value,
+ * between the looser hand cut (MIN_HAND_VISIBILITY) and the pose cut (MIN_VISIBILITY):
+ * changing it changes when a glove drops out during a punch, so it stays until tested with
+ * a real camera.
+ */
+const MIN_GLOVE_VISIBILITY = 0.4
 /** How far back a punch looks for the start of the arm extension. */
 const WINDOW_MS = 360
 const HISTORY = 16
@@ -143,7 +149,7 @@ export class PunchInput {
       const wrist = lm[left ? LM.leftWrist : LM.rightWrist]
       const elbow = lm[left ? LM.leftElbow : LM.rightElbow]
       const shoulder = left ? ls : rs
-      if (wrist.visibility < MIN_VISIBILITY) {
+      if (wrist.visibility < MIN_GLOVE_VISIBILITY) {
         hand.visible = false
         hand.count = 0
         continue
@@ -168,7 +174,7 @@ export class PunchInput {
 
       const reach = Math.hypot(wx - shoulder.x * aspect, wrist.y - shoulder.y) / sw
       const depth = ((shoulder.z - wrist.z) * aspect) / sw
-      const angle = elbow.visibility < MIN_VISIBILITY ? 0 : elbowAngle(shoulder, elbow, wrist, aspect)
+      const angle = elbow.visibility < MIN_GLOVE_VISIBILITY ? 0 : elbowAngle(shoulder, elbow, wrist, aspect)
       this.record(hand, now, reach, depth, angle, tx, ty)
     }
     // Punches still count from the block pose: a jab from the chin stays near the face in the image

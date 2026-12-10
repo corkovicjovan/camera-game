@@ -44,6 +44,19 @@ export const LM = {
 
 export const LANDMARK_COUNT = 33
 
+/**
+ * A point counts as seen from this visibility (the model's 0-1 guess that the point is in
+ * view). Used where a game reads a pose that holds still: dance moves, copied poses, the
+ * freeze, the race steps.
+ */
+export const MIN_VISIBILITY = 0.5
+/**
+ * The looser cut for a wrist in a fast or stretched-out arm move (bow, slice, calibration):
+ * the model gives a blurred or far-out wrist a low visibility, and the stricter cut would
+ * drop the hand in the middle of the move.
+ */
+export const MIN_HAND_VISIBILITY = 0.3
+
 export interface BodyBounds {
   // Smoothed values (for visual rendering - no jitter)
   centerX: number    // 0-1 normalized, smoothed
@@ -205,6 +218,8 @@ export class PoseFrameBuilder {
 
 /** How long a person stays after the model misses them, so one bad frame does not drop a player. */
 const HOLD_MS = 200
+/** The fewest people the model looks for, see setMaxPeople. */
+const SPARE_PEOPLE = 2
 
 export type PoseModel = 'lite' | 'full'
 
@@ -253,12 +268,18 @@ export class PoseDetector {
     this.poseLandmarker?.detectForVideo(blank, ++this.lastTimestamp).close()
   }
 
-  /** How many people to look for; more people cost more time per frame. */
+  /**
+   * How many people to look for; more people cost more time per frame. The model always
+   * looks for at least two: in a 1-player game a second person who walks in then gets a
+   * track of their own, instead of the model jumping from the player to them, and the shell
+   * keeps following the player (pose/players).
+   */
   async setMaxPeople(count: number): Promise<void> {
-    this.frames.maxPeople = count
-    if (count === this.maxPeople) return
-    this.maxPeople = count
-    await this.poseLandmarker?.setOptions({ numPoses: count })
+    const look = Math.max(SPARE_PEOPLE, count)
+    this.frames.maxPeople = look
+    if (look === this.maxPeople) return
+    this.maxPeople = look
+    await this.poseLandmarker?.setOptions({ numPoses: look })
     this.warmUp()
   }
 

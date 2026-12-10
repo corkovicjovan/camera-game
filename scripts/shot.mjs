@@ -10,6 +10,7 @@
 //   eval:<javascript>      run JavaScript in the page (e.g. eval:sim.people[0].x=0.2)
 //   wait:<ms>              wait
 //   waitfor:<css selector> wait until an element matches (up to 30 s)
+//   until:<ms>:<javascript> wait until the expression is true in the page (up to ms)
 //   shot:<file.png>        save a screenshot
 //
 // Example (game menu, then the runner with simulated players):
@@ -117,6 +118,14 @@ try {
       while (!(await evaluate(`!!document.querySelector(${JSON.stringify(arg)})`))) {
         if (Date.now() > until) throw new Error(`Nothing matches ${arg} after 30 s`)
         await sleep(200)
+      }
+    } else if (kind === 'until') {
+      const [ms, ...code] = rest
+      const expression = code.join(':')
+      const until = Date.now() + Number(ms)
+      while (!(await evaluate(`!!(${expression})`))) {
+        if (Date.now() > until) throw new Error(`Still false after ${ms} ms: ${expression}`)
+        await sleep(250)
       }
     } else if (kind === 'click') {
       const box = await evaluate(`(() => {

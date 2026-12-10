@@ -43,8 +43,8 @@ export const mode: ModeDefinition = {
         input.reset()
       },
 
-      onPose({ people: [person] }, now) {
-        input.update(person.landmarks, cameraAspect(), now)
+      onPose({ players: [person] }, now) {
+        if (person) input.update(person.landmarks, cameraAspect(), now)
       },
 
       update(deltaTime, now) {

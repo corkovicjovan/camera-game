@@ -26,7 +26,7 @@ const STEP_TEXT: Record<CalStep, { title: string; say: string }> = {
 
 type State = 'look' | 'welcome' | 'step' | 'between' | 'done'
 
-/** One player in the calibration, in screen order (left to right). */
+/** One player in the calibration, by player number (pose/players). */
 interface Seat {
   profile: BodyProfile | null
   /** The profile was measured in an earlier game. */
@@ -98,9 +98,9 @@ export class CalibrationWizard {
     this.el.remove()
   }
 
-  /** One pose frame: people sorted left to right on screen. */
-  update(people: readonly TrackedPerson[], aspect: number, now: number): void {
-    this.seen = people.length >= this.seats.length
+  /** One pose frame: the players by number, null while out of view. */
+  update(people: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
+    this.seen = this.seats.every((_, i) => people[i])
     if (this.stateAt < 0) this.stateAt = now
     if (this.state === 'look') {
       if (!this.seen) {
@@ -109,7 +109,7 @@ export class CalibrationWizard {
         return
       }
       this.seats.forEach((seat, i) => {
-        const [torso, head] = bodyShape(people[i].landmarks, aspect)
+        const [torso, head] = bodyShape(people[i]!.landmarks, aspect)
         seat.samples++
         seat.shape[0] += (torso - seat.shape[0]) / seat.samples
         seat.shape[1] += (head - seat.shape[1]) / seat.samples
@@ -126,7 +126,7 @@ export class CalibrationWizard {
         seat.meter = stepMeter(this.step!)
         seat.progress = 0
       } else {
-        seat.progress = seat.meter.update(people[i].landmarks, aspect, now)
+        seat.progress = seat.meter.update(people[i]!.landmarks, aspect, now)
       }
       if (seat.progress < 1) done = false
     })

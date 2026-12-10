@@ -16,7 +16,7 @@ export const mode: ModeDefinition = {
     return {
       resize: (view) => game.resize(view),
       reset: () => game.reset(),
-      onPose: (frame) => game.onPose(frame),
+      onPose: ({ players: [person] }) => { if (person) game.onPose(person.landmarks) },
       update: (deltaTime, now) => game.update(deltaTime, now),
       render: (now, debug) => game.render(now, debug)
     }

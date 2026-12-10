@@ -1,4 +1,6 @@
-import { LM, type TrackedPerson } from '../../pose/PoseDetector'
+import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoint, type HitPoints } from '../../game/hitPoints'
+import { clamp, segmentDistanceSq } from '../../game/math'
+import type { TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
 
@@ -35,8 +37,8 @@ export const NET_TOP = 0.56
 
 const MAX_BALLS = 2
 const LOST_MS = 500
-const HAND_SMOOTHING_MS = 45
-const MIN_VISIBILITY = 0.35
+/** Where the head point sits for hitting: the middle of the head, a bit above the nose. */
+const HEAD = { lift: 0.03, size: 1.5 }
 
 export type Phase = 'serve' | 'play' | 'point'
 
@@ -63,29 +65,13 @@ export interface Ball {
   cooldown: [number, number]
 }
 
-export interface HitPoint {
-  visible: boolean
-  x: number
-  y: number
-  /** Smoothed speed in px per 60 Hz frame. */
-  vx: number
-  vy: number
-  /** Position at the last hit check: points sweep a line, so fast swings still hit. */
-  lastX: number
-  lastY: number
-  targetX: number
-  targetY: number
-  targetVisible: boolean
-  radius: number
-}
-
 export interface Player {
   score: number
   seenAt: number
   /** 1 while the player is in view, eases to 0 while they are gone: the game slows down. */
   presence: number
   /** Left hand, right hand, head. */
-  points: [HitPoint, HitPoint, HitPoint]
+  points: HitPoints
 }
 
 /** What happened during an update, for sounds and effects. */
@@ -102,15 +88,8 @@ export interface VolleyEvents {
   finalStretch(): void
 }
 
-function hitPoint(): HitPoint {
-  return {
-    visible: false, x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0,
-    targetX: 0, targetY: 0, targetVisible: false, radius: 1
-  }
-}
-
 function player(): Player {
-  return { score: 0, seenAt: -Infinity, presence: 1, points: [hitPoint(), hitPoint(), hitPoint()] }
+  return { score: 0, seenAt: -Infinity, presence: 1, points: newHitPoints() }
 }
 
 function ball(): Ball {
@@ -118,22 +97,6 @@ function ball(): Ball {
     active: false, party: false, x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, r: 0,
     spin: 0, spinSpeed: 0, squash: 0, hoverUntil: 0, touched: false, lastHitter: -1, cooldown: [0, 0]
   }
-}
-
-/** Squared distance from the origin to the segment (ax, ay)-(bx, by). */
-function segmentDistanceSq(ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax
-  const dy = by - ay
-  const lengthSq = dx * dx + dy * dy
-  let t = lengthSq > 0 ? -(ax * dx + ay * dy) / lengthSq : 0
-  t = t < 0 ? 0 : t > 1 ? 1 : t
-  const cx = ax + dx * t
-  const cy = ay + dy * t
-  return cx * cx + cy * cy
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v
 }
 
 export class VolleyState {
@@ -150,6 +113,7 @@ export class VolleyState {
   bestRally = 0
   /** Who scored the last point, for the point pause. */
   lastScorer: 0 | 1 = 0
+  /** Players by side: 0 Blue on the left, 1 Pink on the right. */
   readonly players: [Player, Player] = [player(), player()]
   readonly balls: Ball[] = []
 
@@ -157,6 +121,9 @@ export class VolleyState {
   private final = false
   private partyDone = false
   private lastTick = performance.now()
+  /** Which kid plays which side. */
+  private readonly sides = new Sides()
+  private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
 
   constructor(private readonly events: VolleyEvents) {
     for (let i = 0; i < MAX_BALLS; i++) this.balls.push(ball())
@@ -236,6 +203,8 @@ export class VolleyState {
     this.rally = 0
     this.bestRally = 0
     this.server = 0
+    // Who is Blue is decided again from where the kids stand
+    this.sides.reset()
     for (const b of this.balls) b.active = false
     for (const p of this.players) {
       p.score = 0
@@ -248,41 +217,18 @@ export class VolleyState {
     return now - this.players[i].seenAt < LOST_MS
   }
 
-  /** New hand and head positions from the camera. */
-  setPeople(people: readonly TrackedPerson[], aspect: number, now: number): void {
+  /**
+   * New hand and head positions from the camera, by player number (pose/players). Each kid
+   * keeps their hands when they cross or lean past each other.
+   */
+  setPeople(players: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
+    const bySide = this.bySide
+    this.sides.assign(players, rect, this.width, now, bySide)
     const r = this.handRadius
     for (let i = 0; i < 2; i++) {
-      const person = people[i]
-      if (!person) continue
-      const p = this.players[i]
-      const lm = person.landmarks
-      let seen = false
-      for (let k = 0; k < 3; k++) {
-        const pt = p.points[k]
-        let x: number, y: number, visible: boolean
-        if (k === 2) {
-          const nose = lm[LM.nose]
-          x = nose.x
-          // The middle of the head sits a bit above the nose
-          y = nose.y - 0.03
-          visible = nose.visibility > MIN_VISIBILITY
-        } else {
-          const wrist = lm[k === 0 ? LM.leftWrist : LM.rightWrist]
-          const index = lm[k === 0 ? LM.leftIndex : LM.rightIndex]
-          visible = wrist.visibility > MIN_VISIBILITY
-          // The middle of the hand sits between the wrist and the finger tips
-          const useIndex = index.visibility > MIN_VISIBILITY
-          x = useIndex ? (wrist.x + index.x) / 2 : wrist.x
-          y = useIndex ? (wrist.y + index.y) / 2 : wrist.y
-        }
-        pt.radius = k === 2 ? r * 1.5 : r
-        pt.targetX = rect.x + x * rect.width
-        pt.targetY = rect.y + y * rect.height
-        pt.targetVisible = visible
-        if (visible) seen = true
-      }
-      if (seen) p.seenAt = now
+      const person = bySide[i]
+      if (person && aimHitPoints(this.players[i].points, person, rect, r, HEAD)) this.players[i].seenAt = now
     }
   }
 
@@ -290,33 +236,7 @@ export class VolleyState {
   trackHands(now: number): void {
     const dt = Math.min(now - this.lastTick, 50)
     this.lastTick = now
-    if (dt <= 0) return
-    const k = 1 - Math.exp(-dt / HAND_SMOOTHING_MS)
-    const frames = dt / FRAME_MS
-    for (let i = 0; i < 2; i++) {
-      const p = this.players[i]
-      const present = this.isPresent(i as 0 | 1, now)
-      for (const pt of p.points) {
-        if (!pt.targetVisible || !present) {
-          pt.visible = false
-          continue
-        }
-        if (!pt.visible) {
-          // Back in view: appear in place instead of sweeping across the screen
-          pt.x = pt.lastX = pt.targetX
-          pt.y = pt.lastY = pt.targetY
-          pt.vx = pt.vy = 0
-          pt.visible = true
-          continue
-        }
-        const dx = (pt.targetX - pt.x) * k
-        const dy = (pt.targetY - pt.y) * k
-        pt.x += dx
-        pt.y += dy
-        pt.vx += (dx / frames - pt.vx) * 0.5
-        pt.vy += (dy / frames - pt.vy) * 0.5
-      }
-    }
+    for (let i = 0; i < 2; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
   update(deltaTime: number, now: number): void {
@@ -514,7 +434,7 @@ export class VolleyState {
         if (!pt.visible) continue
         // Sweep the point relative to the moving ball
         const reach = b.r + pt.radius * 0.9
-        if (segmentDistanceSq(pt.lastX - b.lastX, pt.lastY - b.lastY, pt.x - b.x, pt.y - b.y) > reach * reach) continue
+        if (segmentDistanceSq(0, 0, pt.lastX - b.lastX, pt.lastY - b.lastY, pt.x - b.x, pt.y - b.y) > reach * reach) continue
         this.hit(b, i as 0 | 1, pt)
         break
       }

@@ -52,6 +52,51 @@ function alpha(cutoff: number, dt: number): number {
   return 1 / (1 + 1 / (2 * Math.PI * cutoff * dt))
 }
 
+/**
+ * One Euro filter (Casiez et al. 2012) for one value: smooth when the value holds still,
+ * quick when it moves. Cutoffs in Hz, `dt` in seconds.
+ */
+export class OneEuro {
+  value = 0
+  /** Speed estimate, units per second. */
+  speed = 0
+  private primed = false
+
+  constructor(readonly minCutoff: number, readonly beta: number, readonly speedCutoff = 1) {}
+
+  reset(): void {
+    this.primed = false
+  }
+
+  /** Starts over at `value`, at rest. */
+  prime(value: number): void {
+    this.value = value
+    this.speed = 0
+    this.primed = true
+  }
+
+  /** One step; the cutoff opens up with the value's own speed. */
+  filter(value: number, dt: number): number {
+    if (!this.primed || dt <= 0) {
+      this.prime(value)
+      return value
+    }
+    this.track(value, dt)
+    return this.smooth(value, dt, this.minCutoff + this.beta * Math.abs(this.speed))
+  }
+
+  /** First half of a step: updates the speed estimate with a new sample. */
+  track(value: number, dt: number): void {
+    this.speed += alpha(this.speedCutoff, dt) * ((value - this.value) / dt - this.speed)
+  }
+
+  /** Second half of a step: moves the value toward the sample, with this cutoff. */
+  smooth(value: number, dt: number, cutoff: number): number {
+    this.value += alpha(cutoff, dt) * (value - this.value)
+    return this.value
+  }
+}
+
 /** Torso centre and size of a set of points. */
 function torso(points: readonly Landmark[], out: Anchor): void {
   const sx = (points[L_SHOULDER].x + points[R_SHOULDER].x) / 2
@@ -88,8 +133,8 @@ export class Track {
   readonly anchor: Anchor = { x: 0, y: 0, size: 0 }
   private vx = 0
   private vy = 0
-  // Per point: x, y, z, then speed estimates dx, dy, dz
-  private readonly state: Float64Array
+  /** One filter per point and axis: x, y, z. */
+  private readonly filters: OneEuro[]
   private readonly visibility: Float64Array
 
   constructor(
@@ -99,13 +144,14 @@ export class Track {
     readonly smooth: boolean,
     private readonly shape: TrackShape
   ) {
-    this.state = new Float64Array(shape.count * 6)
+    this.filters = new Array(shape.count * 3)
     this.visibility = new Float64Array(shape.count)
     for (let i = 0; i < shape.count; i++) {
       const p = raw[i]
-      this.state[i * 6] = p.x
-      this.state[i * 6 + 1] = p.y
-      this.state[i * 6 + 2] = p.z
+      for (let axis = 0; axis < 3; axis++) {
+        const filter = this.filters[i * 3 + axis] = new OneEuro(MIN_CUTOFF, BETA, D_CUTOFF)
+        filter.prime(axis === 0 ? p.x : axis === 1 ? p.y : p.z)
+      }
       this.visibility[i] = p.visibility
     }
     this.points = this.raw = raw
@@ -136,24 +182,22 @@ export class Track {
   }
 
   private filter(raw: readonly Landmark[], dt: number): Landmark[] {
-    const s = this.state
-    const ad = alpha(D_CUTOFF, dt)
+    const f = this.filters
     const count = this.shape.count
     const out: Landmark[] = new Array(count)
     for (let i = 0; i < count; i++) {
       const p = raw[i]
-      const o = i * 6
-      s[o + 3] += ad * ((p.x - s[o]) / dt - s[o + 3])
-      s[o + 4] += ad * ((p.y - s[o + 1]) / dt - s[o + 4])
-      s[o + 5] += ad * ((p.z - s[o + 2]) / dt - s[o + 5])
-      const speed = Math.hypot(s[o + 3], s[o + 4])
+      const fx = f[i * 3]
+      const fy = f[i * 3 + 1]
+      const fz = f[i * 3 + 2]
+      fx.track(p.x, dt)
+      fy.track(p.y, dt)
+      fz.track(p.z, dt)
+      // One cutoff for all three axes, from the point's speed on screen
       const sure = Math.min(1, Math.max(0.05, p.visibility / SURE))
-      const a = alpha((MIN_CUTOFF + BETA * speed) * sure, dt)
-      s[o] += a * (p.x - s[o])
-      s[o + 1] += a * (p.y - s[o + 1])
-      s[o + 2] += a * (p.z - s[o + 2])
+      const cutoff = (MIN_CUTOFF + BETA * Math.hypot(fx.speed, fy.speed)) * sure
       this.visibility[i] += 0.5 * (p.visibility - this.visibility[i])
-      out[i] = { x: s[o], y: s[o + 1], z: s[o + 2], visibility: this.visibility[i] }
+      out[i] = { x: fx.smooth(p.x, dt, cutoff), y: fy.smooth(p.y, dt, cutoff), z: fz.smooth(p.z, dt, cutoff), visibility: this.visibility[i] }
     }
     return out
   }

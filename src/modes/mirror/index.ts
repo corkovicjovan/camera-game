@@ -60,6 +60,8 @@ export const mode: ModeDefinition = {
     }
 
     const state = new MirrorState(events)
+    /** activePlayers() answers, by whose turn it is. */
+    const turn = [[0], [1]]
 
     return {
       resize(viewport) {
@@ -72,8 +74,13 @@ export const mode: ModeDefinition = {
         renderer.clearEffects()
       },
 
-      onPose({ people }, now) {
-        state.setPeople(people, cameraAspect(), now)
+      onPose(frame, now) {
+        state.setPeople(frame.players, cameraAspect(), now)
+      },
+
+      // The leader poses while the copier may step away, then the copier copies the frozen pose
+      activePlayers() {
+        return turn[state.active]
       },
 
       update(deltaTime, now) {

@@ -1,5 +1,5 @@
 import { INK } from '../../renderer/canvas'
-import { L_FORE, L_SHIN, L_THIGH, L_UPPER, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from './poses'
+import { L_FORE, L_SHIN, L_THIGH, L_UPPER, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
 
 /** Joint slots in a figure layout: x at 2 * j, y at 2 * j + 1. */
 export const HIP = 0

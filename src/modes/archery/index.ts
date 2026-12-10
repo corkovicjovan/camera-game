@@ -46,8 +46,9 @@ export const mode: ModeDefinition = {
         state.input.body = profile ?? null
       },
 
-      onPose({ people: [person] }, now) {
-        state.setPose(person.landmarks, cameraAspect(), now)
+      // Player 0 is the kid who started the round; anyone who walks in later is not followed
+      onPose({ players: [person] }, now) {
+        if (person) state.setPose(person.landmarks, cameraAspect(), now)
       },
 
       update(deltaTime, now) {
