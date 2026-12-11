@@ -25,6 +25,9 @@ export type VoiceLineId =
   | 'intro.volley_solo'
   | 'intro.mirror_solo'
   | 'intro.race_solo'
+  | 'intro.beatblocks'
+  | 'intro.playroom'
+  | 'intro.sportsday'
   | 'find.one'
   | 'find.one.2'
   | 'find.one.3'
@@ -52,6 +55,10 @@ export type VoiceLineId =
   | 'find.windowwipe.2'
   | 'find.shapewall'
   | 'find.shapewall.2'
+  | 'find.beatblocks'
+  | 'find.beatblocks.2'
+  | 'find.playroom'
+  | 'find.playroom.2'
   | 'count.3'
   | 'count.2'
   | 'count.1'
@@ -126,6 +133,12 @@ export type VoiceLineId =
   | 'over.every_wall'
   | 'over.super_shapes'
   | 'over.great_shapes'
+  | 'over.song_over'
+  | 'over.great_rhythm'
+  | 'over.great_rhythm.2'
+  | 'over.sports_day'
+  | 'over.what_a_champion'
+  | 'over.what_a_champion.2'
   | 'cal.tpose'
   | 'cal.tpose.2'
   | 'cal.reach'
@@ -278,6 +291,33 @@ export type VoiceLineId =
   | 'spaceflap.ten'
   | 'spaceflap.twenty'
   | 'over.star_catcher'
+  | 'beat.ten'
+  | 'beat.twenty'
+  | 'beat.master'
+  | 'beat.blue_left'
+  | 'beat.pink_right'
+  | 'beat.arrow'
+  | 'beat.arrow.2'
+  | 'beat.every_way'
+  | 'beat.faster'
+  | 'beat.both'
+  | 'playroom.snow'
+  | 'playroom.forest'
+  | 'playroom.space'
+  | 'playroom.shake'
+  | 'playroom.butterfly'
+  | 'sports.longjump'
+  | 'sports.javelin'
+  | 'sports.again'
+  | 'sports.jump'
+  | 'sports.throw'
+  | 'sports.bronze'
+  | 'sports.silver'
+  | 'sports.gold'
+  | 'sports.good_jump'
+  | 'sports.good_throw'
+  | 'sports.new_best'
+  | 'sports.medal_time'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -317,6 +357,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "keep it up. bump the beach ball up. don't let it land": [{"id": "intro.volley_solo", "file": "voice/en/intro.volley_solo.d1e86575.mp3", "ms": 2842}],
   "copy the coach. watch the coach strike a pose, then copy it": [{"id": "intro.mirror_solo", "file": "voice/en/intro.mirror_solo.162c13b0.mp3", "ms": 2934}],
   "time trial. run on the spot. beat your best time": [{"id": "intro.race_solo", "file": "voice/en/intro.race_solo.01243ef5.mp3", "ms": 2411}],
+  "beat blocks. swipe each block the way its arrow points: blue with your left hand, pink with your right": [{"id": "intro.beatblocks", "file": "voice/en/intro.beatblocks.d875ee75.mp3", "ms": 4735}],
+  "magic playroom. snow, leaves and bubbles play with you. move, wiggle and shake": [{"id": "intro.playroom", "file": "voice/en/intro.playroom.1831dc47.mp3", "ms": 3922}],
+  "sports day. long jump and javelin: run on the spot, then jump or throw. win medals": [{"id": "intro.sportsday", "file": "voice/en/intro.sportsday.81e80a90.mp3", "ms": 4260}],
   "step back until the camera can see you": [{"id": "find.one", "file": "voice/en/find.one.76346af5.mp3", "ms": 2025}, {"id": "find.one.2", "file": "voice/en/find.one.2.edcda94a.mp3", "ms": 2373}, {"id": "find.one.3", "file": "voice/en/find.one.3.b12f4f83.mp3", "ms": 2354}],
   "two players: stand side by side so the camera sees you both": [{"id": "find.two", "file": "voice/en/find.two.7798342d.mp3", "ms": 3170}, {"id": "find.two.2", "file": "voice/en/find.two.2.97afe564.mp3", "ms": 2912}],
   "two players: stand side by side, blue on the left, pink on the right": [{"id": "find.two_colors", "file": "voice/en/find.two_colors.f53b88e4.mp3", "ms": 3364}, {"id": "find.two_colors.2", "file": "voice/en/find.two_colors.2.e3356f58.mp3", "ms": 2782}],
@@ -330,6 +373,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera sees all of you, from head to feet": [{"id": "find.bodybop", "file": "voice/en/find.bodybop.86f535a2.mp3", "ms": 3156}, {"id": "find.bodybop.2", "file": "voice/en/find.bodybop.2.429b19d6.mp3", "ms": 3339}],
   "step back so the camera sees you. a grown-up can help wipe": [{"id": "find.windowwipe", "file": "voice/en/find.windowwipe.213b69e3.mp3", "ms": 3167}, {"id": "find.windowwipe.2", "file": "voice/en/find.windowwipe.2.d8d3462f.mp3", "ms": 2529}],
   "step back so the camera sees you. a friend can join": [{"id": "find.shapewall", "file": "voice/en/find.shapewall.723f76f7.mp3", "ms": 2709}, {"id": "find.shapewall.2", "file": "voice/en/find.shapewall.2.7e232c25.mp3", "ms": 2297}],
+  "step back so the camera sees you and both your hands": [{"id": "find.beatblocks", "file": "voice/en/find.beatblocks.f7b0f2f3.mp3", "ms": 2709}, {"id": "find.beatblocks.2", "file": "voice/en/find.beatblocks.2.3c3187d8.mp3", "ms": 2306}],
+  "step back so the camera sees you. friends can play too": [{"id": "find.playroom", "file": "voice/en/find.playroom.9d5d6616.mp3", "ms": 2814}, {"id": "find.playroom.2", "file": "voice/en/find.playroom.2.6e75643e.mp3", "ms": 2968}],
   "three": [{"id": "count.3", "file": "voice/en/count.3.c7b5b676.mp3", "ms": 446}],
   "two": [{"id": "count.2", "file": "voice/en/count.2.f00ad01f.mp3", "ms": 407}],
   "one": [{"id": "count.1", "file": "voice/en/count.1.ecc67d00.mp3", "ms": 403}],
@@ -382,6 +427,10 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "you fit through every wall": [{"id": "over.every_wall", "file": "voice/en/over.every_wall.51e31c39.mp3", "ms": 1330}],
   "super shapes, both of you": [{"id": "over.super_shapes", "file": "voice/en/over.super_shapes.d405e386.mp3", "ms": 1353}],
   "great shapes, both of you": [{"id": "over.great_shapes", "file": "voice/en/over.great_shapes.5a2d8783.mp3", "ms": 1208}],
+  "song over": [{"id": "over.song_over", "file": "voice/en/over.song_over.8d3a9854.mp3", "ms": 896}],
+  "great rhythm": [{"id": "over.great_rhythm", "file": "voice/en/over.great_rhythm.e9c6f80c.mp3", "ms": 773}, {"id": "over.great_rhythm.2", "file": "voice/en/over.great_rhythm.2.57ebd432.mp3", "ms": 931}],
+  "sports day": [{"id": "over.sports_day", "file": "voice/en/over.sports_day.31013e3c.mp3", "ms": 915}],
+  "what a champion": [{"id": "over.what_a_champion", "file": "voice/en/over.what_a_champion.eed0d8ca.mp3", "ms": 812}, {"id": "over.what_a_champion.2", "file": "voice/en/over.what_a_champion.2.f2ce4c16.mp3", "ms": 1219}],
   "stand tall and hold your arms out like a t": [{"id": "cal.tpose", "file": "voice/en/cal.tpose.0ff3c378.mp3", "ms": 2230}, {"id": "cal.tpose.2", "file": "voice/en/cal.tpose.2.51dbdfb3.mp3", "ms": 1898}],
   "now reach up high, to the sky": [{"id": "cal.reach", "file": "voice/en/cal.reach.fc13417a.mp3", "ms": 1455}, {"id": "cal.reach.2", "file": "voice/en/cal.reach.2.875d6da4.mp3", "ms": 1385}],
   "swing one arm forward and back, like you roll a ball": [{"id": "cal.swing", "file": "voice/en/cal.swing.980ccc06.mp3", "ms": 2740}, {"id": "cal.swing.2", "file": "voice/en/cal.swing.2.48bd9688.mp3", "ms": 2561}],
@@ -495,5 +544,31 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "level {n}! more stars": [{"id": "spaceflap.level", "file": "voice/en/spaceflap.level.cffc4dac.mp3", "ms": 1281}],
   "ten stars in a row": [{"id": "spaceflap.ten", "file": "voice/en/spaceflap.ten.4d32ca68.mp3", "ms": 1060}],
   "twenty stars in a row! wow": [{"id": "spaceflap.twenty", "file": "voice/en/spaceflap.twenty.abef7850.mp3", "ms": 1401}],
-  "star catcher": [{"id": "over.star_catcher", "file": "voice/en/over.star_catcher.3ea1be72.mp3", "ms": 1078}]
+  "star catcher": [{"id": "over.star_catcher", "file": "voice/en/over.star_catcher.3ea1be72.mp3", "ms": 1078}],
+  "ten in a row": [{"id": "beat.ten", "file": "voice/en/beat.ten.0ee45298.mp3", "ms": 1063}],
+  "twenty in a row": [{"id": "beat.twenty", "file": "voice/en/beat.twenty.ab63e693.mp3", "ms": 1485}],
+  "beat master": [{"id": "beat.master", "file": "voice/en/beat.master.d400015a.mp3", "ms": 1059}],
+  "blue blocks: left hand": [{"id": "beat.blue_left", "file": "voice/en/beat.blue_left.893dc230.mp3", "ms": 1269}],
+  "pink blocks: right hand": [{"id": "beat.pink_right", "file": "voice/en/beat.pink_right.18850be7.mp3", "ms": 1256}],
+  "swipe the way the arrow points": [{"id": "beat.arrow", "file": "voice/en/beat.arrow.9a10a4e5.mp3", "ms": 1495}, {"id": "beat.arrow.2", "file": "voice/en/beat.arrow.2.b4e09240.mp3", "ms": 1592}],
+  "now every way": [{"id": "beat.every_way", "file": "voice/en/beat.every_way.a56a45e7.mp3", "ms": 2159}],
+  "faster": [{"id": "beat.faster", "file": "voice/en/beat.faster.085d018f.mp3", "ms": 744}],
+  "both hands": [{"id": "beat.both", "file": "voice/en/beat.both.a4300207.mp3", "ms": 1078}],
+  "let it snow! stand still and catch the snow. then shake it off": [{"id": "playroom.snow", "file": "voice/en/playroom.snow.4e2fd137.mp3", "ms": 3046}],
+  "hold out your hand and stay still. a butterfly may land on it": [{"id": "playroom.forest", "file": "voice/en/playroom.forest.3ba158b5.mp3", "ms": 3292}],
+  "pop the space bubbles! every bubble sings a note": [{"id": "playroom.space", "file": "voice/en/playroom.space.2b47ee24.mp3", "ms": 2684}],
+  "whoosh! shake, shake, shake": [{"id": "playroom.shake", "file": "voice/en/playroom.shake.fae4d45e.mp3", "ms": 1248}],
+  "a butterfly! hold still": [{"id": "playroom.butterfly", "file": "voice/en/playroom.butterfly.9caa0773.mp3", "ms": 1684}],
+  "long jump! run on the spot, then jump in the yellow zone": [{"id": "sports.longjump", "file": "voice/en/sports.longjump.548926da.mp3", "ms": 2882}],
+  "javelin! run on the spot, then throw your arm up high": [{"id": "sports.javelin", "file": "voice/en/sports.javelin.84062dd9.mp3", "ms": 2666}],
+  "try two! run fast": [{"id": "sports.again", "file": "voice/en/sports.again.89f85960.mp3", "ms": 1375}],
+  "jump": [{"id": "sports.jump", "file": "voice/en/sports.jump.841f3f05.mp3", "ms": 397}],
+  "throw": [{"id": "sports.throw", "file": "voice/en/sports.throw.d82d7da1.mp3", "ms": 396}],
+  "bronze medal": [{"id": "sports.bronze", "file": "voice/en/sports.bronze.1f64c530.mp3", "ms": 890}],
+  "silver medal": [{"id": "sports.silver", "file": "voice/en/sports.silver.fabea9b5.mp3", "ms": 952}],
+  "gold medal": [{"id": "sports.gold", "file": "voice/en/sports.gold.6f7894c9.mp3", "ms": 1034}],
+  "good jump": [{"id": "sports.good_jump", "file": "voice/en/sports.good_jump.985163fa.mp3", "ms": 705}],
+  "good throw": [{"id": "sports.good_throw", "file": "voice/en/sports.good_throw.33c8b56b.mp3", "ms": 650}],
+  "new best": [{"id": "sports.new_best", "file": "voice/en/sports.new_best.f57ba589.mp3", "ms": 917}],
+  "medal time": [{"id": "sports.medal_time", "file": "voice/en/sports.medal_time.090e0148.mp3", "ms": 946}]
 }

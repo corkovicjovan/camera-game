@@ -2,6 +2,8 @@
 // Plays every game from the menu to the game-over panel with simulated players (`?sim=auto`)
 // in headless Chrome (scripts/shot.mjs: muted, speech stubbed), and saves a screenshot of each
 // game-over panel. Catch the Stars has no end: it plays 20 s, then the screenshot, then Back.
+// Magic Playroom has no end either: it plays each of its 3 scenes (window.playroom moves on to
+// the next one), with a screenshot of each, then Back.
 // Star Rush (the timed Catch the Stars) plays its 90 s to the panel. Dance Party plays twice
 // (Play again) and fails when the second routine is the same as the first (window.dance).
 // The calibration is skipped. Bowling rolls by itself after 1 s instead of 20 s (window.bowling).
@@ -18,9 +20,9 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 
 const [base = 'http://localhost:5231', folder = '.', ...only] = process.argv.slice(2)
-const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'bodybop', 'goalie:1', 'goalie', 'spaceflap', 'bowling-solo',
-  'dance', 'freeze', 'shapewall:1', 'shapewall', 'duel-solo', 'volley-solo', 'mirror-solo', 'race-solo', 'duel', 'volley', 'mirror',
-  'race', 'bowling']
+const GAMES = ['stars', 'stars-rush', 'windowwipe', 'playroom', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'beatblocks', 'bodybop', 'goalie:1',
+  'goalie', 'spaceflap', 'bowling-solo', 'sportsday', 'dance', 'freeze', 'shapewall:1', 'shapewall', 'duel-solo', 'volley-solo', 'mirror-solo',
+  'race-solo', 'duel', 'volley', 'mirror', 'race', 'bowling']
 /** Games played at the same time. */
 const PARALLEL = 4
 const MAX_MS = 8 * 60_000
@@ -49,6 +51,12 @@ function steps(entry) {
     `eval:document.querySelector('.calib-skip')?.click()`
   ]
   if (id === 'stars') return [...start, 'wait:24000', `shot:${join(folder, `${name}.png`)}`, 'click:.back-button', 'waitfor:.mode-card']
+  if (id === 'playroom') {
+    const scene = (n) => [`until:20000:playroom.scene === ${n}`, 'wait:10000', `shot:${join(folder, `${name}-${n + 1}.png`)}`,
+      'eval:playroom.sceneAt = playroom.clock - 60000']
+    return [...start, 'wait:4000', ...scene(0), ...scene(1), ...scene(2), 'until:20000:playroom.scene === 0',
+      'click:.back-button', 'waitfor:.mode-card']
+  }
   const fast = id.startsWith('bowling')
     ? [`eval:setInterval(() => { const b = window.bowling; if (b && b.phase === 'aim' && b.phaseTime < 19000) b.phaseStart = b.clock - 19000 }, 200)`]
     : id === 'spaceflap' ? [`eval:${SPACEFLAP_PILOT}`] : []
