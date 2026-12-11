@@ -130,6 +130,10 @@ npm run dev
 
 Open `http://localhost:5173` in your browser and allow camera access.
 
+### Start Test
+
+Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
+
 ## Controls
 
 | Action | How to Do It |
