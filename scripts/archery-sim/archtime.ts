@@ -3,13 +3,12 @@
 //
 //   npx esbuild --bundle --platform=node scripts/archery-sim/archtime.ts --outfile=/tmp/archtime.mjs && node /tmp/archtime.mjs
 import { ArcheryState } from '../../src/modes/archery/ArcheryState'
-import { ROUNDS } from '../../src/modes/archery/types'
 
 const sounds = new Proxy({}, { get: () => () => {} }) as never
 for (const T of [1500, 2500, 3500, 5000, 8000, Infinity]) {
   const s = new ArcheryState({ sounds, shake() {} })
   s.resize(1280, 800)
-  s.reset()
+  s.reset(1)
   let now = 0
   let aimSince = -1
   let reached = 0
@@ -27,5 +26,5 @@ for (const T of [1500, 2500, 3500, 5000, 8000, Infinity]) {
     if (s.update(16, now)) break
   }
   const who = T === Infinity ? 'player who never shoots' : `player needs ${T / 1000}s per arrow`
-  console.log(`${who}: shots ${s.shots}, reached round ${reached} of ${ROUNDS}, ended "${s.overText}", real time ${(s.clock / 1000).toFixed(0)}s`)
+  console.log(`${who}: shots ${s.shots}, reached round ${reached} of ${s.tuning.rounds}, ended "${s.overText}", real time ${(s.clock / 1000).toFixed(0)}s`)
 }

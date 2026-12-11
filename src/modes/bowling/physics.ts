@@ -10,6 +10,7 @@ export const DECK_END = LANE_LENGTH + 0.95   // end of the pin deck, the pit sta
 export const PIT_END = DECK_END + 0.8
 export const KICKBACK = LANE_HALF + GUTTER_WIDTH  // side walls along the pin deck
 
+/** Normal ball radius; levels.ts scales it per age preset into Lane.ballR. */
 export const BALL_R = 0.11
 export const PIN_R = 0.061
 export const PIN_HEIGHT = 0.38
@@ -107,6 +108,8 @@ function pinHome(index: number): [number, number] {
 export class Lane {
   readonly pins: Pin[] = []
   readonly ball: Ball = { x: 0, z: 0, vx: 0, vz: 0, target: 0, roll: 0, gutter: false, active: false, inPit: false }
+  /** Ball radius, m; the game sets it from the age preset. */
+  ballR = BALL_R
   bumpers = false
   /** Seconds since the ball reached the pins (0 before). */
   deckTime = 0
@@ -224,7 +227,7 @@ export class Lane {
     const b = this.ball
     b.z += b.vz * h
     b.x += b.vx * h
-    b.roll += (b.vz * h) / BALL_R
+    b.roll += (b.vz * h) / this.ballR
     if (b.gutter) {
       if (b.z > DECK_END) this.dropBall()
       return
@@ -232,13 +235,13 @@ export class Lane {
     // The lane is slightly slower on the deck, where there is no oil
     if (b.z > LANE_LENGTH) b.vz *= 1 - 0.2 * h
 
-    const edge = LANE_HALF - BALL_R
+    const edge = LANE_HALF - this.ballR
     if (b.z < LANE_LENGTH + 0.2 && Math.abs(b.x) > edge) {
       if (this.bumpers) {
         b.x = Math.sign(b.x) * edge
         b.vx = -b.vx * 0.5
         this.events.bumper()
-      } else if (Math.abs(b.x) > LANE_HALF - BALL_R * 0.3) {
+      } else if (Math.abs(b.x) > LANE_HALF - this.ballR * 0.3) {
         b.gutter = true
         b.x = Math.sign(b.x) * (LANE_HALF + GUTTER_WIDTH / 2)
         b.vx = 0
@@ -251,7 +254,7 @@ export class Lane {
       if (!p.standing || p.out) continue
       const dx = p.x - b.x
       const dz = p.z - b.z
-      const min = BALL_R + PIN_R
+      const min = this.ballR + PIN_R
       const d2 = dx * dx + dz * dz
       if (d2 >= min * min || d2 === 0) continue
       const d = Math.sqrt(d2)
@@ -276,8 +279,8 @@ export class Lane {
       this.events.ballHitPin(rel)
     }
 
-    if (Math.abs(b.x) > KICKBACK - BALL_R && b.z > LANE_LENGTH) {
-      b.x = Math.sign(b.x) * (KICKBACK - BALL_R)
+    if (Math.abs(b.x) > KICKBACK - this.ballR && b.z > LANE_LENGTH) {
+      b.x = Math.sign(b.x) * (KICKBACK - this.ballR)
       b.vx = -b.vx * WALL_E
     }
     if (b.z > DECK_END) this.dropBall()

@@ -215,6 +215,48 @@ html, body {
   font-weight: 800;
 }
 
+/* Age preset on the menu (Game.ts, game/level.ts): three pictures in a pill, the chosen one lit */
+.level-picker {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.level-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.level-button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+  opacity: 1;
+}
+
+.level-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+@media (orientation: portrait) and (max-width: 599px), (orientation: landscape) and (max-height: 500px) {
+  .level-name {
+    display: none;
+  }
+}
+
 .mode-buttons {
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--card-w));

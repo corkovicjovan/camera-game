@@ -7,7 +7,7 @@ import {
   playSpare, playStrike, playTurn, playVictory
 } from './sounds'
 
-/** Stars on the game-over panel, by the top score (5 frames, at most 150). */
+/** Stars on the game-over panel, by the top score in 5 frames (at most 150); other frame counts scale them. */
 const RATING_SCORES = [35, 60, 90]
 /** Fewest ms between two pin clack sounds, so a strike does not turn into noise. */
 const CLACK_MS = 35
@@ -46,7 +46,8 @@ export const soloMode: ModeDefinition = {
   create: (context) => createBowling(context, 1)
 }
 
-function createBowling({ ctx, audio, body, cameraAspect, best }: ModeContext, players: 1 | 2): ModeInstance {
+function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
+  const { ctx, audio, body, cameraAspect, best } = context
   const renderer = new BowlingRenderer(ctx, body, cameraAspect)
   let lastClack = 0
   let lastRumble = 0
@@ -107,7 +108,7 @@ function createBowling({ ctx, audio, body, cameraAspect, best }: ModeContext, pl
     },
 
     reset() {
-      game.reset()
+      game.reset(context.level)
       renderer.clearEffects()
       // Both bowling modes exist from the start; the handle points at the one that runs
       if (sim) window.bowling = game
@@ -139,12 +140,13 @@ function createBowling({ ctx, audio, body, cameraAspect, best }: ModeContext, pl
 
       const scores = game.scores()
       const top = Math.max(...scores)
-      const rating = RATING_SCORES.filter((s) => top >= s).length as 0 | 1 | 2 | 3
+      const { frames } = game.tuning
+      const rating = RATING_SCORES.filter((s) => top >= (s * frames) / 5).length as 0 | 1 | 2 | 3
       renderer.winnerParty()
       if (players === 1) {
         playVictory(audio, 0)
         let strikes = 0
-        for (const frame of scoreSheet(game.players[0].rolls)) for (const m of frame.marks) if (m === 'X') strikes++
+        for (const frame of scoreSheet(game.players[0].rolls, frames)) for (const m of frame.marks) if (m === 'X') strikes++
         return { score: top, detail: strikes === 1 ? '1 strike' : `${strikes} strikes`, rating }
       }
 

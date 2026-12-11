@@ -1,9 +1,11 @@
 import { aimBodyPoints, newBodyPoints, POINT_PARTS, type BodyPoints } from '../../game/bodyPoints'
+import { atLevel, type Level } from '../../game/level'
 import { easeHitPoints } from '../../game/hitPoints'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
+import { LEVELS, type Tuning } from './levels'
 
 /*
  * Goalie rules. A kicker far away on the field shoots one ball at a time toward the player. A
@@ -17,23 +19,10 @@ export const ROUND_MS = 60_000
 export const MAX_PLAYERS = 2
 /** The last seconds tick. */
 const TICK_FROM_S = 5
-/** The aim ring shows this long before the kick. */
-export const AIM_MS = 750
-/** Flight time of a ball from the kick to the player, at the start and at the end of the round. */
-const FLIGHT_START_MS = 2300
-const FLIGHT_END_MS = 1400
-/** Pause after a ball is saved or missed, at the start and at the end of the round. */
-const GAP_START_MS = 800
-const GAP_END_MS = 350
 /** How long a saved or missed ball stays on screen. */
 export const AFTER_MS = 750
-/** A body part on the ring from this part of the flight on blocks the ball (forgiving for kids). */
-const BLOCK_FROM = 0.8
 /** Perspective: the ball at the kick spot is 1 / (1 + DEPTH) of its size at the player. */
 export const DEPTH = 5
-/** From these game ms on, some balls go wide (a step or a dive) and some curve. */
-const WIDE_FROM_MS = 15_000
-const CURVE_FROM_MS = 28_000
 /** The voice says "Faster!" at these game ms. */
 const FASTER_AT = [20_000, 40_000]
 /** From this many saves in a row on, a save gives 2 points. */
@@ -144,6 +133,8 @@ export class GoalieState {
   }
   /** 1 while a player is in view, eases to 0 while all are gone. */
   presence = 1
+  /** The numbers of the age preset, see levels.ts; set in reset(). The renderer reads the aim time. */
+  tuning: Tuning = atLevel(LEVELS, 1)
 
   private nextShotAt = 0
   /** Side (-1 left, 1 right) and random spread (0-1) of the shot in the air. */
@@ -206,7 +197,9 @@ export class GoalieState {
     for (const k of this.keepers) for (const pt of k.points) pt.visible = false
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.clock = 0
     this.score = 0
     this.shots = 0
@@ -286,14 +279,14 @@ export class GoalieState {
     const age = this.clock - b.at
     switch (b.phase) {
       case 'idle':
-        if (this.clock >= this.nextShotAt && present && this.presence === 1 && this.remaining > AIM_MS + this.flightMs()) {
+        if (this.clock >= this.nextShotAt && present && this.presence === 1 && this.remaining > this.tuning.aimMs + this.flightMs()) {
           this.aim(present)
         }
         break
       case 'aim':
         // The ring follows the kid until the kick, so the aim is fair also when they step
         this.placeTarget(b)
-        if (age >= AIM_MS) {
+        if (age >= this.tuning.aimMs) {
           b.phase = 'fly'
           b.at = this.clock
           this.events.kick(b)
@@ -303,7 +296,7 @@ export class GoalieState {
         const p = Math.min(1, age / b.flight)
         this.project(b, p)
         b.spin += 0.12 * f * (b.kind === 'curve' ? 2 : 1)
-        if (p >= BLOCK_FROM && this.presence > 0.5 && !b.blocked) this.checkBlock(b, present)
+        if (p >= this.tuning.blockFrom && this.presence > 0.5 && !b.blocked) this.checkBlock(b, present)
         if (p >= 1) this.arrive(b)
         break
       }
@@ -333,12 +326,14 @@ export class GoalieState {
 
   /** Flight time now: slow at the start, a little faster through the round. */
   private flightMs(): number {
-    return FLIGHT_START_MS + (FLIGHT_END_MS - FLIGHT_START_MS) * this.progress
+    const { flightStartMs, flightEndMs } = this.tuning
+    return flightStartMs + (flightEndMs - flightStartMs) * this.progress
   }
 
   private endShot(): void {
     this.ball.phase = 'idle'
-    this.nextShotAt = this.clock + GAP_START_MS + (GAP_END_MS - GAP_START_MS) * this.progress
+    const { gapStartMs, gapEndMs } = this.tuning
+    this.nextShotAt = this.clock + gapStartMs + (gapEndMs - gapStartMs) * this.progress
   }
 
   /** Picks the next kid and the kind of shot, and shows the ring. */
@@ -381,9 +376,10 @@ export class GoalieState {
     // The first shots go where every kid can reach: the body, then the head and the hands
     if (this.shots <= 2) return 'easy'
     const kinds: ShotKind[] = ['high', 'side', 'low', 'easy', 'high', 'side']
-    if (this.clock >= WIDE_FROM_MS) kinds.push('wide')
-    if (this.clock >= CURVE_FROM_MS && this.shots % 3 === 0) return 'curve'
-    if (this.clock >= WIDE_FROM_MS && !this.wideSaid) return 'wide'
+    const { wideFromMs, curveFromMs } = this.tuning
+    if (this.clock >= wideFromMs) kinds.push('wide')
+    if (this.clock >= curveFromMs && this.shots % 3 === 0) return 'curve'
+    if (this.clock >= wideFromMs && !this.wideSaid) return 'wide'
     return kinds[Math.floor(Math.random() * kinds.length)]
   }
 
@@ -422,7 +418,7 @@ export class GoalieState {
         y = a.shoulderY + t * (0.05 + v * 0.3)
         break
     }
-    const r = clamp(t * 0.34, 26, Math.min(this.width, this.height) * 0.1)
+    const r = clamp(t * 0.34 * this.tuning.ballSize, 26, Math.min(this.width, this.height) * 0.1 * this.tuning.ballSize)
     b.radius = r
     b.tx = clamp(x, r + 8, this.width - r - 8)
     b.ty = clamp(y, HUD_TOP + r, this.height - HUD_BOTTOM - r)

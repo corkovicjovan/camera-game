@@ -1,8 +1,10 @@
 import { aimBodyPoints, BP, newBodyPoints, type BodyPoints } from '../../game/bodyPoints'
 import { easeHitPoints } from '../../game/hitPoints'
+import { atLevel, type Level } from '../../game/level'
 import type { TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { Fog, type Dirt } from './Fog'
+import { LEVELS, type Tuning } from './levels'
 import { PICTURES, type Picture } from './pictures'
 
 /** Pictures in one round. There is no fail: the round ends when all are found. */
@@ -10,18 +12,14 @@ export const PICTURES_PER_ROUND = 5
 /** People who can wipe together: a kid and a parent, or two kids. */
 export const MAX_PEOPLE = 2
 
-/** This clean share shows the picture: corners far from the kid need not be wiped. */
-export const GOAL = 0.7
 /** "I can see something!" at this clean share. */
 const HALFWAY = 0.35
 /**
- * Help for small kids: past STALL_SHARE, a picture that gets no cleaner for STALL_MS shows
- * by itself; and any picture shows by itself after HELP_MS of wiping.
+ * Help for small kids: past the stall share, a picture that gets no cleaner for a while shows
+ * by itself; and any picture shows by itself after some wiping (see levels.ts). A gain
+ * smaller than STALL_GAIN does not count.
  */
-const STALL_SHARE = 0.4
 const STALL_GAIN = 0.02
-const STALL_MS = 5000
-const HELP_MS = 30_000
 /** Phase lengths, ms. */
 const CLEAR_MS = 1300
 const REVEAL_MS = 3400
@@ -29,8 +27,7 @@ const FOG_MS = 1300
 const MEASURE_MS = 250
 /** A player counts as gone after this long without a pose; the help timers then wait. */
 const LOST_MS = 600
-/** Brush radius of a hand, in camera frame heights; the forearm wipes a narrower band. */
-const HAND_BRUSH = 0.085
+/** Brush of the forearm, in hand brushes: it wipes a narrower band. */
 const ARM_BRUSH = 0.5
 const HEAD = { lift: 0, size: 1 }
 
@@ -86,8 +83,15 @@ export class WipeState {
   private gainShare = 0
   private gainAt = 0
   private lastTick = performance.now()
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   constructor(private readonly events: WipeEvents) {}
+
+  /** This clean share shows the picture: corners far from the kid need not be wiped. */
+  get goal(): number {
+    return this.tuning.goal
+  }
 
   /** How much of the dirt shows: it melts while clearing and rolls in while fogging. */
   get dirtAlpha(): number {
@@ -115,7 +119,9 @@ export class WipeState {
     for (const w of this.wipers) for (const pt of w.points) pt.visible = false
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.order = PICTURES.map((_, i) => i)
     for (let i = this.order.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
@@ -131,7 +137,7 @@ export class WipeState {
 
   setPlayers(players: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
-    this.brush = Math.max(26, rect.height * HAND_BRUSH)
+    this.brush = Math.max(26, rect.height * this.tuning.handBrush)
     for (let i = 0; i < MAX_PEOPLE; i++) {
       const person = players[i]
       if (person && aimBodyPoints(this.wipers[i].points, person, rect, this.brush, HEAD)) this.wipers[i].seenAt = now
@@ -242,8 +248,9 @@ export class WipeState {
       this.saidHalfway = true
       this.events.halfway()
     }
-    const stalled = this.share >= STALL_SHARE && this.wipeTime - this.gainAt >= STALL_MS
-    if (this.share >= GOAL || stalled || this.wipeTime >= HELP_MS) {
+    const { goal, stallShare, stallMs, helpMs } = this.tuning
+    const stalled = this.share >= stallShare && this.wipeTime - this.gainAt >= stallMs
+    if (this.share >= goal || stalled || this.wipeTime >= helpMs) {
       this.enter('clearing')
       this.events.clear()
     }

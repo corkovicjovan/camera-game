@@ -1,7 +1,9 @@
+import { atLevel, type Level as Age } from '../../game/level'
 import { clamp } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_HAND_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect, type Rect } from '../../renderer/body'
+import { LEVELS as AGES, type Tuning } from './levels'
 
 /*
  * Space Flap rules. The player is a rocket bird in space. Both arms flapping down lift the bird,
@@ -16,13 +18,9 @@ export const LEVEL_MS = 20_000
 export const LEVELS = 3
 const TICK_FROM_S = 5
 
-// Flight, in screen heights per second
-const GRAVITY = 0.55
+// Flight, in screen heights per second (fall and flap numbers per age preset are in levels.ts)
 const GLIDE_GRAVITY = 0.12
-/** Up speed per radian that both arms swing down. */
-const FLAP_LIFT = 0.45
 const MAX_RISE = 0.9
-const MAX_FALL = 0.42
 const GLIDE_FALL = 0.1
 /** Lift while dizzy, as a part of the normal lift. */
 const DIZZY_LIFT = 0.5
@@ -39,7 +37,6 @@ const GLIDE_MAX = 2.3
 const LEAN_GAIN = 1.4
 /** Time constant of the bird's sideways move toward where the player steers. */
 const STEER_MS = 170
-const DIZZY_MS = 1300
 /** The voice asks for flaps after this long on the ground without a flap. */
 const FLAP_HINT_MS = 4500
 /** The voice explains the lean once, at this game time. */
@@ -56,7 +53,6 @@ const LOST_MS = 500
 const STAR_EVERY_MS = [1300, 1100, 900]
 const CROSS_MS = [7500, 6500, 5600]
 const ROCK_EVERY_MS = [4400, 3300, 2600]
-const ROCKS_FROM_MS = 8000
 const BIG_EVERY_MS = 13_000
 /** A row of stars along a wave, instead of one star, this often. */
 const ROW_CHANCE = 0.3
@@ -138,6 +134,8 @@ export class FlapState {
   lastFlapAt = 0
   groundSince = 0
 
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(AGES, 1)
   private seenAt = -Infinity
   private poseAt = -Infinity
   private armLeft: number | null = null
@@ -204,7 +202,9 @@ export class FlapState {
     }
   }
 
-  reset(): void {
+  /** A new round at the age preset `age` (the in-round `level` is another thing: 1 to LEVELS). */
+  reset(age: Age): void {
+    this.tuning = atLevel(AGES, age)
     this.clock = 0
     this.score = 0
     this.stars = 0
@@ -217,7 +217,7 @@ export class FlapState {
     this.groundSince = 0
     this.pendingLift = 0
     this.nextStarAt = 900
-    this.nextRockAt = ROCKS_FROM_MS
+    this.nextRockAt = this.tuning.rocksFromMs
     this.nextBigAt = BIG_EVERY_MS * 0.6
     this.hintsSaid = 0
     this.lastFlapHint = -Infinity
@@ -302,7 +302,7 @@ export class FlapState {
     if (lift > 0) {
       // A flap first brakes a fall, then pushes up; the push of one stroke adds up over its frames
       if (b.vy > 0) b.vy *= 0.6
-      b.vy -= lift * FLAP_LIFT * h
+      b.vy -= lift * this.tuning.flapLift * h
     }
     if (lift > 0.05) {
       this.lastFlapAt = this.clock
@@ -313,8 +313,8 @@ export class FlapState {
     }
     b.thrust = Math.max(Math.min(1.2, lift * 2), b.thrust * Math.pow(0.9, f))
     const glide = b.gliding && b.vy > 0
-    b.vy += (glide ? GLIDE_GRAVITY : GRAVITY) * h * seconds
-    b.vy = clamp(b.vy, -MAX_RISE * h, (glide ? GLIDE_FALL : MAX_FALL) * h)
+    b.vy += (glide ? GLIDE_GRAVITY : this.tuning.gravity) * h * seconds
+    b.vy = clamp(b.vy, -MAX_RISE * h, (glide ? GLIDE_FALL : this.tuning.maxFall) * h)
     b.y += b.vy * seconds
     const top = HUD_TOP + b.r
     if (b.y < top) {
@@ -360,7 +360,7 @@ export class FlapState {
       this.add('big', this.width + b.r, top + (bottom - top) * Math.random() * 0.3, b.r * 1.05)
     }
     if (this.clock >= this.nextRockAt) {
-      this.nextRockAt = this.clock + ROCK_EVERY_MS[lvl] * (0.8 + Math.random() * 0.4)
+      this.nextRockAt = this.clock + ROCK_EVERY_MS[lvl] * this.tuning.rockGap * (0.8 + Math.random() * 0.4)
       const r = b.r * (0.85 + Math.random() * 0.3)
       let y = top + (bottom - top) * Math.random()
       // Never right on a star that just came in
@@ -381,7 +381,7 @@ export class FlapState {
     t.x = x
     t.y = t.baseY = y
     t.r = r
-    t.vx = -(this.width + 4 * r) / (CROSS_MS[this.level - 1] / 1000) * (kind === 'rock' ? 0.85 : 1)
+    t.vx = -(this.width + 4 * r) / (CROSS_MS[this.level - 1] * this.tuning.crossTime / 1000) * (kind === 'rock' ? 0.85 : 1)
     t.vy = 0
     t.phase = Math.random() * Math.PI * 2
     t.spin = 0
@@ -409,12 +409,12 @@ export class FlapState {
     const b = this.bird
     for (const t of this.things) {
       if (!t.active || t.hit) continue
-      const reach = b.r * 0.8 + t.r * 0.75
+      const reach = b.r * 0.8 + t.r * 0.75 * (t.kind === 'rock' ? 1 : this.tuning.starReach)
       if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 > reach * reach) continue
       if (t.kind === 'rock') {
         if (this.isDizzy()) continue
         // A soft bump: the bird spins for a moment, the rock tumbles away
-        b.dizzyUntil = this.clock + DIZZY_MS
+        b.dizzyUntil = this.clock + this.tuning.dizzyMs
         b.vy = Math.max(b.vy, 0.15 * this.height)
         t.hit = true
         t.vx = -Math.abs(t.vx) * 1.4

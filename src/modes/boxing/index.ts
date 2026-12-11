@@ -21,7 +21,8 @@ export const mode: ModeDefinition = {
   order: 25,
   findHint: 'Step back so the camera sees your hands and head',
 
-  create({ ctx, audio, body, cameraAspect, best }) {
+  create(context) {
+    const { ctx, audio, body, cameraAspect, best } = context
     const renderer = new BoxingRenderer(ctx, body, cameraAspect)
     const input = new PunchInput()
     const state = new BoxingState(input, {
@@ -39,7 +40,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         input.reset()
       },
 

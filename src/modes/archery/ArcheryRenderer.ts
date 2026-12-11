@@ -5,7 +5,7 @@ import { createGlow, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } 
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
 import {
-  APPLE_R, ARROW_LENGTH, ARROWS_PER_ROUND, FLETCH_COLORS, GRAVITY, HEDGE_Z, NEAR, ROUND_MS, ROUNDS, SCARECROW_TOP,
+  APPLE_R, ARROW_LENGTH, FLETCH_COLORS, GRAVITY, HEDGE_Z, NEAR, SCARECROW_TOP,
   type Stuck, type Thing
 } from './types'
 
@@ -745,7 +745,7 @@ export class ArcheryRenderer {
 
     // Time bar
     const left = state.timeLeft
-    const frac = left / ROUND_MS
+    const frac = left / state.tuning.roundMs
     const bw = 170
     ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
     ctx.beginPath()
@@ -760,9 +760,10 @@ export class ArcheryRenderer {
 
     // Round and arrows left
     ctx.textAlign = 'center'
-    drawOutlinedText(ctx, `Round ${Math.min(state.round + 1, ROUNDS)} of ${ROUNDS}`, W / 2, 34, 'white', 5)
-    for (let i = 0; i < ARROWS_PER_ROUND; i++) {
-      const ax = W / 2 + (i - 1) * 34
+    const { rounds, arrows } = state.tuning
+    drawOutlinedText(ctx, `Round ${Math.min(state.round + 1, rounds)} of ${rounds}`, W / 2, 34, 'white', 5)
+    for (let i = 0; i < arrows; i++) {
+      const ax = W / 2 + (i - (arrows - 1) / 2) * 34
       const on = i < state.arrowsLeft
       ctx.globalAlpha = on ? 1 : 0.3
       ctx.strokeStyle = INK
@@ -775,7 +776,7 @@ export class ArcheryRenderer {
       ctx.strokeStyle = SHAFT
       ctx.lineWidth = 3.5
       ctx.stroke()
-      ctx.fillStyle = FLETCH_COLORS[i]
+      ctx.fillStyle = FLETCH_COLORS[i % FLETCH_COLORS.length]
       ctx.beginPath()
       ctx.moveTo(ax, 64)
       ctx.lineTo(ax - 8, 80)

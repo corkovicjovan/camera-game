@@ -14,6 +14,7 @@ import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
 import type { VisionSource } from '../vision/VisionSource'
 import { CalibrationWizard } from './CalibrationWizard'
+import { bestKey, LEVEL_INFO, loadLevel, saveLevel, type Level } from './level'
 import { PersistenceManager } from './PersistenceManager'
 import { RoomSetup } from './RoomSetup'
 import type { GamePhase } from './types'
@@ -64,6 +65,8 @@ export class Game {
   private audio = new AudioManager()
   private voice = new Voice(this.audio)
   private persistence = new PersistenceManager()
+  /** Age preset, see level.ts. */
+  private level: Level = loadLevel()
   /** The voice reads the how-to line before the first countdown; the countdown waits for it. */
   private introPending = false
   private introRun = 0
@@ -140,6 +143,7 @@ export class Game {
     }
 
     const ctx = getGameContext(this.canvas)
+    const shell = this
     for (const mode of MODES) {
       this.instances.set(mode.id, mode.create({
         ctx,
@@ -147,7 +151,8 @@ export class Game {
         voice: this.voice,
         body: this.vision.layers,
         cameraAspect: () => this.vision.aspect,
-        best: () => this.persistence.getBest(mode.id)
+        get level() { return shell.level },
+        best: () => this.persistence.getBest(this.bestKey(mode))
       }))
     }
 
@@ -179,6 +184,11 @@ export class Game {
     this.overlay = document.createElement('div')
     this.overlay.className = 'overlay'
     app.appendChild(this.overlay)
+  }
+
+  /** Where the best score of a game is saved: one best per level. */
+  private bestKey(mode: ModeDefinition): string {
+    return bestKey(mode.id, this.level)
   }
 
   private toggleSound(): void {
@@ -215,7 +225,7 @@ export class Game {
   private showModeSelect(): void {
     this.phase = 'READY'
     const card = (mode: ModeDefinition): string => {
-      const best = this.persistence.getBest(mode.id)
+      const best = this.persistence.getBest(this.bestKey(mode))
       return `
         <button class="mode-card" data-mode="${mode.id}"
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
@@ -243,8 +253,15 @@ export class Game {
         </section>
       `
     }).join('')
+    // Age preset: three pictures, so it needs no reading
+    const levels = LEVEL_INFO.map(({ icon, name, ages }, i) => `
+      <button class="level-button" data-level="${i}" aria-pressed="${i === this.level}"
+        aria-label="${name}, ages ${ages}" title="${name} (${ages})">
+        <span class="level-icon">${icon}</span><span class="level-name">${name}</span>
+      </button>`).join('')
     this.setOverlay(`
       <h1 class="title">Choose a game</h1>
+      <div class="level-picker" role="group" aria-label="Who is playing?">${levels}</div>
       <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
       <div class="menu-tools">
@@ -255,6 +272,14 @@ export class Game {
       ${this.voice.available ? '<button class="corner-button voice-button"></button>' : ''}
     `, 'menu')
 
+    for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.level-button')) {
+      button.addEventListener('click', () => {
+        this.level = Number(button.dataset.level) as Level
+        saveLevel(this.level)
+        // The cards show the best of the new level
+        this.showModeSelect()
+      })
+    }
     this.overlay.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
     const displayButton = this.overlay.querySelector<HTMLButtonElement>('.display-button')!
     const costumeButton = this.overlay.querySelector<HTMLButtonElement>('.costume-button')!
@@ -590,8 +615,8 @@ export class Game {
     this.stage = 'over'
     this.audio.stopMusic()
     const record = result.record ?? true
-    const isBest = this.persistence.submit(this.mode.id, result.score, record, this.mode.scoreIsTime)
-    const best = this.persistence.getBest(this.mode.id)
+    const isBest = this.persistence.submit(this.bestKey(this.mode), result.score, record, this.mode.scoreIsTime)
+    const best = this.persistence.getBest(this.bestKey(this.mode))
     // A fanfare and a confetti burst for a winner, a new best or a good round; a soft "aww" otherwise
     const celebrate = isBest || this.mode.players === 2 || result.rating >= 2
     if (celebrate) {
@@ -642,7 +667,7 @@ export class Game {
 
   private goToModeSelect(): void {
     if (this.phase === 'PLAYING' && this.stage === 'play' && this.game?.quitScore) {
-      this.persistence.submit(this.mode.id, this.game.quitScore())
+      this.persistence.submit(this.bestKey(this.mode), this.game.quitScore())
     }
 
     this.phase = 'READY'

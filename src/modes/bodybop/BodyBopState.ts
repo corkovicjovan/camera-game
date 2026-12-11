@@ -1,9 +1,11 @@
 import { aimBodyPoints, newBodyPoints, POINT_PARTS, type BodyPart, type BodyPoints } from '../../game/bodyPoints'
 import { easeHitPoints } from '../../game/hitPoints'
+import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
+import { LEVELS, type Tuning } from './levels'
 
 export const ROUND_MS = 45_000
 /** The last seconds tick. */
@@ -19,11 +21,6 @@ const UNLOCK_MS: Record<BodyPart, number> = { hand: 0, head: 0, elbow: 6000, kne
 const PARTS: readonly BodyPart[] = ['hand', 'head', 'elbow', 'knee', 'foot']
 /** A part counts as in view when the camera saw it this recently. */
 const PART_SEEN_MS = 1200
-/** How long a bubble waits for its part, at the start and at the end of the round. */
-const LIFE_START_MS = 5200
-const LIFE_END_MS = 3600
-/** Pause between the last bubble of a wave and the next call. */
-const WAVE_GAP_MS = 650
 /** Bubble grow-in time: it cannot be popped before it is fully there. */
 export const GROW_MS = 260
 /** A bubble wobbles this long after a wrong part touched it. */
@@ -104,6 +101,8 @@ export class BodyBopState {
   private waves = 0
   private lastSecond = 0
   private lastTick = performance.now()
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   constructor(private readonly events: BodyBopEvents) {
     for (let i = 0; i < MAX_BUBBLES; i++) {
@@ -143,7 +142,9 @@ export class BodyBopState {
     for (const pt of this.points) pt.visible = false
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.clock = 0
     this.score = 0
     this.pops = 0
@@ -212,7 +213,7 @@ export class BodyBopState {
       if (!b.active) continue
       if (this.clock - b.born >= b.life) {
         b.active = false
-        this.combo = 0
+        if (this.tuning.missBreaksCombo) this.combo = 0
         this.events.expire(b)
       } else {
         active++
@@ -222,7 +223,7 @@ export class BodyBopState {
     if (this.presence > 0.5) this.checkHits()
 
     if (active === 0) {
-      if (this.nextWaveAt < 0) this.nextWaveAt = this.clock + WAVE_GAP_MS
+      if (this.nextWaveAt < 0) this.nextWaveAt = this.clock + this.tuning.waveGapMs
       if (this.clock >= this.nextWaveAt && this.remaining > 1500 && this.anchors.torso > 0 && this.presence === 1) {
         this.startWave(now)
         this.nextWaveAt = -1
@@ -279,10 +280,11 @@ export class BodyBopState {
     const part = fresh ?? others[Math.floor(Math.random() * others.length)]
 
     // The first waves have one bubble; then one on each side, except for the one head
-    const count = part === 'head' || this.waves < 2 ? 1 : 2
+    const count = part === 'head' || this.waves < this.tuning.singleWaves ? 1 : 2
     const first: -1 | 1 = Math.random() < 0.5 ? -1 : 1
     const progress = this.clock / ROUND_MS
-    const life = LIFE_START_MS + (LIFE_END_MS - LIFE_START_MS) * progress
+    const { lifeStartMs, lifeEndMs } = this.tuning
+    const life = lifeStartMs + (lifeEndMs - lifeStartMs) * progress
     for (let i = 0; i < count; i++) this.spawn(part, i === 0 ? first : (-first as -1 | 1), life + i * 300)
     this.waves++
     this.called = part
@@ -329,7 +331,7 @@ export class BodyBopState {
         y = a.footY - t * (0.15 + rand() * 0.2)
         break
     }
-    const r = clamp(t * 0.3, 30, Math.min(this.width, this.height) * 0.13)
+    const r = clamp(t * this.tuning.bubbleSize, 30, Math.min(this.width, this.height) * this.tuning.maxBubbleSize)
     const left = r + 6
     const right = this.width - r - 6
     x = clamp(x, left, right)

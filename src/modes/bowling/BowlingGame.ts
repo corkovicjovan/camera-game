@@ -1,15 +1,15 @@
+import { atLevel, type Level } from '../../game/level'
 import { clamp } from '../../game/math'
 import type { BodyProfile } from '../../pose/calibration'
 import type { TrackedPerson } from '../../pose/PoseDetector'
-import { AIM_RANGE, Lane, MAX_SPEED, MIN_SPEED, type LaneEvents } from './physics'
-import { FRAMES, position, total } from './scoring'
+import { LEVELS, type Tuning } from './levels'
+import { AIM_RANGE, BALL_R, Lane, MAX_SPEED, MIN_SPEED, type LaneEvents } from './physics'
+import { position, total } from './scoring'
 import { SwingDetector, type Throw } from './swing'
 
 export type Phase = 'aim' | 'roll' | 'result' | 'over'
 export type Outcome = 'strike' | 'spare' | 'gutter' | 'miss' | 'pins'
 
-/** Bumpers are up in these first frames, and on the roll after a gutter ball. */
-const BUMPER_FRAMES = 2
 /** A new turn ignores swings this long, so a follow-through is not the next throw. */
 const AIM_GRACE_MS = 700
 /** Nobody swings for this long: the ball rolls by itself, gently and straight. */
@@ -46,6 +46,8 @@ export class BowlingGame {
   readonly lane: Lane
   readonly players: Player[]
   readonly swing = new SwingDetector()
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  tuning: Tuning = atLevel(LEVELS, 1)
   phase: Phase = 'aim'
   /** Whose turn it is: 0 Blue (left), 1 Pink (right). A solo game has only player 0. */
   active = 0
@@ -69,7 +71,10 @@ export class BowlingGame {
     }))
   }
 
-  reset(): void {
+  /** A new game at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
+    this.lane.ballR = BALL_R * this.tuning.ballSize
     for (const p of this.players) {
       p.rolls.length = 0
       p.gutterBefore = false
@@ -92,7 +97,7 @@ export class BowlingGame {
   }
 
   scores(): number[] {
-    return this.players.map((p) => total(p.rolls))
+    return this.players.map((p) => total(p.rolls, this.tuning.frames))
   }
 
   /** Time in the current phase, ms. */
@@ -188,8 +193,9 @@ export class BowlingGame {
   /** After the result: the same player rolls again, the next player's frame, or the end. */
   private next(): void {
     const me = this.players[this.active]
-    const pos = position(me.rolls)
-    if (pos.frame === this.frame && pos.frame < FRAMES) {
+    const { frames } = this.tuning
+    const pos = position(me.rolls, frames)
+    if (pos.frame === this.frame && pos.frame < frames) {
       this.roll = pos.roll
       // Last frame: a strike or a spare sets all ten pins again
       if (this.lane.standingCount() === 0) this.lane.rack()
@@ -197,20 +203,20 @@ export class BowlingGame {
       this.beginRoll(false)
       return
     }
-    const frames = this.players.map((p) => position(p.rolls).frame)
-    const behind = Math.min(...frames)
-    if (behind >= FRAMES) {
+    const at = this.players.map((p) => position(p.rolls, frames).frame)
+    const behind = Math.min(...at)
+    if (behind >= frames) {
       this.lane.sweep()
       this.setPhase('over')
       return
     }
     // Blue and Pink take turns frame by frame; Blue starts each frame
-    this.active = frames.indexOf(behind)
+    this.active = at.indexOf(behind)
     this.startTurn(false)
   }
 
   private startTurn(first: boolean): void {
-    const pos = position(this.players[this.active].rolls)
+    const pos = position(this.players[this.active].rolls, this.tuning.frames)
     this.frame = pos.frame
     this.roll = pos.roll
     this.lane.rack()
@@ -220,7 +226,8 @@ export class BowlingGame {
   private beginRoll(first: boolean): void {
     const me = this.players[this.active]
     this.before = this.lane.standingCount()
-    const bumpers = this.frame < BUMPER_FRAMES || me.gutterBefore
+    // Bumpers are up in the first frames, and on the roll after a gutter ball
+    const bumpers = this.frame < this.tuning.bumperFrames || (this.tuning.gutterBumpers && me.gutterBefore)
     if (bumpers && !this.lane.bumpers && !first) this.events.bumpersUp()
     this.lane.bumpers = bumpers
     this.swing.configure(me.body)

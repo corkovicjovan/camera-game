@@ -75,7 +75,8 @@ export const soloMode: ModeDefinition = {
   create: (context) => createRace(context, true)
 }
 
-function createRace({ ctx, audio, body, cameraAspect }: ModeContext, solo: boolean): ModeInstance {
+function createRace(context: ModeContext, solo: boolean): ModeInstance {
+  const { ctx, audio, body, cameraAspect } = context
   const renderer = new RaceRenderer(ctx, body, cameraAspect, solo)
   const racers = solo ? 1 : 2
   if (SIM !== null) {
@@ -144,10 +145,10 @@ function createRace({ ctx, audio, body, cameraAspect }: ModeContext, solo: boole
     },
 
     reset() {
-      state.reset()
+      state.reset(context.level)
       renderer.clearEffects()
       simHurdle[0] = simHurdle[1] = -1
-      if (solo) state.ghost = loadGhost()
+      if (solo) state.ghost = loadGhost(context.level)
     },
 
     onPose({ players, timestamp }) {
@@ -180,11 +181,11 @@ function createRace({ ctx, audio, body, cameraAspect }: ModeContext, solo: boole
         }
         // The ghost is the best run: a faster run takes its place
         const ghost = state.ghost
-        if (!ghost || time < ghost.time) saveGhost({ time, trace: state.trace })
+        if (!ghost || time < ghost.time) saveGhost({ time, trace: state.trace }, context.level)
         return {
           score: Math.round(time * 10) / 10,
           detail: ghost ? `Your best before: ${seconds(ghost.time)}` : 'Your first time: now beat it!',
-          rating: Math.max(1, RATING_TIMES.filter((t) => time <= t).length) as 1 | 2 | 3,
+          rating: Math.max(1, RATING_TIMES.filter((t) => time <= t * state.tuning.ratingScale).length) as 1 | 2 | 3,
           headline: 'Finish!'
         }
       }
@@ -205,7 +206,7 @@ function createRace({ ctx, audio, body, cameraAspect }: ModeContext, solo: boole
       return {
         score: Number.isNaN(best) ? 0 : Math.round(best * 10) / 10,
         detail: `Blue ${show(blue)} – Pink ${show(pink)}`,
-        rating: (Number.isNaN(best) ? 0 : Math.max(1, RATING_TIMES.filter((t) => best <= t).length)) as 0 | 1 | 2 | 3,
+        rating: (Number.isNaN(best) ? 0 : Math.max(1, RATING_TIMES.filter((t) => best <= t * state.tuning.ratingScale).length)) as 0 | 1 | 2 | 3,
         headline: winner < 0 ? 'It’s a tie!' : winner === 0 ? 'Blue wins!' : 'Pink wins!',
         headlineColor: winner < 0 ? undefined : COLORS[winner],
         cheer: close ? 'What a photo finish!' : 'Great race, both of you!',

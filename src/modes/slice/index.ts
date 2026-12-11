@@ -13,7 +13,8 @@ export const mode: ModeDefinition = {
   order: 30,
   findHint: 'Step back so the camera can see your hands',
 
-  create({ ctx, audio, body, best, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, body, best, cameraAspect } = context
     const renderer = new SliceRenderer(ctx)
     renderer.setBody(body)
     const state = new SliceState({
@@ -30,7 +31,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
       },
 
       onPose({ players: [person] }, now) {

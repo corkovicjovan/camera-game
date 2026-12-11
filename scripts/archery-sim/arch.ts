@@ -33,7 +33,7 @@ function landmarks(): Landmark[] {
 function trial(plan: Plan): Result {
   const s = new ArcheryState({ sounds, shake() {} })
   s.resize(W, H)
-  s.reset()
+  s.reset(1)
   // Bow arm straight out to the left, a little up: the nock puts the reticle on the target,
   // so any still arm aims at its center
   const bowX = MID_X - 1.9 * SW / ASPECT

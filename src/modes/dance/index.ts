@@ -18,12 +18,13 @@ export const mode: ModeDefinition = {
   order: 40,
   findHint: 'Step back until the camera sees you from head to knees',
 
-  create({ ctx, audio, body, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, body, cameraAspect } = context
     const game = new DanceGame(ctx, audio, body, cameraAspect)
     if (new URLSearchParams(location.search).has('sim')) window.dance = game
     return {
       resize: (view) => game.resize(view),
-      reset: () => game.reset(),
+      reset: () => game.reset(context.level),
       onPose: ({ players: [person] }) => { if (person) game.onPose(person.landmarks) },
       update: (deltaTime, now) => game.update(deltaTime, now),
       render: (now, debug) => game.render(now, debug)

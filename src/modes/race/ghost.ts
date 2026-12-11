@@ -1,6 +1,9 @@
+import { bestKey, type Level } from '../../game/level'
+
 /**
- * The time trial's ghost: the best run so far, kept in localStorage. `trace` is the racer's
- * distance in meters every TRACE_MS of race time (see RaceState), up to the finish line.
+ * The time trial's ghost: the best run so far, kept in localStorage, one per age preset (the
+ * hurdles and stride differ). `trace` is the racer's distance in meters every TRACE_MS of race
+ * time (see RaceState), up to the finish line.
  */
 export interface Ghost {
   time: number
@@ -9,9 +12,10 @@ export interface Ghost {
 
 const STORAGE_KEY = 'camera-game-race-ghost'
 
-export function loadGhost(): Ghost | null {
+/** Big kid keeps the old key, so older ghosts stay its best run. */
+export function loadGhost(level: Level): Ghost | null {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+    const stored: unknown = JSON.parse(localStorage.getItem(bestKey(STORAGE_KEY, level)) ?? 'null')
     if (!stored || typeof stored !== 'object' || !('time' in stored) || !('trace' in stored)) return null
     const { time, trace } = stored
     if (typeof time !== 'number' || !Array.isArray(trace) || !trace.every((d) => typeof d === 'number')) return null
@@ -22,10 +26,10 @@ export function loadGhost(): Ghost | null {
   }
 }
 
-export function saveGhost(ghost: Ghost): void {
+export function saveGhost(ghost: Ghost, level: Level): void {
   try {
     // Centimeters are plenty, and keep the saved run small
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ time: ghost.time, trace: ghost.trace.map((d) => Math.round(d * 100) / 100) }))
+    localStorage.setItem(bestKey(STORAGE_KEY, level), JSON.stringify({ time: ghost.time, trace: ghost.trace.map((d) => Math.round(d * 100) / 100) }))
   } catch {
     // localStorage unavailable - fail silently
   }

@@ -111,7 +111,7 @@ export class BoxingRenderer {
         break
       }
       case 'windup': {
-        const p = Math.min(1, t / level.windupMs)
+        const p = Math.min(1, t / state.windupMs)
         scale = 1 - 0.06 * easeOut(p)
         angle += -state.attackSide * 0.12 * easeOut(p) + Math.sin(state.clock / 40) * 0.01 * p
         break
@@ -364,7 +364,7 @@ export class BoxingRenderer {
       ctx.setLineDash([])
 
       if (state.phase === 'windup' && i === attacker) {
-        const p = Math.min(1, t / LEVELS[state.level].windupMs)
+        const p = Math.min(1, t / state.windupMs)
         const r = s * (0.18 + 0.08 * p) * (0.9 + 0.1 * Math.sin(state.clock / 60))
         ctx.globalAlpha = 0.5 + 0.5 * p
         ctx.drawImage(this.dangerGlow, gx - r, gy - r, r * 2, r * 2)
@@ -413,8 +413,7 @@ export class BoxingRenderer {
     if (state.phase !== 'windup' && state.phase !== 'swing') return
     const ctx = this.ctx
     const t = state.clock - state.phaseAt
-    const level = LEVELS[state.level]
-    const p = state.phase === 'swing' ? 1 : Math.min(1, t / level.windupMs)
+    const p = state.phase === 'swing' ? 1 : Math.min(1, t / state.windupMs)
     const pulse = 0.6 + 0.4 * Math.sin(state.clock / 70)
     const fromLeft = state.attackSide < 0
     const w = this.width * 0.35

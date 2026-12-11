@@ -2,7 +2,7 @@ import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
-import { AFTER_MS, AIM_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
+import { AFTER_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
 
 /** Blue and Pink, as in the other games. One kid gets the gold ring. */
 export const PLAYER_COLORS = ['#4FA3FF', '#FF7EB6'] as const
@@ -175,7 +175,7 @@ export class GoalieRenderer {
     const running = ball.phase === 'aim'
     const kick = ball.phase === 'fly' ? Math.max(0, 1 - age / 300) : 0
     const bob = running ? Math.abs(Math.sin(now / 90)) * h * 0.05 : 0
-    const offset = running ? -h * 0.5 * (1 - age / AIM_MS) : 0
+    const offset = running ? -h * 0.5 * (1 - age / state.tuning.aimMs) : 0
     ctx.save()
     ctx.translate(x - h * 0.22 + offset, ground - bob)
     ctx.lineCap = 'round'
@@ -252,7 +252,7 @@ export class GoalieRenderer {
     const color = this.colorOf(state, ball.target)
     const age = state.clock - ball.at
     // 0 when the ring shows, 1 when the ball arrives
-    const left = ball.phase === 'aim' ? 1 - (age / AIM_MS) * 0.25 : 0.75 * (1 - age / ball.flight)
+    const left = ball.phase === 'aim' ? 1 - (age / state.tuning.aimMs) * 0.25 : 0.75 * (1 - age / ball.flight)
     const grow = ball.phase === 'aim' ? Math.min(1, age / 200) : 1
     const r = ball.radius * grow
     const pulse = 1 + Math.sin(now / 120) * 0.06

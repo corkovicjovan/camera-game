@@ -28,7 +28,8 @@ export const mode: ModeDefinition = {
   order: 31,
   findHint: 'Step back so the camera sees you and both your hands',
 
-  create({ ctx, audio, voice, body, cameraAspect, best }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect, best } = context
     const renderer = new BeatRenderer(ctx, body, cameraAspect)
 
     const events: BeatEvents = {
@@ -75,7 +76,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         renderer.clearEffects()
       },
 

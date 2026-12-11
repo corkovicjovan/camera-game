@@ -5,7 +5,7 @@ import { Scene } from '../../game/art'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
-  BEAT_MS, FREEZE_MS, GOOD, GREAT, RESULT_MS, type Grade, type MirrorState
+  BEAT_MS, FREEZE_MS, RESULT_MS, type Grade, type MirrorState
 } from './MirrorState'
 import { LIMB_JOINTS, PART_COUNT } from '../../pose/poseMatch'
 import { drawDancer, JOINT_COUNT as FIGURE_JOINTS, layoutFigure } from '../dance/figure'
@@ -564,6 +564,7 @@ export class MirrorRenderer {
 
     // Match bar
     const m = Math.min(1, state.meter)
+    const { good, great: greatAt } = state.tuning
     roundRect(ctx, barX - 4, cy - barH / 2 - 4, barW + 8, barH + 8, barH / 2 + 4)
     ctx.fillStyle = INK
     ctx.fill()
@@ -572,16 +573,16 @@ export class MirrorRenderer {
     ctx.clip()
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
     ctx.fillRect(barX, cy - barH / 2, barW, barH)
-    ctx.fillStyle = m >= GREAT ? GREEN : m >= GOOD ? YELLOW : ORANGE
+    ctx.fillStyle = m >= greatAt ? GREEN : m >= good ? YELLOW : ORANGE
     ctx.fillRect(barX, cy - barH / 2, barW * m, barH)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
     ctx.fillRect(barX, cy - barH / 2 + 5, barW, barH * 0.25)
     // Marks where Good and Great start
     ctx.fillStyle = INK
-    ctx.fillRect(barX + barW * GOOD - 2, cy - barH / 2, 4, barH)
-    ctx.fillRect(barX + barW * GREAT - 2, cy - barH / 2, 4, barH)
+    ctx.fillRect(barX + barW * good - 2, cy - barH / 2, 4, barH)
+    ctx.fillRect(barX + barW * greatAt - 2, cy - barH / 2, 4, barH)
     ctx.restore()
-    const great = m >= GREAT
+    const great = m >= greatAt
     const starSize = barH * (great ? 1.9 + Math.sin(now / 90) * 0.15 : 1.4)
     ctx.globalAlpha = great ? 1 : 0.55
     drawSprite(ctx, 'star', barX + barW, cy, starSize, great ? Math.sin(now / 120) * 0.3 : 0)

@@ -35,7 +35,8 @@ export const soloMode: ModeDefinition = {
   create: (context) => createVolley(context, true)
 }
 
-function createVolley({ ctx, audio, body, cameraAspect, best }: ModeContext, solo: boolean): ModeInstance {
+function createVolley(context: ModeContext, solo: boolean): ModeInstance {
+  const { ctx, audio, body, cameraAspect, best } = context
   const renderer = new VolleyRenderer(ctx, body, cameraAspect)
 
   const events: VolleyEvents = {
@@ -109,7 +110,7 @@ function createVolley({ ctx, audio, body, cameraAspect, best }: ModeContext, sol
     },
 
     reset() {
-      state.reset()
+      state.reset(context.level)
       renderer.clearEffects()
       if (import.meta.env.DEV) {
         // For scripted tests with ?sim: read the balls and map screen points to camera points.

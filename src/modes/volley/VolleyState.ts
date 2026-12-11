@@ -1,8 +1,10 @@
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoint, type HitPoints } from '../../game/hitPoints'
+import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import type { TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
+import { LEVELS, type Tuning } from './levels'
 
 export const ROUND_MS = 90_000
 /** Keep-up (solo) is shorter: one kid plays all the time. */
@@ -12,16 +14,13 @@ export const WIN_POINTS = 7
 /** Balls over the net in one rally before the party ball joins. */
 export const PARTY_RALLY = 6
 
-/** The ball floats above the server before it starts to drop. */
-const SERVE_HOVER_MS = 1500
 /** Pause after a point, so everybody sees who scored. */
 const POINT_PAUSE_MS = 2000
 /** One swing is one hit: the same player cannot hit the same ball again for this long. */
 const HIT_COOLDOWN_MS = 300
 
-// Physics, in screen heights per 60 Hz frame
-const GRAVITY = 0.00019
-/** Gravity while a serve drops, before the first touch. */
+// Physics, in screen heights per 60 Hz frame; the gravity is in levels.ts
+/** Gravity while a serve drops, before the first touch, times the gravity. */
 const SERVE_GRAVITY = 0.32
 const DRAG = 0.997
 const MAX_SPEED = 0.028
@@ -136,6 +135,8 @@ export class VolleyState {
   private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
   /** Players in this game: 2, or 1 for keep-up, with no net and the whole screen for Blue. */
   private readonly count: number
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   constructor(private readonly events: VolleyEvents, readonly solo = false) {
     for (let i = 0; i < MAX_BALLS; i++) this.balls.push(ball())
@@ -160,7 +161,7 @@ export class VolleyState {
   }
 
   get handRadius(): number {
-    return Math.max(24, this.height * 0.05)
+    return Math.max(this.tuning.minHandPx, this.height * this.tuning.handSize)
   }
 
   get remaining(): number {
@@ -210,7 +211,9 @@ export class VolleyState {
     }
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.clock = 0
     this.lastSecond = Math.ceil(this.roundMs / 1000)
     this.final = false
@@ -323,7 +326,7 @@ export class VolleyState {
     // Keep-up: the ball floats over the middle, where the kid stands
     const x = this.solo ? this.width * (0.4 + Math.random() * 0.2) : this.server === 0 ? this.width * 0.25 : this.width * 0.75
     this.launch(b, false, x, this.height * 0.32)
-    b.hoverUntil = this.clock + SERVE_HOVER_MS
+    b.hoverUntil = this.clock + this.tuning.serveHoverMs
     this.events.serve(this.server, b)
   }
 
@@ -358,7 +361,7 @@ export class VolleyState {
     // Small steps, so a fast ball cannot pass through the thin net
     const steps = Math.min(4, Math.max(1, Math.ceil(f)))
     const s = f / steps
-    const gravity = GRAVITY * H * (b.touched ? 1 : SERVE_GRAVITY)
+    const gravity = this.tuning.gravity * H * (b.touched ? 1 : SERVE_GRAVITY)
     const drag = Math.pow(DRAG, s)
     for (let k = 0; k < steps; k++) {
       b.vy += gravity * s
@@ -464,7 +467,7 @@ export class VolleyState {
    */
   private hit(b: Ball, i: 0 | 1, pt: HitPoint): void {
     const H = this.height
-    const g = GRAVITY * H
+    const g = this.tuning.gravity * H
     // Keep-up: no net, the ball goes up and comes down a bit to the side, toward the middle
     const toward = this.solo ? (b.x < this.width / 2 ? 1 : -1) * (Math.random() < 0.8 ? 1 : -1) : i === 0 ? 1 : -1
     const mid = this.width / 2

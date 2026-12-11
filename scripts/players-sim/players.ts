@@ -149,7 +149,7 @@ console.log(`  calibration: Blue's swing ${(small.swing / DEG).toFixed(0)}°, Pi
       // The calibration ran before the round, with the kids in these places
       slots.lock()
       game.setBodies([small, big])
-      game.reset()
+      game.reset(1)
     }
     if (players[0] && !isKid(players[0], blue)) wrong++
     if (players[1] && !isKid(players[1], pink)) wrong++
@@ -194,7 +194,7 @@ console.log('Solo Bowling: a second person walks in, passes in front of the play
   const slots = new PlayerSlots()
   slots.reset(1)
   const game = new BowlingGame(events, 1)
-  game.reset()
+  game.reset(1)
   let lastT = 0
   let wrong = 0
   let oldWrong = 0

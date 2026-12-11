@@ -28,7 +28,8 @@ export const mode: ModeDefinition = {
   order: 42,
   findHint: 'Step back so the camera sees you. Friends can dance too!',
 
-  create({ ctx, audio, voice, body, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect } = context
     const renderer = new FreezeRenderer(ctx, body, cameraAspect)
     const sounds = new FreezeSounds(audio)
     let lastTick = 0
@@ -83,7 +84,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         sounds.stopDrums()
         renderer.clearEffects()
       },

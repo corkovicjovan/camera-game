@@ -1,6 +1,8 @@
+import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
+import { LEVELS, type Tuning } from './levels'
 import type { SliceSounds } from './sounds'
 import {
   FRUITS, TRAIL_POINTS,
@@ -117,6 +119,8 @@ export class SliceState {
   private warned = false
   private lastBladeStep = 0
   private splatHead = 0
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   // Combo: cuts close together in time, across both hands
   private comboCount = 0
@@ -135,7 +139,9 @@ export class SliceState {
     this.aspect = aspect
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.score = 0
     this.lives = LIVES
     this.sliced = 0
@@ -268,13 +274,14 @@ export class SliceState {
         if (blade.cut) this.cutAlong(blade)
       }
       this.spawn(deltaTime * slow)
+      if (this.time >= this.tuning.roundMs) this.timeUp()
     }
 
     this.closeCombo()
     this.moveThings(f)
     this.moveEffects(f, realF)
 
-    if (!this.warned && this.time > FREE_MS) {
+    if (!this.warned && this.tuning.dropsHurt && this.time > FREE_MS) {
       this.warned = true
       this.popup('Do not drop the fruit!', this.width / 2, this.height * 0.35, true)
       this.fx.sounds.warn()
@@ -293,7 +300,7 @@ export class SliceState {
     for (const thing of this.things) {
       if (!thing.active) continue
       // Bombs are a bit smaller than they look, fruit a bit bigger: forgiving both ways
-      const reach = (thing.kind === 'bomb' ? thing.r * 0.75 : thing.r * 1.1) + BLADE_PAD
+      const reach = (thing.kind === 'bomb' ? thing.r * 0.75 : thing.r * this.tuning.fruitReach) + BLADE_PAD
       if (segmentDistance2(ax, ay, bx, by, thing.x, thing.y) > reach * reach) continue
       thing.active = false
       const angle = Math.atan2(by - ay, bx - ax)
@@ -446,6 +453,13 @@ export class SliceState {
     else if (this.heartDueAt === Infinity) this.heartDueAt = this.time + HEART_BACK_MS
   }
 
+  /** A timed round (Little) is over: no hearts lost, just the end. */
+  private timeUp(): void {
+    this.overAt = this.time
+    this.fx.sounds.power()
+    this.popup('Time!', this.width / 2, this.height * 0.35, true)
+  }
+
   // ------------------------------------------------------------- spawning
 
   private spawn(step: number): void {
@@ -492,19 +506,20 @@ export class SliceState {
 
     if (this.nextWaveAt <= 0) {
       // Waves grow from 1-3 fruit to up to 6, and come more often. Bombs join after 12 s
-      const most = 3 + Math.round(d * 3)
+      const { waveFruit, waveFruitStep, bombChance: bombBase, bombChanceStep, waveMs, waveMsStep } = this.tuning
+      const most = waveFruit + Math.round(d * waveFruitStep)
       const fruit = 1 + Math.floor(Math.random() * most)
-      const bombChance = this.time > 12000 ? 0.3 + d * 0.4 : 0
+      const bombChance = this.time > 12000 ? bombBase + d * bombChanceStep : 0
       this.waveBombs = Math.random() < bombChance ? (d > 0.6 && Math.random() < 0.5 ? 2 : 1) : 0
       this.waveLeft = fruit + this.waveBombs
       this.waveNextToss = 0
-      this.nextWaveAt = 2100 - d * 1100 + this.waveLeft * 180
+      this.nextWaveAt = waveMs - d * waveMsStep + this.waveLeft * 180
     }
   }
 
   private gravity(): number {
     // Per 60 Hz frame; a toss stays in the air about 2.6 s at first and about 2 s later
-    return this.height * 0.00024 * (1 + this.difficulty * 0.6)
+    return this.height * 0.00024 * this.tuning.gravity * (1 + this.difficulty * 0.6)
   }
 
   private toss(kind: ThingKind): void {
@@ -569,7 +584,7 @@ export class SliceState {
         if (thing.kind === 'heart' && this.lives < LIVES && this.heartDueAt === Infinity) {
           this.heartDueAt = this.time + HEART_BACK_MS
         }
-        if (thing.kind === 'fruit' && !thing.free && !this.isOver && this.time >= FREE_MS) {
+        if (thing.kind === 'fruit' && !thing.free && !this.isOver && this.tuning.dropsHurt && this.time >= FREE_MS) {
           const x = Math.max(40, Math.min(this.width - 40, thing.x))
           this.flash(x, bottom - 50, 'miss')
           this.fx.sounds.drop()

@@ -1,11 +1,13 @@
+import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import type { Landmark } from '../../pose/PoseDetector'
-import { BowInput, FULL_DRAW, type BowPhase } from './BowInput'
+import { BowInput, type BowPhase } from './BowInput'
+import { LEVELS, type Tuning } from './levels'
 import type { ArcherySounds } from './sounds'
 import {
-  APPLE_POINTS, APPLE_R, ARROW_SPEED, ARROWS_PER_ROUND, BALLOON_POINTS, BALLOON_R, BULLSEYE, EYE_Y, FLETCH_COLORS,
-  FOCAL, GOLD_POINTS, GRAVITY, HEDGE_Z, HORIZON, LAUNCH_X, LAUNCH_Y, LAUNCH_Z, MOVING_BONUS, RING_POINTS, ROUND_MS,
-  ROUNDS, SCARECROW_TOP, TARGET_Y,
+  APPLE_POINTS, APPLE_R, ARROW_SPEED, BALLOON_POINTS, BALLOON_R, BULLSEYE, EYE_Y, FLETCH_COLORS,
+  FOCAL, GOLD_POINTS, GRAVITY, HEDGE_Z, HORIZON, LAUNCH_X, LAUNCH_Y, LAUNCH_Z, MOVING_BONUS, RING_POINTS,
+  SCARECROW_TOP, TARGET_Y,
   type BalloonColor, type Flight, type HitKind, type Particle, type Popup, type Stuck, type Thing
 } from './types'
 
@@ -36,7 +38,6 @@ const WEAK_SPEED = 0.55
 /** Hits a little outside the drawn edge still count. */
 const TARGET_SLACK = 1.08
 const BALLOON_SLACK = 1.2
-const APPLE_SLACK = 1.25
 
 const CONFETTI = ['#FF5D5D', '#FFD23F', '#3DDC97', '#4FA3FF', '#FF5DC8', '#FFFFFF']
 
@@ -84,12 +85,14 @@ export function thingY(thing: Thing, t: number): number {
 
 export class ArcheryState {
   readonly input = new BowInput()
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  tuning: Tuning = atLevel(LEVELS, 1)
   score = 0
   bullseyes = 0
   hits = 0
   shots = 0
   round = 0
-  arrowsLeft = ARROWS_PER_ROUND
+  arrowsLeft = this.tuning.arrows
   wind = 0
   /** Aiming time used in this round, ms. It runs only while aiming, not while arrows fly. */
   time = 0
@@ -183,7 +186,9 @@ export class ArcheryState {
     this.input.homeY = (centerY - screenY) / (this.height * 0.4)
   }
 
-  reset(): void {
+  /** A new game at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.score = 0
     this.bullseyes = 0
     this.hits = 0
@@ -223,7 +228,7 @@ export class ArcheryState {
 
     switch (this.turn) {
       case 'aim':
-        if (this.time >= ROUND_MS) {
+        if (this.time >= this.tuning.roundMs) {
           this.input.say("Time's up!", now)
           this.nextRound()
         }
@@ -253,7 +258,7 @@ export class ArcheryState {
   }
 
   get timeLeft(): number {
-    return Math.max(0, ROUND_MS - this.time)
+    return Math.max(0, this.tuning.roundMs - this.time)
   }
 
   /**
@@ -298,7 +303,7 @@ export class ArcheryState {
   /** Reticle shake radius in px: steady at full draw, shaky when the draw is weak or not drawn. */
   private shakeAmp(draw: number, drawing: boolean): number {
     const weak = 1 - draw
-    return (drawing ? 2.5 + 30 * weak * weak : 30) * (this.height / 800)
+    return (drawing ? 2.5 + 30 * weak * weak : 30) * this.tuning.shake * (this.height / 800)
   }
 
   /** Screen point of an aim, shaken by amp px at time now (ms), into pointX and pointY. */
@@ -315,9 +320,9 @@ export class ArcheryState {
 
   private startRound(index: number): void {
     this.round = index
-    this.arrowsLeft = ARROWS_PER_ROUND
+    this.arrowsLeft = this.tuning.arrows
     this.time = 0
-    this.wind = WINDS[index % WINDS.length]
+    this.wind = WINDS[index % WINDS.length] * this.tuning.wind
     for (const thing of this.things) thing.active = false
     for (const s of this.stuck) s.active = false
     const layout = LAYOUTS[index % LAYOUTS.length]
@@ -334,16 +339,16 @@ export class ArcheryState {
         thing.kind = 'target'
         thing.x = spec[1]
         thing.z = spec[2]
-        thing.r = spec[3] ?? 1
+        thing.r = (spec[3] ?? 1) * this.tuning.targetSize
         thing.y = TARGET_Y + (thing.r - 1) * 0.5
         thing.amp = spec[4] ?? 0
-        thing.speed = spec[5] ?? 0
+        thing.speed = (spec[5] ?? 0) * this.tuning.railSpeed
       } else if (spec[0] === 'b') {
         thing.kind = 'balloon'
         thing.x = spec[1]
         thing.y = spec[2]
         thing.z = spec[3]
-        thing.r = BALLOON_R
+        thing.r = BALLOON_R * this.tuning.targetSize
         thing.color = spec[4]
       } else {
         thing.kind = 'scarecrow'
@@ -372,7 +377,7 @@ export class ArcheryState {
   /** The next round, or the end after the last one. */
   private nextRound(): void {
     this.turnAt = this.clock
-    if (this.round + 1 >= ROUNDS) {
+    if (this.round + 1 >= this.tuning.rounds) {
       this.turn = 'over'
       this.overText = this.hits > 0 ? 'Great shooting!' : 'All done!'
       this.fx.sounds.over()
@@ -412,7 +417,7 @@ export class ArcheryState {
     const ez = depth - LAUNCH_Z
     // At full draw the arrow passes exactly through the aimed point, gravity included
     const time = Math.hypot(ex, ey, ez) / ARROW_SPEED
-    const speed = WEAK_SPEED + (1 - WEAK_SPEED) * Math.min(1, power / FULL_DRAW)
+    const speed = WEAK_SPEED + (1 - WEAK_SPEED) * Math.min(1, power / this.tuning.fullDraw)
     const f = this.flight
     f.active = true
     f.ox = ox
@@ -488,7 +493,7 @@ export class ArcheryState {
           hit = 'balloon'
           points = thing.color === 'gold' ? GOLD_POINTS : BALLOON_POINTS
         }
-      } else if (thing.apple && Math.hypot(x - cx, y - (SCARECROW_TOP + APPLE_R * 0.85)) <= APPLE_R * APPLE_SLACK) {
+      } else if (thing.apple && Math.hypot(x - cx, y - (SCARECROW_TOP + APPLE_R * 0.85)) <= APPLE_R * this.tuning.appleSlack) {
         hit = 'apple'
         points = APPLE_POINTS
       } else if ((Math.abs(x - cx) < 0.32 && y > 0.3 && y < SCARECROW_TOP) || (Math.abs(x - cx) < 0.62 && Math.abs(y - 1.36) < 0.18)) {
@@ -569,7 +574,7 @@ export class ArcheryState {
         this.stick(-1, x, y, z)
         sounds.miss()
         this.burst(x, Math.max(0.05, y), z, 8, f.hit === 'hedge' ? '#E8C27A' : '#7BC96F', 0.04)
-        this.popup(this.flightPower < FULL_DRAW * 0.85 && f.hit === 'ground' ? 'Pull more!' : 'Miss', 'white', x, Math.max(y, 0) + 0.6, z, false)
+        this.popup(this.flightPower < this.tuning.fullDraw * 0.85 && f.hit === 'ground' ? 'Pull more!' : 'Miss', 'white', x, Math.max(y, 0) + 0.6, z, false)
     }
   }
 

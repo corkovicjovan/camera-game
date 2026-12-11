@@ -1,24 +1,18 @@
 import { aimHitPoints, easeHitPoints, newHitPoints, type HitPoints } from '../../game/hitPoints'
+import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { DIR_VECTORS, makeChart, type Chart, type Note, type Part } from './chart'
+import { LEVELS, type Tuning } from './levels'
 
-/** A block can be cut this many beats before and after its beat. */
-const EARLY_BEATS = 0.75
-const LATE_BEATS = 0.9
-/** Within this many beats of the beat a cut is Perfect, else Good. */
-const PERFECT_BEATS = 0.35
+/** The cut windows, the cut speed, the swipe angle and the block size are in levels.ts. */
 const PERFECT_POINTS = 10
 const GOOD_POINTS = 6
 /** Every this many cuts in a row raise the multiplier by one, up to MAX_MULTIPLIER. */
 const MULTIPLIER_EVERY = 8
 const MAX_MULTIPLIER = 4
-/** A hand cuts above this speed, in torso lengths per second, so a resting hand never cuts. */
-const CUT_SPEED = 1.6
-/** The swipe may be this far off the arrow (cos of 62 degrees). */
-const DIR_TOLERANCE = 0.47
 /** The player counts as gone after this long without a pose. */
 const LOST_MS = 600
 /** The landing spot of a block, in torso lengths from the middle of the shoulders. */
@@ -94,9 +88,11 @@ export class BeatState {
   private cursor = 0
   private nextBeat = 0
   private readonly at: BlockSpot = { x: 0, y: 0, size: 0, progress: 0 }
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   constructor(private readonly events: BeatEvents, private readonly beatMs: number, private readonly startDelay: number) {
-    this.reset()
+    this.reset(1)
   }
 
   get beat(): number {
@@ -126,7 +122,9 @@ export class BeatState {
     for (const pt of this.hands) pt.visible = false
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.chart = makeChart()
     this.blocks = this.chart.notes.map((note) => ({ note, state: 'coming', judgement: null, bumpAt: -Infinity, touching: 0 }))
     this.score = 0
@@ -185,7 +183,8 @@ export class BeatState {
   /** Block size at full size, px. */
   get blockSize(): number {
     const t = this.torso || this.height * 0.2
-    return clamp(t * 0.6, 56, Math.min(this.width, this.height) * 0.2)
+    const scale = this.tuning.blockSize
+    return clamp(t * 0.6 * scale, 56 * scale, Math.min(this.width, this.height) * 0.2 * scale)
   }
 
   /** Where blocks come from: far behind the player, above the head. */
@@ -254,7 +253,7 @@ export class BeatState {
     for (let i = this.cursor; i < this.blocks.length; i++) {
       const b = this.blocks[i]
       if (b.note.beat - b.note.approach > beat) break
-      if (b.state === 'coming' && beat > b.note.beat + LATE_BEATS) {
+      if (b.state === 'coming' && beat > b.note.beat + this.tuning.lateBeats) {
         b.state = 'missed'
         this.combo = 0
         this.events.miss(b)
@@ -265,10 +264,10 @@ export class BeatState {
 
   private checkCuts(beat: number, deltaTime: number): void {
     const frames = Math.max(1, deltaTime / FRAME_MS)
-    const minSpeed = (CUT_SPEED * this.torso * FRAME_MS) / 1000
+    const minSpeed = (this.tuning.cutSpeed * this.torso * FRAME_MS) / 1000
     for (let i = this.cursor; i < this.blocks.length; i++) {
       const b = this.blocks[i]
-      if (b.note.beat - EARLY_BEATS > beat) break
+      if (b.note.beat - this.tuning.earlyBeats > beat) break
       if (b.state !== 'coming') continue
       const spot = this.spot(b, beat, this.at)
       let touching = 0
@@ -289,7 +288,7 @@ export class BeatState {
         if (speed < minSpeed) continue
         const dir = DIR_VECTORS[b.note.dir]
         const along = (vx * dir.x + vy * dir.y) / speed
-        if (h === b.note.hand && along >= DIR_TOLERANCE) {
+        if (h === b.note.hand && along >= this.tuning.dirTolerance) {
           this.cut(b, spot, beat)
           break
         }
@@ -307,7 +306,7 @@ export class BeatState {
   }
 
   private cut(b: Block, spot: BlockSpot, beat: number): void {
-    const judgement: Judgement = Math.abs(beat - b.note.beat) <= PERFECT_BEATS ? 'perfect' : 'good'
+    const judgement: Judgement = Math.abs(beat - b.note.beat) <= this.tuning.perfectBeats ? 'perfect' : 'good'
     b.state = 'cut'
     b.judgement = judgement
     this.combo++

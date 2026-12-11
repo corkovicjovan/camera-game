@@ -1,10 +1,12 @@
 import type { GameFrame } from '../types'
+import { atLevel, type Level } from '../../game/level'
 import { angleDiff } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
 import { LANDMARK_COUNT, LM, MIN_VISIBILITY } from '../../pose/PoseDetector'
 import { matchPose, PART_COUNT, PoseAngles, TORSO, type Tolerance } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
-import { planRound, WALLS, type Shape } from './shapes'
+import { LEVELS, type Tuning } from './levels'
+import { planRound, type Shape } from './shapes'
 
 export type Phase = 'preview' | 'approach' | 'result'
 export type Grade = 'perfect' | 'fit' | 'close' | 'bonk'
@@ -12,12 +14,6 @@ export type Grade = 'perfect' | 'fit' | 'close' | 'bonk'
 /** Two kids side by side share one wall; each gets a hole of their own. */
 export const MAX_PLAYERS = 2
 
-/** The wall shows up far away while the card shows the shape. Longer for the first wall. */
-const PREVIEW_MS = 1500
-const FIRST_PREVIEW_MS = 2300
-/** Time for the wall to arrive, first wall and last wall: the walls get faster. */
-const FIRST_APPROACH_MS = 5600
-const LAST_APPROACH_MS = 3600
 /** The best fit in this last part of the approach counts, so a wobble at the end does not. */
 export const GRACE_MS = 500
 export const RESULT_MS = 1700
@@ -179,8 +175,10 @@ export class ShapeWallState {
   width = 0
   height = 0
   readonly players: Player[] = Array.from({ length: MAX_PLAYERS }, (_, i) => player(i))
-  shapes: Shape[] = planRound()
-  /** Index of the current wall, from 0; WALLS when the round is over. */
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
+  shapes: Shape[] = planRound([this.tuning.easyWalls, this.tuning.mediumWalls, this.tuning.hardWalls])
+  /** Index of the current wall, from 0; `walls` when the round is over. */
   wall = 0
   phase: Phase = 'preview'
   /** Time in this phase, ms; stops while nobody is in view. */
@@ -199,12 +197,17 @@ export class ShapeWallState {
 
   constructor(private readonly events: ShapeWallEvents) {}
 
+  /** Walls in this round. */
+  get walls(): number {
+    return this.shapes.length
+  }
+
   get shape(): Shape {
-    return this.shapes[Math.min(this.wall, WALLS - 1)]
+    return this.shapes[Math.min(this.wall, this.walls - 1)]
   }
 
   get finished(): boolean {
-    return this.wall >= WALLS
+    return this.wall >= this.walls
   }
 
   /** Only one player took part in the round. */
@@ -213,12 +216,13 @@ export class ShapeWallState {
   }
 
   get previewMs(): number {
-    return this.wall === 0 ? FIRST_PREVIEW_MS : PREVIEW_MS
+    return this.wall === 0 ? this.tuning.firstPreviewMs : this.tuning.previewMs
   }
 
   /** Time the current wall takes to arrive: shorter for each wall. */
   get approachMs(): number {
-    return FIRST_APPROACH_MS + (LAST_APPROACH_MS - FIRST_APPROACH_MS) * (this.wall / (WALLS - 1))
+    const { firstApproachMs, lastApproachMs } = this.tuning
+    return firstApproachMs + (lastApproachMs - firstApproachMs) * (this.wall / (this.walls - 1))
   }
 
   /** Time between the 3, 2, 1 counts. */
@@ -252,8 +256,11 @@ export class ShapeWallState {
     this.height = height
   }
 
-  reset(): void {
-    this.shapes = planRound()
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
+    const { easyWalls, mediumWalls, hardWalls } = this.tuning
+    this.shapes = planRound([easyWalls, mediumWalls, hardWalls])
     this.wall = 0
     this.phase = 'preview'
     this.phaseTime = 0
@@ -392,8 +399,8 @@ export class ShapeWallState {
   }
 
   private startWall(): void {
-    // Early walls forgive more: the tolerance shrinks from FIRST_WALL_EASE to 1
-    const ease = FIRST_WALL_EASE + (1 - FIRST_WALL_EASE) * (this.wall / (WALLS - 1))
+    // Early walls forgive more: the tolerance shrinks from FIRST_WALL_EASE to 1, times the age preset's
+    const ease = (FIRST_WALL_EASE + (1 - FIRST_WALL_EASE) * (this.wall / (this.walls - 1))) * this.tuning.tolerance
     BASE_TOLERANCE.forEach((t, i) => {
       this.tolerance[i].full = t.full * ease
       this.tolerance[i].zero = t.zero * ease

@@ -1,7 +1,9 @@
+import { atLevel, type Level } from '../../game/level'
 import { clamp } from '../../game/math'
 import { RunInput } from '../../game/runInput'
 import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { loadBests, saveBests } from './bests'
+import { LEVELS, type Tuning } from './levels'
 
 export type EventId = 'longjump' | 'javelin'
 export type Phase = 'ready' | 'run' | 'air' | 'result' | 'ceremony'
@@ -25,16 +27,12 @@ export const EVENTS: readonly SportEvent[] = [
 ]
 export const ATTEMPTS = 2
 
-/** Run speed in m/s for each step per second; the most is MAX_CADENCE (runInput) times this. */
-const SPEED_PER_STEP = 2.2
-/** The athlete always jogs at least this fast, so every try gets to the line. */
-const JOG = 1.6
 const READY_MS = 2200
 const RESULT_MS = 3000
 const CEREMONY_MS = 4200
-/** A jump takes off this much of the speed into length, and loses half of the meters left to the board. */
+/** A jump takes off this much of the speed into length. The run speed, the jog and the loss of an
+ *  early jump or throw are in levels.ts; the most speed is MAX_CADENCE (runInput) times speedPerStep. */
 const JUMP_PER_SPEED = 0.72
-const GAP_LOSS = 0.5
 /** No jump at the board: a small hop. */
 const HOP_PER_SPEED = 0.3
 /** A throw: meters per run speed, meters for a full arm, and a base. */
@@ -45,10 +43,6 @@ const LOB_PER_SPEED = 1.2
 /** The throwing hand: from at most this low (torso lengths under the shoulder) to over the head... */
 const THROW_FROM = 0.3
 const THROW_TO = -0.55
-/** ...within this time. */
-const THROW_WINDOW_MS = 900
-/** Hand rise speed for a full-power throw, torso lengths per second. */
-const FULL_THROW_SPEED = 4
 const LOST_MS = 600
 
 export interface SportsEvents {
@@ -89,6 +83,8 @@ export class SportsState {
   presence = 1
 
   readonly run: RunInput
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
   private seenAt = -Infinity
   private actionWanted = false
   /** Lowest hand height (torso lengths under the shoulder) per hand lately, and when. */
@@ -134,7 +130,9 @@ export class SportsState {
     return now - this.seenAt < LOST_MS
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.bests = loadBests()
     for (const r of this.results) r.length = 0
     this.newBest.fill(false)
@@ -164,9 +162,9 @@ export class SportsState {
       if (below >= THROW_FROM) {
         low.at = now
         low.below = below
-      } else if (below <= THROW_TO && now - low.at < THROW_WINDOW_MS) {
+      } else if (below <= THROW_TO && now - low.at < this.tuning.throwWindowMs) {
         const rise = (low.below - below) / Math.max(0.1, (now - low.at) / 1000)
-        this.power = clamp(rise / FULL_THROW_SPEED, 0.2, 1)
+        this.power = clamp(rise / this.tuning.fullThrowSpeed, 0.2, 1)
         this.actionWanted = true
         low.at = -Infinity
       }
@@ -191,7 +189,7 @@ export class SportsState {
         break
       case 'run': {
         this.cadence = this.run.cadence(now)
-        const want = Math.max(JOG, this.cadence * SPEED_PER_STEP)
+        const want = Math.max(this.tuning.jog, this.cadence * this.tuning.speedPerStep)
         const tau = want > this.speed ? 450 : 900
         this.speed += (want - this.speed) * (1 - Math.exp(-dt / tau))
         this.distance += (this.speed * dt) / 1000
@@ -224,14 +222,14 @@ export class SportsState {
     if (event.id === 'longjump') {
       const length = auto ? this.speed * HOP_PER_SPEED : this.speed * JUMP_PER_SPEED
       this.length = Math.max(0.6, length)
-      this.last = Math.max(0.3, this.length - gap * GAP_LOSS)
+      this.last = Math.max(0.3, this.length - gap * this.tuning.gapLoss)
       // The flight lands at the measured distance past the board
       this.length = this.last + gap
       this.flightMs = Math.min(1400, 650 + this.length * 90)
     } else {
       const thrown = auto ? this.speed * LOB_PER_SPEED + THROW_BASE / 2
         : this.speed * THROW_PER_SPEED + this.power * THROW_PER_ARM + THROW_BASE
-      this.last = Math.max(2, thrown - gap * GAP_LOSS)
+      this.last = Math.max(2, thrown - gap * this.tuning.gapLoss)
       this.length = this.last + gap
       this.flightMs = Math.min(2800, 1100 + this.length * 30)
     }

@@ -13,7 +13,7 @@ The menu shows the 1-player games and the 2-player games in two groups. Each car
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Time Trial (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
 
-Every game saves a best score in the browser. For Sprint Race and Time Trial, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
+Every game saves a best score in the browser, one for each age preset (see [Age Presets](#age-presets)). For Sprint Race and Time Trial, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
 ### Catch the Stars
 Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
@@ -219,6 +219,10 @@ The game keeps the sizes for this browser session. When the same player starts a
 
 Bow Hero uses the arm length and the level arm for the aim and the full draw. The bowling games use the swing size: a small swing of a small kid rolls as hard as a big swing of an adult. The code is in `src/pose/calibration.ts` (the measures) and `src/game/CalibrationWizard.ts` (the card). A game asks for steps with `calibration` in its `ModeDefinition` and gets the result in `calibrated(bodies)`.
 
+## Age Presets
+
+Three pictures at the top of the menu set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every preset. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
+
 ## Play Without a Camera
 
 Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figures play instead of people, and no models load. Use it to try changes quickly.
@@ -254,7 +258,7 @@ To check the Catch the Stars score, popup, milestone, catch zone and Star Rush c
 npx esbuild --bundle --platform=node scripts/stars-sim/score.ts --outfile=/tmp/stars.mjs && node /tmp/stars.mjs
 ```
 
-To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different. Set `DISPLAY_MODE=avatar` (or `shadow`) to play in another display mode, and `COSTUME=crown` to dress the robot.
+To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different. Set `DISPLAY_MODE=avatar` (or `shadow`) to play in another display mode, and `COSTUME=crown` to dress the robot. To play at another age preset, set `LEVEL=0` (Little) or `LEVEL=2` (Grown-up), for example `LEVEL=0 node scripts/games-sim.mjs http://localhost:5231 /tmp/shots stars-rush runner`.
 
 ## Room Setup and Zoom
 
@@ -325,7 +329,8 @@ public/voice/en/    # Recorded voice lines (MP3)
 2. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` (see `src/modes/types.ts`). The menu finds it by itself.
 3. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name.
 4. Use `audio.tone()` and `audio.noise()` for new sounds.
-5. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
+5. Add `src/modes/<name>/levels.ts` with the numbers of the game for each age preset: one row per number, `[Little, Big kid, Grown-up]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
+6. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 

@@ -7,6 +7,8 @@
  */
 
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
+import { atLevel, type Level } from '../../game/level'
+import { LEVELS, type Tuning } from './levels'
 
 export interface DancePose {
   id: string
@@ -123,8 +125,9 @@ const FAST_MOVES = [...ARM_MOVES, 'star']
  * A new routine in the same four parts as the classic one, so the curve stays the same:
  * a warm-up with arm moves every 4 beats, 2-beat holds of balance moves, arm moves every
  * 2 beats, and a finale that mixes both. A left move is often followed by its right twin.
+ * The age preset sets the moves per part: Little has only the arm warm-up.
  */
-function randomSteps(random: () => number): Step[] {
+function randomSteps(random: () => number, tuning: Tuning): Step[] {
   const steps: Step[] = []
   const pick = (pool: readonly string[]): string => {
     const last = steps[steps.length - 1]?.[0]
@@ -146,10 +149,10 @@ function randomSteps(random: () => number): Step[] {
       steps.push([id, i === 0 ? firstGap : gap, hold(id)])
     }
   }
-  part(8, ARM_MOVES, 0, 4, () => 0)
-  part(6, HOLD_MOVES, 4, 2, () => 2)
-  part(16, FAST_MOVES, 2, 2, () => 0)
-  part(10, [...FAST_MOVES, ...HOLD_MOVES], 2, 2, (id) => (HOLD_MOVES.includes(id) ? 1 : 0))
+  part(tuning.warmUpMoves, ARM_MOVES, 0, 4, () => 0)
+  part(tuning.holdMoves, HOLD_MOVES, 4, 2, () => tuning.holdBeats)
+  part(tuning.fastMoves, FAST_MOVES, 2, 2, () => 0)
+  part(tuning.finaleMoves, [...FAST_MOVES, ...HOLD_MOVES], 2, 2, (id) => (HOLD_MOVES.includes(id) ? 1 : 0))
   // End on a long hold, as the classic routine does
   steps[steps.length - 1][2] = 4
   return steps
@@ -164,18 +167,17 @@ export interface Routine {
   key: string
 }
 
-/** How often a round plays the classic routine instead of a new mix. */
-const CLASSIC_CHANCE = 0.25
-
 /**
- * The moves of one round, in order: the classic routine now and then, else a new mix.
- * The classic one never plays twice in a row, so each round is different from the one before.
+ * The moves of one round at the age preset `level`, in order: the classic routine now and
+ * then (see classicChance in levels.ts), else a new mix. The classic one never plays twice in
+ * a row, so each round is different from the one before.
  */
-export function buildRoutine(previous?: Routine, random: () => number = Math.random): Routine {
-  const classic = previous?.name !== 'classic' && random() < CLASSIC_CHANCE
+export function buildRoutine(previous: Routine | undefined, level: Level, random: () => number = Math.random): Routine {
+  const tuning = atLevel(LEVELS, level)
+  const classic = previous?.name !== 'classic' && random() < tuning.classicChance
   const notes: Note[] = []
   let beat = FIRST_BEAT
-  for (const [id, gap, hold] of classic ? CLASSIC : randomSteps(random)) {
+  for (const [id, gap, hold] of classic ? CLASSIC : randomSteps(random, tuning)) {
     if (notes.length > 0) beat += gap
     notes.push({ pose: POSES[id], beat, hold })
     beat += hold

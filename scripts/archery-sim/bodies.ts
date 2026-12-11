@@ -85,7 +85,7 @@ const HANG: Arm = { elev: -80, yaw: 0 }
 function restAim(b: Body, profile: BodyProfile | null): [number, number] {
   const s = new ArcheryState({ sounds, shake() {} })
   s.resize(1280, 800)
-  s.reset()
+  s.reset(1)
   s.input.body = profile
   for (let t = 0; t < 1000; t += 33) s.setPose(pose(b, { elev: b.level, yaw: 0 }, HANG), ASPECT, t)
   return [s.input.aimX, s.input.aimY]
@@ -99,7 +99,7 @@ function restAim(b: Body, profile: BodyProfile | null): [number, number] {
 function shot(b: Body, profile: BodyProfile | null, dElev: number, dYaw: number): Shot | null {
   const s = new ArcheryState({ sounds, shake() {} })
   s.resize(1280, 800)
-  s.reset()
+  s.reset(1)
   s.input.body = profile
   const bowAt = (k: number): Arm => ({ elev: b.level + dElev * k, yaw: dYaw * k })
   const bowWrist = (): [number, number] => [-0.5 - b.arm * Math.cos(b.level * DEG), -b.arm * Math.sin(b.level * DEG)]

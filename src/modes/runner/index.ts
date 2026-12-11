@@ -21,7 +21,8 @@ export const mode: ModeDefinition = {
   order: 20,
   findHint: 'Step back so the camera sees all of you',
 
-  create({ ctx, audio, body, best, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, body, best, cameraAspect } = context
     const renderer = new RunnerRenderer(ctx, body, cameraAspect)
     const world = new RunnerWorld()
     const input = new PoseInput()
@@ -38,7 +39,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        world.reset()
+        world.reset(context.level)
         input.reset()
         lastPose = performance.now()
       },
@@ -85,11 +86,12 @@ export const mode: ModeDefinition = {
 
         if (!world.finished) return null
         const score = Math.floor(world.score)
+        const k = world.tuning.ratingScale
         return {
           score,
           detail: `${Math.floor(world.distance)} m · ${world.coins} coins`,
-          rating: score >= 8000 ? 3 : score >= 3000 ? 2 : score >= 800 ? 1 : 0,
-          headline: 'The puppy caught you!'
+          rating: score >= 8000 * k ? 3 : score >= 3000 * k ? 2 : score >= 800 * k ? 1 : 0,
+          headline: world.madeIt ? 'Finish!' : 'The puppy caught you!'
         }
       },
 
