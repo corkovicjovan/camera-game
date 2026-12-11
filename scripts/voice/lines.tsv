@@ -32,6 +32,8 @@ intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump 
 intro.mirror	Copy Cat. Strike a pose. Your friend has to copy it!	Copy Cat! Strike a pose. Your friend has to copy it!
 intro.race	Sprint Race. Run on the spot. Jump over the hurdles!	Sprint Race! Run on the spot. Jump over the hurdles!
 intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!
+intro.bodybop	Body Bop. Pop each bubble with the body part it shows!	Body Bop! Pop each bubble with the body part it shows!
+intro.windowwipe	Window Wipe. Wipe the window clean with your hands. What is hiding?	Window Wipe! Wipe the window clean with your hands. What is hiding?
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
 find.one	Step back until the camera can see you	Step back until the camera can see you.
@@ -55,6 +57,10 @@ find.runner	Step back so the camera sees all of you	Step back, so the camera see
 find.runner.2	Step back so the camera sees all of you	Take a big step back. I want to see all of you!
 find.slice	Step back so the camera can see your hands	Step back, so the camera can see your hands.
 find.slice.2	Step back so the camera can see your hands	Step back and show me your hands!
+find.bodybop	Step back so the camera sees all of you, from head to feet	Step back, so the camera sees all of you, from head to feet.
+find.bodybop.2	Step back so the camera sees all of you, from head to feet	Take a big step back! I want to see you from your head to your feet.
+find.windowwipe	Step back so the camera sees you. A grown-up can help wipe!	Step back, so the camera sees you. A grown-up can help wipe!
+find.windowwipe.2	Step back so the camera sees you. A grown-up can help wipe!	Step back a little! A grown-up can help you wipe.
 
 # Countdown: src/game/Game.ts COUNT_WORDS. A word plays every 800 ms, so keep these short.
 count.3	Three	Three!	1.05
@@ -92,6 +98,13 @@ over.knockout.2	Knockout!	Pow! Knockout!
 over.time	Time!	Time’s up!
 over.time_is_up	Time is up!
 over.time_is_up.2	Time is up!	Time’s up! Great catching!
+over.times_up	Time’s up!
+over.times_up.2	Time’s up!	And time’s up!
+over.great_bopping	Great bopping!
+over.great_bopping.2	Great bopping!	Woohoo! Great bopping!
+over.all_clean	All clean!
+over.all_clean.2	All clean!	Squeaky clean!
+over.found_all	You found them all!
 over.blue_wins	Blue wins!
 over.blue_wins.2	Blue wins!	Hooray for Blue! Blue wins!
 over.pink_wins	Pink wins!
@@ -168,3 +181,44 @@ freeze.blue_keep_dancing	Blue, keep dancing!
 freeze.pink_keep_dancing	Pink, keep dancing!
 freeze.green_keep_dancing	Green, keep dancing!
 freeze.orange_keep_dancing	Orange, keep dancing!
+
+# Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
+# new bubble, so keep these short. "Your" makes the one-word lines clearer.
+bop.hand	Hand!	Your hand!
+bop.hands	Hands!	Your hands!
+bop.head	Head!	Your head!
+bop.elbow	Elbow!	Your elbow!
+bop.elbows	Elbows!	Your elbows!
+bop.knee	Knee!	Your knee!
+bop.knees	Knees!	Your knees!
+bop.foot	Foot!	Your foot!
+bop.feet	Feet!	Your feet!
+bop.five	Five in a row!
+bop.ten	Ten in a row! Wow!	Ten in a row! Amazing!
+bop.super	Super bopper!	You’re a super bopper!
+bop.use_hand	Use your hand!
+bop.use_hand.2	Use your hand!	Oops! Use your hand!
+bop.use_head	Use your head!
+bop.use_head.2	Use your head!	Oops! Use your head!
+bop.use_elbow	Use your elbow!
+bop.use_elbow.2	Use your elbow!	Oops! Use your elbow!
+bop.use_knee	Use your knee!
+bop.use_knee.2	Use your knee!	Oops! Use your knee!
+bop.use_foot	Use your foot!
+bop.use_foot.2	Use your foot!	Oops! Use your foot!
+
+# Window Wipe: src/modes/windowwipe/index.ts, picture lines from src/modes/windowwipe/pictures.ts
+wipe.start	Wipe the window! What is hiding?
+wipe.mud	Oh no, mud! Wipe it off!
+wipe.fog	Foggy window! Wipe, wipe, wipe!
+wipe.see	I can see something!
+wipe.see.2	I can see something!	Ooh! I can see something!
+wipe.puppy	A puppy! Woof woof!
+wipe.kitties	Two kitties! Meow!
+wipe.robot	A robot! Beep boop!
+wipe.fish	A fish! Blub blub!
+wipe.fruit	Yummy fruit!
+wipe.balloons	Balloons! Up, up, up!
+wipe.disco	A disco ball! Let’s dance!
+wipe.treats	Yummy treats!
+wipe.rainbow	A rainbow and a star!

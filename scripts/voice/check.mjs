@@ -77,17 +77,24 @@ for (const call of spoken.calls) {
   for (const text of call.texts) {
     texts++
     if (findClips(text, VOICE_LINES)) continue
-    // Split as the player does: the longest run of sentences with a recording, else one sentence is missing
+    // Split as the player does: the longest run of sentences with a recording, else one sentence is
+    // missing. When no part has a recording, the whole text is missing.
     const sentences = text.match(/[^.!?]+[.!?]*/g)?.map((s) => s.trim()) ?? [text]
+    const parts = []
+    let found = false
     for (let start = 0; start < sentences.length;) {
       let end = sentences.length
       while (end > start && !findClips(sentences.slice(start, end).join(' '), VOICE_LINES)) end--
       if (end > start) {
+        found = true
         start = end
         continue
       }
-      if (!missing.has(sentences[start])) missing.set(sentences[start], `${call.where}, in "${text}"`)
+      parts.push(sentences[start])
       start++
+    }
+    for (const part of found ? parts : [text]) {
+      if (!missing.has(part)) missing.set(part, found ? `${call.where}, in "${text}"` : call.where)
     }
   }
 }
