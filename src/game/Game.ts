@@ -22,6 +22,7 @@ import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './pro
 import { MEDALS, quitStars, stickerBookHtml } from './stickers'
 import { bestKey, loadLevel, saveLevel, type Level } from './level'
 import { menuRows } from './menuGroups'
+import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
 } from './device'
@@ -39,11 +40,12 @@ import type { GamePhase } from './types'
 type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'paused' | 'over'
 
 /**
- * Which buttons the bottom bar shows: `menu` Settings on a solid bar; `game` Back and
- * sound; `play` Back, the quick settings gear and sound; `plain` sound only; `none` no bar
- * (Room setup and Settings have their own buttons).
+ * Which buttons the bottom bar shows: `menu` Settings on a solid bar; `play` the quick
+ * settings gear and sound; `plain` sound only; `none` no bar (Room setup and Settings have
+ * their own buttons). The Back button is not in the bar: it is in the top left corner on
+ * every screen but the menu.
  */
-type BarScreen = 'menu' | 'game' | 'play' | 'plain' | 'none'
+type BarScreen = 'menu' | 'play' | 'plain' | 'none'
 
 const COUNT_MS = 800
 const GO_MS = 700
@@ -218,6 +220,8 @@ export class Game {
   /** The view each game last sized its layers for; a game is sized only when it is played. */
   private readonly sizedFor = new Map<ModeInstance, Viewport>()
   private isPaused = false
+  /** The stage that the round was in when it stood still: Back saves the score only from play. */
+  private pausedStage: Stage = 'play'
   private setup: RoomSetup | null = null
   private wizard: CalibrationWizard | null = null
   /** The game reads body sizes and has not had them since it was started from the menu. */
@@ -237,6 +241,17 @@ export class Game {
   /** Big buttons in the top corners that switch the display mode, by hand or by touch. */
   private modeTargets!: HTMLDivElement
 
+  /** The bottom screen of the stack (nav.ts): Back from any other screen ends here. */
+  private readonly menuScreen: Screen = { name: 'menu', show: () => this.showModeSelect() }
+  /**
+   * A game, from its start screen to the game-over panel. Back in a round asks first; Back
+   * before the round or on the game-over panel goes to the menu.
+   */
+  private readonly gameScreen: Screen = { name: 'game', back: () => this.askToLeave(), leave: () => this.stopGame() }
+  /** The quick settings panel: Back, like Go on, closes it, and the game goes on. */
+  private readonly quickScreen: Screen = { name: 'quick', back: () => this.resumeGame() }
+  private readonly roomScreen: Screen = { name: 'room', leave: () => this.stopRoomSetup() }
+
   async init(): Promise<void> {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement
     const video = document.getElementById('camera-video') as HTMLVideoElement
@@ -250,7 +265,7 @@ export class Game {
     this.vision = this.sim ? new SimVision() : new CameraVision(video)
     // A new version reloads the page only on the menu, never during a game
     startUpdates({
-      canSwap: () => this.phase === 'READY' && !this.setup,
+      canSwap: () => this.phase === 'READY' && nav.depth === 0,
       beforeSwap: () => this.showUpdating()
     })
 
@@ -278,8 +293,11 @@ export class Game {
     window.addEventListener('resize', () => this.handleResize())
     this.handleResize()
     this.showModeSelect()
+    nav.start(window, this.menuScreen, (screen) => {
+      this.backButton.hidden = screen === this.menuScreen
+    })
     // First start on a phone: how to set it up
-    if (isPhone() && loadSetting(GUIDE_KEY) === null) this.showSetupGuide()
+    if (isPhone() && loadSetting(GUIDE_KEY) === null) this.openGuide()
   }
 
   private showLoadError(): void {
@@ -319,7 +337,7 @@ export class Game {
     // Offline, the service worker still has the new version
     const controlled = 'serviceWorker' in navigator && navigator.serviceWorker.controller !== null
     if ((navigator.onLine || controlled) && mayReload()) {
-      this.goToModeSelect()
+      nav.home()
       this.showUpdating()
       setTimeout(() => location.reload(), 1000)
       return
@@ -361,7 +379,10 @@ export class Game {
     return run === this.run
   }
 
-  /** M mutes, Escape goes back, Enter plays again; D shows the debug boxes in development. */
+  /**
+   * M mutes, P pauses, Enter plays again; D shows the debug boxes in development. Escape is
+   * Back, in nav.ts.
+   */
   private handleKey(e: KeyboardEvent): void {
     // A grown-up types a player name: its letters are no shortcuts
     if (e.target instanceof HTMLInputElement) {
@@ -370,7 +391,6 @@ export class Game {
     }
     if (DEBUG_KEY && (e.key === 'd' || e.key === 'D')) this.showDebug = !this.showDebug
     if (e.key === 'm' || e.key === 'M') this.toggleSound()
-    if (e.key === 'Escape' && (this.bar.dataset.screen === 'game' || this.bar.dataset.screen === 'play')) this.goToModeSelect()
     if ((e.key === 'p' || e.key === 'P') && this.bar.dataset.screen === 'play') this.pauseGame()
     // A focused button already takes Enter itself
     if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) {
@@ -395,11 +415,20 @@ export class Game {
     this.toast.setAttribute('role', 'status')
     app.appendChild(this.toast)
 
+    // Back, in the same place on every screen but the menu. The hand cursor presses it too,
+    // except while the game looks for the players (see startGame)
+    this.backButton = document.createElement('button')
+    this.backButton.className = 'corner-button back-button'
+    this.backButton.hidden = true
+    this.backButton.toggleAttribute('data-dwell', true)
+    this.backButton.innerHTML = '<span aria-hidden="true">←</span> Back'
+    this.backButton.addEventListener('click', () => nav.back())
+    app.appendChild(this.backButton)
+
     // One bar at the bottom for the small buttons, inside the safe area of the screen
     this.bar = document.createElement('div')
     this.bar.className = 'bar'
     this.bar.innerHTML = `
-      <button class="corner-button back-button">← Back</button>
       <button class="corner-button quick-button" aria-label="Quick settings and pause">
         <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span>
       </button>
@@ -414,11 +443,9 @@ export class Game {
     for (const img of this.bar.querySelectorAll<HTMLImageElement>('.quick-art')) {
       img.addEventListener('error', () => img.remove(), { once: true })
     }
-    this.backButton = this.bar.querySelector('.back-button')!
-    this.backButton.addEventListener('click', () => this.goToModeSelect())
     this.quickButton = this.bar.querySelector('.quick-button')!
     this.quickButton.addEventListener('click', () => this.pauseGame())
-    this.bar.querySelector('.settings-button')!.addEventListener('click', () => this.showSettings())
+    this.bar.querySelector('.settings-button')!.addEventListener('click', () => this.openSettings())
     this.soundButton = this.bar.querySelector('.sound-toggle')!
     this.soundButton.addEventListener('click', () => this.toggleSound())
     this.updateSoundButton(this.audio.muted)
@@ -474,12 +501,17 @@ export class Game {
    * The Settings screen (SettingsScreen.ts): Look, Sound, Camera and Players. It holds the
    * choices that were loose buttons on the menu; the menu keeps one Settings button.
    */
-  private showSettings(): void {
+  private openSettings(): void {
     if (this.phase !== 'READY') return
+    let screen = this.showSettings()
+    nav.push({ name: 'settings', show: () => { screen = this.showSettings() }, leave: () => screen.stop() })
+  }
+
+  private showSettings(): SettingsScreen {
     this.voice.unlock()
     this.setOverlay('<div class="settings-host"></div>', 'settings')
     this.setBar('none')
-    new SettingsScreen(this.overlay.querySelector<HTMLElement>('.settings-host')!, {
+    return new SettingsScreen(this.overlay.querySelector<HTMLElement>('.settings-host')!, {
       audio: this.audio,
       voice: this.voice,
       level: () => this.level,
@@ -488,10 +520,9 @@ export class Game {
         saveLevel(level)
       },
       player: () => ({ name: escapeHtml(displayName(this.profiles.active)), color: this.profiles.active.color }),
-      players: () => this.showProfiles(() => this.showSettings()),
+      players: () => this.openProfiles(),
       toggleSound: () => this.toggleSound(),
-      roomSetup: () => void this.showRoomSetup(),
-      close: () => this.showModeSelect()
+      roomSetup: () => this.openRoomSetup()
     })
   }
 
@@ -558,8 +589,8 @@ export class Game {
     this.setBar('menu')
     this.showProgress(this.loaded)
 
-    this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.showSetupGuide())
-    this.overlay.querySelector('.profile-pill')!.addEventListener('click', () => this.showProfiles())
+    this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.openGuide())
+    this.overlay.querySelector('.profile-pill')!.addEventListener('click', () => this.openProfiles())
     this.overlay.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card, .daily-card')) {
       button.addEventListener('click', () => {
@@ -569,7 +600,7 @@ export class Game {
         this.wake.hold()
         const mode = MODES.find(m => m.id === button.dataset.mode)!
         if (isPhone()) enterFullscreen(mode.players === 2)
-        void this.startGame(mode.id)
+        this.playGame(mode.id)
       })
     }
     // The error, update and win pictures go into the art cache now, so they also show offline later
@@ -610,13 +641,16 @@ export class Game {
     return true
   }
 
-  /** "Who is playing?" on the menu and in Settings: pick a player, or a grown-up adds one. `back` shows the screen before. */
-  private showProfiles(back: () => void = () => this.showModeSelect()): void {
+  /**
+   * "Who is playing?" on the menu and in Settings: pick a player, or a grown-up adds one.
+   * Back goes to the screen before.
+   */
+  private openProfiles(): void {
     if (this.phase !== 'READY') return
     this.voice.unlock()
     void this.voice.say(SAY_WHO, { interrupt: true })
     this.setOverlay('')
-    new ProfilePanel(this.overlay, this.profiles, () => this.persistence.use(this.profiles.statsKey()), back).showList()
+    new ProfilePanel(this.overlay, this.profiles, () => this.persistence.use(this.profiles.statsKey())).open()
   }
 
   /**
@@ -627,39 +661,55 @@ export class Game {
   private openStickerBook(): void {
     const inGame = this.phase === 'PLAYING'
     if (!inGame && this.phase !== 'READY') return
+    this.voice.unlock()
+    void this.voice.say(SAY_BOOK, { interrupt: true })
+    const modes = new Map(MODES.map((m) => [m.id, m]))
+    const render = (): void => {
+      this.setOverlay(stickerBookHtml({
+        games: MODES,
+        profile: this.profiles.active,
+        level: this.level,
+        medal: (id) => this.persistence.getMedal(bestKey(id, this.level)),
+        art: (id) => this.modeArt(modes.get(id)!, 'book-art'),
+        dailyCount: this.persistence.dailyCount
+      }), 'book')
+      this.overlay.classList.toggle('scrim', inGame)
+      this.showModeTargets(false)
+      const close = this.overlay.querySelector<HTMLButtonElement>('.book-close')!
+      close.addEventListener('click', () => nav.back())
+      if (inGame) this.handsFree.handsUp = close
+    }
+    if (inGame) {
+      this.pushPanel('stickers', render)
+    } else {
+      nav.push({ name: 'stickers' })
+      render()
+    }
+  }
+
+  /**
+   * Opens a panel over a game panel (quick settings, game-over, game list) as a screen of its
+   * own. Back brings the panel from before back as it was, then runs `onBack`.
+   */
+  private pushPanel(name: string, render: () => void, onBack?: () => void): void {
     const saved = [...this.overlay.childNodes]
     const savedClass = this.overlay.className
     const savedBar = this.bar.dataset.screen as BarScreen
     const upButton = this.handsFree.handsUp
     const targets = !this.modeTargets.classList.contains('hidden')
-    this.voice.unlock()
-    void this.voice.say(SAY_BOOK, { interrupt: true })
-    const modes = new Map(MODES.map((m) => [m.id, m]))
-    this.setOverlay(stickerBookHtml({
-      games: MODES,
-      profile: this.profiles.active,
-      level: this.level,
-      medal: (id) => this.persistence.getMedal(bestKey(id, this.level)),
-      art: (id) => this.modeArt(modes.get(id)!, 'book-art'),
-      dailyCount: this.persistence.dailyCount
-    }), 'book')
-    this.overlay.classList.toggle('scrim', inGame)
-    this.setBar(inGame ? 'game' : 'plain')
-    this.showModeTargets(false)
-    const close = this.overlay.querySelector<HTMLButtonElement>('.book-close')!
-    close.addEventListener('click', () => {
-      if (!inGame) {
-        this.showModeSelect()
-        return
+    nav.push({
+      name,
+      back: () => {
+        this.overlay.replaceChildren(...saved)
+        this.overlay.className = savedClass
+        this.overlay.scrollTop = 0
+        this.setBar(savedBar)
+        this.handsFree.handsUp = upButton
+        this.showModeTargets(targets)
+        onBack?.()
       }
-      this.overlay.replaceChildren(...saved)
-      this.overlay.className = savedClass
-      this.overlay.scrollTop = 0
-      this.setBar(savedBar)
-      this.handsFree.handsUp = upButton
-      this.showModeTargets(targets)
     })
-    if (inGame) this.handsFree.handsUp = close
+    render()
   }
 
   /**
@@ -707,14 +757,19 @@ export class Game {
       : `<img class="${className}" src="${sprite}" alt="">`
   }
 
-  /**
-   * How to set up the phone: shown by itself on the first start on a phone, and from the
-   * menu. An iPhone in Safari also gets the tip to add the game to the home screen, where it
-   * runs without the browser bars (iPhone Safari has no fullscreen for pages).
-   */
-  private showSetupGuide(): void {
+  /** Opens the phone setup guide: by itself on the first start on a phone, and from the menu. */
+  private openGuide(): void {
     if (this.phase !== 'READY') return
     saveSetting(GUIDE_KEY, 'seen')
+    nav.push({ name: 'guide', show: () => this.showSetupGuide() })
+    this.showSetupGuide()
+  }
+
+  /**
+   * How to set up the phone. An iPhone in Safari also gets the tip to add the game to the home
+   * screen, where it runs without the browser bars (iPhone Safari has no fullscreen for pages).
+   */
+  private showSetupGuide(): void {
     const homeTip = platform() === 'ios' && !isStandalone()
       ? '<p class="card-note">Tip: tap Share, then <b>Add to Home Screen</b>. The game then fills the whole screen.</p>'
       : ''
@@ -734,21 +789,28 @@ export class Game {
         </div>
       </div>
     `)
-    this.overlay.querySelector('.guide-done')!.addEventListener('click', () => this.showModeSelect())
-    this.overlay.querySelector('.guide-room')!.addEventListener('click', () => void this.showRoomSetup())
+    this.overlay.querySelector('.guide-done')!.addEventListener('click', () => nav.back())
+    this.overlay.querySelector('.guide-room')!.addEventListener('click', () => this.openRoomSetup())
   }
 
-  /** Zoom and pan the camera view to fit the room, with a live picture. */
-  private async showRoomSetup(): Promise<void> {
+  /**
+   * Opens Room setup: zoom and pan the camera view to fit the room, with a live picture. Back
+   * and Done go to the screen before (the menu, the guide or Settings).
+   */
+  private openRoomSetup(): void {
     if (this.phase !== 'READY') return
+    nav.push(this.roomScreen)
+    void this.startRoomSetup()
+  }
+
+  private async startRoomSetup(): Promise<void> {
     this.phase = 'STARTING'
     const run = ++this.run
     this.wake.hold()
     this.setOverlay('<p class="loading-text">Starting the camera…</p>')
-    this.setBar('game')
     const again = (): void => {
       this.phase = 'READY'
-      void this.showRoomSetup()
+      void this.startRoomSetup()
     }
     if (!await this.modelsReady(run)) return
     if (!await this.openCamera(run, { people: 2, hands: 0 }, (frame) => updateAvatars(frame, this.vision.aspect), again)) return
@@ -758,13 +820,17 @@ export class Game {
     this.vision.framing.unlock()
     this.setOverlay('', 'setup')
     this.setBar('none')
-    this.setup = new RoomSetup(this.overlay, this.vision, () => {
-      this.setup?.stop()
-      this.setup = null
-      this.vision.close()
-      this.wake.release()
-      this.showModeSelect()
-    })
+    this.setup = new RoomSetup(this.overlay, this.vision, () => nav.back())
+  }
+
+  /** Room setup closed: also stops a camera that is still starting. */
+  private stopRoomSetup(): void {
+    this.run++
+    this.phase = 'READY'
+    this.setup?.stop()
+    this.setup = null
+    this.vision.close()
+    this.wake.release()
   }
 
   /**
@@ -853,7 +919,7 @@ export class Game {
         </div>
       </div>
     `)
-    this.overlay.querySelector('.error-menu')?.addEventListener('click', () => this.showModeSelect())
+    this.overlay.querySelector('.error-menu')?.addEventListener('click', () => nav.home())
     this.overlay.querySelector('.error-button')!.addEventListener('click', again)
   }
 
@@ -887,7 +953,6 @@ export class Game {
    */
   private async showCard(run: number, html: string, wire: (done: () => void) => (() => void) | void): Promise<boolean> {
     this.setOverlay(`<div class="panel card">${html}</div>`)
-    this.setBar('game')
     let done!: () => void
     const answered = new Promise<void>((resolve) => { done = resolve })
     this.endCardWait = done
@@ -935,6 +1000,14 @@ export class Game {
     })
   }
 
+  /** Opens a game from the menu. */
+  private playGame(id: string): void {
+    if (this.phase !== 'READY') return
+    nav.push(this.gameScreen)
+    void this.startGame(id)
+  }
+
+  /** Starts the game; "Try again" after an error calls it again. */
   private async startGame(id: string): Promise<void> {
     if (this.phase !== 'READY') return
     this.mode = MODES.find(m => m.id === id)!
@@ -957,7 +1030,6 @@ export class Game {
       <p class="how-to">${this.mode.description}</p>
       <p class="loading-text">Starting the camera…</p>
     `)
-    this.setBar('game')
     // ...and say it, for kids who cannot read yet
     this.introDone = Promise.resolve()
     this.speakFirst(run, () => this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }))
@@ -993,13 +1065,15 @@ export class Game {
     if (people > 0) this.vision.framing.need = this.mode.players
 
     this.overlay.classList.add('hidden')
-    this.setBar('game')
+    this.setBar('plain')
 
     game.reset()
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
     this.vision.framing.unlock()
     this.stage = 'find'
-    // While the game looks for the players, a raised hand can switch the display mode
+    // While the game looks for the players, a raised hand can switch the display mode. Back
+    // takes no hand here: a hand that reaches for the display mode buttons would press it
+    this.backButton.toggleAttribute('data-dwell', false)
     this.showModeTargets(true)
     this.handsFree.setEnabled(true)
     this.lastPoseAt = -Infinity
@@ -1266,21 +1340,64 @@ export class Game {
    * stands still, and the hands can press its buttons.
    */
   private pauseGame(): void {
-    if (this.phase !== 'PLAYING' || (this.stage !== 'play' && this.stage !== 'countdown')) return
-    this.stage = 'paused'
-    this.audio.stopMusic(true)
-    void this.voice.say(SAY_PAUSED, { interrupt: true })
+    if (!this.freeze()) return
+    nav.push(this.quickScreen)
     this.setOverlay(quickPanelHtml(this.audio.muted), 'scrim')
-    this.setBar('game')
     const goOn = wireQuickPanel(this.overlay, {
       look: (mode) => this.chooseDisplay(mode),
       toggleSound: () => this.toggleSound(),
-      goOn: () => this.resumeGame(),
-      moreGames: () => this.showPicker(),
-      menu: () => this.goToModeSelect()
+      goOn: () => nav.back(),
+      moreGames: () => this.openPicker(),
+      menu: () => nav.home()
     })
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = goOn
+  }
+
+  /**
+   * Stops the round where it is, for the quick settings or "Leave the game?". False when no
+   * round runs (before the countdown, game over).
+   */
+  private freeze(): boolean {
+    if (this.phase !== 'PLAYING' || (this.stage !== 'play' && this.stage !== 'countdown')) return false
+    this.pausedStage = this.stage
+    this.stage = 'paused'
+    this.audio.stopMusic(true)
+    void this.voice.say(SAY_PAUSED, { interrupt: true })
+    this.backButton.toggleAttribute('data-dwell', true)
+    return true
+  }
+
+  /**
+   * Back in a game. In a round (countdown, play) the game stands still and asks "Leave the
+   * game?", so a kid does not lose a round by accident; true then. False: Back goes to the
+   * menu (start screen, cards, finding the players, calibration, game-over panel, error).
+   */
+  private askToLeave(): boolean {
+    if (!this.freeze()) return false
+    // No, or Back again: the round goes on after 3-2-1
+    this.pushPanel('leave-game', () => this.showLeaveQuestion(), () => this.resumeGame())
+    return true
+  }
+
+  /** "Leave the game?" Yes goes to the menu; No, Back and both hands up stay. */
+  private showLeaveQuestion(): void {
+    this.setOverlay(`
+      <div class="panel">
+        <h1 class="title">Leave the game?</h1>
+        <div class="game-over-buttons leave-buttons">
+          <button class="game-over-button change-game-button leave-yes" data-dwell>Yes</button>
+          <button class="game-over-button play-again-button leave-no" data-dwell>No</button>
+        </div>
+        <p class="hands-hint">🙌 Both hands up to play on</p>
+      </div>
+    `, 'scrim')
+    const no = this.overlay.querySelector<HTMLButtonElement>('.leave-no')!
+    no.addEventListener('click', () => nav.back())
+    this.overlay.querySelector('.leave-yes')!.addEventListener('click', () => nav.home())
+    this.handsFree.setEnabled(true)
+    this.handsFree.handsUp = no
+    this.showModeTargets(false)
   }
 
   /** Back from the pause panel: 3-2-1, then play goes on. */
@@ -1294,6 +1411,10 @@ export class Game {
    * The short game list for hands-free play: the games played last, as big buttons that a
    * held hand presses. "All games" opens the full menu, where the camera is off.
    */
+  private openPicker(): void {
+    this.pushPanel('picker', () => this.showPicker())
+  }
+
   private showPicker(): void {
     const recent = this.recentGames()
     const ids = [...recent, ...MODES.map((m) => m.id).filter((id) => !recent.includes(id))].slice(0, PICKER_GAMES)
@@ -1320,11 +1441,10 @@ export class Game {
         <p class="hands-hint">✋ Hold a hand on a game</p>
       </div>
     `, 'scrim')
-    this.setBar('game')
     for (const card of this.overlay.querySelectorAll<HTMLButtonElement>('.picker-card')) {
       card.addEventListener('click', () => this.switchGame(card.dataset.game!))
     }
-    this.overlay.querySelector('.all-games-button')!.addEventListener('click', () => this.goToModeSelect())
+    this.overlay.querySelector('.all-games-button')!.addEventListener('click', () => nav.home())
     this.overlay.querySelector('.stickers-panel-button')!.addEventListener('click', () => this.openStickerBook())
     this.handsFree.setEnabled(true)
     this.showModeTargets(false)
@@ -1332,9 +1452,9 @@ export class Game {
 
   /** Starts another game from the picker: the camera starts again with what that game needs. */
   private switchGame(id: string): void {
-    this.goToModeSelect()
+    nav.home()
     this.wake.hold()
-    void this.startGame(id)
+    this.playGame(id)
   }
 
   private endRound(result: RoundResult): void {
@@ -1389,10 +1509,11 @@ export class Game {
 
     const playAgain = this.overlay.querySelector<HTMLButtonElement>('.play-again-button')!
     playAgain.addEventListener('click', () => this.restartGame())
-    this.overlay.querySelector('.change-game-button')!.addEventListener('click', () => this.showPicker())
+    this.overlay.querySelector('.change-game-button')!.addEventListener('click', () => this.openPicker())
     this.overlay.querySelector('.stickers-panel-button')!.addEventListener('click', () => this.openStickerBook())
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = playAgain
+    this.backButton.toggleAttribute('data-dwell', true)
     this.showModeTargets(true)
   }
 
@@ -1403,9 +1524,14 @@ export class Game {
     this.startCountdown(performance.now())
   }
 
-  private goToModeSelect(): void {
+  /**
+   * The game closed (Back, Yes on "Leave the game?", Menu, All games): stop it all, for the
+   * menu.
+   */
+  private stopGame(): void {
     let daily = false
-    if (this.phase === 'PLAYING' && this.stage === 'play' && this.game?.quitScore) {
+    const stage = this.stage === 'paused' ? this.pausedStage : this.stage
+    if (this.phase === 'PLAYING' && stage === 'play' && this.game?.quitScore) {
       // A game without an end gives its stars from the score at Back
       const score = this.game.quitScore()
       const key = this.bestKey(this.mode)
@@ -1438,7 +1564,6 @@ export class Game {
     this.hintText = ''
     this.hint.classList.remove('visible')
     this.look = null
-    this.showModeSelect()
     if (daily) void this.voice.say(SAY_DAILY)
     checkForUpdate()
   }

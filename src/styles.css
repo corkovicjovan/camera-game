@@ -101,6 +101,11 @@ html, body {
   display: none;
 }
 
+/* Every screen but the menu has Back in the top left corner: the content starts below it */
+.overlay:not(.menu) {
+  padding-top: calc(72px + var(--sat));
+}
+
 /* Game over: a light veil, so the game's own celebration still shows behind the panel */
 .overlay.scrim {
   background: rgba(43, 45, 91, 0.3);
@@ -934,6 +939,24 @@ html, body {
   cursor: pointer;
 }
 
+/* Back: the same place on every screen but the menu (game/nav.ts), above the panels and the
+   runner shop. 52 px is bigger than the 44 pt touch minimum. The fill shows the hand cursor's
+   hold (data-dwell, HandsFree.ts). */
+.back-button {
+  position: absolute;
+  top: calc(12px + var(--sat));
+  left: calc(12px + var(--sal));
+  min-width: 52px;
+  background-color: rgba(43, 45, 91, 0.75);
+  background-image: linear-gradient(90deg, rgba(255, 201, 60, 0.75) calc(var(--dwell, 0) * 100%), transparent 0);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+  z-index: 45;
+}
+
+.back-button[hidden] {
+  display: none;
+}
+
 /* One bar at the bottom for the small buttons, inside the safe area. On the menu it is solid,
    so it never covers half a card; in a game it is see-through. Game.ts sets data-screen. */
 .bar {
@@ -965,8 +988,7 @@ html, body {
 }
 
 .bar[data-screen="menu"] .settings-button,
-.bar[data-screen="game"] :is(.back-button, .sound-toggle),
-.bar[data-screen="play"] :is(.back-button, .quick-button, .sound-toggle),
+.bar[data-screen="play"] :is(.quick-button, .sound-toggle),
 .bar[data-screen="plain"] .sound-toggle {
   display: flex;
 }
@@ -1092,11 +1114,12 @@ html, body {
   text-align: center;
 }
 
-/* Display mode targets in the top corners (find, pause, game over): at least 120 px, about
-   2 cm on a phone, so a held hand can hit them from 2 m */
+/* Display mode targets in the top corners (find, game over): at least 120 px, about 2 cm on a
+   phone, so a held hand can hit them from 2 m. They are below the Back button, with a gap, so
+   a held hand does not press Back by accident. */
 .mode-targets {
   position: absolute;
-  top: calc(12px + var(--sat));
+  top: calc(88px + var(--sat));
   left: calc(12px + var(--sal));
   right: calc(12px + var(--sar));
   display: flex;
@@ -1312,7 +1335,9 @@ html, body {
   padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
 }
 
+/* The title shares the top row with the Back button: it keeps clear of it */
 .setup-title {
+  padding: 0 96px;
   font-size: clamp(32px, 6vw, 48px);
   -webkit-text-stroke-width: 8px;
 }
@@ -2065,13 +2090,8 @@ html, body {
   margin-bottom: 16px;
 }
 
-.settings-back {
-  background: var(--ink);
-}
-
 .settings-title {
   flex: 1;
-  margin-right: 100px;
   font-size: clamp(34px, min(7vw, 8vh), 60px);
 }
 
@@ -2352,11 +2372,6 @@ html, body {
 }
 
 @media (max-width: 599px) {
-  .settings-title {
-    margin-right: 0;
-    text-align: left;
-  }
-
   .look-tile {
     font-size: 15px;
   }

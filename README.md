@@ -133,7 +133,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 ### Start Test
 
-Run `node --test scripts/settings.test.mjs` for the unit tests of the settings store. They take less than a second and need no browser.
+Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mjs`) and the screen stack of the Back navigation (`scripts/nav.test.mjs`, with a fake browser history). They take less than a second and need no browser.
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
@@ -168,8 +168,9 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 | Keep up (Keep It Up) | Bump the ball up with a hand or your head |
 | Run (Sprint Race, Time Trial) | Run on the spot with high knees, or pump your arms; jump over hurdles |
 | Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
-| Leave a game | Press the Back button in the bottom-left corner, or press `Escape` |
-| Pause and quick settings | Tap the toy gear next to Back, or press `P`. Without touch: raise one hand above your shoulder and hold it on the gear for 1.2 s |
+| Go back | Press the Back button in the top-left corner, the browser Back button or the Android back gesture, or press `Escape`. Each screen but the menu has the Back button |
+| Leave a game | Press Back. During a round, the game stands still and asks "Leave the game?". Yes goes to the menu. No, or Back again, goes on with the game after 3-2-1. On the game-over panel, Back goes to the menu at once |
+| Pause and quick settings | Tap the toy gear in the bottom bar, or press `P`. Without touch: raise one hand above your shoulder and hold it on the gear for 1.2 s. Back closes the quick settings, and the game goes on |
 | Play again | Put both hands above your head for 1.5 s, or press `Enter` on the game-over panel |
 | Press a button without touch | Raise one hand above your shoulder: a hand cursor shows. Hold it on a big button for 1.2 s |
 | Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
@@ -221,6 +222,7 @@ The player stands 2 to 3 m from the screen, so the game-over panel and the pause
 - More games: on the game-over panel and the pause panel, "More games" opens a short list of the 4 games played last. Hold the cursor on a game to start it. "All games" opens the full menu. On the full menu, the camera is off.
 - Sticker book: on the game-over panel and in the short game list, hold the cursor on "⭐ Stickers". To close the book, hold the cursor on "Close", or put both hands up for 1.5 s. The panel from before comes back.
 - Display mode: while the game looks for the players, and on the game-over panel, big buttons at the top of the screen switch between Camera, Shadow and Avatar. On the pause panel (the quick settings), the same three looks are big picture buttons. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
+- Back: on the quick settings, the game-over panel, the short game list, the sticker book and the "Leave the game?" question, hold the cursor on Back in the top-left corner. While the game looks for the players, the cursor does not press Back, because the hand is near it when it reaches for the display mode buttons. On "Leave the game?", both hands up means No.
 
 While the game looks for the players, it shows the camera picture faded (not in Shadow mode) and a dashed body outline for each player. The head, the hands and the feet of an outline turn green when the camera sees them. When the camera sees nobody for 2.5 s, the hint says "I can’t see you yet. Stand in front of the camera."
 
@@ -425,9 +427,25 @@ public/voice/en/    # Recorded voice lines (MP3)
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
+A game needs no Back code: the shell owns the Back button. A game that opens a panel of its own, such as the Rainbow Runner shop, makes the panel a screen (see [Back Navigation](#back-navigation)).
+
 The menu loads only the `meta.ts` files. The build puts the code of each game in a file of its own. When a player starts a game, the shell loads that file and decodes the sprites of the game, while the start screen shows. Do not import game code from `meta.ts`, because the menu would then load it too.
 
 The shell saves the `score` of each round as the best score of the game when it is higher. If the score is a time, set `scoreIsTime` in the `ModeInfo`: the lowest time is then the best, and the menu shows it as "38.4 s". A round result with `record: false` is not saved as a best score. To add a solo version of a game, export a second `ModeDefinition` from the game folder. Then give it a folder of its own, such as `src/modes/race-solo/`, with its own `meta.ts` and an `index.ts` that exports the second `ModeDefinition` as `mode` (see `src/modes/bowling-solo/`).
+
+## Back Navigation
+
+`src/game/nav.ts` owns the screen stack. The menu is the bottom screen. Each screen above it has an entry in the browser history. Thus the browser Back button and the Android back gesture go back one screen. The Back button in the top-left corner and the `Escape` key do the same. A reload starts on the menu.
+
+To add a screen:
+
+1. When the screen opens, call `nav.push({ name: 'my-screen' })`, then show the screen.
+2. For each way back on the screen (Done, Close, Cancel), call `nav.back()`. Do not show the screen below yourself, and do not add a Back button of your own.
+3. If the screen started something (a camera, a timer, music), give it `leave()`. The stack calls `leave()` when the screen closes, by Back or by `nav.home()`.
+4. If a screen must draw itself again when the screen above it closes, give it `show()`. For example, Settings shows the new player name after the player list closes.
+5. If Back must do something else first, give the screen `back()`. Return `true` to stay on the screen. A game returns `true` and asks "Leave the game?". The quick settings panel resumes the game in `back()`, then closes.
+
+Use `nav.home()` to go to the menu from any screen, for example "All games". Use `nav.close(screen)` to close a screen that went away by itself, for example the runner shop when a run starts. Do not call `history.pushState` or `history.back` yourself. A panel over a game panel (quick settings, game-over) uses `pushPanel` in `src/game/Game.ts`. On Back, it brings the panel from before back as it was.
 
 ## Game Art
 

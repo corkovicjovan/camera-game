@@ -11,7 +11,8 @@ import { settings, stepVolume, VOLUME_STEPS, type CameraFacing } from './setting
 /**
  * The Settings screen, opened from the one Settings button on the menu. Four sections with a
  * picture each: Look, Sound, Camera and Players. Every choice applies at once and is saved.
- * The buttons are big and carry `data-dwell`, so a held hand can press them too.
+ * The buttons are big and carry `data-dwell`, so a held hand can press them too. The shell's
+ * Back button (nav.ts) closes it.
  */
 
 export const SAY_MODE: Record<DisplayMode, string> = { camera: 'Camera mode!', shadow: 'Shadow mode!', avatar: 'Avatar mode!' }
@@ -49,7 +50,6 @@ export interface SettingsActions {
   /** Mutes or unmutes, and saves it. */
   toggleSound(): void
   roomSetup(): void
-  close(): void
 }
 
 /** The three display modes as big picture buttons; Settings and the quick panel use them. */
@@ -129,7 +129,6 @@ export class SettingsScreen {
     this.root.innerHTML = `
       <div class="settings">
         <header class="settings-head">
-          <button class="corner-button settings-back" data-action="close" data-dwell>← Back</button>
           <h1 class="title settings-title">Settings</h1>
         </header>
         <div class="settings-sections">
@@ -195,16 +194,12 @@ export class SettingsScreen {
       this.actions.setLevel(Number(data.level) as Level)
     } else {
       switch (data.action) {
-        case 'close':
-          this.stopMusicSample()
-          this.actions.close()
-          return
         case 'room':
-          this.stopMusicSample()
+          this.stop()
           this.actions.roomSetup()
           return
         case 'players':
-          this.stopMusicSample()
+          this.stop()
           this.actions.players()
           return
         case 'sound':
@@ -241,10 +236,11 @@ export class SettingsScreen {
     if (audio.muted) return
     clearTimeout(this.musicTimer)
     audio.startMusic()
-    this.musicTimer = window.setTimeout(() => this.stopMusicSample(), MUSIC_SAMPLE_MS)
+    this.musicTimer = window.setTimeout(() => this.stop(), MUSIC_SAMPLE_MS)
   }
 
-  private stopMusicSample(): void {
+  /** Stops the music sample; the screen closes or opens another screen. */
+  stop(): void {
     clearTimeout(this.musicTimer)
     this.actions.audio.stopMusic()
   }

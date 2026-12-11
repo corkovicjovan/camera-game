@@ -1,3 +1,4 @@
+import { nav } from './nav'
 import {
   displayName, escapeHtml, MAX_NAME, MAX_PROFILES, PROFILE_COLORS, SPOKEN_NAMES, type Profile, type Profiles
 } from './profiles'
@@ -9,19 +10,21 @@ import {
  */
 
 export class ProfilePanel {
-  /**
-   * `root` is the overlay. `onDone` goes back to the menu; `onSwitch` runs after the player who
-   * plays changed.
-   */
+  /** `root` is the overlay. `onSwitch` runs after the player who plays changed. */
   constructor(
     private readonly root: HTMLElement,
     private readonly profiles: Profiles,
-    private readonly onSwitch: () => void,
-    private readonly onDone: () => void
+    private readonly onSwitch: () => void
   ) {}
 
+  /** Opens the list as a screen (nav.ts); Back, Done and a pick go back to the menu. */
+  open(): void {
+    nav.push({ name: 'profiles', show: () => this.showList() })
+    this.showList()
+  }
+
   /** The list of players, the chosen one marked. */
-  showList(): void {
+  private showList(): void {
     const active = this.profiles.active
     const chips = this.profiles.list.map((p) => `
       <div class="profile-row">
@@ -43,14 +46,20 @@ export class ProfilePanel {
       chip.addEventListener('click', () => {
         this.profiles.setActive(chip.dataset.id!)
         this.onSwitch()
-        this.onDone()
+        nav.back()
       })
     }
     for (const edit of this.root.querySelectorAll<HTMLButtonElement>('.profile-edit-button')) {
-      edit.addEventListener('click', () => this.showEdit(this.profiles.list.find((p) => p.id === edit.dataset.id) ?? null))
+      edit.addEventListener('click', () => this.openEdit(this.profiles.list.find((p) => p.id === edit.dataset.id) ?? null))
     }
-    this.root.querySelector('.profile-add')?.addEventListener('click', () => this.showEdit(null))
-    this.root.querySelector('.profile-done')!.addEventListener('click', () => this.onDone())
+    this.root.querySelector('.profile-add')?.addEventListener('click', () => this.openEdit(null))
+    this.root.querySelector('.profile-done')!.addEventListener('click', () => nav.back())
+  }
+
+  /** Opens the form as a screen; Back, Cancel and Save go back to the list. */
+  private openEdit(profile: Profile | null): void {
+    nav.push({ name: 'profile-edit' })
+    this.showEdit(profile)
   }
 
   /** The name and color form; `profile` null adds a new player. */
@@ -91,18 +100,18 @@ export class ProfilePanel {
         this.profiles.add(input.value, color)
         this.onSwitch()
       }
-      this.showList()
+      nav.back()
     })
-    this.root.querySelector('.profile-cancel')!.addEventListener('click', () => this.showList())
+    this.root.querySelector('.profile-cancel')!.addEventListener('click', () => nav.back())
     this.root.querySelector('.profile-forget')?.addEventListener('click', () => {
       this.profiles.forgetShape(profile!.id)
-      this.showList()
+      nav.back()
     })
     this.root.querySelector('.profile-remove')?.addEventListener('click', () => {
       if (!confirm(`Remove ${displayName(profile!)} and all the scores and stickers of this player?`)) return
       this.profiles.remove(profile!.id)
       this.onSwitch()
-      this.showList()
+      nav.back()
     })
     if (!profile) input.focus()
   }
