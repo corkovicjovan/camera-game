@@ -1,6 +1,7 @@
 import { BP } from '../../game/bodyPoints'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { preloadArt, Scene } from '../../game/art'
 import { createLayer, drawLayer, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { PICTURES } from './pictures'
@@ -33,6 +34,10 @@ export class WipeRenderer {
   private view: Viewport | null = null
   private pictureLayer: HTMLCanvasElement | null = null
   private pictureShown = -1
+  /** The scene of each picture in PICTURES. */
+  private readonly scenes = PICTURES.map((p) => new Scene(p.scene))
+  /** The window shows the scene art, not its drawn stand-in: the voice says the scene's line. */
+  showsArt = false
   private frame: HTMLCanvasElement | null = null
   private readonly sponge = makeSponge()
   private readonly particles: Particle[] = []
@@ -54,6 +59,8 @@ export class WipeRenderer {
     this.height = view.height
     this.pictureShown = -1
     this.frame = createLayer(view, paintFrame)
+    // Every scene can come next: load them all now, so each one is ready when it shows
+    preloadArt(...PICTURES.map((p) => `scenes/${p.scene}.webp`))
   }
 
   clearEffects(): void {
@@ -77,8 +84,15 @@ export class WipeRenderer {
   render(state: WipeState, now: number): void {
     const f = this.clock.tick(now)
     const ctx = this.ctx
-    if (this.view && this.pictureShown !== state.picture) {
-      this.pictureLayer = createLayer(this.view, PICTURES[state.picture].paint, { opaque: true })
+    const scene = this.scenes[state.picture]
+    // A scene that arrives late replaces its stand-in, but only while the window is still being
+    // wiped, so the picture never changes when it is found and the voice names it
+    if (this.view && (this.pictureShown !== state.picture || (state.phase === 'wipe' && scene.stale))) {
+      const drawn = PICTURES[state.picture].drawn
+      this.pictureLayer = createLayer(this.view, (ctx, width, height) => {
+        this.showsArt = scene.paint(ctx, 0, 0, width, height)
+        if (!this.showsArt) drawn.paint(ctx, width, height)
+      }, { opaque: true })
       this.pictureShown = state.picture
     }
     if (this.pictureLayer) drawLayer(ctx, this.pictureLayer, 0, 0)

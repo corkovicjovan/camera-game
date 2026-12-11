@@ -1,5 +1,6 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { Scene } from '../../game/art'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FREE_MS, LIVES, POWER_MS, type SliceState } from './SliceState'
@@ -26,7 +27,8 @@ export class SliceRenderer {
   private height = 0
   private body: BodyLayers | null = null
   private aspect = 4 / 3
-  private board: HTMLCanvasElement | null = null
+  /** The fruit market, softened so the flying fruit and the bombs stand out. */
+  private readonly scene = new Scene('slice-market', 'slice-market-portrait', { wash: 'rgba(255, 246, 228, 0.25)', blur: 1.5 })
   private hurtEdge: HTMLCanvasElement | null = null
   /** Per fruit and cut direction: where the cut line enters and leaves the fruit, in fruit radii. */
   private readonly cutRuns: Float32Array[] = []
@@ -62,7 +64,9 @@ export class SliceRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.board = createLayer(view, paintBoard, { margin: 20, opaque: true })
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (!this.scene.paint(ctx, 0, 0, width, height)) paintBoard(ctx, width, height)
+    }, { margin: 20, opaque: true })
     this.hurtEdge = createLayer(view, paintHurtEdge, { margin: 20 })
   }
 
@@ -74,7 +78,8 @@ export class SliceRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.board) drawLayer(ctx, this.board, -20, -20)
+    const board = this.scene.layer
+    if (board) drawLayer(ctx, board, -20, -20)
     this.drawSplats(state)
     this.drawPlayer(state)
 

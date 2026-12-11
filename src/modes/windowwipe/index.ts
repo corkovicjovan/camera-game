@@ -45,7 +45,7 @@ export const mode: ModeDefinition = {
       reveal(picture) {
         playReveal(audio)
         renderer.celebrate()
-        void voice.say(picture.say, { interrupt: true })
+        void voice.say(renderer.showsArt ? picture.say : picture.drawn.say, { interrupt: true })
       },
       cover(dirt) {
         playCover(audio, dirt === 'mud')

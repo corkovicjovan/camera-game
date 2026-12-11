@@ -1,5 +1,6 @@
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { Scene } from '../../game/art'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, STILL_MOTION, type FreezeState, type Player } from './FreezeState'
@@ -58,7 +59,8 @@ function easeOutBack(k: number): number {
 export class FreezeRenderer {
   private width = 0
   private height = 0
-  private background: HTMLCanvasElement | null = null
+  /** The ice palace, a little darker so the icy glow of a frozen player shows on it. */
+  private readonly scene = new Scene('freeze-palace', 'freeze-palace-portrait', { wash: 'rgba(30, 40, 100, 0.22)' })
   private frost: HTMLCanvasElement | null = null
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
@@ -90,7 +92,9 @@ export class FreezeRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.background = createLayer(view, paintStage, { margin: MARGIN, opaque: true })
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (!this.scene.paint(ctx, 0, 0, width, height)) paintStage(ctx, width, height)
+    }, { margin: MARGIN, opaque: true })
     this.frost = createLayer(view, paintFrost)
   }
 
@@ -182,7 +186,8 @@ export class FreezeRenderer {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) drawLayer(ctx, this.background, -MARGIN, -MARGIN)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -MARGIN, -MARGIN)
     if (this.lights > 0.02) this.drawLights(now, beatPulse)
 
     // The players: a rainbow glow on the beat while dancing, icy while frozen

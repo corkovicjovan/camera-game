@@ -1,13 +1,23 @@
 import { drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /*
- * The hidden pictures: a scene painted in code with the game's own sprites on top. They are
- * stand-ins until the generated scene art of the art plan exists; a picture then becomes one
- * image file and `paint` draws it.
+ * The hidden pictures: the painted scenes in public/art/scenes (wipe-1 to wipe-10, see ART.md).
+ * A scene loads when the game starts. Until it is there, or offline before it is in the cache,
+ * a picture drawn in code with the game's own sprites stands in for it.
  */
 
 export interface Picture {
-  /** What the voice says when the picture shows. */
+  /** File name of the scene in public/art/scenes, without ".webp". */
+  scene: string
+  /** What the voice says when the scene shows. */
+  say: string
+  /** The stand-in while the scene loads. */
+  drawn: DrawnPicture
+}
+
+/** A picture drawn in code. */
+export interface DrawnPicture {
+  /** What the voice says when this picture shows. */
   say: string
   paint(ctx: CanvasRenderingContext2D, width: number, height: number): void
 }
@@ -71,7 +81,8 @@ function centerSprite(ctx: CanvasRenderingContext2D, width: number, height: numb
   drawSprite(ctx, name, width / 2, height * 0.5, hero(width, height) * scale)
 }
 
-export const PICTURES: readonly Picture[] = [
+/** The stand-ins, one of them for each scene. */
+const DRAWN: readonly DrawnPicture[] = [
   {
     say: 'A puppy! Woof woof!',
     paint(ctx, w, h) {
@@ -208,4 +219,18 @@ export const PICTURES: readonly Picture[] = [
       centerSprite(ctx, w, h, 'star', 0.6)
     }
   }
+]
+
+// Stand-ins: 0 puppy, 1 kitties, 2 robot, 3 fish, 4 fruit, 5 balloons, 6 disco ball, 7 treats, 8 rainbow
+export const PICTURES: readonly Picture[] = [
+  { scene: 'wipe-1', say: 'A farm! Moo! Oink!', drawn: DRAWN[0] },
+  { scene: 'wipe-2', say: 'An aquarium! So many fish!', drawn: DRAWN[3] },
+  { scene: 'wipe-3', say: 'A space station! Blast off!', drawn: DRAWN[2] },
+  { scene: 'wipe-4', say: 'A jungle! Look at the monkeys!', drawn: DRAWN[4] },
+  { scene: 'wipe-5', say: 'A castle! Wow!', drawn: DRAWN[8] },
+  { scene: 'wipe-6', say: 'Dinosaurs! Roar!', drawn: DRAWN[1] },
+  { scene: 'wipe-7', say: 'A toy shop! So many toys!', drawn: DRAWN[5] },
+  { scene: 'wipe-8', say: 'A train station! Choo choo!', drawn: DRAWN[6] },
+  { scene: 'wipe-9', say: 'A bakery! Yummy treats!', drawn: DRAWN[7] },
+  { scene: 'wipe-10', say: 'A pirate island! Ahoy!', drawn: DRAWN[3] }
 ]

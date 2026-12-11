@@ -1,6 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { createGlow, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
 import {
@@ -69,7 +70,8 @@ interface Item {
 export class ArcheryRenderer {
   private width = 0
   private height = 0
-  private sky: HTMLCanvasElement | null = null
+  /** The meadow picture above the horizon; the range itself is drawn in perspective below it. */
+  private readonly scene = new Scene('archery-field')
   private readonly shake = new Shake()
   private readonly sparkle = createGlow('rgba(255, 230, 120, 0.9)', 128)
   private readonly items: Item[] = Array.from({ length: 64 }, () => ({ z: 0, kind: 0, index: 0 }))
@@ -99,7 +101,15 @@ export class ArcheryRenderer {
     this.width = view.width
     this.height = view.height
     const horizon = state.horizonY
-    this.sky = createLayer(view, (ctx, width, height) => paintSky(ctx, width, height, horizon))
+    this.scene.setLayer(view, (ctx, width, height) => {
+      // The picture's far fence line, 60 % down, sits on the horizon
+      if (this.scene.paint(ctx, 0, 0, width, horizon / 0.6, 0.6)) {
+        ctx.fillStyle = GRASS
+        ctx.fillRect(0, horizon, width, height - horizon)
+      } else {
+        paintSky(ctx, width, height, horizon)
+      }
+    })
   }
 
   render(state: ArcheryState, now: number, debug: boolean): void {
@@ -115,7 +125,8 @@ export class ArcheryRenderer {
     ctx.translate(this.shake.x, this.shake.y)
     ctx.fillStyle = SKY_TOP
     ctx.fillRect(-20, -20, this.width + 40, this.height + 40)
-    if (this.sky) ctx.drawImage(this.sky, 0, 0, this.width, this.height)
+    const sky = this.scene.layer
+    if (sky) ctx.drawImage(sky, 0, 0, this.width, this.height)
     this.drawGround()
     this.drawHedge()
     this.drawScene(state)

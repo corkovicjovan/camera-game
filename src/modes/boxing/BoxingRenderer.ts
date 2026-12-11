@@ -1,6 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { GUARD_GLOVES, KO_MS, LEVELS, ROUND_MS, SWING_MS, ZONE_X, ZONE_Y, type BoxingState } from './BoxingState'
 import type { Hand, PunchInput } from './PunchInput'
@@ -28,7 +29,8 @@ const easeOut = (t: number) => 1 - (1 - t) * (1 - t)
 export class BoxingRenderer {
   private width = 0
   private height = 0
-  private arena: HTMLCanvasElement | null = null
+  /** The robot crowd picture, darkened and soft so the robot and the gloves stand out. */
+  private readonly scene = new Scene('boxing-arena', null, { wash: 'rgba(27, 20, 70, 0.3)', blur: 2 })
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly zoneGlow = createGlow('rgba(255, 230, 90, 0.9)')
@@ -55,7 +57,10 @@ export class BoxingRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.arena = createLayer(view, paintArena)
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (!this.scene.paint(ctx, 0, 0, width, height, 0.35)) paintArena(ctx, width, height)
+      paintRing(ctx, width, height)
+    })
   }
 
   render(state: BoxingState, input: PunchInput, now: number): void {
@@ -65,9 +70,10 @@ export class BoxingRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.arena) {
+    const arena = this.scene.layer
+    if (arena) {
       const shift = -input.shownLean * this.height * 0.04
-      ctx.drawImage(this.arena, -30 + shift, -20, this.width + 60, this.height + 40)
+      ctx.drawImage(arena, -30 + shift, -20, this.width + 60, this.height + 40)
     }
     this.drawWindupTint(state)
     this.drawRobot(state, f)
@@ -773,7 +779,7 @@ function bounce(t: number): number {
   return 1 - Math.sin(u * Math.PI * 2) * 0.12 * (1 - u)
 }
 
-/** The arena behind the ring: crowd, spotlights, ropes and posts. Painted once per resize. */
+/** The drawn arena behind the ring, while the picture loads or without it: crowd and spotlights. */
 function paintArena(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   const sky = ctx.createLinearGradient(0, 0, 0, h)
   sky.addColorStop(0, '#1B1446')
@@ -829,8 +835,10 @@ function paintArena(ctx: CanvasRenderingContext2D, w: number, h: number): void {
     ctx.fillStyle = g
     ctx.fillRect(x - h * 0.02, y - h * 0.02, h * 0.04, h * 0.04)
   }
+}
 
-  // Ring floor
+/** The ring in front of the arena: floor, ropes and posts. */
+function paintRing(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   const floorTop = h * 0.78
   const floor = ctx.createLinearGradient(0, floorTop, 0, h)
   floor.addColorStop(0, '#C9D6EE')

@@ -1,6 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FINAL_MS, WIN_POINTS, type Ball, type VolleyState } from './VolleyState'
 
@@ -76,7 +77,8 @@ interface Banner {
 export class VolleyRenderer {
   private width = 0
   private height = 0
-  private background: HTMLCanvasElement | null = null
+  /** The sea and sky picture behind the drawn sand. */
+  private readonly scene = new Scene('volley-beach')
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly handGlows = [createGlow('rgba(79, 163, 255, 0.85)'), createGlow('rgba(255, 126, 182, 0.85)')]
@@ -103,62 +105,12 @@ export class VolleyRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.background = createLayer(view, (ctx, width, height) => {
+    this.scene.setLayer(view, (ctx, width, height) => {
       const horizon = height * 0.5
       const shore = height * 0.78
-
-      const sky = ctx.createLinearGradient(0, 0, 0, horizon)
-      sky.addColorStop(0, '#7FD1FF')
-      sky.addColorStop(1, '#D8F3FF')
-      ctx.fillStyle = sky
-      ctx.fillRect(0, 0, width, horizon + 2)
-
-      // Sun with soft rays
-      const sunX = width * 0.8
-      const sunY = height * 0.26
-      const sunR = Math.min(width, height) * 0.07
-      const halo = ctx.createRadialGradient(sunX, sunY, sunR * 0.8, sunX, sunY, sunR * 3)
-      halo.addColorStop(0, 'rgba(255, 236, 140, 0.8)')
-      halo.addColorStop(1, 'rgba(255, 236, 140, 0)')
-      ctx.fillStyle = halo
-      ctx.fillRect(sunX - sunR * 3, sunY - sunR * 3, sunR * 6, sunR * 6)
-      ctx.fillStyle = '#FFD23F'
-      ctx.beginPath()
-      ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2)
-      ctx.fill()
-
-      // Clouds
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
-      for (const [px, py] of [[0.16, 0.2], [0.42, 0.13], [0.62, 0.3]]) {
-        const cx = px * width
-        const cy = py * height
-        const s = Math.min(width, height) * 0.045
-        ctx.beginPath()
-        ctx.arc(cx - s, cy, s * 0.8, 0, Math.PI * 2)
-        ctx.arc(cx, cy - s * 0.4, s, 0, Math.PI * 2)
-        ctx.arc(cx + s, cy, s * 0.75, 0, Math.PI * 2)
-        ctx.fill()
-      }
-
-      // Sea, with white wave lines
-      const sea = ctx.createLinearGradient(0, horizon, 0, shore)
-      sea.addColorStop(0, '#1E8FD8')
-      sea.addColorStop(1, '#5FD3E6')
-      ctx.fillStyle = sea
-      ctx.fillRect(0, horizon, width, shore - horizon + 2)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
-      ctx.lineWidth = 3
-      ctx.lineCap = 'round'
-      for (let row = 0; row < 4; row++) {
-        const y = horizon + (shore - horizon) * (0.18 + row * 0.22)
-        const wave = 30 + row * 14
-        ctx.beginPath()
-        for (let x = (row % 2) * wave; x < width; x += wave * 2.6) {
-          ctx.moveTo(x, y)
-          ctx.quadraticCurveTo(x + wave / 2, y - 6 - row, x + wave, y)
-        }
-        ctx.stroke()
-      }
+      // The picture's beach, 87 % down, meets the drawn sand
+      const art = this.scene.paint(ctx, 0, 0, width, shore / 0.87 + 4, 0.87)
+      if (!art) this.paintSeaAndSky(ctx, width, height, horizon, shore)
 
       // Sand with a foamy edge and little speckles
       ctx.fillStyle = '#F4D58D'
@@ -182,7 +134,8 @@ export class VolleyRenderer {
         ctx.fillRect(sx, sy, 3, 3)
       }
 
-      // Palm trees at both edges
+      // Palm trees at both edges; the picture has its own
+      if (art) return
       const palm = getSprite('volley-palm')
       const ph = height * 0.72
       ctx.drawImage(palm, -ph * 0.28, height * 0.84 - ph, ph, ph)
@@ -192,6 +145,61 @@ export class VolleyRenderer {
       ctx.drawImage(palm, 0, height * 0.84 - ph, ph, ph)
       ctx.restore()
     })
+  }
+
+  /** The drawn sky and sea, while the picture loads or without it. */
+  private paintSeaAndSky(ctx: CanvasRenderingContext2D, width: number, height: number, horizon: number, shore: number): void {
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon)
+    sky.addColorStop(0, '#7FD1FF')
+    sky.addColorStop(1, '#D8F3FF')
+    ctx.fillStyle = sky
+    ctx.fillRect(0, 0, width, horizon + 2)
+    // Sun with soft rays
+    const sunX = width * 0.8
+    const sunY = height * 0.26
+    const sunR = Math.min(width, height) * 0.07
+    const halo = ctx.createRadialGradient(sunX, sunY, sunR * 0.8, sunX, sunY, sunR * 3)
+    halo.addColorStop(0, 'rgba(255, 236, 140, 0.8)')
+    halo.addColorStop(1, 'rgba(255, 236, 140, 0)')
+    ctx.fillStyle = halo
+    ctx.fillRect(sunX - sunR * 3, sunY - sunR * 3, sunR * 6, sunR * 6)
+    ctx.fillStyle = '#FFD23F'
+    ctx.beginPath()
+    ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+    for (const [px, py] of [[0.16, 0.2], [0.42, 0.13], [0.62, 0.3]]) {
+      const cx = px * width
+      const cy = py * height
+      const s = Math.min(width, height) * 0.045
+      ctx.beginPath()
+      ctx.arc(cx - s, cy, s * 0.8, 0, Math.PI * 2)
+      ctx.arc(cx, cy - s * 0.4, s, 0, Math.PI * 2)
+      ctx.arc(cx + s, cy, s * 0.75, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Sea, with white wave lines
+    const sea = ctx.createLinearGradient(0, horizon, 0, shore)
+    sea.addColorStop(0, '#1E8FD8')
+    sea.addColorStop(1, '#5FD3E6')
+    ctx.fillStyle = sea
+    ctx.fillRect(0, horizon, width, shore - horizon + 2)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'
+    ctx.lineWidth = 3
+    ctx.lineCap = 'round'
+    for (let row = 0; row < 4; row++) {
+      const y = horizon + (shore - horizon) * (0.18 + row * 0.22)
+      const wave = 30 + row * 14
+      ctx.beginPath()
+      for (let x = (row % 2) * wave; x < width; x += wave * 2.6) {
+        ctx.moveTo(x, y)
+        ctx.quadraticCurveTo(x + wave / 2, y - 6 - row, x + wave, y)
+      }
+      ctx.stroke()
+    }
   }
 
   // ------------------------------------------------------------------ effects
@@ -299,7 +307,8 @@ export class VolleyRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.background) ctx.drawImage(this.background, -20, -20, width + 40, height + 40)
+    const background = this.scene.layer
+    if (background) ctx.drawImage(background, -20, -20, width + 40, height + 40)
 
     // Each kid glows in their color on their own side; keep-up has one kid on the whole screen
     const rect = coverRect(width, height, this.cameraAspect())

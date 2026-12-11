@@ -4,6 +4,7 @@ import { MODES } from '../modes'
 import type { GameFrame, ModeDefinition, ModeInstance, RoundResult } from '../modes/types'
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
+import { artUrl, cardArtUrl, preloadArt } from './art'
 import { fitCanvas, getGameContext, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
 import { costumeInfo, displayInfo, displayMode, nextCostume, nextDisplayMode, setCostume, setDisplayMode } from '../renderer/player'
@@ -41,6 +42,16 @@ const COUNT_WORDS = ['Go!', 'One', 'Two', 'Three']
 function showScore(mode: ModeDefinition, score: number): string {
   return mode.scoreIsTime ? `${score.toFixed(1)} s` : String(score)
 }
+
+/** Pictures of the error, update and win screens (public/art/screens). */
+const SCREEN_ART = {
+  cameraBlocked: 'screens/state-camera-blocked.webp',
+  offline: 'screens/state-offline.webp',
+  newVersion: 'screens/state-new-version.webp',
+  winBurst: 'screens/win-burst.webp'
+}
+/** The medal on the game-over panel for 1, 2 and 3 stars (public/art/objects). */
+const MEDALS = ['', 'objects/medal-bronze.webp', 'objects/medal-silver.webp', 'objects/medal-gold.webp']
 
 /** Joins short texts into sentences for the voice: "Game over" + "Great try!" -> "Game over. Great try!" */
 function sentences(...parts: string[]): string {
@@ -195,7 +206,7 @@ export class Game {
   private showUpdating(): void {
     this.phase = 'LOADING'
     this.setOverlay(`
-      <img class="loading-art" src="${spriteUrl('star')}" alt="">
+      <img class="state-art" src="${artUrl(SCREEN_ART.newVersion)}" data-fallback="${spriteUrl('star')}" alt="">
       <h1 class="title">New games!</h1>
       <p class="loading-text">Getting the newest version…</p>
     `)
@@ -208,7 +219,7 @@ export class Game {
       return `
         <button class="mode-card" data-mode="${mode.id}"
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
-          <img class="mode-art" src="${spriteUrl(mode.art)}" alt="">
+          ${this.modeArt(mode, 'mode-art')}
           <span class="mode-text">
             <span class="mode-name">${mode.title}</span>
             <span class="mode-desc">${mode.description}</span>
@@ -273,7 +284,18 @@ export class Game {
         void this.startGame(button.dataset.mode!)
       })
     }
+    // The error, update and win pictures go into the art cache now, so they also show offline later
+    preloadArt(...Object.values(SCREEN_ART), ...MEDALS.filter(Boolean))
     swapIfIdle()
+  }
+
+  /** The card picture of a game; the Blender sprite for a game without one, or when it cannot load. */
+  private modeArt(mode: ModeDefinition, className: string): string {
+    const sprite = spriteUrl(mode.art)
+    const card = cardArtUrl(mode.id)
+    return card
+      ? `<img class="${className} card-art" src="${card}" data-fallback="${sprite}" alt="">`
+      : `<img class="${className}" src="${sprite}" alt="">`
   }
 
   /**
@@ -328,8 +350,11 @@ export class Game {
     this.stopWizard()
     this.voice.stop()
     const label = retry === 'menu' ? 'Back to the games' : 'Reload'
+    // A picture for kids who cannot read: no internet, or the camera does not start
+    const art = retry === 'reload' || !navigator.onLine ? SCREEN_ART.offline : SCREEN_ART.cameraBlocked
     this.setOverlay(`
       <div class="panel">
+        <img class="state-art" src="${artUrl(art)}" alt="">
         <h1 class="title">Oh no!</h1>
         <p class="error-message">${message}</p>
         <div class="game-over-buttons">
@@ -354,6 +379,14 @@ export class Game {
     this.overlay.classList.toggle('scrim', kind === 'scrim')
     this.overlay.classList.remove('hidden')
     this.overlay.scrollTop = 0
+    // Art that cannot load (offline, not cached yet): the fallback sprite, or no picture
+    for (const img of this.overlay.querySelectorAll<HTMLImageElement>('img.card-art, img.state-art, img.win-burst, img.medal')) {
+      img.addEventListener('error', () => {
+        const fallback = img.dataset.fallback
+        if (fallback && img.src !== new URL(fallback, location.href).href) img.src = fallback
+        else img.remove()
+      })
+    }
   }
 
   private async startGame(id: string): Promise<void> {
@@ -365,7 +398,7 @@ export class Game {
 
     // The camera takes a moment to start: show the game and how to play it meanwhile
     this.setOverlay(`
-      <img class="mode-art start-art" src="${spriteUrl(this.mode.art)}" alt="">
+      ${this.modeArt(this.mode, 'mode-art start-art')}
       <h1 class="title">${this.mode.title}</h1>
       <p class="how-to">${this.mode.description}</p>
       <p class="loading-text">Starting the camera…</p>
@@ -559,8 +592,9 @@ export class Game {
     const record = result.record ?? true
     const isBest = this.persistence.submit(this.mode.id, result.score, record, this.mode.scoreIsTime)
     const best = this.persistence.getBest(this.mode.id)
-    // A fanfare for a winner, a new best or a good round; a soft "aww" otherwise
-    if (isBest || this.mode.players === 2 || result.rating >= 2) {
+    // A fanfare and a confetti burst for a winner, a new best or a good round; a soft "aww" otherwise
+    const celebrate = isBest || this.mode.players === 2 || result.rating >= 2
+    if (celebrate) {
       this.audio.playLevelUp()
     } else {
       this.audio.playGameOver()
@@ -579,6 +613,8 @@ export class Game {
     this.backButton.classList.add('hidden')
     this.setOverlay(`
       <div class="panel${isBest ? ' new-best' : ''}">
+        ${celebrate ? `<img class="win-burst" src="${artUrl(SCREEN_ART.winBurst)}" alt="">` : ''}
+        ${result.rating > 0 ? `<img class="medal" src="${artUrl(MEDALS[result.rating])}" alt="">` : ''}
         <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline}</h1>
         <p class="final-score">${showScore(this.mode, result.score)}</p>
         <p class="final-level">${result.detail}</p>

@@ -1,6 +1,7 @@
 import { PART_COUNT, TORSO } from '../../pose/poseMatch'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { artImage, preloadArt } from '../../game/art'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
@@ -56,6 +57,8 @@ const PASS_HOLD_MS = 350
 const PASS_MS = 500
 /** Sharpness of the wall layers: the wall is soft foam, it needs no retina pixels. */
 const WALL_DPR = 1.25
+/** The painted foam panel that the wall face is built from (public/art/objects). */
+const WALL_PANEL = 'objects/wall-panel.webp'
 
 const MAX_PARTICLES = 240
 const MAX_POPUPS = 6
@@ -108,6 +111,8 @@ export class ShapeWallRenderer {
   private readonly wall: HTMLCanvasElement
   private readonly wallCtx: CanvasRenderingContext2D
   private faceColor = ''
+  /** The face is built from the painted foam panels, not the blocks drawn in code. */
+  private facePainted = false
   private res = 1
   /** Size of the shape card at the top during the approach, and its middle: between two players, else in the corner. */
   private cardSize = 0
@@ -155,6 +160,7 @@ export class ShapeWallRenderer {
     this.face.height = Math.max(1, Math.round(view.height * WALL_RECT.h * this.res))
     this.faceColor = ''
     this.background = createLayer(view, (ctx, width, height) => this.paintCorridor(ctx, width, height), { margin: 24, opaque: true })
+    preloadArt(WALL_PANEL)
   }
 
   // ------------------------------------------------------------------ effects
@@ -380,18 +386,36 @@ export class ShapeWallRenderer {
     ctx.fill()
     ctx.save()
     ctx.clip()
-    // Foam blocks, every other row shifted half a block
-    const bh = Math.min(w, h) * 0.11
-    const bw = bh * 2
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
-    ctx.strokeStyle = 'rgba(43, 45, 91, 0.16)'
-    ctx.lineWidth = Math.max(2, bh * 0.06)
-    for (let row = 0; row * bh < h; row++) {
-      for (let x = -(row % 2) * bw * 0.5; x < w; x += bw) {
-        ctx.beginPath()
-        ctx.roundRect(x + bh * 0.06, row * bh + bh * 0.06, bw - bh * 0.12, bh - bh * 0.12, bh * 0.2)
-        ctx.fill()
-        ctx.stroke()
+    const panel = artImage(WALL_PANEL)
+    this.facePainted = panel !== null
+    if (panel) {
+      // The painted foam panels in rows, every other row shifted half a panel, then turned to
+      // the shape's color: the 'color' blend keeps the panels' light and shade
+      const size = Math.min(w, h) * 0.2
+      const step = size * 0.86
+      for (let row = 0; row * step < h; row++) {
+        for (let x = -(row % 2) * step * 0.5 - size * 0.07; x < w; x += step) {
+          ctx.drawImage(panel, x, row * step - size * 0.07, size, size)
+        }
+      }
+      ctx.globalCompositeOperation = 'color'
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, w, h)
+      ctx.globalCompositeOperation = 'source-over'
+    } else {
+      // Foam blocks, every other row shifted half a block
+      const bh = Math.min(w, h) * 0.11
+      const bw = bh * 2
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+      ctx.strokeStyle = 'rgba(43, 45, 91, 0.16)'
+      ctx.lineWidth = Math.max(2, bh * 0.06)
+      for (let row = 0; row * bh < h; row++) {
+        for (let x = -(row % 2) * bw * 0.5; x < w; x += bw) {
+          ctx.beginPath()
+          ctx.roundRect(x + bh * 0.06, row * bh + bh * 0.06, bw - bh * 0.12, bh - bh * 0.12, bh * 0.2)
+          ctx.fill()
+          ctx.stroke()
+        }
       }
     }
     // Shine along the top
@@ -410,7 +434,7 @@ export class ShapeWallRenderer {
   /** The wall at depth z, with a hole for each player in the game. */
   private drawWall(state: ShapeWallState, z: number, alpha: number, drop: number, inGame: (p: Player) => boolean): void {
     const shape = state.shape
-    if (this.faceColor !== shape.spec.color) this.paintFace(shape.spec.color)
+    if (this.faceColor !== shape.spec.color || (!this.facePainted && artImage(WALL_PANEL))) this.paintFace(shape.spec.color)
     const { width, height, res } = this
     const s = 1 / z
     const vx = width / 2
