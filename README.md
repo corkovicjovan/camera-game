@@ -28,7 +28,15 @@ Made for the youngest players, ages 3 to 5. Fog or mud covers the window, and a 
 Made for the youngest players, ages 3 to 6. The game has no score, no fail and no end. Three painted scenes play with your body. In the snow park, snow falls and piles up on your head, shoulders and arms. Shake, and the snow flies off. In the forest, leaves fall and your hands blow them away. Your feet kick up the leaves on the floor. Hold a hand still, and a butterfly lands on it. In space, bubbles float up, and each bubble sings a note when you pop it with any part of your body. Your hands leave a trail of stars. A new scene comes every 60 seconds, or when someone holds both hands up over the head. Up to 4 kids can play together. Press Back when you are done.
 
 ### Rainbow Runner
-A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
+A train-track runner through a 3D candy land. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
+
+The land changes every 1000 m: the candy city, then the beach, then the snow, then the city again. Each land has its own painted sky and ground color.
+
+Each run has three missions, for example "Collect 50 coins", "Jump 8 hurdles" or "Ride 2 trains". A card shows them before the run starts, and small counters show them during the run. A mission counts within one run. When you finish one, a chime plays, the voice says "Mission done!", and the mission pays coins. The next run brings a new mission in its place. The goals get bigger after every three missions. Each age preset keeps its own missions, and Little gets smaller goals and no bar missions.
+
+Every coin you collect goes into your coin bank. Between runs, the 👕 Shop button at the bottom of the screen opens the runner shop. Buy and wear a costume (cat ears, cape, crown, space helmet) and a glow color for your runner. In Camera and Shadow mode, the costume sits on your own head or shoulders. In Avatar mode, the robot wears it. The browser saves the coins, the costumes and the missions.
+
+Arms only is for small rooms and phones, where the camera does not see your feet. Lean to the side to change lanes, put both hands up to jump, and put both hands down (or bend down) to duck. Turn it on with the 🙌 Arms only button between runs. It also turns on by itself when the camera does not see your ankles for 3 seconds, and off again when it sees them for 4 seconds. A tap on the button turns it off and stops the automatic switch until the page loads again.
 
 ### Robot Boxing
 Box three robots, one after the other, in a first-person ring. Punch the glowing spots on the robot. When a robot winds up a punch, block with both gloves up in front of your face or lean to the side to dodge. Every 5 hits in a row charge a power punch. Knock out all three robots to become the Champion. The round lasts 75 seconds; the clock stops while a robot is knocked out or walks in.
@@ -128,9 +136,9 @@ Open `http://localhost:5173` in your browser and allow camera access.
 |--------|-------------|
 | Catch (Stars) | Move your body left or right under the falling stars |
 | Wipe (Window Wipe) | Move your hands and arms over the window, like with a sponge |
-| Change lane (Runner) | Step left or right |
+| Change lane (Runner) | Step left or right. Arms only: lean to the side |
 | Jump (Runner) | Jump up, or raise both hands above your head |
-| Duck (Runner) | Squat down |
+| Duck (Runner) | Squat down. Arms only: both hands down, or bend down |
 | Punch (Robot Boxing) | Punch a glowing spot on the robot |
 | Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
 | Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to your cheek to draw, hold still, then snap it back or drop it to shoot |

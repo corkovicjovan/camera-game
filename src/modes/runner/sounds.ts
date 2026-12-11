@@ -58,4 +58,11 @@ export class RunnerSounds {
   powerEnd(): void {
     this.audio.playPowerUpExpire()
   }
+
+  /** A mission is done: a bright rising chime. */
+  mission(): void {
+    const notes = [784, 988, 1175, 1568]
+    notes.forEach((note, i) => this.audio.tone(note, { duration: 0.16, type: 'triangle', volume: 0.13, delay: i * 0.08 }))
+    this.audio.tone(2093, { duration: 0.4, type: 'sine', volume: 0.08, delay: 0.32 })
+  }
 }

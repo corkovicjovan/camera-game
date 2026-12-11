@@ -1,13 +1,18 @@
+import { MISSIONS, type ActiveMission, type Missions } from './missions'
 import { BODY_TORSOS, type PoseInput } from './PoseInput'
 import type { RunnerWorld } from './RunnerState'
+import type { RunnerSave } from './save'
+import { themeAt, THEMES } from './themes'
 import {
   BAR_HEIGHT, COIN_Y, DRAW_DISTANCE, FADE_DISTANCE, LANE_X, POWER_SECONDS, POWER_SPRITES, RAMP_LENGTH,
   RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH, type Particle, type PowerKind, type WorldObject
 } from './types'
+import { drawCostumeOnBody, GLOWS } from './wardrobe'
+import { drawAvatars } from '../../renderer/avatar'
 import type { BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { displayMode, drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
 import { clamp } from '../../game/math'
@@ -18,14 +23,12 @@ const CAM_HEIGHT = 4.4
 const FOV_Y = (65 * Math.PI) / 180
 const HORIZON = 0.27          // horizon line, fraction of the screen height from the top
 const CENTER = 0.42           // optical center, fraction of the screen height
-const SKYLINE_BASE = 0.58     // height in the skyline picture (fraction from the top) that sits on the horizon
 const NEAR = 0.4              // m in front of the camera
 const GROUND_NEAR_Z = -CAM_BACK + NEAR + 0.05   // nearest ground row in front of the camera
 const TRAIN_CHUNK = 4         // m; trains are drawn in pieces this long so the depth order holds
 
 const FOG = '#DCEEFF'
 const SKY_TOP = '#58B9F0'
-const GRASS = '#86D68C'
 const BED = '#B8A9D4'
 const LANE_BED = '#A193C2'
 const SLEEPER = '#E9A36F'
@@ -69,6 +72,19 @@ const COIN_FONT = `800 30px ${FONT_FAMILY}`
 const SMALL_FONT = `800 18px ${FONT_FAMILY}`
 const BADGE_FONT = `900 24px ${FONT_FAMILY}`
 const HINT_FONT = `900 64px ${FONT_FAMILY}`
+const BANNER_FONT = `900 44px ${FONT_FAMILY}`
+const BANNER_SMALL_FONT = `800 22px ${FONT_FAMILY}`
+const MISSION_TITLE_FONT = `900 24px ${FONT_FAMILY}`
+const MISSION_FONT = `800 19px ${FONT_FAMILY}`
+const MISSION_COUNT_FONT = `800 18px ${FONT_FAMILY}`
+
+/** The sky of a new land fades in over this time. */
+const SKY_FADE_MS = 1500
+/** Mission card before the run: its design width (it shrinks to fit), and its row height. */
+const CARD_WIDTH = 340
+const CARD_ROW = 40
+/** A banner (mission done, a new land) shows this long. */
+const BANNER_MS = 2400
 
 const MAX_PARTICLES = 90
 const SPEED_LINES = 26
@@ -80,6 +96,10 @@ const SIDES = [-1, 1] as const
 function hash(k: number, side: number): number {
   const v = Math.sin(k * 12.9898 + side * 78.233) * 43758.5453
   return v - Math.floor(v)
+}
+
+function rgb([r, g, b]: readonly number[]): string {
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
 }
 
 interface SpeedLine {
@@ -107,8 +127,14 @@ export class RunnerRenderer {
   private cosP = 1
   private sinP = 0
   private horizonY = 0
-  /** The far candy city above the horizon. */
-  private readonly scene = new Scene('runner-city')
+  /** The painted sky and skyline of each land (themes.ts) above the horizon. */
+  private readonly scenes = THEMES.map((theme) => new Scene(theme.scene))
+  private view: Viewport | null = null
+  /** The sky layer of the land, and of the land before it while the new one fades in. */
+  private sky: { theme: number; layer: HTMLCanvasElement } | null = null
+  private oldSky: { theme: number; layer: HTMLCanvasElement } | null = null
+  private skyAt = -1e9
+  private ground = rgb(THEMES[0].ground)
   private readonly fogStrip: HTMLCanvasElement
   private readonly shake = new Shake()
   private readonly items: DrawItem[] = []
@@ -131,6 +157,10 @@ export class RunnerRenderer {
   private coinAt = -1e9
   private hintText = ''
   private hintWidth = 0
+  private bannerText = ''
+  private bannerSmall = ''
+  private bannerColor = '#FFD23F'
+  private bannerAt = -1e9
 
   // Result of project()
   private px = 0
@@ -140,7 +170,9 @@ export class RunnerRenderer {
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
     private readonly body: BodyLayers,
-    private readonly cameraAspect: () => number
+    private readonly cameraAspect: () => number,
+    private readonly save: RunnerSave,
+    private readonly missions: Missions
   ) {
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.particles.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0, size: 0, color: '#fff', active: false })
@@ -173,11 +205,28 @@ export class RunnerRenderer {
     this.cosP = Math.cos(pitch)
     this.sinP = Math.sin(pitch)
     this.horizonY = view.height * (HORIZON + shift)
+    this.view = view
+    this.sky = this.paintSky(this.sky?.theme ?? 0)
+    this.oldSky = null
+  }
 
+  /** Shows a big line in the middle of the screen for a moment: a mission done, a new land. */
+  banner(text: string, small: string, color: string, now: number): void {
+    this.bannerText = text
+    this.bannerSmall = small
+    this.bannerColor = color
+    this.bannerAt = now
+  }
+
+  /** The sky layer of one land (themes.ts), 80 px larger than the view for the roll and shake. */
+  private paintSky(theme: number): { theme: number; layer: HTMLCanvasElement } {
+    const view = this.view!
+    const scene = this.scenes[theme]
+    const base = THEMES[theme].base
     const horizon = this.horizonY + 40   // the layer is drawn 40 px above its origin, for roll room
-    this.scene.setLayer({ ...view, width: view.width + 80, height: view.height + 80 }, (ctx, width, height) => {
-      // The picture's haze, 58 % down, meets the horizon; the town stands above it
-      if (this.scene.paint(ctx, 0, 0, width, horizon / SKYLINE_BASE, SKYLINE_BASE)) {
+    const layer = createLayer({ ...view, width: view.width + 80, height: view.height + 80 }, (ctx, width, height) => {
+      // The picture's haze (`base` of the way down) meets the horizon; the land stands above it
+      if (scene.paint(ctx, 0, 0, width, horizon / base, base)) {
         const haze = ctx.createLinearGradient(0, horizon - 24, 0, horizon + 24)
         haze.addColorStop(0, 'rgba(255, 255, 255, 0)')
         haze.addColorStop(1, FOG)
@@ -220,6 +269,37 @@ export class RunnerRenderer {
         i++
       }
     }, { opaque: true })
+    return { theme, layer }
+  }
+
+  /** Draws the sky of the land at the runner's distance; a new land fades in. */
+  private drawSky(distance: number, now: number): void {
+    if (!this.view) return
+    const theme = themeAt(distance)
+    if (!this.sky || this.sky.theme !== theme) {
+      // A new run starts in the city again: no fade from the last land of the old run
+      this.oldSky = this.sky && distance > 1 ? this.sky : null
+      this.skyAt = now
+      this.sky = this.paintSky(theme)
+    } else if (this.scenes[theme].stale) {
+      // The picture arrived after the first paint
+      this.sky = this.paintSky(theme)
+    }
+    const ctx = this.ctx
+    const old = this.oldSky
+    const fade = old ? clamp((now - this.skyAt) / SKY_FADE_MS, 0, 1) : 1
+    if (old && fade < 1) {
+      drawLayer(ctx, old.layer, -40, -40)
+      ctx.globalAlpha = fade
+      const from = THEMES[old.theme].ground
+      const to = THEMES[theme].ground
+      this.ground = rgb(from.map((c, i) => c + (to[i] - c) * fade))
+    } else {
+      this.oldSky = null
+      this.ground = rgb(THEMES[theme].ground)
+    }
+    drawLayer(ctx, this.sky.layer, -40, -40)
+    ctx.globalAlpha = 1
   }
 
   triggerShake(intensity: number, duration: number): void {
@@ -297,8 +377,7 @@ export class RunnerRenderer {
     this.updateCamera(world, f)
 
     ctx.save()
-    const background = this.scene.layer
-    if (background) drawLayer(ctx, background, -40, -40)
+    this.drawSky(world.distance, now)
 
     this.shake.update(now)
     // Roll around the runner's feet
@@ -315,6 +394,8 @@ export class RunnerRenderer {
     ctx.restore()
 
     this.drawHUD(world, best, now)
+    this.drawMissions(world, now)
+    this.drawBanner(now)
     if (debug) this.drawDebug(world, input)
   }
 
@@ -338,7 +419,7 @@ export class RunnerRenderer {
     const near = GROUND_NEAR_Z
     const far = DRAW_DISTANCE
 
-    ctx.fillStyle = GRASS
+    ctx.fillStyle = this.ground
     ctx.beginPath()
     this.groundRect(-60, 60, near, far)
     ctx.fill()
@@ -781,7 +862,7 @@ export class RunnerRenderer {
     const feetY = this.py
     const bodyH = RUNNER_HEIGHT * this.ps * 1.05
 
-    let glow = 'rgba(255, 255, 255, 0.9)'
+    let glow = GLOWS[this.save.data.glow]
     for (const kind of POWER_ORDER) {
       if (world.powers[kind] > 0) {
         glow = POWER_GLOW[kind]
@@ -809,7 +890,21 @@ export class RunnerRenderer {
       ctx.rect(-bodyH * 0.85, -bodyH * 1.7, bodyH * 1.7, bodyH * 1.84)
       ctx.clip()
       const feetInFrame = Math.min(input.baseFeetY, 1)
-      drawPlayer(ctx, this.body, -(input.bodyX - 0.5) * frameW, -feetInFrame * frameH, frameH, glow)
+      const centerX = -(input.bodyX - 0.5) * frameW
+      const top = -feetInFrame * frameH
+      const hat = this.save.data.hat
+      if (!hat) {
+        drawPlayer(ctx, this.body, centerX, top, frameH, glow)
+      } else if (displayMode() === 'avatar') {
+        // The robot wears the runner costume, drawn as the Avatar mode draws its own costumes
+        drawAvatars(ctx, centerX, top, frameH, glow, hat)
+      } else {
+        // Camera and Shadow mode: the costume sits on the player's own head or shoulders
+        const left = centerX - frameW / 2
+        drawCostumeOnBody(ctx, hat, input.points, true, left, top, frameW, frameH)
+        drawPlayer(ctx, this.body, centerX, top, frameH, glow)
+        drawCostumeOnBody(ctx, hat, input.points, false, left, top, frameW, frameH)
+      }
     }
 
     if (world.powers.shield > 0) {
@@ -1005,6 +1100,117 @@ export class RunnerRenderer {
     }
   }
 
+  /**
+   * The three missions. Before the run: a card with what to do and the coins each pays.
+   * During the run: a small count for each, with a check mark when it is done.
+   */
+  private drawMissions(world: RunnerWorld, now: number): void {
+    const missions = this.missions.active
+    if (missions.length === 0) return
+    const ctx = this.ctx
+    ctx.textBaseline = 'middle'
+    if (!world.running) {
+      const portrait = this.height > this.width
+      const room = portrait ? this.width - 32 : Math.min(this.width * 0.42, CARD_WIDTH)
+      const fit = Math.min(1, room / CARD_WIDTH)
+      const height = 52 + missions.length * CARD_ROW
+      // Portrait: under the "step back" hint, which sits at a third of the height
+      const top = portrait ? this.height * 0.32 + 70 : 140
+      ctx.save()
+      ctx.translate(16, top)
+      ctx.scale(fit, fit)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)'
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.roundRect(0, 0, CARD_WIDTH, height, 20)
+      ctx.fill()
+      ctx.stroke()
+      ctx.textAlign = 'left'
+      ctx.font = MISSION_TITLE_FONT
+      ctx.fillStyle = INK
+      ctx.fillText('Missions', 16, 26)
+      missions.forEach((mission, i) => {
+        const y = 52 + i * CARD_ROW + CARD_ROW / 2 - 6
+        const info = MISSIONS[mission.saved.kind]
+        this.missionIcon(info.icon, 32, y, 30)
+        ctx.textAlign = 'left'
+        ctx.font = MISSION_FONT
+        ctx.fillStyle = INK
+        ctx.fillText(info.text(mission.saved.goal), 56, y)
+        ctx.textAlign = 'right'
+        ctx.font = MISSION_COUNT_FONT
+        ctx.fillStyle = '#E89A00'
+        ctx.fillText(`+${mission.saved.reward}`, CARD_WIDTH - 40, y)
+        drawSprite(ctx, 'coin', CARD_WIDTH - 24, y, 22)
+      })
+      ctx.restore()
+      return
+    }
+
+    ctx.font = MISSION_COUNT_FONT
+    let y = 156
+    for (const mission of missions) {
+      this.missionPill(mission, 12, y, now)
+      y += 40
+    }
+  }
+
+  private missionPill(mission: ActiveMission, x: number, y: number, now: number): void {
+    const ctx = this.ctx
+    const { goal, kind, done } = mission.saved
+    const text = done ? '✓' : `${mission.progress}/${goal}`
+    const width = 50 + ctx.measureText(text).width
+    // A mission done now pops for a moment
+    const since = now - mission.doneAt
+    const pop = mission.doneNow && since < 500 ? 1 + 0.25 * Math.sin((since / 500) * Math.PI) : 1
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(pop, pop)
+    ctx.fillStyle = done ? '#3DBE7A' : 'rgba(43, 45, 91, 0.6)'
+    ctx.beginPath()
+    ctx.roundRect(0, -16, width, 32, 16)
+    ctx.fill()
+    this.missionIcon(MISSIONS[kind].icon, 18, 0, 24)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillText(text, 36, 1)
+    ctx.restore()
+  }
+
+  /** A mission's sprite; the bar and the train are wide pictures, so they keep their shape. */
+  private missionIcon(name: string, x: number, y: number, size: number): void {
+    const image = getSprite(name)
+    if (image.width > image.height * 1.2) {
+      const h = size * (image.height / image.width)
+      this.ctx.drawImage(image, x - size / 2, y - h / 2, size, h)
+    } else {
+      drawSprite(this.ctx, name, x, y, size)
+    }
+  }
+
+  private drawBanner(now: number): void {
+    const t = (now - this.bannerAt) / BANNER_MS
+    if (t < 0 || t >= 1 || !this.bannerText) return
+    const ctx = this.ctx
+    const pop = 1 + Math.max(0, 0.3 - t * 3)
+    ctx.save()
+    ctx.globalAlpha = clamp((1 - t) / 0.15, 0, 1)
+    ctx.translate(this.cx, Math.max(260, this.height * 0.44))
+    ctx.font = BANNER_FONT
+    ctx.scale(pop, pop)
+    const fit = Math.min(1, (this.width - 32) / (ctx.measureText(this.bannerText).width + 24))
+    ctx.scale(fit, fit)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    drawOutlinedText(ctx, this.bannerText, 0, 0, this.bannerColor, 9)
+    if (this.bannerSmall) {
+      ctx.font = BANNER_SMALL_FONT
+      drawOutlinedText(ctx, this.bannerSmall, 0, 42, '#FFFFFF', 6)
+    }
+    ctx.restore()
+  }
+
   private drawDebug(world: RunnerWorld, input: PoseInput): void {
     const ctx = this.ctx
     ctx.font = '14px monospace'
@@ -1014,6 +1220,7 @@ export class RunnerRenderer {
     const lines = [
       `lane ${world.lane} x ${world.x.toFixed(2)} y ${world.y.toFixed(2)} ground ${world.groundY.toFixed(2)}`,
       `body x ${input.bodyX.toFixed(2)} rise ${input.rise.toFixed(2)} drop ${input.drop.toFixed(2)} duck ${input.ducking}`,
+      `arms only ${input.armsOnly} lean ${input.lean.toFixed(2)} feet hidden ${(input.feetHiddenMs / 1000).toFixed(1)} s`,
       `speed ${world.speed.toFixed(1)} m/s  distance ${world.distance.toFixed(0)} m`
     ]
     lines.forEach((line, i) => ctx.fillText(line, 90, this.height * 0.5 + i * 18))

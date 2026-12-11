@@ -70,7 +70,7 @@ export class WorldEvents {
 function newObject(): WorldObject {
   return {
     kind: 'coin', lane: 1, s: 0, length: 0, y: 0, ramp: false, skin: 0, power: 'magnet',
-    active: false, hinted: false, pulled: false, px: 0, py: 0, pz: 0
+    active: false, hinted: false, cleared: false, pulled: false, px: 0, py: 0, pz: 0
   }
 }
 
@@ -124,7 +124,15 @@ export class RunnerWorld {
   hint = ''
   hintTimer = 0
 
+  // What the runner did this run, for the missions
+  hurdlesJumped = 0
+  barsDucked = 0
+  trainsRidden = 0
+  powersGrabbed = 0
+
   private slow = 1
+  /** The train whose roof the runner stands on, or null. */
+  private roof: WorldObject | null = null
   private jumpBuffer = 0
   private wasDucking = false
   private spawnS = 0
@@ -161,6 +169,8 @@ export class RunnerWorld {
     this.endTimer = 0
     this.hint = ''
     this.hintTimer = 0
+    this.hurdlesJumped = this.barsDucked = this.trainsRidden = this.powersGrabbed = 0
+    this.roof = null
     this.slow = 1
     this.jumpBuffer = 0
     this.wasDucking = false
@@ -309,17 +319,24 @@ export class RunnerWorld {
         this.grounded = true
       }
     }
+    const roof = this.roof
+    if (roof && this.grounded && !roof.cleared && this.y >= TRAIN_HEIGHT - 0.01) {
+      roof.cleared = true
+      this.trainsRidden++
+    }
   }
 
   /** Height of whatever the runner stands on: ground, a ramp, or a train roof. */
   private supportHeight(): number {
     let height = 0
+    this.roof = null
     for (const obj of this.objects) {
       if (!obj.active || obj.kind !== 'train') continue
       if (Math.abs(this.x - LANE_X[obj.lane]) > LANE_HALF + 0.1) continue
       const z0 = obj.s - this.distance
       if (z0 <= 0 && z0 + obj.length >= 0 && this.y >= TRAIN_HEIGHT - 0.6) {
         height = Math.max(height, TRAIN_HEIGHT)
+        this.roof = obj
       } else if (obj.ramp && z0 > 0 && z0 - RAMP_LENGTH <= 0) {
         height = Math.max(height, TRAIN_HEIGHT * (RAMP_LENGTH - z0) / RAMP_LENGTH)
       }
@@ -387,8 +404,16 @@ export class RunnerWorld {
       if (obj.kind === 'hurdle') {
         // Forgiving: the feet only need to clear most of the hurdle
         if (this.y < HURDLE_HEIGHT - 0.3) this.crash(obj, laneX, 0.5, z0)
+        else if (!obj.cleared && this.y < TRAIN_HEIGHT - 0.6) {
+          obj.cleared = true
+          this.hurdlesJumped++
+        }
       } else if (obj.kind === 'bar') {
         if (this.y + height > BAR_BOTTOM + 0.1) this.crash(obj, laneX, BAR_BOTTOM + 0.5, z0)
+        else if (!obj.cleared) {
+          obj.cleared = true
+          this.barsDucked++
+        }
       } else if (this.y < TRAIN_HEIGHT - 0.6) {
         if (z0 + ds >= RUNNER_HALF_DEPTH - 0.01) {
           this.crash(obj, laneX, 1.5, z0)    // ran into the front
@@ -407,6 +432,7 @@ export class RunnerWorld {
     const events = this.events
     events.sparkles.push(x, y, z)
     if (obj.kind === 'power') {
+      this.powersGrabbed++
       this.powers[obj.power] = POWER_SECONDS[obj.power]
       events.powerUp = obj.power
       this.hint = POWER_HINTS[obj.power]
@@ -419,6 +445,8 @@ export class RunnerWorld {
   }
 
   private crash(obj: WorldObject, x: number, y: number, z: number): void {
+    // A hurdle or bar the runner hit does not count for a mission, also when it is passed later
+    obj.cleared = true
     if (this.invincible > 0) return
     const events = this.events
     obj.active = false
@@ -615,6 +643,7 @@ export class RunnerWorld {
     obj.skin = Math.floor(random() * 2)
     obj.active = true
     obj.hinted = false
+    obj.cleared = false
     obj.pulled = false
     return obj
   }
