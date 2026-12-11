@@ -5,6 +5,8 @@
 // Star Rush (the timed Catch the Stars) plays its 90 s to the panel. Dance Party plays twice
 // (Play again) and fails when the second routine is the same as the first (window.dance).
 // The calibration is skipped. Bowling rolls by itself after 1 s instead of 20 s (window.bowling).
+// A game id with ":<n>" plays with only n simulated people, for games that friends can join
+// (the simulator brings `maxPeople` people): "shapewall:1" is Shape Wall solo, "shapewall" with two.
 //
 //   npm run build && npx vite preview --port 5231 &
 //   node scripts/games-sim.mjs http://localhost:5231 <screenshot folder> [game ids...]
@@ -13,18 +15,22 @@ import { join } from 'node:path'
 
 const [base = 'http://localhost:5231', folder = '.', ...only] = process.argv.slice(2)
 const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'bodybop', 'dance', 'freeze', 'bowling-solo',
-  'duel', 'volley', 'mirror', 'race', 'bowling']
+  'shapewall:1', 'shapewall', 'duel', 'volley', 'mirror', 'race', 'bowling']
 /** Games played at the same time. */
 const PARALLEL = 4
 const MAX_MS = 8 * 60_000
 
-function steps(id) {
+function steps(entry) {
+  const [id, people] = entry.split(':')
+  const name = people ? `${id}-${people}p` : id
   const start = [
     `click:[data-mode=${id}]`,
+    // Fewer people: remove the others before the round starts, so they never get a player number
+    ...(people ? [`until:30000:window.sim?.people.length > 0`, `eval:void window.sim.people.splice(${people})`] : []),
     `until:60000:document.querySelector('.calib-skip') || document.querySelector('.hint').textContent === '3'`,
     `eval:document.querySelector('.calib-skip')?.click()`
   ]
-  if (id === 'stars') return [...start, 'wait:24000', `shot:${join(folder, `${id}.png`)}`, 'click:.back-button', 'waitfor:.mode-card']
+  if (id === 'stars') return [...start, 'wait:24000', `shot:${join(folder, `${name}.png`)}`, 'click:.back-button', 'waitfor:.mode-card']
   const fast = id.startsWith('bowling')
     ? [`eval:setInterval(() => { const b = window.bowling; if (b && b.phase === 'aim' && b.phaseTime < 19000) b.phaseStart = b.clock - 19000 }, 200)`]
     : []
@@ -38,7 +44,7 @@ function steps(id) {
       `eval:console.log('[routine 2] ' + dance.routine.name + ': ' + dance.routine.key); if (dance.routine.key === window.firstRoutine.key) throw new Error('Dance Party played the same routine twice')`,
       ...end, `shot:${join(folder, 'dance-2.png')}`]
   }
-  return [...start, ...fast, ...end, `shot:${join(folder, `${id}.png`)}`]
+  return [...start, ...fast, ...end, `shot:${join(folder, `${name}.png`)}`]
 }
 
 function play(id) {
