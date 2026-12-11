@@ -34,6 +34,7 @@ intro.race	Sprint Race. Run on the spot. Jump over the hurdles!	Sprint Race! Run
 intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!
 intro.bodybop	Body Bop. Pop each bubble with the body part it shows!	Body Bop! Pop each bubble with the body part it shows!
 intro.windowwipe	Window Wipe. Wipe the window clean with your hands. What is hiding?	Window Wipe! Wipe the window clean with your hands. What is hiding?
+intro.shapewall	Shape Wall. A wall with a hole is coming! Make the same shape to fit through.	Shape Wall! A wall with a hole is coming! Make the same shape to fit through.
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
 find.one	Step back until the camera can see you	Step back until the camera can see you.
@@ -61,6 +62,8 @@ find.bodybop	Step back so the camera sees all of you, from head to feet	Step bac
 find.bodybop.2	Step back so the camera sees all of you, from head to feet	Take a big step back! I want to see you from your head to your feet.
 find.windowwipe	Step back so the camera sees you. A grown-up can help wipe!	Step back, so the camera sees you. A grown-up can help wipe!
 find.windowwipe.2	Step back so the camera sees you. A grown-up can help wipe!	Step back a little! A grown-up can help you wipe.
+find.shapewall	Step back so the camera sees you. A friend can join!	Step back, so the camera sees you. A friend can join!
+find.shapewall.2	Step back so the camera sees you. A friend can join!	Step back a bit! And a friend can play too!
 
 # Countdown: src/game/Game.ts COUNT_WORDS. A word plays every 800 ms, so keep these short.
 count.3	Three	Three!	1.05
@@ -133,6 +136,11 @@ over.great_race	Great race, both of you!
 over.great_game	Great game, both of you!
 over.dodging	Great dodging: {n} saves!	Wow, great dodging!
 over.rally	Longest rally: {n} times over the net!	What a rally!
+over.wall_master	Wall master!	You are a wall master!
+over.all_walls	All walls done!
+over.every_wall	You fit through every wall!
+over.super_shapes	Super shapes, both of you!
+over.great_shapes	Great shapes, both of you!
 
 # Calibration: src/game/CalibrationWizard.ts
 cal.tpose	Stand tall and hold your arms out like a T.
@@ -222,3 +230,41 @@ wipe.balloons	Balloons! Up, up, up!
 wipe.disco	A disco ball! Let’s dance!
 wipe.treats	Yummy treats!
 wipe.rainbow	A rainbow and a star!
+# Shape Wall: src/modes/shapewall (index.ts, the shapes in shapes.ts, the tips in ShapeWallState.ts)
+shapewall.rocket	Rocket! Arms up high!
+shapewall.airplane	Airplane! Arms out wide!
+shapewall.hooray	Hooray! Arms up in a V!
+shapewall.hand_up	Put one hand up!
+shapewall.muscles	Show your muscles!
+shapewall.bunny	Bunny ears! Hands on your head!
+shapewall.star	Star! Arms and legs out!
+shapewall.teapot	I am a little teapot!	I’m a little teapot!
+shapewall.plane_turn	Airplane, turn! Lean over!
+shapewall.flamingo	Flamingo! One leg up!
+shapewall.superhero	Superhero! One fist up!
+shapewall.stretch	Big side stretch!
+shapewall.frog	Frog! Squat down low!
+shapewall.last_wall	Last wall!
+shapewall.perfect	Perfect fit!
+shapewall.perfect.2	Perfect fit!	Perfect! Right through!
+shapewall.fit	You fit!
+shapewall.fit.2	You fit!	Yes! You fit!
+shapewall.close	So close!
+shapewall.close.2	So close!	Ooh, so close!
+shapewall.bonk	Bonk!	Bonk! Oops!
+shapewall.bonk.2	Bonk!	Boing! Bonk!
+shapewall.tip_arms_up	Arms up more!
+shapewall.tip_arms_down	Arms down a bit!
+shapewall.tip_arm_up	Arm up more!
+shapewall.tip_arm_down	Arm down a bit!
+shapewall.tip_legs_out	Legs out more!
+shapewall.tip_legs_in	Legs in a bit!
+shapewall.tip_leg_out	Leg out more!
+shapewall.tip_leg_in	Leg in a bit!
+shapewall.tip_lean	Lean over more!
+shapewall.tip_straight	Stand up straighter!
+shapewall.next_one	Try the next one!
+shapewall.both_fit	You both fit!
+shapewall.blue_fits	Blue fits!
+shapewall.pink_fits	Pink fits!
+shapewall.bonk_next	Bonk! Next wall!

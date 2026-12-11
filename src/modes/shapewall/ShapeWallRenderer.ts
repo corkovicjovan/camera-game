@@ -8,7 +8,7 @@ import {
 } from '../dance/figure'
 import type { Shape } from './shapes'
 import { WALLS } from './shapes'
-import { CLOSE, FIT, RESULT_MS, type Grade, type Player, type ShapeWallState } from './ShapeWallState'
+import { CLOSE, FIT, RESULT_MS, TIPS, type Grade, type Player, type ShapeWallState } from './ShapeWallState'
 
 export const COLORS = ['#4FA3FF', '#FF7EB6'] as const
 export const NAMES = ['Blue', 'Pink'] as const
@@ -409,7 +409,7 @@ export class ShapeWallRenderer {
   /** The wall at depth z, with a hole for each player in the game. */
   private drawWall(state: ShapeWallState, z: number, alpha: number, drop: number, inGame: (p: Player) => boolean): void {
     const shape = state.shape
-    if (this.faceColor !== shape.color) this.paintFace(shape.color)
+    if (this.faceColor !== shape.spec.color) this.paintFace(shape.spec.color)
     const { width, height, res } = this
     const s = 1 / z
     const vx = width / 2
@@ -620,7 +620,7 @@ export class ShapeWallRenderer {
     drawOutlinedText(ctx, text, 0, 0, color, Math.max(8, fontSize * 0.16))
     if (p.tip) {
       ctx.font = `800 ${Math.round(fontSize * 0.45)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, p.tip, 0, fontSize * 0.8, 'white', Math.max(6, fontSize * 0.1))
+      drawOutlinedText(ctx, TIPS[p.tip], 0, fontSize * 0.8, 'white', Math.max(6, fontSize * 0.1))
     }
     ctx.restore()
   }
@@ -652,7 +652,7 @@ export class ShapeWallRenderer {
     const r = size * 0.14
     ctx.beginPath()
     ctx.roundRect(0, 0, size, size, r)
-    ctx.fillStyle = shape.color
+    ctx.fillStyle = shape.spec.color
     ctx.fill()
     ctx.lineWidth = Math.max(3, size * 0.035)
     ctx.strokeStyle = INK
@@ -689,7 +689,7 @@ export class ShapeWallRenderer {
     ctx.font = `800 ${Math.round(size * 0.13)}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, shape.name, size / 2, size * 0.86, 'white', Math.max(4, size * 0.035))
+    drawOutlinedText(ctx, shape.spec.name, size / 2, size * 0.86, 'white', Math.max(4, size * 0.035))
     ctx.restore()
   }
 

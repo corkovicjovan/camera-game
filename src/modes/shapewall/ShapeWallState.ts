@@ -30,6 +30,21 @@ export const FIT = 0.68
 export const CLOSE = 0.45
 export const POINTS: Record<Grade, number> = { perfect: 3, fit: 2, close: 1, bonk: 0 }
 
+/** Friendly tips for a miss, for the part that was most off. */
+export const TIPS = {
+  armsUp: 'Arms up more!',
+  armsDown: 'Arms down a bit!',
+  armUp: 'Arm up more!',
+  armDown: 'Arm down a bit!',
+  legsOut: 'Legs out more!',
+  legsIn: 'Legs in a bit!',
+  legOut: 'Leg out more!',
+  legIn: 'Leg in a bit!',
+  leanMore: 'Lean over more!',
+  standStraight: 'Stand up straighter!'
+} as const
+export type Tip = keyof typeof TIPS
+
 /** Depth of the wall (1 = at the players): where it shows up, and where it waits during the preview. */
 export const Z_START = 14
 export const Z_FAR = 5
@@ -87,9 +102,9 @@ export interface Player {
   inWall: boolean
   grade: Grade | null
   points: number
-  /** For a miss: the part that was most off, and a friendly tip; -1 and '' when none. */
+  /** For a miss: the part that was most off, and a friendly tip; -1 and null when none. */
   worst: number
-  tip: string
+  tip: Tip | null
 }
 
 export interface ShapeWallEvents {
@@ -127,7 +142,7 @@ function player(slot: number): Player {
     grade: null,
     points: 0,
     worst: -1,
-    tip: ''
+    tip: null
   }
 }
 
@@ -135,7 +150,7 @@ function player(slot: number): Player {
  * The part that is most off, and a tip for it. Arms and legs: up or down by how far the part is
  * from hanging down; the torso: by how far it leans.
  */
-function tipFor(shape: Shape, pose: PoseAngles, scores: Float32Array): { part: number; tip: string } {
+function tipFor(shape: Shape, pose: PoseAngles, scores: Float32Array): { part: number; tip: Tip | null } {
   let worst = -1
   let low = 0.95
   for (let i = 0; i < PART_COUNT; i++) {
@@ -144,23 +159,19 @@ function tipFor(shape: Shape, pose: PoseAngles, scores: Float32Array): { part: n
       worst = i
     }
   }
-  if (worst < 0) return { part: -1, tip: '' }
+  if (worst < 0) return { part: -1, tip: null }
   const target = shape.angles[worst]
   const now = pose.angle[worst]
   if (worst === TORSO) {
     const more = Math.abs(angleDiff(Math.PI, target)) > Math.abs(angleDiff(Math.PI, now))
-    return { part: worst, tip: more ? 'Lean over more!' : 'Stand up straighter!' }
+    return { part: worst, tip: more ? 'leanMore' : 'standStraight' }
   }
   const higher = Math.abs(target) > Math.abs(now)
   // Both sides the same in the shape: "Arms", else "Arm"
   const other = worst ^ 2
   const pair = shape.weights[other] > 0 && Math.abs(Math.abs(shape.angles[other]) - Math.abs(target)) < 0.01
-  if (worst < 4) {
-    const arm = pair ? 'Arms' : 'Arm'
-    return { part: worst, tip: higher ? `${arm} up more!` : `${arm} down a bit!` }
-  }
-  const leg = pair ? 'Legs' : 'Leg'
-  return { part: worst, tip: higher ? `${leg} out more!` : `${leg} in a bit!` }
+  if (worst < 4) return { part: worst, tip: pair ? (higher ? 'armsUp' : 'armsDown') : higher ? 'armUp' : 'armDown' }
+  return { part: worst, tip: pair ? (higher ? 'legsOut' : 'legsIn') : higher ? 'legOut' : 'legIn' }
 }
 
 /** Rules of Shape Wall: the walls, who fits, points. */
@@ -256,7 +267,7 @@ export class ShapeWallState {
       p.grade = null
       p.match = p.meter = p.best = 0
       p.worst = -1
-      p.tip = ''
+      p.tip = null
       p.partScores.fill(-1)
     }
   }
@@ -394,7 +405,7 @@ export class ShapeWallState {
       p.grade = null
       p.points = 0
       p.worst = -1
-      p.tip = ''
+      p.tip = null
     }
     this.passed = false
     this.enter('preview')

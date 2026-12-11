@@ -1,7 +1,7 @@
 import type { ModeDefinition } from '../types'
 import { WALLS } from './shapes'
 import { COLORS, NAMES, ShapeWallRenderer } from './ShapeWallRenderer'
-import { MAX_PLAYERS, POINTS, ShapeWallState, type ShapeWallEvents } from './ShapeWallState'
+import { MAX_PLAYERS, POINTS, ShapeWallState, TIPS, type ShapeWallEvents } from './ShapeWallState'
 import { playBonk, playClose, playCount, playFitting, playPass, playWall } from './sounds'
 
 declare global {
@@ -32,7 +32,8 @@ export const mode: ModeDefinition = {
     const events: ShapeWallEvents = {
       wallStart(shape, wall) {
         playWall(audio)
-        void voice.say(wall === WALLS - 1 ? `Last wall! ${shape.say}` : shape.say, { interrupt: true })
+        if (wall === WALLS - 1) void voice.say('Last wall!', { interrupt: true })
+        void voice.say(shape.spec.say, { interrupt: wall < WALLS - 1 })
       },
       count(n) {
         playCount(audio, n)
@@ -46,7 +47,7 @@ export const mode: ModeDefinition = {
           if (p.grade === 'perfect') renderer.burst(p, 70)
           else if (p.grade === 'fit') renderer.burst(p, 35)
           else if (p.grade === 'close') renderer.burst(p, 12, ['#FFD23F', '#FFFFFF'])
-          else renderer.burst(p, 18, [state.shape.color, '#FFFFFF'])
+          else renderer.burst(p, 18, [state.shape.spec.color, '#FFFFFF'])
         }
         const misses = players.filter((p) => p.grade === 'close' || p.grade === 'bonk')
         if (passed) {
@@ -62,8 +63,10 @@ export const mode: ModeDefinition = {
         if (players.length === 1) {
           const [p] = players
           const line = p.grade === 'perfect' ? 'Perfect fit!' : p.grade === 'fit' ? 'You fit!'
-            : p.grade === 'close' ? `So close! ${p.tip}` : `Bonk! ${p.tip || 'Try the next one!'}`
+            : p.grade === 'close' ? 'So close!' : 'Bonk!'
           void voice.say(line, { interrupt: true })
+          // A tip for the next wall, after the grade
+          if (misses.length > 0) void voice.say(p.tip ? TIPS[p.tip] : 'Try the next one!')
         } else if (players.length > 1) {
           const fit = players.filter((p) => !misses.includes(p))
           const line = misses.length === 0 ? 'You both fit!'

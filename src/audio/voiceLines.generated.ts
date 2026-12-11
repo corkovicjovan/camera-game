@@ -20,6 +20,7 @@ export type VoiceLineId =
   | 'intro.bowling'
   | 'intro.bodybop'
   | 'intro.windowwipe'
+  | 'intro.shapewall'
   | 'find.one'
   | 'find.one.2'
   | 'find.one.3'
@@ -45,6 +46,8 @@ export type VoiceLineId =
   | 'find.bodybop.2'
   | 'find.windowwipe'
   | 'find.windowwipe.2'
+  | 'find.shapewall'
+  | 'find.shapewall.2'
   | 'count.3'
   | 'count.2'
   | 'count.1'
@@ -111,6 +114,11 @@ export type VoiceLineId =
   | 'over.great_game'
   | 'over.dodging'
   | 'over.rally'
+  | 'over.wall_master'
+  | 'over.all_walls'
+  | 'over.every_wall'
+  | 'over.super_shapes'
+  | 'over.great_shapes'
   | 'cal.tpose'
   | 'cal.tpose.2'
   | 'cal.reach'
@@ -191,6 +199,43 @@ export type VoiceLineId =
   | 'wipe.disco'
   | 'wipe.treats'
   | 'wipe.rainbow'
+  | 'shapewall.rocket'
+  | 'shapewall.airplane'
+  | 'shapewall.hooray'
+  | 'shapewall.hand_up'
+  | 'shapewall.muscles'
+  | 'shapewall.bunny'
+  | 'shapewall.star'
+  | 'shapewall.teapot'
+  | 'shapewall.plane_turn'
+  | 'shapewall.flamingo'
+  | 'shapewall.superhero'
+  | 'shapewall.stretch'
+  | 'shapewall.frog'
+  | 'shapewall.last_wall'
+  | 'shapewall.perfect'
+  | 'shapewall.perfect.2'
+  | 'shapewall.fit'
+  | 'shapewall.fit.2'
+  | 'shapewall.close'
+  | 'shapewall.close.2'
+  | 'shapewall.bonk'
+  | 'shapewall.bonk.2'
+  | 'shapewall.tip_arms_up'
+  | 'shapewall.tip_arms_down'
+  | 'shapewall.tip_arm_up'
+  | 'shapewall.tip_arm_down'
+  | 'shapewall.tip_legs_out'
+  | 'shapewall.tip_legs_in'
+  | 'shapewall.tip_leg_out'
+  | 'shapewall.tip_leg_in'
+  | 'shapewall.tip_lean'
+  | 'shapewall.tip_straight'
+  | 'shapewall.next_one'
+  | 'shapewall.both_fit'
+  | 'shapewall.blue_fits'
+  | 'shapewall.pink_fits'
+  | 'shapewall.bonk_next'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -225,6 +270,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "bowling party. swing your arm low to roll. knock all pins": [{"id": "intro.bowling", "file": "voice/en/intro.bowling.f1be8179.mp3", "ms": 2951}],
   "body bop. pop each bubble with the body part it shows": [{"id": "intro.bodybop", "file": "voice/en/intro.bodybop.c2f7accc.mp3", "ms": 2846}],
   "window wipe. wipe the window clean with your hands. what is hiding": [{"id": "intro.windowwipe", "file": "voice/en/intro.windowwipe.2a8c731e.mp3", "ms": 3176}],
+  "shape wall. a wall with a hole is coming! make the same shape to fit through": [{"id": "intro.shapewall", "file": "voice/en/intro.shapewall.3612a377.mp3", "ms": 3659}],
   "step back until the camera can see you": [{"id": "find.one", "file": "voice/en/find.one.76346af5.mp3", "ms": 2025}, {"id": "find.one.2", "file": "voice/en/find.one.2.edcda94a.mp3", "ms": 2373}, {"id": "find.one.3", "file": "voice/en/find.one.3.b12f4f83.mp3", "ms": 2354}],
   "two players: stand side by side so the camera sees you both": [{"id": "find.two", "file": "voice/en/find.two.7798342d.mp3", "ms": 3170}, {"id": "find.two.2", "file": "voice/en/find.two.2.97afe564.mp3", "ms": 2912}],
   "two players: stand side by side, blue on the left, pink on the right": [{"id": "find.two_colors", "file": "voice/en/find.two_colors.f53b88e4.mp3", "ms": 3364}, {"id": "find.two_colors.2", "file": "voice/en/find.two_colors.2.e3356f58.mp3", "ms": 2782}],
@@ -237,6 +283,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera can see your hands": [{"id": "find.slice", "file": "voice/en/find.slice.18665a9c.mp3", "ms": 2366}, {"id": "find.slice.2", "file": "voice/en/find.slice.2.82cfc783.mp3", "ms": 1643}],
   "step back so the camera sees all of you, from head to feet": [{"id": "find.bodybop", "file": "voice/en/find.bodybop.86f535a2.mp3", "ms": 3156}, {"id": "find.bodybop.2", "file": "voice/en/find.bodybop.2.429b19d6.mp3", "ms": 3339}],
   "step back so the camera sees you. a grown-up can help wipe": [{"id": "find.windowwipe", "file": "voice/en/find.windowwipe.213b69e3.mp3", "ms": 3167}, {"id": "find.windowwipe.2", "file": "voice/en/find.windowwipe.2.d8d3462f.mp3", "ms": 2529}],
+  "step back so the camera sees you. a friend can join": [{"id": "find.shapewall", "file": "voice/en/find.shapewall.723f76f7.mp3", "ms": 2709}, {"id": "find.shapewall.2", "file": "voice/en/find.shapewall.2.7e232c25.mp3", "ms": 2297}],
   "three": [{"id": "count.3", "file": "voice/en/count.3.c7b5b676.mp3", "ms": 446}],
   "two": [{"id": "count.2", "file": "voice/en/count.2.f00ad01f.mp3", "ms": 407}],
   "one": [{"id": "count.1", "file": "voice/en/count.1.ecc67d00.mp3", "ms": 403}],
@@ -281,6 +328,11 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "great game, both of you": [{"id": "over.great_game", "file": "voice/en/over.great_game.379b14cd.mp3", "ms": 1161}],
   "great dodging: {n} saves": [{"id": "over.dodging", "file": "voice/en/over.dodging.93dfdf4d.mp3", "ms": 987}],
   "longest rally: {n} times over the net": [{"id": "over.rally", "file": "voice/en/over.rally.6716c014.mp3", "ms": 681}],
+  "wall master": [{"id": "over.wall_master", "file": "voice/en/over.wall_master.ef65d70e.mp3", "ms": 1130}],
+  "all walls done": [{"id": "over.all_walls", "file": "voice/en/over.all_walls.d2e8ae82.mp3", "ms": 836}],
+  "you fit through every wall": [{"id": "over.every_wall", "file": "voice/en/over.every_wall.51e31c39.mp3", "ms": 1330}],
+  "super shapes, both of you": [{"id": "over.super_shapes", "file": "voice/en/over.super_shapes.d405e386.mp3", "ms": 1353}],
+  "great shapes, both of you": [{"id": "over.great_shapes", "file": "voice/en/over.great_shapes.5a2d8783.mp3", "ms": 1208}],
   "stand tall and hold your arms out like a t": [{"id": "cal.tpose", "file": "voice/en/cal.tpose.0ff3c378.mp3", "ms": 2230}, {"id": "cal.tpose.2", "file": "voice/en/cal.tpose.2.51dbdfb3.mp3", "ms": 1898}],
   "now reach up high, to the sky": [{"id": "cal.reach", "file": "voice/en/cal.reach.fc13417a.mp3", "ms": 1455}, {"id": "cal.reach.2", "file": "voice/en/cal.reach.2.875d6da4.mp3", "ms": 1385}],
   "swing one arm forward and back, like you roll a ball": [{"id": "cal.swing", "file": "voice/en/cal.swing.980ccc06.mp3", "ms": 2740}, {"id": "cal.swing.2", "file": "voice/en/cal.swing.2.48bd9688.mp3", "ms": 2561}],
@@ -336,5 +388,38 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "balloons! up, up, up": [{"id": "wipe.balloons", "file": "voice/en/wipe.balloons.9a21fce5.mp3", "ms": 1193}],
   "a disco ball! let's dance": [{"id": "wipe.disco", "file": "voice/en/wipe.disco.b6f088e4.mp3", "ms": 1446}],
   "yummy treats": [{"id": "wipe.treats", "file": "voice/en/wipe.treats.d2585c6b.mp3", "ms": 776}],
-  "a rainbow and a star": [{"id": "wipe.rainbow", "file": "voice/en/wipe.rainbow.02304335.mp3", "ms": 1098}]
+  "a rainbow and a star": [{"id": "wipe.rainbow", "file": "voice/en/wipe.rainbow.02304335.mp3", "ms": 1098}],
+  "rocket! arms up high": [{"id": "shapewall.rocket", "file": "voice/en/shapewall.rocket.174d5c0d.mp3", "ms": 1167}],
+  "airplane! arms out wide": [{"id": "shapewall.airplane", "file": "voice/en/shapewall.airplane.55f75f0c.mp3", "ms": 1373}],
+  "hooray! arms up in a v": [{"id": "shapewall.hooray", "file": "voice/en/shapewall.hooray.fe65c995.mp3", "ms": 1363}],
+  "put one hand up": [{"id": "shapewall.hand_up", "file": "voice/en/shapewall.hand_up.a48f0f93.mp3", "ms": 986}],
+  "show your muscles": [{"id": "shapewall.muscles", "file": "voice/en/shapewall.muscles.ed805214.mp3", "ms": 983}],
+  "bunny ears! hands on your head": [{"id": "shapewall.bunny", "file": "voice/en/shapewall.bunny.f322ce78.mp3", "ms": 1560}],
+  "star! arms and legs out": [{"id": "shapewall.star", "file": "voice/en/shapewall.star.2189353e.mp3", "ms": 1314}],
+  "i am a little teapot": [{"id": "shapewall.teapot", "file": "voice/en/shapewall.teapot.60baf364.mp3", "ms": 969}],
+  "airplane, turn! lean over": [{"id": "shapewall.plane_turn", "file": "voice/en/shapewall.plane_turn.fa665a8d.mp3", "ms": 1482}],
+  "flamingo! one leg up": [{"id": "shapewall.flamingo", "file": "voice/en/shapewall.flamingo.ba192ea1.mp3", "ms": 1259}],
+  "superhero! one fist up": [{"id": "shapewall.superhero", "file": "voice/en/shapewall.superhero.c17f68cd.mp3", "ms": 1508}],
+  "big side stretch": [{"id": "shapewall.stretch", "file": "voice/en/shapewall.stretch.37c2c554.mp3", "ms": 972}],
+  "frog! squat down low": [{"id": "shapewall.frog", "file": "voice/en/shapewall.frog.8e5f4e9a.mp3", "ms": 1211}],
+  "last wall": [{"id": "shapewall.last_wall", "file": "voice/en/shapewall.last_wall.8642093c.mp3", "ms": 713}],
+  "perfect fit": [{"id": "shapewall.perfect", "file": "voice/en/shapewall.perfect.95ef0afb.mp3", "ms": 867}, {"id": "shapewall.perfect.2", "file": "voice/en/shapewall.perfect.2.569a544a.mp3", "ms": 1078}],
+  "you fit": [{"id": "shapewall.fit", "file": "voice/en/shapewall.fit.f592cc86.mp3", "ms": 600}, {"id": "shapewall.fit.2", "file": "voice/en/shapewall.fit.2.a81ab8d7.mp3", "ms": 750}],
+  "so close": [{"id": "shapewall.close", "file": "voice/en/shapewall.close.f06a99f5.mp3", "ms": 694}, {"id": "shapewall.close.2", "file": "voice/en/shapewall.close.2.d32f8600.mp3", "ms": 835}],
+  "bonk": [{"id": "shapewall.bonk", "file": "voice/en/shapewall.bonk.1e9e3082.mp3", "ms": 856}, {"id": "shapewall.bonk.2", "file": "voice/en/shapewall.bonk.2.89c291fb.mp3", "ms": 738}],
+  "arms up more": [{"id": "shapewall.tip_arms_up", "file": "voice/en/shapewall.tip_arms_up.6e5121fa.mp3", "ms": 804}],
+  "arms down a bit": [{"id": "shapewall.tip_arms_down", "file": "voice/en/shapewall.tip_arms_down.6df87cec.mp3", "ms": 908}],
+  "arm up more": [{"id": "shapewall.tip_arm_up", "file": "voice/en/shapewall.tip_arm_up.4b197182.mp3", "ms": 762}],
+  "arm down a bit": [{"id": "shapewall.tip_arm_down", "file": "voice/en/shapewall.tip_arm_down.866d97ca.mp3", "ms": 851}],
+  "legs out more": [{"id": "shapewall.tip_legs_out", "file": "voice/en/shapewall.tip_legs_out.3c4c5f72.mp3", "ms": 779}],
+  "legs in a bit": [{"id": "shapewall.tip_legs_in", "file": "voice/en/shapewall.tip_legs_in.f386d076.mp3", "ms": 866}],
+  "leg out more": [{"id": "shapewall.tip_leg_out", "file": "voice/en/shapewall.tip_leg_out.1a74d60d.mp3", "ms": 796}],
+  "leg in a bit": [{"id": "shapewall.tip_leg_in", "file": "voice/en/shapewall.tip_leg_in.3209071a.mp3", "ms": 746}],
+  "lean over more": [{"id": "shapewall.tip_lean", "file": "voice/en/shapewall.tip_lean.4460b1f8.mp3", "ms": 879}],
+  "stand up straighter": [{"id": "shapewall.tip_straight", "file": "voice/en/shapewall.tip_straight.56e4b341.mp3", "ms": 1000}],
+  "try the next one": [{"id": "shapewall.next_one", "file": "voice/en/shapewall.next_one.9d4cab72.mp3", "ms": 1034}],
+  "you both fit": [{"id": "shapewall.both_fit", "file": "voice/en/shapewall.both_fit.e97eed3b.mp3", "ms": 818}],
+  "blue fits": [{"id": "shapewall.blue_fits", "file": "voice/en/shapewall.blue_fits.09c8c5be.mp3", "ms": 615}],
+  "pink fits": [{"id": "shapewall.pink_fits", "file": "voice/en/shapewall.pink_fits.8242f980.mp3", "ms": 768}],
+  "bonk! next wall": [{"id": "shapewall.bonk_next", "file": "voice/en/shapewall.bonk_next.5d123a79.mp3", "ms": 906}]
 }
