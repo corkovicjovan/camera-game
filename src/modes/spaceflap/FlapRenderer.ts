@@ -1,3 +1,4 @@
+import { artReady, loadArt } from '../../game/art'
 import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
@@ -47,6 +48,8 @@ export class FlapRenderer {
   private height = 0
   private background: HTMLCanvasElement | null = null
   private readonly birdBody = makeBirdBody()
+  /** The Nano Banana space rock; the Blender rock until it loads. */
+  private readonly meteorArt = loadArt('objects/flap-meteor.webp')
   private readonly starGlow = createGlow('rgba(255, 220, 90, 0.9)', 96)
   private readonly bigGlow = createGlow('rgba(255, 120, 200, 0.9)', 96)
   private readonly particles: Particle[] = []
@@ -157,7 +160,16 @@ export class FlapRenderer {
     for (const t of state.things) {
       if (!t.active) continue
       if (t.kind === 'rock') {
-        drawSprite(ctx, 'rock', t.x, t.y, t.r * 2.3, t.spin)
+        if (artReady(this.meteorArt)) {
+          const s = t.r * 2.3
+          ctx.save()
+          ctx.translate(t.x, t.y)
+          ctx.rotate(t.spin)
+          ctx.drawImage(this.meteorArt, -s / 2, -s / 2, s, s)
+          ctx.restore()
+        } else {
+          drawSprite(ctx, 'rock', t.x, t.y, t.r * 2.3, t.spin)
+        }
         continue
       }
       const big = t.kind === 'big'

@@ -1,3 +1,4 @@
+import { artReady, loadArt } from '../../game/art'
 import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { AFTER_MS, AIM_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
@@ -42,6 +43,8 @@ export class GoalieRenderer {
   private width = 0
   private height = 0
   private background: HTMLCanvasElement | null = null
+  /** The Nano Banana ball; the ball drawn in code until it loads. */
+  private readonly ballArt = loadArt('objects/goalie-ball.webp')
   private readonly ballSprite = makeBall()
   private readonly particles: Particle[] = []
   private readonly popups: Popup[] = []
@@ -210,7 +213,8 @@ export class GoalieRenderer {
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(ball.spin)
-    ctx.drawImage(this.ballSprite, -r, -r, r * 2, r * 2)
+    if (artReady(this.ballArt)) ctx.drawImage(this.ballArt, -r * 1.08, -r * 1.08, r * 2.16, r * 2.16)
+    else ctx.drawImage(this.ballSprite, -r, -r, r * 2, r * 2)
     ctx.restore()
     ctx.globalAlpha = 1
   }
