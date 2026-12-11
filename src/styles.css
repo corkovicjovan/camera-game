@@ -1335,7 +1335,7 @@ html, body {
     padding: 14px 22px 16px;
   }
 
-  .overlay .card-art,
+  .overlay:not(.menu) .card-art,
   .rotate-art,
   .panel .guide-art {
     display: none;
