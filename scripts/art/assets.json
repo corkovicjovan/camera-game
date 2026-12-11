@@ -463,6 +463,225 @@
       ]
     },
     {
+      "id": "card-windowwipe",
+      "stage": "cards",
+      "priority": 34,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a square toy window with a chunky rounded sky-blue frame and one big pane, seen from the front. Grey-brown fog and mud cover the glass. A soft peach clay hand in the lower right wipes a big clean round spot in the middle, and a happy puppy face shows through the clean spot. Two small sparkles on the clean glass. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprites as the exact design of the puppy and the mud, and the attached card as the design of the hand.",
+      "refs": [
+        "src/assets/sprites/rr-pup.webp",
+        "public/art/objects/wipe-mud.webp",
+        "public/art/cards/stars.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/windowwipe.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-playroom",
+      "stage": "cards",
+      "priority": 35,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: one open soft peach clay hand, palm up, and above it a light-blue snowflake, an orange autumn leaf and a shiny rainbow soap bubble swirl around on a ribbon of small sparkles. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the snowflake and the attached card as the design of the hand.",
+      "refs": [
+        "src/assets/sprites/snowflake.webp",
+        "public/art/cards/stars.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/playroom.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-stars-rush",
+      "stage": "cards",
+      "priority": 36,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: five plump golden stars rushing down in a fast diagonal shower from the upper right, each with a short white speed trail, the biggest star in front at the lower left. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the stars.",
+      "refs": [
+        "src/assets/sprites/star.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/stars-rush.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-beatblocks",
+      "stage": "cards",
+      "priority": 37,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a sky-blue cube and a bubblegum-pink cube flying side by side, each with a big white rounded arrow on its front face (the arrow on the blue cube points left, the arrow on the pink cube points right), with two small navy music notes floating above them. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprites as the exact design of the cubes.",
+      "refs": [
+        "public/art/objects/beat-blue.webp",
+        "public/art/objects/beat-pink.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/beatblocks.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-bodybop",
+      "stage": "cards",
+      "priority": 38,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: three shiny rainbow soap bubbles in a small triangle group, each with one navy silhouette inside: a hand in the top bubble, a foot and a head in the two lower bubbles. A small sparkle pops off the top bubble. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprites as the exact design of the bubbles.",
+      "refs": [
+        "public/art/objects/bop-hand.webp",
+        "public/art/objects/bop-foot.webp",
+        "public/art/objects/bop-head.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/bodybop.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-goalie",
+      "stage": "cards",
+      "priority": 39,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a pair of big padded mint-green goalkeeper gloves catching a cream and coral soccer ball in front of a small white goal with a yellow net. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprites as the exact design of the ball and the goal.",
+      "refs": [
+        "public/art/objects/goalie-ball.webp",
+        "public/art/objects/goalie-goal.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/goalie.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-sportsday",
+      "stage": "cards",
+      "priority": 40,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a gold medal with a star on a coral ribbon in front, a striped yellow and coral javelin crossed diagonally behind it, and a small mound of sand with one sneaker print below. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprites as the exact design of the medal and the javelin.",
+      "refs": [
+        "public/art/objects/medal-gold.webp",
+        "public/art/objects/sports-javelin.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/sportsday.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-race-solo",
+      "stage": "cards",
+      "priority": 41,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: one chunky sky-blue running sneaker mid-stride with two short speed lines, next to a big round mint-green stopwatch with a white face and one navy hand. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached card as the exact design of the sneaker.",
+      "refs": [
+        "public/art/cards/race.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/race-solo.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-mirror-solo",
+      "stage": "cards",
+      "priority": 42,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a big lavender cat coach with a small whistle on a cord stands on the left with its right paw raised straight up and its left paw on its hip. A smaller sky-blue cat on the right copies it exactly, like a mirror: one paw straight up, the other paw on its hip. Both have round faces and happy smiles. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached card as the exact design of the cats.",
+      "refs": [
+        "public/art/cards/mirror.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/mirror-solo.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-volley-solo",
+      "stage": "cards",
+      "priority": 43,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a striped beach ball bouncing high above two soft peach clay hands held flat side by side, with a short curved motion arc between the hands and the ball. No net. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the ball and the attached card as the design of the hands.",
+      "refs": [
+        "src/assets/sprites/volley-ball.webp",
+        "public/art/cards/stars.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/volley-solo.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-duel-solo",
+      "stage": "cards",
+      "priority": 44,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: one sky-blue balloon bursting into a cheerful star-shaped burst of white and yellow rays and a few colorful confetti pieces, and a soft peach clay fist that just tapped it from below. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the balloon.",
+      "refs": [
+        "src/assets/sprites/balloon-blue.webp",
+        "public/art/cards/stars.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/duel-solo.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
       "id": "avatar-robot-parts",
       "stage": "avatar",
       "priority": 40,

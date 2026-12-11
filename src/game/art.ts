@@ -58,24 +58,15 @@ export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, 
 
 /** Menu entries with a picture in public/art/cards, named by mode id. */
 const CARDS: Record<string, true> = {
-  archery: true, bowling: true, 'bowling-solo': true, boxing: true, dance: true, duel: true, freeze: true,
-  mirror: true, puppets: true, race: true, runner: true, slice: true, stars: true, volley: true
-}
-
-/**
- * Games whose card shows a game object from public/art/objects, because their sprite is the
- * card picture of another game (Balloon Pop has the blue balloon, Time Trial the trophy).
- */
-const OBJECT_CARDS: Record<string, string> = {
-  bodybop: 'objects/bop-hand.webp',
-  sportsday: 'objects/medal-gold.webp'
+  archery: true, beatblocks: true, bodybop: true, bowling: true, 'bowling-solo': true, boxing: true,
+  dance: true, duel: true, 'duel-solo': true, freeze: true, goalie: true, mirror: true, 'mirror-solo': true,
+  playroom: true, puppets: true, race: true, 'race-solo': true, runner: true, slice: true, sportsday: true,
+  stars: true, 'stars-rush': true, volley: true, 'volley-solo': true, windowwipe: true
 }
 
 /** The card picture of a game, or undefined for a game without one. */
 export function cardArtUrl(modeId: string): string | undefined {
-  if (CARDS[modeId]) return artUrl(`cards/${modeId}.webp`)
-  const object = OBJECT_CARDS[modeId]
-  return object ? artUrl(object) : undefined
+  return CARDS[modeId] ? artUrl(`cards/${modeId}.webp`) : undefined
 }
 
 export interface SceneLook {

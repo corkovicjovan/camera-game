@@ -1,7 +1,7 @@
 import type { Tuned } from '../../game/level'
 
 /**
- * Age presets for Sprint Race and Time Trial: [Little, Big kid, Grown-up].
+ * Age presets for Sprint Race and Race the Clock: [Little, Big kid, Grown-up].
  * Big kid is the game as it was before the presets.
  */
 export const LEVELS = {

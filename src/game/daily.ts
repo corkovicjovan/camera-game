@@ -28,7 +28,7 @@ const CHALLENGES: readonly Challenge[] = [
   { game: 'volley-solo', kind: 'score', target: [3, 8, 12], text: 'Keep the ball up {n} times in a row' },
   { game: 'dance', kind: 'stars', target: STARS, text: 'Get {n} in Dance Party' },
   { game: 'archery', kind: 'stars', target: STARS, text: 'Get {n} in Bow Hero' },
-  { game: 'race-solo', kind: 'time', target: [58, 45, 40], text: 'Run the Time Trial in under {n} s' },
+  { game: 'race-solo', kind: 'time', target: [58, 45, 40], text: 'Race the clock in under {n} s' },
   { game: 'goalie', kind: 'stars', target: STARS, text: 'Get {n} as Goalie' },
   { game: 'freeze', kind: 'stars', target: STARS, text: 'Get {n} in Freeze Dance' },
   { game: 'runner', kind: 'stars', target: STARS, text: 'Get {n} in Rainbow Runner' },

@@ -10,7 +10,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 - Date: 2026-12-11.
 - Price on that date (standard tier): 0.0336 USD for a 1K image and 0.0504 USD for a 2K image, plus 1.50 USD for each million input tokens and 7.50 USD for each million thinking tokens. Source: https://ai.google.dev/gemini-api/docs/pricing.
 - The model gives transparent PNG files when the request sets `background: "transparent"`. So no background removal step is necessary for the objects and the avatar parts.
-- Spend: 98 images for 5.71 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background") and the Settings pictures (8 images, 0.40 USD, stage `settings`).
+- Spend: 111 images for 6.41 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background"), the Settings pictures (8 images, 0.40 USD, stage `settings`) and the 11 new game cards (13 images with 2 second tries, 0.69 USD, ids `card-windowwipe` to `card-duel-solo`).
 
 ## Files
 
@@ -20,7 +20,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/art/splash/` | 32 | 2.4 MB | iOS launch screens, 16 device sizes, portrait and landscape |
 | `public/art/brand/` | 3 | 68 kB | Logo emblem, splash hero, loading hero |
 | `public/art/menu/` | 2 | 122 kB | Menu background (toy theater stage), landscape and portrait |
-| `public/art/cards/` | 14 | 216 kB | One card picture for each menu entry, named by mode id |
+| `public/art/cards/` | 25 | 412 kB | One card picture for each menu entry, named by mode id. Shape Wall and Space Flap show their Blender sprite. |
 | `public/art/avatars/robot/` | 11 | 68 kB | Robot reference, 9 parts, `rig.json` |
 | `public/art/scenes/` | 33 | 3.3 MB | Game backgrounds (1920x1080), 4 portrait versions, 3 playroom stages, 10 hidden-picture scenes |
 | `public/art/screens/` | 5 | 116 kB | Phone setup picture, camera blocked, offline, new version, win burst |
@@ -29,7 +29,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/art/objects/` | 17 | 200 kB | Objects for the new game ideas (Shape Wall, Goalie, Body Bop, Space Flap, Beat Blocks, Sports Day, Window Wipe) |
 | `public/art/settings/` | 8 | 57 kB | Settings screen: a toy kid in the Camera, Shadow and Avatar looks, a picture for each section (Look, Sound, Camera, Players), and the toy gear of the Settings and quick settings buttons |
 
-The app uses the Settings pictures, the icons, the favicon, the iOS launch screens, the menu backgrounds, the cards, the game scenes, the 10 Window Wipe pictures, the screen pictures (camera blocked, offline, new version, win burst), the medals (game-over panel and Sprint Race), the Body Bop bubbles, the Shape Wall panel, the Goalie ball, the Space Flap rock, the Beat Blocks blocks, the Sports Day javelin, the Magic Playroom stages, and the avatar robot with its costumes. `src/game/art.ts` loads them. The menu card of Body Bop shows the hand bubble, and the menu card of Sports Day shows the gold medal, because their sprites are the card pictures of Balloon Pop and Time Trial. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
+The app uses the Settings pictures, the icons, the favicon, the iOS launch screens, the menu backgrounds, the cards, the game scenes, the 10 Window Wipe pictures, the screen pictures (camera blocked, offline, new version, win burst), the medals (game-over panel and Sprint Race), the Body Bop bubbles, the Shape Wall panel, the Goalie ball, the Space Flap rock, the Beat Blocks blocks, the Sports Day javelin, the Magic Playroom stages, and the avatar robot with its costumes. `src/game/art.ts` loads them. No two menu cards show the same picture. A solo game and its 2-player game show the same objects, but the solo card shows one player or one object and the 2-player card shows two. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
 
 The service worker does not precache `public/art/`. It keeps an art file in the `art` cache the first time the app loads it (`vite.config.ts`, at most 120 files for 30 days).
 
