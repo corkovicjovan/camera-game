@@ -17,3 +17,14 @@ export function loadArt(path: string): HTMLImageElement {
 export function artReady(img: HTMLImageElement): boolean {
   return img.complete && img.naturalWidth > 0
 }
+
+/**
+ * Draws a picture so that it covers width x height with no empty edge, like CSS `object-fit:
+ * cover`. `focusY` (0 top, 1 bottom) picks which part stays when the top or bottom is cut.
+ */
+export function drawCover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, width: number, height: number, focusY: number = 0.5): void {
+  const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight)
+  const w = img.naturalWidth * scale
+  const h = img.naturalHeight * scale
+  ctx.drawImage(img, (width - w) / 2, (height - h) * focusY, w, h)
+}

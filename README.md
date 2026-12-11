@@ -8,7 +8,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
+1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Time Trial (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -23,6 +23,9 @@ Catch the Stars with a clock: catch as many stars as you can in 90 seconds. The 
 
 ### Window Wipe
 Made for the youngest players, ages 3 to 5. Fog or mud covers the window, and a picture hides behind it. Wipe the window with your hands and arms. Each hand is a sponge, and big arm circles clean the most. When the window is clean enough, the rest of the dirt melts away and the voice names the picture: a puppy, a robot, a fish and more. A round has 5 pictures. The game has no fail and no timer. If a kid stops wiping, the picture shows by itself after a short time. A grown-up or a friend can wipe too.
+
+### Magic Playroom
+Made for the youngest players, ages 3 to 6. The game has no score, no fail and no end. Three painted scenes play with your body. In the snow park, snow falls and piles up on your head, shoulders and arms. Shake, and the snow flies off. In the forest, leaves fall and your hands blow them away. Your feet kick up the leaves on the floor. Hold a hand still, and a butterfly lands on it. In space, bubbles float up, and each bubble sings a note when you pop it with any part of your body. Your hands leave a trail of stars. A new scene comes every 60 seconds, or when someone holds both hands up over the head. Up to 4 kids can play together. Press Back when you are done.
 
 ### Rainbow Runner
 A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
@@ -39,6 +42,9 @@ Each hand is a sock puppet on a little theater stage: a dragon, a monster, a fro
 ### Super Slice
 Swipe your hands through the air to slice the flying fruit. A hand cuts only when it moves fast, so a still hand is safe. Slice several fruits in one swipe for a combo. Do not touch the bombs. A bomb costs a heart, and after the first 20 seconds a dropped fruit costs a heart too. Slice a power-up for a fruit party or slow motion. The round ends when all three hearts are gone.
 
+### Beat Blocks
+Blocks fly toward you on the beat of the music. Each block has an arrow. Swipe the blue blocks with your left hand and the pink blocks with your right hand, in the way that the arrow points. A dashed box shows where the next block arrives. A cut close to the beat is Perfect (10 points), a little early or late is Good (6 points). Every 8 cuts in a row raise the multiplier, up to 4x. The wrong hand or the wrong way only makes the block wobble. The song starts slow, with down and up swipes only. Then all four ways come, then faster blocks, then blocks for both hands at once. The song lasts about 70 seconds, and a new round has a new mix of blocks. Your stars depend on how many blocks you cut.
+
 ### Body Bop
 The game calls a body part: "Hand!", "Head!", "Elbow!", "Knee!" or "Foot!". Bubbles with a picture of that part appear around you. Pop each bubble with that body part. The called part has a colored ring on your body in the color of its bubbles. Another body part does not pop the bubble: it only wobbles. The round starts with hands and head. Elbows, knees and feet join later, but only when the camera can see them. From the fifth pop in a row on, each pop gives 2 points. A bubble that waits too long floats away and ends the row. A round lasts 45 seconds.
 
@@ -50,6 +56,9 @@ You are a rocket bird in space. Flap both arms down to fly up. Hold your arms ou
 
 ### Solo Bowling
 One player bowls 5 frames alone, for a best score. It plays like Bowling Party (see below): step left or right to aim, then swing your arm back and forward to roll the ball.
+
+### Sports Day
+Two track events, with two tries each. In the long jump, run on the spot: the faster you step, the faster you run. When you get to the yellow zone, the game says "Jump!". Jump up, and the jumper flies into the sand pit. The closer to the white board you jump, the longer the jump counts. In the javelin, run on the spot again, and in the yellow zone swing one arm up over your head fast to throw. Your run speed and your arm speed make the throw longer. Flags show the distances for a bronze, a silver and a gold medal. If you do not jump or throw, the game does a small hop or throw at the line. The game saves your best distance in each event. The score is the best long jump and the best throw added together, in meters. Your stars depend on your medals.
 
 ### Dance Party
 A dancer shows a move, and a card with the move slides toward a ring. Copy the pose with your arms and legs when the card reaches the ring, on the beat. The game says Perfect, Good or OK, and colors your body parts green when they match. Some moves are holds: keep the pose for extra points. The moves come faster as the song goes on, and the round ends with the song. Your stars depend on how well you matched the moves.
@@ -128,6 +137,9 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Pop (Body Bop) | Touch a bubble with the body part that the game calls and the bubble shows |
+| Swipe (Beat Blocks) | Swipe a blue block with the left hand and a pink block with the right hand, in the way of its arrow |
+| Run, jump and throw (Sports Day) | Run on the spot, then jump up, or swing one arm up over your head fast |
+| Play (Magic Playroom) | Move, shake, hold out a still hand, or pop bubbles; both hands up for a new scene |
 | Save (Goalie) | Put a hand, your head or your body on the ring when the ball arrives |
 | Fly (Space Flap) | Flap both arms down to fly up, hold them out to glide, lean or step to steer |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
@@ -225,6 +237,8 @@ In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`,
 
 In Shape Wall, `shapewall` holds the game: `shapewall.shape` (the shape of the wall now), `shapewall.phase` (`'preview'`, `'approach'` or `'result'`) and `shapewall.players` (points and fit of each player). The simulator brings two stick figures. For one player, run `sim.people.splice(1)` before the countdown. Set `leftArm` and `rightArm` of a stick figure to match the shape, for example `Math.PI` for the Rocket.
 
+In Beat Blocks, `beatblocks` holds the game: `beatblocks.blocks` (each block with its beat, hand, way and state), `beatblocks.score` and `beatblocks.combo`. In Sports Day, `sportsday` holds the game: `sportsday.phase` (`'ready'`, `'run'`, `'air'`, `'result'` or `'ceremony'`), `sportsday.event` and `sportsday.results`. In Magic Playroom, `playroom.scene` is the scene that plays (0 snow, 1 forest, 2 space). Set `playroom.sceneAt = playroom.clock - 60000` to go to the next scene.
+
 In Dance Party, `dance` holds the game. `dance.routine.name` is `'classic'` or `'mix'`, and `dance.routine.key` lists the moves of the round. To check 2000 routines in a row without a browser, run:
 
 ```bash
@@ -271,6 +285,7 @@ src/
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── windowwipe/ # Window Wipe
+│   ├── playroom/   # Magic Playroom
 │   ├── runner/     # Rainbow Runner
 │   ├── boxing/     # Robot Boxing
 │   ├── archery/    # Bow Hero
@@ -279,6 +294,8 @@ src/
 │   ├── bodybop/    # Body Bop
 │   ├── goalie/     # Goalie
 │   ├── spaceflap/  # Space Flap
+│   ├── beatblocks/ # Beat Blocks
+│   ├── sportsday/  # Sports Day
 │   ├── dance/      # Dance Party
 │   ├── freeze/     # Freeze Dance
 │   ├── shapewall/  # Shape Wall
