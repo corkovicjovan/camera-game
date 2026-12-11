@@ -5,6 +5,7 @@ import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
 import type { FrameCropper } from './FrameCropper'
 import type { Framing } from './Framing'
+import { layerPlan } from './layerPlan'
 import { visionStats } from './VisionStats'
 
 /**
@@ -54,7 +55,7 @@ export class VisionLoop {
   maxHands = 0
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
-  /** Lite profile: the pose model makes no masks, so the layers are drawn from the points. */
+  /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
   lite = false
   /** Called once when the pose rate stays low (see SLOW_HZ); null: no check. */
   onSlow: ((poseHz: number) => void) | null = null
@@ -120,24 +121,21 @@ export class VisionLoop {
     this.framing.step(start)
     this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
     const cropped = performance.now()
-    let frame: PoseFrame
-    if (this.runPose && this.lite) {
-      frame = this.pose.detect(this.image, captured)
-      const figuresAt = performance.now()
-      if (this.masks) this.segmenter.figures(frame.people, this.image, displayShowsCamera())
-      else this.segmenter.update([], this.image, captured)
-      if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - figuresAt)
-    } else if (this.runPose) {
-      frame = this.pose.detect(this.image, captured, this.onMasks)
-    } else {
-      // No masks: the layers empty themselves, so no old camera picture stays in them
-      if (this.masks) this.segmenter.copy(this.image)
-      else this.segmenter.update([], this.image, captured)
-      frame = { people: [], timestamp: captured }
-    }
+    const plan = layerPlan({ runPose: this.runPose, lite: this.lite, masks: this.masks, camera: displayShowsCamera() })
+    const frame: PoseFrame = !this.runPose
+      ? { people: [], timestamp: captured }
+      : this.pose.detect(this.image, captured, plan.source === 'mask' ? this.onMasks : undefined)
     const posed = performance.now()
     if (this.maxHands > 0) frame.hands = this.hands.detect(this.image, captured)
+    const handsAt = performance.now()
+    if (plan.source === 'body-figure') this.segmenter.figures(frame.people, this.image, plan.camera)
+    else if (plan.source === 'hand-figure') this.segmenter.hands(frame.hands ?? [], this.image, plan.camera)
+    // No silhouettes: the layers empty themselves, so no old camera picture stays in them
+    else if (plan.source === 'none') this.segmenter.update([], this.image, captured)
     const end = performance.now()
+    if (visionStats.enabled && (plan.source === 'body-figure' || plan.source === 'hand-figure')) {
+      visionStats.silhouetteFrame(end - handsAt)
+    }
     this.framing.observe(frame, end)
     this.onPose(frame)
 
@@ -148,7 +146,7 @@ export class VisionLoop {
       visionStats.firstDetectMs ||= end - start
       visionStats.delivered(end - captured, captured)
       if (this.runPose) visionStats.pose(posed - cropped, frame.people.length)
-      if (frame.hands) visionStats.hands(end - posed, frame.hands.length)
+      if (frame.hands) visionStats.hands(handsAt - posed, frame.hands.length)
       visionStats.crop(this.image === this.video ? 0 : cropped - start, this.framing.view.zoom)
       visionStats.cameraFrame(end - start)
       const first = frame.people[0]

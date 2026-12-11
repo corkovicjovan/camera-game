@@ -1,8 +1,9 @@
 /**
  * Lite profile, for slow phones: the pose model looks only for the players (no spare
  * person), it makes no silhouettes, and the camera sends a small picture (480 wide). The
- * display modes then draw the players without masks: Shadow mode from the pose points,
- * Camera mode as the whole camera picture with no cut-out, and Avatar mode as before.
+ * display modes then draw the players without masks: a figure drawn from the pose points
+ * (BodySegmenter.figures) is the shape of Shadow mode, and Camera mode cuts the players out
+ * of the camera picture with it (a soft edge, never the whole picture). Avatar mode as before.
  *
  * `auto` (the default) turns Lite on once this device is found slow: the pose model runs on
  * the CPU, or the pose rate stays under 15 Hz while the model is what holds it back (see

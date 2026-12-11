@@ -10,7 +10,7 @@ import { artUrl, cardArtUrl, preloadArt } from './art'
 import { coverRect } from '../renderer/body'
 import { fitCanvas, getGameContext, NO_INSETS, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
-import { DISPLAY_MODES, displayInfo, displayShowsCamera, setDisplayMode, type DisplayMode } from '../renderer/player'
+import { DISPLAY_MODES, displayInfo, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
@@ -80,8 +80,6 @@ const PICKER_GAMES = 4
 const DEBUG_KEY = import.meta.env.DEV || new URLSearchParams(location.search).has('debug')
 /** With nobody in the picture this long, the hint says so. */
 const NOBODY_MS = 2500
-/** The camera picture shows this faded behind the scene while the game looks for the players. */
-const FIND_CAMERA_ALPHA = 0.35
 
 /** The default find hints: the voice says FIND_HINTS, the screen shows FIND_TEXT. */
 const FIND_TEXT: Record<1 | 2, ShellKey> = { 1: 'find.one', 2: 'find.two' }
@@ -1420,21 +1418,14 @@ export class Game {
   }
 
   /**
-   * While the game looks for the players: the camera picture, faded, so the kids see where the
-   * camera points and if the room is too dark, and a body outline per player.
+   * While the game looks for the players: a body outline per player over the game scene.
+   * The game draws the players it already found in the display mode; the whole camera
+   * picture (the room) never shows here, only in Room setup.
    */
   private drawFindGuide(): void {
-    const ctx = getGameContext(this.canvas)
     const { width, height } = this.view
     const rect = coverRect(width, height, this.vision.aspect)
-    // Shadow mode keeps every camera pixel off the screen
-    if (displayShowsCamera()) {
-      ctx.save()
-      ctx.globalAlpha = FIND_CAMERA_ALPHA
-      this.vision.drawWide(ctx, rect.x, rect.y, rect.width, rect.height)
-      ctx.restore()
-    }
-    drawFindGuide(ctx, width, height, rect, this.mode.players, this.lastFrame?.people ?? [])
+    drawFindGuide(getGameContext(this.canvas), width, height, rect, this.mode.players, this.lastFrame?.people ?? [])
   }
 
   /**

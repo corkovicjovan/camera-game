@@ -23,8 +23,9 @@ interface DisplayInfo {
   readonly label: string
   readonly icon: string
   /**
-   * The camera picture may show on screen: the room setup preview and the faded view
-   * behind Puppet Show. False keeps every camera pixel off the screen.
+   * Camera pixels may show on screen: the players (or the hands in Puppet Show) cut out of
+   * the camera picture over the game scene, and the whole picture in the Room setup preview
+   * only. False keeps every camera pixel off the screen.
    */
   readonly showsCamera: boolean
   /** The pose model makes the players' silhouettes (masks). Off saves that work on every frame. */

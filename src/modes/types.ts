@@ -43,7 +43,8 @@ export interface ModeInfo {
   hands?: number
   /**
    * 'hands': the round starts as soon as the camera sees a hand, the body need not be in
-   * view, and the pose model does not run (body.bodyCanvas is then the whole camera view).
+   * view, and the pose model does not run (body.bodyCanvas then holds the hands, cut out of
+   * the camera view with shapes drawn from the hand points).
    * Default 'body': the round starts when the camera sees `players` people.
    */
   needs?: 'body' | 'hands'
