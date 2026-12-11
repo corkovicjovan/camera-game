@@ -8,7 +8,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Solo Bowling, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
+1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Time Trial (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -41,6 +41,12 @@ Swipe your hands through the air to slice the flying fruit. A hand cuts only whe
 
 ### Body Bop
 The game calls a body part: "Hand!", "Head!", "Elbow!", "Knee!" or "Foot!". Bubbles with a picture of that part appear around you. Pop each bubble with that body part. The called part has a colored ring on your body in the color of its bubbles. Another body part does not pop the bubble: it only wobbles. The round starts with hands and head. Elbows, knees and feet join later, but only when the camera can see them. From the fifth pop in a row on, each pop gives 2 points. A bubble that waits too long floats away and ends the row. A round lasts 45 seconds.
+
+### Goalie
+You stand in the goal. A kicker far away on the field kicks one ball at a time toward you. Before each kick, a ring shows where the ball will arrive. A dashed circle closes in on the ring while the ball comes. Put a hand, your head or your body on the ring when the ball arrives to save it. The first two balls go to your chest and your head. Then the balls go high, low and to the sides. After 15 seconds, some balls go far to the side, so you must take a big step. After 28 seconds, curve balls come. The balls get faster through the round. From the fifth save in a row on, each save gives 2 points. A round lasts 60 seconds. A friend can join at any time: the balls then take turns between the two kids. The ring and the halo of each kid have the color of that kid (Blue or Pink). The saves of both kids count for one team score.
+
+### Space Flap
+You are a rocket bird in space. Flap both arms down to fly up. Hold your arms out to the side to glide down slowly. Lean to a side, or step to it, to steer. The wings of the bird copy your arms. Catch the stars that float in from the right. A big star with a rainbow ring gives 3 points. A space rock makes the bird dizzy for a moment and ends your row of stars, but it never ends the game. Every 20 seconds a new level brings more stars and rocks. If the bird sits on the ground for a while, the game shows "Flap your arms!". A round lasts 60 seconds.
 
 ### Solo Bowling
 One player bowls 5 frames alone, for a best score. It plays like Bowling Party (see below): step left or right to aim, then swing your arm back and forward to roll the ball.
@@ -122,6 +128,8 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Pop (Body Bop) | Touch a bubble with the body part that the game calls and the bubble shows |
+| Save (Goalie) | Put a hand, your head or your body on the ring when the ball arrives |
+| Fly (Space Flap) | Flap both arms down to fly up, hold them out to glide, lean or step to steer |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
 | Dance and freeze (Freeze Dance) | Dance while the music plays; stand still as a statue when it stops |
 | Fit through (Shape Wall) | Make the shape on the card with your body before the wall arrives |
@@ -269,6 +277,8 @@ src/
 │   ├── puppets/    # Puppet Show
 │   ├── slice/      # Super Slice
 │   ├── bodybop/    # Body Bop
+│   ├── goalie/     # Goalie
+│   ├── spaceflap/  # Space Flap
 │   ├── dance/      # Dance Party
 │   ├── freeze/     # Freeze Dance
 │   ├── shapewall/  # Shape Wall

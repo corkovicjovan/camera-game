@@ -243,6 +243,41 @@ export type VoiceLineId =
   | 'shapewall.blue_fits'
   | 'shapewall.pink_fits'
   | 'shapewall.bonk_next'
+  | 'intro.goalie'
+  | 'find.goalie'
+  | 'find.goalie.2'
+  | 'goalie.here_it_comes'
+  | 'goalie.here_it_comes.2'
+  | 'goalie.save'
+  | 'goalie.save.2'
+  | 'goalie.save.3'
+  | 'goalie.header'
+  | 'goalie.oops'
+  | 'goalie.oops.2'
+  | 'goalie.oops.3'
+  | 'goalie.three'
+  | 'goalie.five'
+  | 'goalie.ten'
+  | 'goalie.faster'
+  | 'goalie.curve'
+  | 'goalie.big_step'
+  | 'over.full_time'
+  | 'over.super_keeper'
+  | 'over.great_team'
+  | 'intro.spaceflap'
+  | 'spaceflap.start'
+  | 'spaceflap.start.2'
+  | 'spaceflap.lean'
+  | 'spaceflap.flap'
+  | 'spaceflap.flap.2'
+  | 'spaceflap.super_star'
+  | 'spaceflap.super_star.2'
+  | 'spaceflap.rocks'
+  | 'spaceflap.rocks.2'
+  | 'spaceflap.level'
+  | 'spaceflap.ten'
+  | 'spaceflap.twenty'
+  | 'over.star_catcher'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -435,5 +470,30 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "you both fit": [{"id": "shapewall.both_fit", "file": "voice/en/shapewall.both_fit.e97eed3b.mp3", "ms": 818}],
   "blue fits": [{"id": "shapewall.blue_fits", "file": "voice/en/shapewall.blue_fits.09c8c5be.mp3", "ms": 615}],
   "pink fits": [{"id": "shapewall.pink_fits", "file": "voice/en/shapewall.pink_fits.8242f980.mp3", "ms": 768}],
-  "bonk! next wall": [{"id": "shapewall.bonk_next", "file": "voice/en/shapewall.bonk_next.5d123a79.mp3", "ms": 906}]
+  "bonk! next wall": [{"id": "shapewall.bonk_next", "file": "voice/en/shapewall.bonk_next.5d123a79.mp3", "ms": 906}],
+  "goalie. stop the balls with your hands, head or body": [{"id": "intro.goalie", "file": "voice/en/intro.goalie.fc57fe77.mp3", "ms": 2582}],
+  "step back so the camera sees you. a friend can play too": [{"id": "find.goalie", "file": "voice/en/find.goalie.3a222841.mp3", "ms": 2949}, {"id": "find.goalie.2", "file": "voice/en/find.goalie.2.f0e7cf91.mp3", "ms": 2455}],
+  "here it comes! watch the ring": [{"id": "goalie.here_it_comes", "file": "voice/en/goalie.here_it_comes.635bc4f2.mp3", "ms": 1482}, {"id": "goalie.here_it_comes.2", "file": "voice/en/goalie.here_it_comes.2.4d193ff5.mp3", "ms": 1793}],
+  "save": [{"id": "goalie.save", "file": "voice/en/goalie.save.3de12e7e.mp3", "ms": 439}, {"id": "goalie.save.2", "file": "voice/en/goalie.save.2.0d336040.mp3", "ms": 725}, {"id": "goalie.save.3", "file": "voice/en/goalie.save.3.2c133226.mp3", "ms": 639}],
+  "what a header": [{"id": "goalie.header", "file": "voice/en/goalie.header.4e4eac12.mp3", "ms": 743}],
+  "oops! next one": [{"id": "goalie.oops", "file": "voice/en/goalie.oops.ee2827f7.mp3", "ms": 996}, {"id": "goalie.oops.2", "file": "voice/en/goalie.oops.2.7cdb1e88.mp3", "ms": 1451}, {"id": "goalie.oops.3", "file": "voice/en/goalie.oops.3.7a4239c2.mp3", "ms": 1034}],
+  "three saves in a row": [{"id": "goalie.three", "file": "voice/en/goalie.three.14a7b192.mp3", "ms": 962}],
+  "five in a row! super keeper": [{"id": "goalie.five", "file": "voice/en/goalie.five.c183a942.mp3", "ms": 1506}],
+  "ten saves in a row": [{"id": "goalie.ten", "file": "voice/en/goalie.ten.aad84312.mp3", "ms": 1367}],
+  "faster balls": [{"id": "goalie.faster", "file": "voice/en/goalie.faster.d9122270.mp3", "ms": 1600}],
+  "curve ball! watch the ring": [{"id": "goalie.curve", "file": "voice/en/goalie.curve.6654eb5a.mp3", "ms": 1333}],
+  "take a big step": [{"id": "goalie.big_step", "file": "voice/en/goalie.big_step.4dacf76d.mp3", "ms": 1828}],
+  "full time": [{"id": "over.full_time", "file": "voice/en/over.full_time.8f8f2b8c.mp3", "ms": 866}],
+  "super keeper": [{"id": "over.super_keeper", "file": "voice/en/over.super_keeper.a8dfbcc3.mp3", "ms": 1078}],
+  "great team": [{"id": "over.great_team", "file": "voice/en/over.great_team.69fffe25.mp3", "ms": 866}],
+  "space flap. flap your arms to fly. lean to steer. pop the stars": [{"id": "intro.spaceflap", "file": "voice/en/intro.spaceflap.e72ce9c6.mp3", "ms": 3429}],
+  "flap your arms to fly up": [{"id": "spaceflap.start", "file": "voice/en/spaceflap.start.f61011f3.mp3", "ms": 1412}, {"id": "spaceflap.start.2", "file": "voice/en/spaceflap.start.2.92460505.mp3", "ms": 2162}],
+  "lean to the side to steer": [{"id": "spaceflap.lean", "file": "voice/en/spaceflap.lean.a5501e19.mp3", "ms": 1334}],
+  "flap, flap, flap": [{"id": "spaceflap.flap", "file": "voice/en/spaceflap.flap.1cd6cf53.mp3", "ms": 1034}, {"id": "spaceflap.flap.2", "file": "voice/en/spaceflap.flap.2.b6e15f18.mp3", "ms": 1518}],
+  "super star": [{"id": "spaceflap.super_star", "file": "voice/en/spaceflap.super_star.4d16fbbe.mp3", "ms": 762}, {"id": "spaceflap.super_star.2", "file": "voice/en/spaceflap.super_star.2.0c7684ff.mp3", "ms": 1053}],
+  "oops! watch out for the rocks": [{"id": "spaceflap.rocks", "file": "voice/en/spaceflap.rocks.2335abd2.mp3", "ms": 1387}, {"id": "spaceflap.rocks.2", "file": "voice/en/spaceflap.rocks.2.c56e66fb.mp3", "ms": 1413}],
+  "level {n}! more stars": [{"id": "spaceflap.level", "file": "voice/en/spaceflap.level.cffc4dac.mp3", "ms": 1281}],
+  "ten stars in a row": [{"id": "spaceflap.ten", "file": "voice/en/spaceflap.ten.4d32ca68.mp3", "ms": 1060}],
+  "twenty stars in a row! wow": [{"id": "spaceflap.twenty", "file": "voice/en/spaceflap.twenty.abef7850.mp3", "ms": 1401}],
+  "star catcher": [{"id": "over.star_catcher", "file": "voice/en/over.star_catcher.3ea1be72.mp3", "ms": 1078}]
 }

@@ -7,6 +7,8 @@
 // The calibration is skipped. Bowling rolls by itself after 1 s instead of 20 s (window.bowling).
 // A game id with ":<n>" plays with only n simulated people, for games that friends can join
 // (the simulator brings `maxPeople` people): "shapewall:1" is Shape Wall solo, "shapewall" with two.
+// In Space Flap the stick figure flaps toward the next star and steps toward it (window.spaceflap),
+// because the random arm swings of ?sim=auto do not flap both arms together.
 //
 //   npm run build && npx vite preview --port 5231 &
 //   node scripts/games-sim.mjs http://localhost:5231 <screenshot folder> [game ids...]
@@ -16,12 +18,24 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 
 const [base = 'http://localhost:5231', folder = '.', ...only] = process.argv.slice(2)
-const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'bodybop', 'bowling-solo',
+const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'bodybop', 'goalie:1', 'goalie', 'spaceflap', 'bowling-solo',
   'dance', 'freeze', 'shapewall:1', 'shapewall', 'duel-solo', 'volley-solo', 'mirror-solo', 'race-solo', 'duel', 'volley', 'mirror',
   'race', 'bowling']
 /** Games played at the same time. */
 const PARALLEL = 4
 const MAX_MS = 8 * 60_000
+
+/** Replaces the ?sim=auto moves of player 1 in Space Flap: flap while below the next star, step toward it. */
+const SPACEFLAP_PILOT = `sim.animate = (p, i, now) => {
+  const s = window.spaceflap
+  const b = s.bird
+  const star = s.things.filter((t) => t.active && t.kind !== 'rock' && t.x > b.x - b.r).sort((a, c) => a.x - c.x)[0]
+  const goalY = star ? star.y : s.height / 2
+  p.x = Math.max(0.15, Math.min(0.85, p.x + Math.sign((star ? star.x : s.width / 2) - b.x) * 0.006))
+  p.flap = (p.flap ?? 0) + (b.y > goalY ? 0.25 : 0.02)
+  p.leftArm = p.rightArm = 1.5 + Math.sin(p.flap) * 1.1
+  p.squat = 0
+}`
 const display = process.env.DISPLAY_MODE ? `&display=${process.env.DISPLAY_MODE}` : ''
 
 function steps(entry) {
@@ -37,7 +51,7 @@ function steps(entry) {
   if (id === 'stars') return [...start, 'wait:24000', `shot:${join(folder, `${name}.png`)}`, 'click:.back-button', 'waitfor:.mode-card']
   const fast = id.startsWith('bowling')
     ? [`eval:setInterval(() => { const b = window.bowling; if (b && b.phase === 'aim' && b.phaseTime < 19000) b.phaseStart = b.clock - 19000 }, 200)`]
-    : []
+    : id === 'spaceflap' ? [`eval:${SPACEFLAP_PILOT}`] : []
   // Play again only hides the panel, so wait for a visible button
   const end = [`until:${MAX_MS}:document.querySelector('.play-again-button')?.checkVisibility()`, 'wait:2500']
   if (id === 'dance') {
