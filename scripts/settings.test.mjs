@@ -51,8 +51,8 @@ test('a change is saved, read back by a new store, and told to listeners at once
   stop()
   store.set({ music: 0.75 })
   assert.deepEqual(seen, [1, 0.25])
-  assert.deepEqual(JSON.parse(storage.values.get(SETTINGS_KEY)), { music: 0.75, voice: 1, camera: 'front', mirror: false })
-  assert.deepEqual(new SettingsStore(storage).get(), { music: 0.75, voice: 1, camera: 'front', mirror: false })
+  assert.deepEqual(JSON.parse(storage.values.get(SETTINGS_KEY)), { ...DEFAULT_SETTINGS, music: 0.75, mirror: false })
+  assert.deepEqual(new SettingsStore(storage).get(), { ...DEFAULT_SETTINGS, music: 0.75, mirror: false })
 })
 
 test('blocked storage keeps the choice for the visit', () => {

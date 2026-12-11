@@ -1,11 +1,15 @@
 /**
  * The choices of the Settings screen that have no store of their own: music and voice
- * volume, which camera to use and the mirror. One JSON value in localStorage. The other
- * choices keep their own stores: display mode and costume (renderer/player), age level
- * (level.ts), mute (Game.ts), voice on or off (audio/Voice), Lite (vision/lite).
+ * volume, which camera to use, the mirror and the menu filter. One JSON value in
+ * localStorage. The other choices keep their own stores: display mode and costume
+ * (renderer/player), difficulty (level.ts), mute (Game.ts), voice on or off (audio/Voice),
+ * Lite (vision/lite).
  *
  * The module reads no browser API when it loads, so `node --test` can test it.
  */
+
+import type { GameAge } from '../modes/types'
+import type { MenuFilter } from './menuGroups'
 
 export type CameraFacing = 'front' | 'back'
 
@@ -18,9 +22,20 @@ export interface Settings {
   readonly camera: CameraFacing
   /** Mirror on: the player moves right, the picture moves right, like a mirror. */
   readonly mirror: boolean
+  /** Menu filter on: the menu shows only the games for `filterAge` and `filterPlayers`. Off shows all games. */
+  readonly filter: boolean
+  readonly filterAge: GameAge
+  readonly filterPlayers: 1 | 2
 }
 
-export const DEFAULT_SETTINGS: Settings = { music: 1, voice: 1, camera: 'front', mirror: true }
+export const DEFAULT_SETTINGS: Settings = {
+  music: 1, voice: 1, camera: 'front', mirror: true, filter: false, filterAge: 5, filterPlayers: 1
+}
+
+/** The menu filter that applies now; null while it is off. */
+export function menuFilter(value: Settings): MenuFilter | null {
+  return value.filter ? { age: value.filterAge, players: value.filterPlayers } : null
+}
 
 /** A volume control has these steps: 0, 1/4, 1/2, 3/4 and 1. */
 export const VOLUME_STEPS = 4
@@ -53,7 +68,10 @@ export function parseSettings(raw: string | null): Settings {
     music: volume(stored.music, DEFAULT_SETTINGS.music),
     voice: volume(stored.voice, DEFAULT_SETTINGS.voice),
     camera: stored.camera === 'back' ? 'back' : 'front',
-    mirror: typeof stored.mirror === 'boolean' ? stored.mirror : DEFAULT_SETTINGS.mirror
+    mirror: typeof stored.mirror === 'boolean' ? stored.mirror : DEFAULT_SETTINGS.mirror,
+    filter: stored.filter === true,
+    filterAge: stored.filterAge === 3 || stored.filterAge === 5 || stored.filterAge === 7 ? stored.filterAge : DEFAULT_SETTINGS.filterAge,
+    filterPlayers: stored.filterPlayers === 2 ? 2 : 1
   }
 }
 

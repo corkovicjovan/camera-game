@@ -21,6 +21,15 @@ export interface ModeInfo {
   art: SpriteName       // picture on the menu card
   card: { color: string; deep: string; ink?: string } // card fill, its 3D edge, text color (default white)
   players: 1 | 2        // the round starts only when the camera sees this many players
+  /** Youngest age the game suits, for the menu badge ("5+") and the menu filter. */
+  age: GameAge
+  /**
+   * How many can play, for the menu badge and the menu filter: 1 alone, 2 together only,
+   * '1-2' alone or with friends (`maxPeople` or `hands` let more people join).
+   */
+  playerCount: PlayerCount
+  /** How much body and room the game asks for, for the menu badge. */
+  body: BodyNeed
   /** The score is a race time in seconds: the lowest is the best, and it shows as "38.4 s". */
   scoreIsTime?: boolean
   /** Look for up to this many people, for games that friends can join; default `players`. */
@@ -51,6 +60,18 @@ export interface ModeInfo {
   sprites: readonly SpriteName[]
 }
 
+/** The ages of the menu badges: 3+, 5+ and 7+. */
+export type GameAge = 3 | 5 | 7
+
+export type PlayerCount = 1 | 2 | '1-2'
+
+/**
+ * 'hands': hands only, the player can sit close. 'arms': standing, arms and upper body.
+ * 'body': the whole body, with steps to the side. 'jump': the whole body with running or
+ * jumping on the spot, the most room.
+ */
+export type BodyNeed = 'hands' | 'arms' | 'body' | 'jump'
+
 /** The code of one game: src/modes/<id>/index.ts exports it as `mode`. */
 export interface ModeDefinition {
   create(context: ModeContext): ModeInstance
@@ -67,8 +88,8 @@ export interface ModeContext {
   /** Camera frame width / height, for coverRect. */
   cameraAspect(): number
   /**
-   * Age preset from the menu: 0 Little (3 to 5), 1 Big kid (6 to 10, the default), 2 Grown-up.
-   * It changes only on the menu; read it in `reset()` and keep its numbers for the round.
+   * Difficulty from Settings: 0 Easy, 1 Normal (the default), 2 Hard. It changes only
+   * outside a game; read it in `reset()` and keep its numbers for the round.
    * Each game maps it to its own numbers in `src/modes/<id>/levels.ts`.
    */
   readonly level: Level

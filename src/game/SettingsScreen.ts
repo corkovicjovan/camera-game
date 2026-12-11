@@ -4,13 +4,16 @@ import { hasTwoCameras } from '../camera/CameraManager'
 import type { Costume } from '../renderer/avatar'
 import { costumeInfo, DISPLAY_MODES, displayInfo, displayMode, setCostume, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
+import type { GameAge } from '../modes/types'
 import { artUrl } from './art'
-import { LEVEL_INFO, type Level } from './level'
+import { DIFFICULTY_NOTE, LEVEL_INFO, type Level } from './level'
+import { ageBadge, FILTER_AGES, PLAYER_BADGES, playersText } from './menuGroups'
 import { settings, stepVolume, VOLUME_STEPS, type CameraFacing } from './settings'
 
 /**
- * The Settings screen, opened from the one Settings button on the menu. Four sections with a
- * picture each: Look, Sound, Camera and Players. Every choice applies at once and is saved.
+ * The Settings screen, opened from the one Settings button on the menu. Five sections with a
+ * picture or an icon each: Look, Sound, Camera, Games (difficulty and menu filter) and
+ * Players. Every choice applies at once and is saved.
  * The buttons are big and carry `data-dwell`, so a held hand can press them too. The shell's
  * Back button (nav.ts) closes it.
  */
@@ -33,6 +36,20 @@ const SECTION_ART = {
   sound: 'settings/section-sound.webp',
   camera: 'settings/section-camera.webp',
   players: 'settings/section-players.webp'
+}
+/** Sections without a picture in public/art show this emoji instead. */
+const SECTION_ICON = { games: '🎮' }
+
+// The text of the Games section
+const GAMES_TEXT = {
+  title: 'Games',
+  difficulty: 'Difficulty',
+  filter: 'Menu filter',
+  filterToggle: 'Show only games that fit',
+  filterOff: 'Off: the menu shows all games.',
+  filterOn: 'The menu shows only the games for this age and this many players. “Show all” on the menu turns the filter off.',
+  age: 'Age of the kids',
+  players: 'Players'
 }
 /** The costume pictures of the Avatar robot (public/art/costumes); "none" shows its emoji. */
 const COSTUMES: readonly Costume[] = ['none', 'cape', 'cat-ears', 'crown', 'helmet']
@@ -79,10 +96,13 @@ function volume(kind: 'music' | 'voice', value: number, icon: string, label: str
   </div>`
 }
 
-function section(id: keyof typeof SECTION_ART, title: string, body: string): string {
+function section(id: keyof typeof SECTION_ART | keyof typeof SECTION_ICON, title: string, body: string): string {
+  const picture = id in SECTION_ART
+    ? `<img class="settings-art settings-section-art" src="${artUrl(SECTION_ART[id as keyof typeof SECTION_ART])}" alt="">`
+    : `<span class="settings-section-art settings-section-icon" aria-hidden="true">${SECTION_ICON[id as keyof typeof SECTION_ICON]}</span>`
   return `<section class="settings-section" aria-labelledby="settings-${id}">
     <div class="settings-section-head">
-      <img class="settings-art settings-section-art" src="${artUrl(SECTION_ART[id])}" alt="">
+      ${picture}
       <h2 id="settings-${id}">${title}</h2>
     </div>
     ${body}
@@ -112,7 +132,7 @@ export class SettingsScreen {
 
   private render(): void {
     const { audio, voice } = this.actions
-    const { music, voice: voiceVolume, camera, mirror } = settings.get()
+    const { music, voice: voiceVolume, camera, mirror, filter, filterAge, filterPlayers } = settings.get()
     const avatar = displayMode() === 'avatar'
     const costumes = COSTUMES.map((costume) => {
       const { icon, label } = costumeInfo(costume)
@@ -155,12 +175,27 @@ export class SettingsScreen {
             <p class="settings-note">${reason ? `On by itself: this device is slow (${reason}).` : 'Lite draws the players from their points and skips the cut-out.'}</p>
             <button class="settings-pick settings-room" data-action="room" data-dwell><span class="settings-icon" aria-hidden="true">📐</span>Room setup: zoom the camera</button>
           `)}
-          ${section('players', 'Players', `
-            <p class="settings-note">Who plays? The games get easier or harder.</p>
-            <div class="settings-choice level-choice" role="group" aria-label="Who is playing?">
-              ${LEVEL_INFO.map(({ icon, name, ages }, i) => `<button class="settings-pick" data-level="${i}" data-dwell aria-pressed="${i === this.actions.level()}">
-                <span class="settings-icon" aria-hidden="true">${icon}</span><span>${name}<small>${ages}</small></span></button>`).join('')}
+          ${section('games', GAMES_TEXT.title, `
+            <p class="settings-sub" id="settings-difficulty">${GAMES_TEXT.difficulty}</p>
+            <div class="settings-choice level-choice" role="group" aria-labelledby="settings-difficulty">
+              ${LEVEL_INFO.map(({ icon, name, hint }, i) => `<button class="settings-pick" data-level="${i}" data-dwell aria-pressed="${i === this.actions.level()}">
+                <span class="settings-icon" aria-hidden="true">${icon}</span><span>${name}<small>${hint}</small></span></button>`).join('')}
             </div>
+            <p class="settings-note">${DIFFICULTY_NOTE}</p>
+            <p class="settings-sub">${GAMES_TEXT.filter}</p>
+            ${toggle('filter', filter, '🔎', GAMES_TEXT.filterToggle)}
+            ${filter ? `
+              <div class="settings-choice level-choice" role="group" aria-label="${GAMES_TEXT.age}">
+                ${FILTER_AGES.map(({ age, ages }) => `<button class="settings-pick" data-filter-age="${age}" data-dwell aria-pressed="${age === filterAge}">
+                  <span class="settings-icon" aria-hidden="true">${ageBadge(age).icon}</span><span>${ageBadge(age).text}<small>${ages}</small></span></button>`).join('')}
+              </div>
+              <div class="settings-choice" role="group" aria-label="${GAMES_TEXT.players}">
+                ${([1, 2] as const).map((count) => `<button class="settings-pick" data-filter-players="${count}" data-dwell aria-pressed="${count === filterPlayers}">
+                  <span class="settings-icon" aria-hidden="true">${PLAYER_BADGES[count].icon}</span>${playersText(count)}</button>`).join('')}
+              </div>` : ''}
+            <p class="settings-note">${filter ? GAMES_TEXT.filterOn : GAMES_TEXT.filterOff}</p>
+          `)}
+          ${section('players', 'Players', `
             <button class="settings-pick settings-player" data-action="players" data-dwell style="--profile: ${player.color}">
               <span class="profile-dot" aria-hidden="true"></span><span>Player: ${player.name}<small>Change player</small></span></button>
           `)}
@@ -192,6 +227,10 @@ export class SettingsScreen {
       settings.set({ camera: data.camera as CameraFacing })
     } else if (data.level) {
       this.actions.setLevel(Number(data.level) as Level)
+    } else if (data.filterAge) {
+      settings.set({ filterAge: Number(data.filterAge) as GameAge })
+    } else if (data.filterPlayers) {
+      settings.set({ filterPlayers: data.filterPlayers === '2' ? 2 : 1 })
     } else {
       switch (data.action) {
         case 'room':
@@ -219,6 +258,9 @@ export class SettingsScreen {
           break
         case 'mirror':
           settings.set({ mirror: !settings.get().mirror })
+          break
+        case 'filter':
+          settings.set({ filter: !settings.get().filter })
           break
         case 'lite':
           setLite(!liteOn())

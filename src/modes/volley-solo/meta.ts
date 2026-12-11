@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'volley-ball',
   card: { color: '#FFD98A', deep: '#E0A100', ink: '#2B2D5B' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'body',
   order: 46,
   sprites: ['volley-ball', 'volley-ball-party', 'volley-palm']
 }

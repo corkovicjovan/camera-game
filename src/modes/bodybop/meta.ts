@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'balloon-blue',
   card: { color: '#5EC8F2', deep: '#2B7FB8' },
   players: 1,
+  age: 3,
+  playerCount: 1,
+  body: 'body',
   order: 32,
   findHint: 'Step back so the camera sees all of you, from head to feet',
   sprites: []

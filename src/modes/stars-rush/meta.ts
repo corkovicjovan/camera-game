@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'star',
   card: { color: '#FF9F1C', deep: '#D46F00', ink: '#2B2D5B' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'body',
   order: 11,
   sprites: [
     'heart', 'hills', 'pu-double', 'pu-magnet', 'pu-shield', 'pu-slowmo', 'star', 'storm', 'x'

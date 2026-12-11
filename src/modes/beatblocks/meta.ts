@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'gem',
   card: { color: '#6A5BFF', deep: '#3B2FB8' },
   players: 1,
+  age: 7,
+  playerCount: 1,
+  body: 'arms',
   order: 31,
   findHint: 'Step back so the camera sees you and both your hands',
   sprites: []

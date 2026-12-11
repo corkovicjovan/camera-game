@@ -6,14 +6,22 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 ## Games
 
-The menu is a toy theater stage. The games hang as posters in rows, one row for each kind of game: Move and catch, Dance and music, Sports, Run, jump and fly, Play together (the 2-player games) and Little ones. With the 🐣 Little preset, the Little ones row comes first. The rows are in `src/game/menuGroups.ts`. A new game that is in no row shows in a last row, "More games". On a touch screen, a row that is wider than the screen scrolls sideways. With a mouse, the row wraps. Each poster shows a picture, the name, a short how-to (on screens with room for it) and your best score. A 2-player game has a "2 players" badge. The start screen of each game shows the how-to again.
+The menu is a toy theater stage. The games hang as posters in rows, one row for each kind of game: Move and catch, Dance and music, Sports, Run, jump and fly, Play together (the 2-player games) and Little ones. The rows are in `src/game/menuGroups.ts`. A new game that is in no row shows in a last row, "More games". On a touch screen, a row that is wider than the screen scrolls sideways. With a mouse, the row wraps. Each poster shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
+
+The menu always shows all games. The difficulty does not change the menu. Each poster has three badges:
+
+- Age: 🎂 3+, 5+ or 7+. This is the youngest age that the game suits.
+- Players: 👤 1 (alone), 👥 2 (two players together) or 👥 1–2 (alone, and friends can join).
+- Body: ✋ Hands only (you can sit close), 💪 Arms only (little room), 🕺 Whole body (room to step) or 🦘 Jumping (running or jumping on the spot, the most room).
+
+Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
 1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
 
-Every game saves a best score in the browser, one for each player and each age preset (see [Players](#players) and [Age Presets](#age-presets)). For Sprint Race and Race the Clock, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
+Every game saves a best score in the browser, one for each player and each difficulty (see [Players](#players) and [Difficulty](#difficulty)). For Sprint Race and Race the Clock, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
 ### Catch the Stars
 Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
@@ -32,7 +40,7 @@ A train-track runner through a 3D candy land. Step left or right to change betwe
 
 The land changes every 1000 m: the candy city, then the beach, then the snow, then the city again. Each land has its own painted sky and ground color.
 
-Each run has three missions, for example "Collect 50 coins", "Jump 8 hurdles" or "Ride 2 trains". A card shows them before the run starts, and small counters show them during the run. A mission counts within one run. When you finish one, a chime plays, the voice says "Mission done!", and the mission pays coins. The next run brings a new mission in its place. The goals get bigger after every three missions. Each age preset keeps its own missions, and Little gets smaller goals and no bar missions.
+Each run has three missions, for example "Collect 50 coins", "Jump 8 hurdles" or "Ride 2 trains". A card shows them before the run starts, and small counters show them during the run. A mission counts within one run. When you finish one, a chime plays, the voice says "Mission done!", and the mission pays coins. The next run brings a new mission in its place. The goals get bigger after every three missions. Each difficulty keeps its own missions, and Easy gets smaller goals and no bar missions.
 
 Every coin you collect goes into your coin bank. Between runs, the 👕 Shop button at the bottom of the screen opens the runner shop. Buy and wear a costume (cat ears, cape, crown, space helmet) and a glow color for your runner. In Camera and Shadow mode, the costume sits on your own head or shoulders. In Avatar mode, the robot wears it. The browser saves the coins, the costumes and the missions.
 
@@ -133,7 +141,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 ### Start Test
 
-Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mjs`) and the screen stack of the Back navigation (`scripts/nav.test.mjs`, with a fake browser history). They take less than a second and need no browser.
+Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mjs`), the screen stack of the Back navigation (`scripts/nav.test.mjs`, with a fake browser history), and the menu filter with the badge values of every game (`scripts/menu.test.mjs`). They take less than a second and need no browser.
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
@@ -179,8 +187,9 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 | Voice coach on/off, volume | Use the Sound section of Settings |
 | Camera, Shadow or Avatar look | Use the Look section of Settings, or the quick settings during a game |
 | Robot costume (Avatar) | Use the Look section of Settings, with Avatar chosen |
-| Change the player | Tap the player button (a colored dot and a name) on the menu |
-| Sticker book | Tap ⭐ Stickers on the menu, or hold the hand cursor on ⭐ Stickers on the game-over panel or in the game list |
+| Change the player | Tap the player button (a colored dot and a name) in the bottom bar of the menu |
+| Sticker book | Tap ⭐ Stickers in the bottom bar of the menu, or hold the hand cursor on ⭐ Stickers on the game-over panel or in the game list |
+| Menu filter | Turn it on in the Games section of Settings. Tap "Show all" on the menu to turn it off |
 | Daily challenge | Tap the challenge card on the menu to start its game |
 
 ## Playing on a Phone
@@ -200,12 +209,13 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 
 ## Settings
 
-The menu has one ⚙️ Settings button. The Settings screen has four sections, each with a picture. Each choice applies at once, and the browser saves it.
+The bottom bar of the menu has the ⚙️ Settings button on the left, and the player button and ⭐ Stickers on the right. The bar is see-through, so the stage shows through it. The Settings screen has five sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
 
 - Look: Camera, Shadow or Avatar, each with a preview picture. With Avatar chosen, the robot costumes show below.
 - Sound: sound on or off, the music volume, the voice coach on or off, and the voice volume. A press on a volume button plays a short bit of music or a voice line at the new volume.
 - Camera: the front or the back camera, the mirror, Lite and Room setup. The camera choice shows only on a device with two cameras. Some browsers list one camera only until the camera started once.
-- Players: the age preset (Little, Big kid, Grown-up) and the player switch.
+- Games: the difficulty (Easy, Normal, Hard, see [Difficulty](#difficulty)) and the menu filter. The filter is off by default, and then the menu shows all games. When a parent turns it on, they pick the age of the kids (3+, 5+ or 7+) and 1 or 2 players. The menu then shows only the games for that age or younger that take that many players. A game for 1–2 players fits both. "Show all" on the menu turns the filter off and keeps the age and the players for the next time.
+- Players: the player switch.
 
 Mirror on (the default) shows the picture like a mirror: you step right, and you move right on the screen. Mirror off shows the room as the camera sees it, for example with the back camera. With mirror off, the camera picture is turned before the models read it, so the game still hits the body where the screen shows it.
 
@@ -285,9 +295,9 @@ The game keeps the sizes for this browser session. When the same player starts a
 
 Bow Hero uses the arm length and the level arm for the aim and the full draw. The bowling games use the swing size: a small swing of a small kid rolls as hard as a big swing of an adult. The code is in `src/pose/calibration.ts` (the measures) and `src/game/CalibrationWizard.ts` (the card). A game asks for steps with `calibration` in its `ModeInfo` (`meta.ts`) and gets the result in `calibrated(bodies)`.
 
-## Age Presets
+## Difficulty
 
-Three buttons in the Players section of Settings set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every preset. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
+Three buttons in the Games section of Settings set the difficulty: 👶 **Easy**, 🧒 **Normal** and 🧑 **Hard**. Before, these were the age presets Little, Big kid and Grown-up. Normal is the default, and it plays the games as they were before the difficulty choice. Easy makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Hard makes the games faster and harder. The difficulty does not change which games the menu shows. Each game reads the difficulty from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every difficulty. The browser saves the choice, and `?level=0` picks a difficulty for one page load. Each difficulty keeps its own best score, so a small kid does not play against the best score of a parent. The saved keys still use the old names (`little`, `grownup`), so the scores from before the rename stay.
 
 ## Players
 
@@ -301,9 +311,9 @@ The game saves no picture and no camera image. A player profile holds the name, 
 
 ### Sticker Book
 
-Each game gives a sticker for its stars: bronze for 1 star, silver for 2 and gold for 3. The stars come from the thresholds of each game, the same stars as on the game-over panel. The sticker book keeps the best sticker of each game, one for each player and each age preset. Catch the Stars has no end, so it gives its stars from the score when you press Back: 10, 25 and 45 points for Big kid, 8, 20 and 35 for Little, and 15, 35 and 60 for Grown-up. Magic Playroom has no score, and the book shows it as free play. A new or better sticker shows on the game-over panel, and the voice says "New sticker!".
+Each game gives a sticker for its stars: bronze for 1 star, silver for 2 and gold for 3. The stars come from the thresholds of each game, the same stars as on the game-over panel. The sticker book keeps the best sticker of each game, one for each player and each difficulty. Catch the Stars has no end, so it gives its stars from the score when you press Back: 10, 25 and 45 points for Normal, 8, 20 and 35 for Easy, and 15, 35 and 60 for Hard. Magic Playroom has no score, and the book shows it as free play. A new or better sticker shows on the game-over panel, and the voice says "New sticker!".
 
-The book shows all games with the best sticker at the current age preset, and the number of stars of the player. Open it with ⭐ Stickers on the menu, on the game-over panel or in the short game list. The code is in `src/game/stickers.ts`.
+The book shows all games with the best sticker at the current difficulty, and the number of stars of the player. Open it with ⭐ Stickers in the bottom bar of the menu, on the game-over panel or in the short game list. The code is in `src/game/stickers.ts`.
 
 ### Daily Challenge
 
@@ -344,7 +354,7 @@ To check the Catch the Stars score, popup, milestone, catch zone and Star Rush c
 npx esbuild --bundle --platform=node scripts/stars-sim/score.ts --outfile=/tmp/stars.mjs && node /tmp/stars.mjs
 ```
 
-To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different. Set `DISPLAY_MODE=avatar` (or `shadow`) to play in another display mode, and `COSTUME=crown` to dress the robot. To play at another age preset, set `LEVEL=0` (Little) or `LEVEL=2` (Grown-up), for example `LEVEL=0 node scripts/games-sim.mjs http://localhost:5231 /tmp/shots stars-rush runner`.
+To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different. Set `DISPLAY_MODE=avatar` (or `shadow`) to play in another display mode, and `COSTUME=crown` to dress the robot. To play at another difficulty, set `LEVEL=0` (Easy) or `LEVEL=2` (Hard), for example `LEVEL=0 node scripts/games-sim.mjs http://localhost:5231 /tmp/shots stars-rush runner`.
 
 ## Room Setup and Zoom
 
@@ -418,11 +428,11 @@ public/voice/en/    # Recorded voice lines (MP3)
 ## Add a Game
 
 1. Make a folder `src/modes/<name>/`.
-2. In `src/modes/<name>/meta.ts`, export `meta`, a `ModeInfo` (see `src/modes/types.ts`). It holds the menu card and what the shell needs before the game runs. The `id` is the folder name. The menu finds the folder by itself.
+2. In `src/modes/<name>/meta.ts`, export `meta`, a `ModeInfo` (see `src/modes/types.ts`). It holds the menu card and what the shell needs before the game runs. The `id` is the folder name. The menu finds the folder by itself. Set the three badge values: `age` (3, 5 or 7), `playerCount` (1, 2 or `'1-2'`) and `body` (`'hands'`, `'arms'`, `'body'` or `'jump'`). `npm test` makes sure that `playerCount` agrees with `players`, `maxPeople` and `hands`.
 3. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` with the `create` function of the game.
 4. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name. List each sprite that the game draws in `sprites` in `meta.ts`. In development, the console shows an error for a sprite that is not in the list.
 5. Use `audio.tone()` and `audio.noise()` for new sounds.
-6. Add `src/modes/<name>/levels.ts` with the numbers of the game for each age preset: one row per number, `[Little, Big kid, Grown-up]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
+6. Add `src/modes/<name>/levels.ts` with the numbers of the game for each difficulty: one row per number, `[Easy, Normal, Hard]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
 7. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
