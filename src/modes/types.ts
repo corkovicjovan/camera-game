@@ -1,4 +1,5 @@
 import type { AudioManager } from '../audio/AudioManager'
+import type { Level } from '../game/level'
 import type { Voice } from '../audio/Voice'
 import type { BodyProfile, CalStep } from '../pose/calibration'
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
@@ -52,7 +53,13 @@ export interface ModeContext {
   readonly body: BodyLayers
   /** Camera frame width / height, for coverRect. */
   cameraAspect(): number
-  /** Best saved score of this game. */
+  /**
+   * Age preset from the menu: 0 Little (3 to 5), 1 Big kid (6 to 10, the default), 2 Grown-up.
+   * It changes only on the menu; read it in `reset()` and keep its numbers for the round.
+   * Each game maps it to its own numbers in `src/modes/<id>/levels.ts`.
+   */
+  readonly level: Level
+  /** Best saved score of this game at the current level. */
   best(): number
 }
 

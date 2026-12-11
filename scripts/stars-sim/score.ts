@@ -6,7 +6,11 @@
 //   - a Star Rush round ends at 90 s, and the endless game never ends.
 //
 //   npx esbuild --bundle --platform=node scripts/stars-sim/score.ts --outfile=/tmp/stars.mjs && node /tmp/stars.mjs
-import { GameState, MAX_FALL_SPEED, RUSH_MS } from '../../src/modes/stars/StarsState'
+import { GameState, RUSH_MS } from '../../src/modes/stars/StarsState'
+import { LEVELS } from '../../src/modes/stars/levels'
+
+/** Top fall speed of Big kid, the level these checks play. */
+const MAX_FALL_SPEED = LEVELS.maxFallSpeed[1]
 import type { FallingObject } from '../../src/modes/stars/types'
 
 const FRAME = 1000 / 60
@@ -116,7 +120,7 @@ for (const [name, w, h, headY, torso] of [
     if (rush.update(FRAME, t).ended) endedAt = rush.elapsed
   }
   check(endedAt >= RUSH_MS && endedAt < RUSH_MS + FRAME && rush.timeLeft === 0, `Star Rush ends at ${Math.round(endedAt)} ms, time left ${rush.timeLeft}`)
-  rush.reset()
+  rush.reset(1)
   check(rush.timeLeft === RUSH_MS && rush.score === 0, 'reset starts a full new round')
 
   const endless = newState(1280, 800)

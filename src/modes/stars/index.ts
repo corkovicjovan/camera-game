@@ -13,7 +13,8 @@ const TICK_SECONDS = 5
 
 /** The game; `roundMs` null is the endless game, else a timed round of that length. */
 function create(roundMs: number | null) {
-  return ({ ctx, audio, body, best }: ModeContext): ModeInstance => {
+  return (context: ModeContext): ModeInstance => {
+    const { ctx, audio, body, best } = context
     // The endless game plays in the morning sky, Star Rush in the evening sky
     const renderer = new StarsRenderer(ctx, roundMs === null ? new Scene('stars-day', 'stars-day-portrait') : new Scene('stars-sky'))
     renderer.setBody(body)
@@ -40,7 +41,7 @@ function create(roundMs: number | null) {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         lastTick = Infinity
       },
 

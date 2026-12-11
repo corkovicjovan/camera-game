@@ -1,12 +1,10 @@
 import type { FallingObject, GameConfig, ObjectType, Particle, PlayerState, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
+import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
+import { LEVELS, type Tuning } from './levels'
 
 /** Length of a Star Rush round. */
 export const RUSH_MS = 90_000
-/** Fall speed (px per 60 Hz frame) at level 1, the step per level, and the top speed. */
-const BASE_FALL_SPEED = 3
-const FALL_SPEED_STEP = 0.3
-export const MAX_FALL_SPEED = 6
 /**
  * The catch zone, in torso lengths (shoulder to hip) below the top of the head: from the
  * forehead down to the hips. A body size, not pixels, so it is the same share of the body
@@ -51,6 +49,8 @@ export class GameState {
   scorePopups: ScorePopup[] = []
   config: GameConfig
   activePowerUp: PowerUpState = { type: null, endTime: 0, active: false }
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   private nextObjectId: number = 0
   private lastSpawnTime: number = 0
@@ -82,10 +82,10 @@ export class GameState {
    */
   constructor(canvasWidth: number, canvasHeight: number, readonly roundMs: number | null = null) {
     this.config = {
-      spawnInterval: 1200,
-      fallSpeed: BASE_FALL_SPEED,
+      spawnInterval: this.tuning.spawnMs,
+      fallSpeed: this.tuning.fallSpeed,
       objectSize: 70,
-      goodObjectChance: 0.8,
+      goodObjectChance: this.tuning.goodChance,
       canvasWidth,
       canvasHeight
     }
@@ -145,8 +145,8 @@ export class GameState {
     const canvasWidth = this.config.canvasWidth
     const canvasHeight = this.config.canvasHeight
     const screenBottom = canvasHeight + 50
-    const playerLeft = this.player.leftEdge
-    const playerRight = this.player.rightEdge
+    const playerLeft = this.player.leftEdge - this.tuning.catchReach
+    const playerRight = this.player.rightEdge + this.tuning.catchReach
 
     // Body collision: from the forehead down to the hips (headY is the top of the head)
     const { headY, torso } = this.player
@@ -249,8 +249,9 @@ export class GameState {
   private levelUp(): void {
     this.level++
     // Increase difficulty: faster fall up to a top speed, shorter spawn interval
-    this.config.fallSpeed = Math.min(MAX_FALL_SPEED, this.config.fallSpeed + FALL_SPEED_STEP)
-    this.config.spawnInterval = Math.max(700, this.config.spawnInterval - 100)
+    const { maxFallSpeed, fallSpeedStep, minSpawnMs, spawnMsStep } = this.tuning
+    this.config.fallSpeed = Math.min(maxFallSpeed, this.config.fallSpeed + fallSpeedStep)
+    this.config.spawnInterval = Math.max(minSpawnMs, this.config.spawnInterval - spawnMsStep)
   }
 
   private spawnObject(): void {
@@ -520,7 +521,9 @@ export class GameState {
     }
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.score = 0
     this.combo = 0
     this.maxCombo = 0
@@ -536,8 +539,9 @@ export class GameState {
     this.activePowerUp = { type: null, endTime: 0, active: false }
 
     // Reset difficulty
-    this.config.fallSpeed = BASE_FALL_SPEED
-    this.config.spawnInterval = 1200
+    this.config.fallSpeed = this.tuning.fallSpeed
+    this.config.spawnInterval = this.tuning.spawnMs
+    this.config.goodObjectChance = this.tuning.goodChance
 
     this.player = {
       x: 0.5,
