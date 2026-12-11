@@ -275,3 +275,41 @@ shapewall.both_fit	You both fit!
 shapewall.blue_fits	Blue fits!
 shapewall.pink_fits	Pink fits!
 shapewall.bonk_next	Bonk! Next wall!
+# Goalie: src/modes/goalie/index.ts
+intro.goalie	Goalie. Stop the balls with your hands, head or body!	Goalie! Stop the balls with your hands, head or body!
+find.goalie	Step back so the camera sees you. A friend can play too!	Step back, so the camera sees you. A friend can play too!
+find.goalie.2	Step back so the camera sees you. A friend can play too!	Step back a little! A friend can be goalie too!
+goalie.here_it_comes	Here it comes! Watch the ring!
+goalie.here_it_comes.2	Here it comes! Watch the ring!	Get ready! The ball goes to the ring!
+goalie.save	Save!
+goalie.save.2	Save!	Great save!
+goalie.save.3	Save!	Blocked it!
+goalie.header	What a header!
+goalie.oops	Oops! Next one!
+goalie.oops.2	Oops! Next one!	So close! Get the next one!
+goalie.oops.3	Oops! Next one!	Almost! Next one!
+goalie.three	Three saves in a row!
+goalie.five	Five in a row! Super keeper!
+goalie.ten	Ten saves in a row!	Ten saves in a row! Wow!
+goalie.faster	Faster balls!	Faster balls now! Get ready!
+goalie.curve	Curve ball! Watch the ring!
+goalie.big_step	Take a big step!	This one is far! Take a big step!
+over.full_time	Full time!	That’s full time!
+over.super_keeper	Super keeper!	You’re a super keeper!
+over.great_team	Great team!	What a great team!
+
+# Space Flap: src/modes/spaceflap/index.ts
+intro.spaceflap	Space Flap. Flap your arms to fly. Lean to steer. Pop the stars!	Space Flap! Flap your arms to fly. Lean to steer. Pop the stars!
+spaceflap.start	Flap your arms to fly up!
+spaceflap.start.2	Flap your arms to fly up!	Flap your arms like wings, and fly up!
+spaceflap.lean	Lean to the side to steer!
+spaceflap.flap	Flap, flap, flap!
+spaceflap.flap.2	Flap, flap, flap!	Flap your wings! Up, up, up!
+spaceflap.super_star	Super star!
+spaceflap.super_star.2	Super star!	Wow, a super star!
+spaceflap.rocks	Oops! Watch out for the rocks!
+spaceflap.rocks.2	Oops! Watch out for the rocks!	Bonk! Fly around the rocks!
+spaceflap.level	Level {n}! More stars!	Next level! More stars!
+spaceflap.ten	Ten stars in a row!
+spaceflap.twenty	Twenty stars in a row! Wow!
+over.star_catcher	Star catcher!	You’re a star catcher!
