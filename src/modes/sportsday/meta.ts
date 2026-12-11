@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'race-trophy',
   card: { color: '#FFB547', deep: '#D9661F', ink: '#2B2D5B' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'jump',
   order: 36,
   findHint: 'Step back so the camera sees all of you, from head to feet',
   sprites: []

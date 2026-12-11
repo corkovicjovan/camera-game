@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'disco',
   card: { color: '#B57BFF', deep: '#7E4BD6' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'body',
   order: 40,
   findHint: 'Step back until the camera sees you from head to knees',
   sprites: ['star']

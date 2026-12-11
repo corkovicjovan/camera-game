@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'balloon-duo',
   card: { color: '#7FD1FF', deep: '#E0609A', ink: '#2B2D5B' },
   players: 2,
+  age: 5,
+  playerCount: 2,
+  body: 'body',
   order: 50,
   findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   sprites: [

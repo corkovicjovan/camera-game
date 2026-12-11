@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'puppets-card',
   card: { color: '#E8434F', deep: '#B32635' },
   players: 1,
+  age: 3,
+  playerCount: '1-2',
+  body: 'hands',
   order: 27,
   findHint: 'Hold up your hands so the camera can see them',
   // Every hand is a puppet, so friends can join in

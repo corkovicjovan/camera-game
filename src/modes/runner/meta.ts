@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'coin',
   card: { color: '#FF5D8F', deep: '#C93367' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'jump',
   order: 20,
   findHint: 'Step back so the camera sees all of you',
   sprites: [

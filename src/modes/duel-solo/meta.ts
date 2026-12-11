@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'balloon-blue',
   card: { color: '#7FD1FF', deep: '#2569C9', ink: '#2B2D5B' },
   players: 1,
+  age: 3,
+  playerCount: 1,
+  body: 'body',
   order: 45,
   sprites: [
     'balloon-blue', 'balloon-gold', 'balloon-green', 'balloon-ice', 'balloon-orange',

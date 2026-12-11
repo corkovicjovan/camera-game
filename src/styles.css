@@ -396,19 +396,40 @@ html, body {
   opacity: 0.9;
 }
 
+/* Badges at the foot of a poster: the age, the players and the body need (menuGroups.ts).
+   Solid chips with an icon and a short word, so they read on every card color. */
+.poster-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
 .poster-badge {
-  position: absolute;
-  top: 6px;
-  right: -8px;
-  rotate: 8deg;
-  padding: 2px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px 2px 5px;
   border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ink);
+  font-size: clamp(11px, 8cqi, 13px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(43, 45, 91, 0.25);
+}
+
+.poster-badge > span {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+.poster-badge.badge-age {
   background: var(--ink);
   color: white;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
 }
 
 /* Phone portrait: two and a half posters show, so the cut one says "swipe for more" */
@@ -987,10 +1008,40 @@ html, body {
   gap: 6px;
 }
 
-.bar[data-screen="menu"] .settings-button,
+.bar[data-screen="menu"] :is(.settings-button, .profile-button, .stickers-button),
 .bar[data-screen="play"] :is(.quick-button, .sound-toggle),
 .bar[data-screen="plain"] .sound-toggle {
   display: flex;
+}
+
+/* The menu buttons of the bar: solid on the see-through bar. A held hand fills them from the
+   left (data-dwell, HandsFree.ts). */
+.bar[data-screen="menu"] .corner-button {
+  background-color: var(--ink);
+  background-image: linear-gradient(90deg, rgba(255, 201, 60, 0.75) calc(var(--dwell, 0) * 100%), transparent 0);
+  box-shadow: 0 4px 0 rgba(43, 45, 91, 0.35);
+}
+
+.profile-button {
+  gap: 10px;
+}
+
+.bar-name {
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow phones: the sticker button shows only its star, so the three buttons fit */
+@media (max-width: 479px) {
+  .stickers-button .bar-label {
+    display: none;
+  }
+
+  .bar-name {
+    max-width: 5em;
+  }
 }
 
 /* Models still loading: the menu works meanwhile */
@@ -1216,11 +1267,12 @@ html, body {
   }
 }
 
+/* On the menu the bar is light and see-through: the stage shows through a soft blur */
 .bar[data-screen="menu"] {
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 -3px 0 rgba(43, 45, 91, 0.12);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
 }
 
 .sound-toggle {
@@ -1617,7 +1669,8 @@ html, body {
   z-index: 31;
 }
 
-/* Menu: the player, the sticker book and today's challenge (Game.ts showModeSelect) */
+/* Menu, under the sign: the filter bar (only while the menu filter is on) and today's
+   challenge (Game.ts showModeSelect). The player and the sticker book are in the bottom bar. */
 .menu-extras {
   display: flex;
   flex-wrap: wrap;
@@ -1626,20 +1679,28 @@ html, body {
   gap: 10px;
 }
 
-.menu-pill {
+/* "Filter on: 5+ · 1 player · Show all": one press turns the filter off */
+.filter-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 52px;
+  padding: 8px 18px;
   border: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.85);
+  background-color: var(--sun);
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.6) calc(var(--dwell, 0) * 100%), transparent 0);
+  box-shadow: 0 0 0 3px white, 0 5px 0 3px var(--sun-deep);
   color: var(--ink);
   font-family: inherit;
   font-size: 17px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.filter-bar b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .profile-dot {
@@ -1675,7 +1736,7 @@ html, body {
 }
 
 .daily-card:focus-visible,
-.menu-pill:focus-visible {
+.filter-bar:focus-visible {
   outline: 4px solid white;
   outline-offset: 4px;
 }
@@ -2123,6 +2184,13 @@ html, body {
   width: 72px;
   height: 72px;
   margin: -6px 0;
+}
+
+/* A section without a picture: its emoji in the same place */
+.settings-section-icon {
+  display: grid;
+  place-items: center;
+  font-size: 48px;
 }
 
 .settings-section h2 {

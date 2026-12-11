@@ -21,7 +21,7 @@ import { ProfilePanel } from './ProfilePanel'
 import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
 import { MEDALS, quitStars, stickerBookHtml } from './stickers'
 import { bestKey, loadLevel, saveLevel, type Level } from './level'
-import { menuRows } from './menuGroups'
+import { ageBadge, BODY_BADGES, filterText, menuRows, PLAYER_BADGES, SHOW_ALL, type Badge } from './menuGroups'
 import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
@@ -31,7 +31,7 @@ import { HandsFree } from './HandsFree'
 import { PersistenceManager } from './PersistenceManager'
 import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import { RoomSetup } from './RoomSetup'
-import { settings } from './settings'
+import { menuFilter, settings } from './settings'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
 import type { GamePhase } from './types'
 
@@ -175,7 +175,7 @@ export class Game {
   private introDone: Promise<void> = Promise.resolve()
   private toast!: HTMLDivElement
   private toastTimer = 0
-  /** Age preset, see level.ts. */
+  /** Difficulty, see level.ts. */
   private level: Level = loadLevel()
   private readonly wake = new ScreenWake()
   private handsFree!: HandsFree
@@ -432,10 +432,12 @@ export class Game {
       <button class="corner-button quick-button" aria-label="Quick settings and pause">
         <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span>
       </button>
-      <button class="corner-button settings-button">
+      <button class="corner-button settings-button" data-dwell>
         <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span> Settings
       </button>
       <span class="bar-gap"></span>
+      <button class="corner-button profile-button" data-dwell><span class="profile-dot" aria-hidden="true"></span><span class="bar-name"></span></button>
+      <button class="corner-button stickers-button" data-dwell aria-label="Stickers"><span aria-hidden="true">⭐</span><span class="bar-label">Stickers</span></button>
       <button class="corner-button sound-toggle"></button>
     `
     app.appendChild(this.bar)
@@ -446,6 +448,8 @@ export class Game {
     this.quickButton = this.bar.querySelector('.quick-button')!
     this.quickButton.addEventListener('click', () => this.pauseGame())
     this.bar.querySelector('.settings-button')!.addEventListener('click', () => this.openSettings())
+    this.bar.querySelector('.profile-button')!.addEventListener('click', () => this.openProfiles())
+    this.bar.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
     this.soundButton = this.bar.querySelector('.sound-toggle')!
     this.soundButton.addEventListener('click', () => this.toggleSound())
     this.updateSoundButton(this.audio.muted)
@@ -547,9 +551,14 @@ export class Game {
 
   private showModeSelect(): void {
     this.phase = 'READY'
-    // A poster on the stage per game; 2-player games say so on the poster
+    // A poster on the stage per game, with badges for the age, the players and the body need
+    const badge = ({ icon, text, label }: Badge, kind: string): string =>
+      `<span class="poster-badge badge-${kind}" title="${label}"><span aria-hidden="true">${icon}</span>${text}</span>`
     const card = (mode: ModeInfo): string => {
       const best = this.persistence.getBest(this.bestKey(mode))
+      const age = ageBadge(mode.age)
+      const players = PLAYER_BADGES[mode.playerCount]
+      const body = BODY_BADGES[mode.body]
       return `
         <button class="mode-card poster" data-mode="${mode.id}" data-dwell
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
@@ -559,26 +568,27 @@ export class Game {
             <span class="mode-desc">${mode.description}</span>
             ${best > 0 ? `<span class="mode-best">Best ${showScore(mode, best)}</span>` : ''}
           </span>
-          ${mode.players === 2 ? '<span class="poster-badge">2 players</span>' : ''}
+          <span class="poster-badges" role="img" aria-label="${age.label}, ${players.label}, ${body.label}">
+            ${badge(age, 'age')}${badge(players, 'players')}${badge(body, 'body')}
+          </span>
         </button>
       `
     }
-    // One row per kind of game (menuGroups.ts). A row scrolls sideways when it is wider than the screen.
-    const shelves = menuRows(MODES, this.level).map(({ group, games }) => `
+    // One row per kind of game (menuGroups.ts). A row scrolls sideways when it is wider than
+    // the screen. The menu shows all games; the menu filter of Settings, when on, hides some.
+    const filter = menuFilter(settings.get())
+    const shelves = menuRows(MODES, filter).map(({ group, games }) => `
       <section class="shelf" aria-labelledby="shelf-${group.id}">
         <h2 class="shelf-label" id="shelf-${group.id}"><span class="shelf-icon" aria-hidden="true">${group.icon}</span>${group.label}</h2>
         <div class="shelf-row">${games.map(card).join('')}</div>
       </section>
     `).join('')
-    const profile = this.profiles.active
     this.setOverlay(`
       <div class="spotlights" aria-hidden="true"></div>
       <header class="marquee"><h1 class="title">Choose a game</h1></header>
       <div class="menu-extras">
-        <button class="menu-pill profile-pill" data-dwell style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
-          <span class="profile-dot"></span>${escapeHtml(displayName(profile))}
-        </button>
-        <button class="menu-pill stickers-button" data-dwell>⭐ Stickers</button>
+        ${filter ? `<button class="filter-bar" data-dwell aria-label="${filterText(filter)}. ${SHOW_ALL}">
+          <span aria-hidden="true">🔎</span>${filterText(filter)} · <b>${SHOW_ALL}</b></button>` : ''}
         ${this.dailyCard()}
       </div>
       <p class="ready-pill hidden" role="status"></p>
@@ -587,11 +597,15 @@ export class Game {
       <button class="tip-button">📱 How to set up the phone</button>
     `, 'menu')
     this.setBar('menu')
+    this.showProfileButton()
     this.showProgress(this.loaded)
 
     this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.openGuide())
-    this.overlay.querySelector('.profile-pill')!.addEventListener('click', () => this.openProfiles())
-    this.overlay.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
+    // "Show all" turns the filter off; the choices of age and players stay for the next time
+    this.overlay.querySelector('.filter-bar')?.addEventListener('click', () => {
+      settings.set({ filter: false })
+      this.showModeSelect()
+    })
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card, .daily-card')) {
       button.addEventListener('click', () => {
         // Sound, the screen lock and fullscreen may only start in a user gesture (iOS,
@@ -606,6 +620,16 @@ export class Game {
     // The error, update and win pictures go into the art cache now, so they also show offline later
     preloadArt(...Object.values(SCREEN_ART), ...MEDALS.filter(Boolean))
     swapIfIdle()
+  }
+
+  /** The player button in the bottom bar of the menu: the color and the name of the player who plays. */
+  private showProfileButton(): void {
+    const button = this.bar.querySelector<HTMLButtonElement>('.profile-button')!
+    const profile = this.profiles.active
+    const name = displayName(profile)
+    button.style.setProperty('--profile', profile.color)
+    button.querySelector('.bar-name')!.textContent = name
+    button.setAttribute('aria-label', `Player: ${name}. Change player`)
   }
 
   /** Today's challenge on the menu: a tap starts its game; a gold sticker once it is done. */

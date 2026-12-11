@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'boxing-card',
   card: { color: '#FF7A59', deep: '#C94A2E' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'arms',
   order: 25,
   findHint: 'Step back so the camera sees your hands and head',
   sprites: [

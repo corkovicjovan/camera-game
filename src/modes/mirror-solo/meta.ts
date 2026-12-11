@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'mirror-camera',
   card: { color: '#C9B5FF', deep: '#5B47D6', ink: '#2B2D5B' },
   players: 1,
+  age: 3,
+  playerCount: 1,
+  body: 'body',
   order: 47,
   sprites: ['mirror-camera', 'star']
 }

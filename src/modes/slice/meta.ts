@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'slice-watermelon',
   card: { color: '#3DDC97', deep: '#1FA86C', ink: '#2B2D5B' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'arms',
   order: 30,
   findHint: 'Step back so the camera can see your hands',
   sprites: [

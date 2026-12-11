@@ -7,6 +7,9 @@ export const meta: ModeInfo = {
   art: 'bowling-card',
   card: { color: '#FF9F4A', deep: '#D9661F' },
   players: 1,
+  age: 5,
+  playerCount: 1,
+  body: 'body',
   order: 35,
   calibration: ['tpose', 'swing'],
   sprites: ['bowling-ball-blue', 'bowling-ball-pink', 'bowling-pin']
