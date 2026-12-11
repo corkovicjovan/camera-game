@@ -239,9 +239,17 @@ npm run build
 # Deploy the 'dist' folder to any static host
 ```
 
+### Updates
+
+A push to `main` makes Netlify build and publish a new version. The service worker (the part of the app that keeps the files for offline play) finds the new version when the app opens, every 30 minutes, when the app comes back to the screen, and when a player goes back to the menu. It downloads the new code in the background. When the new code is ready and the player is on the menu, the app shows "New games!" for a second and reloads itself. During a game, the app waits until the player goes back to the menu. Players do not need a hard reload. The code is in `src/updates.ts`.
+
+The big MediaPipe files (the WASM and the models) stay in their own caches, so an update does not download them again. Their URLs hold a version number. To use a new model, change its URL. Do not use a URL that ends in `latest`, because the cache keeps the first file that it gets for that URL.
+
+`netlify.toml` tells browsers to check `index.html`, `sw.js` and the web manifest on each load. Files in `/assets/` have a hash in the name, so browsers keep them for a year.
+
 ## License
 
-MIT License - feel free to use, modify, and share!
+MIT License, see [LICENSE](LICENSE). Feel free to use, modify, and share!
 
 ## Related Projects
 
