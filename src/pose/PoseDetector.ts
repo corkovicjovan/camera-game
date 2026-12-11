@@ -231,6 +231,8 @@ const MODEL_URL = {
 export class PoseDetector {
   private poseLandmarker: PoseLandmarker | null = null
   private maxPeople = 1
+  /** Make the people's silhouettes; see setMasks. */
+  private masks = true
   private lastTimestamp = 0
   private readonly frames = new PoseFrameBuilder({ smooth: true, holdMs: HOLD_MS })
   /** 'GPU', or 'CPU' when the GPU could not start. */
@@ -245,7 +247,7 @@ export class PoseDetector {
       runningMode: 'VIDEO',
       numPoses: this.maxPeople,
       // The silhouette of each person, used instead of a second model
-      outputSegmentationMasks: true
+      outputSegmentationMasks: this.masks
     })
     try {
       this.poseLandmarker = await create('GPU')
@@ -284,8 +286,21 @@ export class PoseDetector {
   }
 
   /**
+   * Whether the model makes the people's silhouettes. A display mode that does not show
+   * them (Avatar) turns them off: that saves the mask work on every frame. A change
+   * rebuilds the model, like setMaxPeople, so call it before a game starts.
+   */
+  async setMasks(on: boolean): Promise<void> {
+    if (on === this.masks) return
+    this.masks = on
+    if (!this.poseLandmarker) return
+    await this.poseLandmarker.setOptions({ outputSegmentationMasks: on })
+    this.warmUp()
+  }
+
+  /**
    * Runs pose detection on the current video frame (or the view cut out of it). `onMasks`
-   * gets the people's silhouettes; they are only valid during the call.
+   * gets the people's silhouettes, none while masks are off; they are only valid during the call.
    */
   detect(image: HTMLVideoElement | HTMLCanvasElement, timestamp: number, onMasks?: (masks: MPMask[]) => void): PoseFrame {
     let people: Landmark[][] = []
@@ -297,7 +312,7 @@ export class PoseDetector {
     if (result) {
       people = result.landmarks.map((points: NormalizedLandmark[]) =>
         points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })))
-      if (onMasks && result.segmentationMasks) onMasks(result.segmentationMasks)
+      onMasks?.(result.segmentationMasks ?? [])
       result.close()
     }
     return this.frames.build(people, this.lastTimestamp)

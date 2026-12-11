@@ -145,7 +145,8 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
 | Voice coach on/off | Use the Voice button on the menu |
-| Camera or Shadow look | Use the 🎥 Camera / 👤 Shadow button on the menu |
+| Camera, Shadow or Avatar look | Use the 🎥 Camera / 👤 Shadow / 🤖 Avatar button on the menu |
+| Robot costume (Avatar) | Use the costume button next to it on the menu |
 
 ## Voice Coach
 
@@ -190,7 +191,9 @@ The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/Kitt
 
 ## Display Modes
 
-The button next to 📷 Room on the menu sets how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in both modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
+The button next to 📷 Room on the menu sets how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in all modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
+
+**Avatar** shows each player as a robot that copies the moves. No camera picture shows anywhere, as in Shadow mode. The robot is a 2D rig: the robot parts in `public/art/avatars/robot/` turn at the shoulders, elbows, wrists, hips, knees and ankles of the player, and the head follows the nose and the ears. The joints sit on the pose points of the player, so the robot has the size and the place of the player, and the games hit the robot where they hit the player. The motion is smoothed. A part that the camera does not see goes to a calm idle pose after 0.3 s, for example the legs in close play. In 2-player games, each robot has a halo in the player color (Blue, Pink). Avatar mode does not need the silhouettes of the players, so the pose model does not make them. This saves the mask work on every camera frame, which helps most on phones. In Avatar mode, a second menu button puts a costume on the robot: a cape, cat ears, a crown or a space helmet. The browser saves the costume with the display mode in `camera-game-display`, and `?costume=crown` picks one for one page load. The rig is in `src/renderer/avatar.ts`.
 
 ## Calibration
 
@@ -237,7 +240,7 @@ To check the Catch the Stars score, popup, milestone, catch zone and Star Rush c
 npx esbuild --bundle --platform=node scripts/stars-sim/score.ts --outfile=/tmp/stars.mjs && node /tmp/stars.mjs
 ```
 
-To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different.
+To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different. Set `DISPLAY_MODE=avatar` (or `shadow`) to play in another display mode, and `COSTUME=crown` to dress the robot.
 
 ## Room Setup and Zoom
 

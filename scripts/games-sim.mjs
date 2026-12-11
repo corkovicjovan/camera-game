@@ -13,7 +13,8 @@
 //   npm run build && npx vite preview --port 5231 &
 //   node scripts/games-sim.mjs http://localhost:5231 <screenshot folder> [game ids...]
 //
-// Set DISPLAY_MODE to play in another display mode (camera or shadow; default: Camera, as each run starts with a fresh browser profile).
+// Set DISPLAY_MODE to play in another display mode (camera, shadow or avatar; default: Camera, as each run starts with a
+// fresh browser profile), and COSTUME to dress the robot of Avatar mode (cape, cat-ears, crown or helmet).
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 
@@ -36,7 +37,8 @@ const SPACEFLAP_PILOT = `sim.animate = (p, i, now) => {
   p.leftArm = p.rightArm = 1.5 + Math.sin(p.flap) * 1.1
   p.squat = 0
 }`
-const display = process.env.DISPLAY_MODE ? `&display=${process.env.DISPLAY_MODE}` : ''
+const display = (process.env.DISPLAY_MODE ? `&display=${process.env.DISPLAY_MODE}` : '') +
+  (process.env.COSTUME ? `&costume=${process.env.COSTUME}` : '')
 
 function steps(entry) {
   const [id, people] = entry.split(':')

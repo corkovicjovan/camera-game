@@ -5,7 +5,8 @@ import type { GameFrame, ModeDefinition, ModeInstance, RoundResult } from '../mo
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { fitCanvas, getGameContext, ResolutionGovernor, type Viewport } from '../renderer/canvas'
-import { displayInfo, nextDisplayMode, setDisplayMode } from '../renderer/player'
+import { updateAvatars } from '../renderer/avatar'
+import { costumeInfo, displayInfo, displayMode, nextCostume, nextDisplayMode, setCostume, setDisplayMode } from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
@@ -238,16 +239,22 @@ export class Game {
       <div class="menu-tools">
         <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷<span class="tool-label"> Room</span></button>
         <button class="corner-button display-button"></button>
+        <button class="corner-button costume-button"></button>
       </div>
       ${this.voice.available ? '<button class="corner-button voice-button"></button>' : ''}
     `, 'menu')
 
     this.overlay.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
     const displayButton = this.overlay.querySelector<HTMLButtonElement>('.display-button')!
-    this.updateDisplayButton(displayButton)
+    const costumeButton = this.overlay.querySelector<HTMLButtonElement>('.costume-button')!
+    this.updateDisplayButton(displayButton, costumeButton)
     displayButton.addEventListener('click', () => {
       setDisplayMode(nextDisplayMode())
-      this.updateDisplayButton(displayButton)
+      this.updateDisplayButton(displayButton, costumeButton)
+    })
+    costumeButton.addEventListener('click', () => {
+      setCostume(nextCostume())
+      this.updateDisplayButton(displayButton, costumeButton)
     })
     const voiceButton = this.overlay.querySelector<HTMLButtonElement>('.voice-button')
     if (voiceButton) {
@@ -269,11 +276,18 @@ export class Game {
     swapIfIdle()
   }
 
-  /** Shows the current display mode; a press switches to the next one. */
-  private updateDisplayButton(button: HTMLButtonElement): void {
+  /**
+   * Shows the current display mode; a press switches to the next one. The costume button
+   * shows only in Avatar mode, the costume the robot wears; a press puts on the next one.
+   */
+  private updateDisplayButton(button: HTMLButtonElement, costumeButton: HTMLButtonElement): void {
     const { icon, label } = displayInfo()
     button.innerHTML = `${icon}<span class="tool-label"> ${label}</span>`
     button.setAttribute('aria-label', `Players show as: ${label}. Switch to ${displayInfo(nextDisplayMode()).label}`)
+    const costume = costumeInfo()
+    costumeButton.hidden = displayMode() !== 'avatar'
+    costumeButton.innerHTML = `${costume.icon}<span class="tool-label"> ${costume.label}</span>`
+    costumeButton.setAttribute('aria-label', `Robot costume: ${costume.label}. Switch to ${costumeInfo(nextCostume()).label}`)
   }
 
   private updateVoiceButton(button: HTMLButtonElement): void {
@@ -289,7 +303,7 @@ export class Game {
     this.phase = 'STARTING'
     this.setOverlay('<p class="loading-text">Starting the camera…</p>')
     try {
-      await this.vision.open({ people: 2, hands: 0 }, () => {})
+      await this.vision.open({ people: 2, hands: 0 }, (frame) => updateAvatars(frame, this.vision.aspect))
     } catch (error) {
       this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', 'menu')
       return
@@ -388,6 +402,7 @@ export class Game {
   }
 
   private handlePose(frame: PoseFrame): void {
+    updateAvatars(frame, this.vision.aspect)
     if (!this.game) return
     const handsOnly = this.mode.needs === 'hands'
     const now = performance.now()
