@@ -10,7 +10,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 - Date: 2026-12-11.
 - Price on that date (standard tier): 0.0336 USD for a 1K image and 0.0504 USD for a 2K image, plus 1.50 USD for each million input tokens and 7.50 USD for each million thinking tokens. Source: https://ai.google.dev/gemini-api/docs/pricing.
 - The model gives transparent PNG files when the request sets `background: "transparent"`. So no background removal step is necessary for the objects and the avatar parts.
-- Spend: 83 images for 4.85 USD in total.
+- Spend: 90 images for 5.31 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background").
 
 ## Files
 
@@ -19,7 +19,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/icons/`, `public/favicon.*` | 9 | 268 kB | App icon (PNG 192, 512), maskable icon, iOS icons (180, 167, 152), favicon (SVG, PNG 32, ICO 16/32/48) |
 | `public/art/splash/` | 32 | 2.4 MB | iOS launch screens, 16 device sizes, portrait and landscape |
 | `public/art/brand/` | 3 | 68 kB | Logo emblem, splash hero, loading hero |
-| `public/art/menu/` | 2 | 72 kB | Menu background, landscape and portrait |
+| `public/art/menu/` | 2 | 122 kB | Menu background (toy theater stage), landscape and portrait |
 | `public/art/cards/` | 14 | 216 kB | One card picture for each menu entry, named by mode id |
 | `public/art/avatars/robot/` | 11 | 68 kB | Robot reference, 9 parts, `rig.json` |
 | `public/art/scenes/` | 33 | 3.3 MB | Game backgrounds (1920x1080), 4 portrait versions, 3 playroom stages, 10 hidden-picture scenes |
@@ -28,7 +28,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/art/costumes/` | 4 | 76 kB | Crown, astronaut helmet, cape, cat ears |
 | `public/art/objects/` | 17 | 200 kB | Objects for the new game ideas (Shape Wall, Goalie, Body Bop, Space Flap, Beat Blocks, Sports Day, Window Wipe) |
 
-The app uses the icons, the favicon, the iOS launch screens, the menu backgrounds, the cards, the game scenes, the 10 Window Wipe pictures, the screen pictures (camera blocked, offline, new version, win burst), the medals (game-over panel and Sprint Race), the Body Bop bubbles, the Shape Wall panel, the Goalie ball, the Space Flap rock, the Beat Blocks blocks, the Sports Day javelin, the Magic Playroom stages, and the avatar robot with its costumes. `src/game/art.ts` loads them. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
+The app uses the icons, the favicon, the iOS launch screens, the menu backgrounds, the cards, the game scenes, the 10 Window Wipe pictures, the screen pictures (camera blocked, offline, new version, win burst), the medals (game-over panel and Sprint Race), the Body Bop bubbles, the Shape Wall panel, the Goalie ball, the Space Flap rock, the Beat Blocks blocks, the Sports Day javelin, the Magic Playroom stages, and the avatar robot with its costumes. `src/game/art.ts` loads them. The menu card of Body Bop shows the hand bubble, and the menu card of Sports Day shows the gold medal, because their sprites are the card pictures of Balloon Pop and Time Trial. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
 
 The service worker does not precache `public/art/`. It keeps an art file in the `art` cache the first time the app loads it (`vite.config.ts`, at most 120 files for 30 days).
 
@@ -56,6 +56,12 @@ You need Node 24 and ImageMagick 7 (`magick`). You also need a paid Gemini API k
 3. Run `node scripts/art/postprocess.mjs`. It resizes the raw files, makes the icon sizes, the favicon and the iOS launch screens, cuts the avatar parts and writes the files in `public/` and `public/art/`.
 
 Use `--stage <name>` or `--only <id,id>` to make a part of the set. The script stops when the ledger total gets to 9 USD (`ART_BUDGET_STOP_USD`). It also stops at the first billing or quota error.
+
+## Menu background
+
+The first menu background showed green hills, a big sun, a rainbow and lollipops. It looked too much like a children's TV show, so the menu got a new background on 2026-12-11. The model made 6 landscape options: a starry night playground, a firefly forest at dusk, a bubble reef, a cozy toy room, sky islands at sunset and a toy theater stage. The user chose the toy theater stage. The landscape file is that option, unchanged. The portrait file is a new image that uses the landscape file as its reference.
+
+The middle of both files is a light sky blue wall with low detail. The title, the group labels and the cards stay easy to read on it, so the menu has no extra overlay. The raw files of the first version are in `~/.cache/camera-game-art/raw/` as `menu-bg-landscape-v1-hills.png` and `menu-bg-portrait-v1-hills.png`.
 
 ## Avatar parts
 

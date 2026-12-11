@@ -24,6 +24,7 @@ import { ProfilePanel } from './ProfilePanel'
 import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
 import { MEDALS, quitStars, stickerBookHtml } from './stickers'
 import { bestKey, LEVEL_INFO, loadLevel, saveLevel, type Level } from './level'
+import { menuRows } from './menuGroups'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
 } from './device'
@@ -517,54 +518,49 @@ export class Game {
 
   private showModeSelect(): void {
     this.phase = 'READY'
+    // A poster on the stage per game; 2-player games say so on the poster
     const card = (mode: ModeInfo): string => {
       const best = this.persistence.getBest(this.bestKey(mode))
       return `
-        <button class="mode-card" data-mode="${mode.id}"
+        <button class="mode-card poster" data-mode="${mode.id}" data-dwell
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
-          ${this.modeArt(mode, 'mode-art')}
+          <span class="poster-art">${this.modeArt(mode, 'mode-art')}</span>
           <span class="mode-text">
             <span class="mode-name">${mode.title}</span>
             <span class="mode-desc">${mode.description}</span>
             ${best > 0 ? `<span class="mode-best">Best ${showScore(mode, best)}</span>` : ''}
           </span>
+          ${mode.players === 2 ? '<span class="poster-badge">2 players</span>' : ''}
         </button>
       `
     }
-    // One group per player count, so parents see at a glance which games are for two.
-    // On wide screens each group is two rows, so the columns grow with the number of games.
-    let columns = 0
-    const groups = ([1, 2] as const).map((players) => {
-      const modes = MODES.filter(m => m.players === players)
-      if (modes.length === 0) return ''
-      const cols = Math.ceil(modes.length / 2)
-      columns += cols
-      return `
-        <section class="mode-group" style="--cols: ${cols}">
-          <h2 class="group-label">${players === 1 ? '1 player' : '2 players'}</h2>
-          <div class="mode-buttons">${modes.map(card).join('')}</div>
-        </section>
-      `
-    }).join('')
+    // One row per kind of game (menuGroups.ts). A row scrolls sideways when it is wider than the screen.
+    const shelves = menuRows(MODES, this.level).map(({ group, games }) => `
+      <section class="shelf" aria-labelledby="shelf-${group.id}">
+        <h2 class="shelf-label" id="shelf-${group.id}"><span class="shelf-icon" aria-hidden="true">${group.icon}</span>${group.label}</h2>
+        <div class="shelf-row">${games.map(card).join('')}</div>
+      </section>
+    `).join('')
     // Age preset: three pictures, so it needs no reading
     const levels = LEVEL_INFO.map(({ icon, name, ages }, i) => `
-      <button class="level-button" data-level="${i}" aria-pressed="${i === this.level}"
+      <button class="level-button" data-level="${i}" data-dwell aria-pressed="${i === this.level}"
         aria-label="${name}, ages ${ages}" title="${name} (${ages})">
         <span class="level-icon">${icon}</span><span class="level-name">${name}</span>
       </button>`).join('')
     const profile = this.profiles.active
     this.setOverlay(`
-      <h1 class="title">Choose a game</h1>
+      <div class="spotlights" aria-hidden="true"></div>
+      <header class="marquee"><h1 class="title">Choose a game</h1></header>
       <div class="level-picker" role="group" aria-label="Who is playing?">${levels}</div>
       <div class="menu-extras">
-        <button class="menu-pill profile-pill" style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
+        <button class="menu-pill profile-pill" data-dwell style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
           <span class="profile-dot"></span>${escapeHtml(displayName(profile))}
         </button>
-        <button class="menu-pill stickers-button">⭐ Stickers</button>
+        <button class="menu-pill stickers-button" data-dwell>⭐ Stickers</button>
         ${this.dailyCard()}
       </div>
       <p class="ready-pill hidden" role="status"></p>
-      <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
+      <div class="shelves">${shelves}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
       <button class="tip-button">📱 How to set up the phone</button>
     `, 'menu')
@@ -606,7 +602,7 @@ export class Game {
     if (!challenge || !mode) return ''
     const done = this.persistence.dailyDone(day)
     return `
-      <button class="daily-card${done ? ' done' : ''}" data-mode="${mode.id}"
+      <button class="daily-card${done ? ' done' : ''}" data-mode="${mode.id}" data-dwell
         style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
         ${this.modeArt(mode, 'daily-art')}
         <span class="daily-text">

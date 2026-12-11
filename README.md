@@ -6,7 +6,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 ## Games
 
-The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
+The menu is a toy theater stage. The games hang as posters in rows, one row for each kind of game: Move and catch, Dance and music, Sports, Run, jump and fly, Play together (the 2-player games) and Little ones. With the 🐣 Little preset, the Little ones row comes first. The rows are in `src/game/menuGroups.ts`. A new game that is in no row shows in a last row, "More games". On a touch screen, a row that is wider than the screen scrolls sideways. With a mouse, the row wraps. Each poster shows a picture, the name, a short how-to (on screens with room for it) and your best score. A 2-player game has a "2 players" badge. The start screen of each game shows the how-to again.
 
 1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
