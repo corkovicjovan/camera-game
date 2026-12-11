@@ -1,7 +1,7 @@
 import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import type { BeatState, Block, BlockSpot } from './BeatState'
 import type { Dir, Hand } from './chart'
 import { t } from './text'
@@ -64,6 +64,8 @@ interface Popup {
 /** Draws the neon stage, the player, the hand trails, the blocks and the HUD. */
 export class BeatRenderer {
   private width = 0
+  /** The top of the score: below the Back button, in CSS pixels. */
+  private hudTop = BACK_BOTTOM + 8
   private height = 0
   private background: HTMLCanvasElement | null = null
   private readonly art = [loadArt('objects/beat-blue.webp'), loadArt('objects/beat-pink.webp')]
@@ -93,6 +95,7 @@ export class BeatRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 8
     this.background = createLayer(view, paintStage, { margin: MARGIN, opaque: true })
     this.trailCount[0] = this.trailCount[1] = 0
   }
@@ -354,11 +357,12 @@ export class BeatRenderer {
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
     ctx.font = SCORE_FONT
-    drawOutlinedText(ctx, String(state.score), 20, 14, 'white', 8)
+    // Top left, below the Back button
+    drawOutlinedText(ctx, String(state.score), 20, this.hudTop, 'white', 8)
     if (state.combo >= 2) {
       ctx.font = SMALL_FONT
       const mult = state.multiplier > 1 ? ` · ${state.multiplier}x` : ''
-      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${mult}`, 20, 72, '#FFD23F', 5)
+      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${mult}`, 20, this.hudTop + 58, '#FFD23F', 5)
     }
     // Song progress, top right
     const barW = narrow ? 80 : 140

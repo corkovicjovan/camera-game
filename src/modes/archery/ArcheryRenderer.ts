@@ -1,7 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { beginHud, createGlow, drawOutlinedText, FONT_FAMILY, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, beginHud, createGlow, drawOutlinedText, FONT_FAMILY, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
 import { t } from './text'
@@ -74,6 +74,8 @@ export class ArcheryRenderer {
   /** The meadow picture above the horizon; the range itself is drawn in perspective below it. */
   private readonly scene = new Scene('archery-field')
   private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
+  /** A narrow screen: the hint line goes below the left HUD column, in CSS pixels. */
+  private compactHudBottom: number | null = null
   private readonly shake = new Shake()
   private readonly sparkle = createGlow('rgba(255, 230, 120, 0.9)', 128)
   private readonly items: Item[] = Array.from({ length: 64 }, () => ({ z: 0, kind: 0, index: 0 }))
@@ -740,11 +742,13 @@ export class ArcheryRenderer {
 
   private drawHud(state: ArcheryState): void {
     const ctx = this.ctx
-    const { width: W, compact } = beginHud(ctx, this.view)
+    const { width: W, compact, scale } = beginHud(ctx, this.view)
+    // The left column (score, time bar, wind) starts below the Back button
+    const top = BACK_BOTTOM / scale
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     ctx.font = SCORE_FONT
-    drawOutlinedText(ctx, `${state.score}`, 24, 64, 'white', 8)
+    drawOutlinedText(ctx, `${state.score}`, 24, top + 46, 'white', 8)
 
     // Time bar
     const left = state.timeLeft
@@ -752,14 +756,14 @@ export class ArcheryRenderer {
     const bw = 170
     ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
     ctx.beginPath()
-    ctx.roundRect(24, 80, bw, 20, 10)
+    ctx.roundRect(24, top + 60, bw, 20, 10)
     ctx.fill()
     ctx.fillStyle = frac > 0.33 ? '#3DDC97' : frac > 0.15 ? '#FFD23F' : '#FF5D5D'
     ctx.beginPath()
-    ctx.roundRect(24, 80, Math.max(20, bw * frac), 20, 10)
+    ctx.roundRect(24, top + 60, Math.max(20, bw * frac), 20, 10)
     ctx.fill()
     ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, `${Math.ceil(left / 1000)}`, 24 + bw + 10, 98, 'white', 5)
+    drawOutlinedText(ctx, `${Math.ceil(left / 1000)}`, 24 + bw + 10, top + 78, 'white', 5)
 
     // Round and arrows left. A narrow screen shows "3/10": the full words would run into the score
     const round = Math.min(state.round + 1, state.tuning.rounds)
@@ -797,8 +801,9 @@ export class ArcheryRenderer {
       ctx.fill()
     }
     ctx.globalAlpha = 1
-    this.drawWind(state, 24 + bw / 2, 132)
+    this.drawWind(state, 24 + bw / 2, top + 108)
     ctx.restore()
+    this.compactHudBottom = compact ? this.view.safe.top + (top + 130) * scale : null
   }
 
   /** Little flag and an arrow showing which way and how hard the wind pushes. */
@@ -916,7 +921,8 @@ export class ArcheryRenderer {
       const bob = Math.sin(performance.now() / 260) * 4
       ctx.font = HINT_FONT
       // Above the round banner while it shows
-      const y = state.turn === 'banner' ? H * 0.32 - 76 : H * 0.24
+      // A narrow screen: the full-width line goes below the score, time and wind column
+      const y = state.turn === 'banner' ? H * 0.32 - 76 : Math.max(H * 0.24, (this.compactHudBottom ?? 0) + 24)
       // A narrow screen (phone in portrait) shrinks the line until it fits
       const fit = Math.min(1, (W - 32) / ctx.measureText(hint).width)
       ctx.save()

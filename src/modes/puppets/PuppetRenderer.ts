@@ -1,6 +1,6 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { Scene } from '../../game/art'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
 import { displayShowsCamera } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
 import { BUBBLE_MS, POPUP_MS, ROUND_MS, YUCK_MS, type PuppetState } from './PuppetState'
@@ -36,6 +36,8 @@ function mix(a: string, b: string, t: number): string {
 
 export class PuppetRenderer {
   private width = 0
+  /** The top of the HUD: below the Back button, in CSS pixels. */
+  private hudTop = BACK_BOTTOM + 4
   private height = 0
   private body: BodyLayers | null = null
   /** The painted forest set, a little darker so the puppets and the snacks stand out. */
@@ -54,6 +56,7 @@ export class PuppetRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 4
     this.scene.setLayer(view, (ctx, width, height) => {
       if (!this.scene.paint(ctx, 0, 0, width, height, 0.6)) paintBackdrop(ctx, width, height)
     }, { opaque: true })
@@ -513,7 +516,8 @@ export class PuppetRenderer {
   private drawHud(state: PuppetState, now: number): void {
     const ctx = this.ctx
     const left = Math.max(40, this.width * CURTAIN) + 12
-    const top = 12
+    // Below the Back button, which is wider in Serbian ("Nazad")
+    const top = this.hudTop
     drawSprite(ctx, 'puppets-cookie', left + 24, top + 28, 52)
     ctx.font = SCORE_FONT
     ctx.textAlign = 'left'
