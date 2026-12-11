@@ -12,7 +12,8 @@ import { t } from './text'
 import { drawAvatars } from '../../renderer/avatar'
 import type { BodyLayers } from '../../renderer/body'
 import { displayMode, drawPlayer } from '../../renderer/player'
-import { Scene } from '../../game/art'
+import { artImage, preloadArt } from '../../game/art'
+import { Billboard } from './billboards'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
@@ -28,7 +29,7 @@ const NEAR = 0.4              // m in front of the camera
 const GROUND_NEAR_Z = -CAM_BACK + NEAR + 0.05   // nearest ground row in front of the camera
 const TRAIN_CHUNK = 4         // m; trains are drawn in pieces this long so the depth order holds
 
-const FOG = '#DCEEFF'
+const FOG: readonly number[] = [220, 238, 255]
 const SKY_TOP = '#58B9F0'
 const BED = '#B8A9D4'
 const LANE_BED = '#A193C2'
@@ -38,27 +39,31 @@ const RAIL_SHADE = '#7E74A0'
 const FENCE = '#FFFFFF'
 
 const SLEEPER_STEP = 1.5
+/** One building on each side of the street every BUILDING_STEP m, from BUILDING_INNER m out. */
 const BUILDING_STEP = 13
-const BUILDING_LENGTH = 10.5
 const BUILDING_INNER = 8.5
-const BUILDING_OUTER = 20
+const PALM_X = 7.2
+const PALM_HEIGHT = 6
 const LAMP_STEP = 12
+const LAMP_X = 6
+const LAMP_HEIGHT = 4.6
 const FENCE_X = 4.7
 const POST_STEP = 2.5
+/** Buildings, palms and lamps show this far, and fade in over the last SCENERY_FADE m. */
+const SCENERY_DISTANCE = 140
+const SCENERY_FADE = 30
+/** Below the horizon, the haze color of the land picture turns into the ground color over this height. */
+const HAZE_BAND = 80
 
-const BUILDINGS: { face: string; side: string; window: string }[] = [
-  { face: '#FF9EBB', side: '#E77E9E', window: '#FFE3EC' },
-  { face: '#FFD166', side: '#E8B443', window: '#FFF4CF' },
-  { face: '#8FD3FE', side: '#6CB7E6', window: '#E3F5FF' },
-  { face: '#B8F2A6', side: '#93D982', window: '#EEFFE8' },
-  { face: '#C8A2FF', side: '#A981E8', window: '#F1E7FF' },
-  { face: '#FFB38A', side: '#E8946A', window: '#FFEBDD' }
-]
-
+/**
+ * Paint of each train skin (`skin` in RunnerState): its front picture, a sprite for the front
+ * while that picture loads, and the colors of its sides and roof, taken from the picture.
+ */
 const TRAINS = [
-  { sprite: 'rr-train-a', side: '#1A9FB0', roof: '#7FDDE8', stripe: '#FFD23F', window: '#26336B' },
-  { sprite: 'rr-train-b', side: '#E2722C', roof: '#FFC59A', stripe: '#FFFFFF', window: '#26336B' }
-]
+  { art: 'runner/train-a.webp', sprite: 'rr-train-a', side: '#3FAFBC', roof: '#86D6DE', stripe: '#E7BD40', window: '#2B2D5B' },
+  { art: 'runner/train-b.webp', sprite: 'rr-train-b', side: '#EE8162', roof: '#FFB89E', stripe: '#F4F1EE', window: '#2B2D5B' },
+  { art: 'runner/train-c.webp', sprite: 'rr-train-a', side: '#B48AE1', roof: '#D9C2F6', stripe: '#52BE8E', window: '#2B2D5B' }
+] as const
 
 const POWER_GLOW: Record<PowerKind, string> = {
   magnet: 'rgba(255, 90, 90, 0.95)',
@@ -102,8 +107,43 @@ function hash(k: number, side: number): number {
   return v - Math.floor(v)
 }
 
-function rgb([r, g, b]: readonly number[]): string {
-  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
+function rgb([r, g, b]: readonly number[], alpha = 1): string {
+  return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha})`
+}
+
+function mix(from: readonly number[], to: readonly number[], t: number): number[] {
+  return from.map((c, i) => c + (to[i] - c) * t)
+}
+
+/** Mean color of one row of device pixels, `width` long from (x, y). */
+function rowColor(ctx: CanvasRenderingContext2D, x: number, y: number, width: number): number[] {
+  const data = ctx.getImageData(Math.round(x), Math.round(y), Math.max(1, Math.round(width)), 1).data
+  const sum = [0, 0, 0]
+  for (let i = 0; i < data.length; i += 4) {
+    sum[0] += data[i]
+    sum[1] += data[i + 1]
+    sum[2] += data[i + 2]
+  }
+  const count = data.length / 4
+  return sum.map((c) => c / count)
+}
+
+/** A painted sky layer of one land, and the haze color where its picture meets the horizon. */
+interface Sky {
+  theme: number
+  layer: HTMLCanvasElement
+  /** False when the land picture had not arrived: paint again once it has. */
+  painted: boolean
+  haze: readonly number[]
+}
+
+/** Something along the street, sorted far to near: a building or palm picture, or a lamp (art null). */
+interface StreetItem {
+  art: Billboard | null
+  x: number
+  z: number
+  height: number
+  flip: boolean
 }
 
 interface SpeedLine {
@@ -131,15 +171,24 @@ export class RunnerRenderer {
   private cosP = 1
   private sinP = 0
   private horizonY = 0
-  /** The painted sky and skyline of each land (themes.ts) above the horizon. */
-  private readonly scenes = THEMES.map((theme) => new Scene(theme.scene))
+  /** Device pixels per screen unit. */
+  private pixel = 1
   private view: Viewport | null = null
   /** The sky layer of the land, and of the land before it while the new one fades in. */
-  private sky: { theme: number; layer: HTMLCanvasElement } | null = null
-  private oldSky: { theme: number; layer: HTMLCanvasElement } | null = null
+  private sky: Sky | null = null
+  private oldSky: Sky | null = null
   private skyAt = -1e9
   private ground = rgb(THEMES[0].ground)
-  private readonly fogStrip: HTMLCanvasElement
+  /** Haze color at the horizon, from the land picture. */
+  private haze: readonly number[] = FOG
+  /** The ground color of the land, also while a new land fades in. */
+  private groundRgb: readonly number[] = THEMES[0].ground
+  /** The buildings of each land (themes.ts), the beach palm and the train fronts. */
+  private readonly buildings = THEMES.map((theme) => theme.buildings.map((b) => Billboard.art(b.art)))
+  private readonly palm = Billboard.sprite('volley-palm')
+  private readonly trainFronts = TRAINS.map((train) => Billboard.art(train.art))
+  private readonly street: StreetItem[] = []
+  private streetCount = 0
   private readonly shake = new Shake()
   private readonly items: DrawItem[] = []
   private itemCount = 0
@@ -184,16 +233,14 @@ export class RunnerRenderer {
     for (let i = 0; i < SPEED_LINES; i++) {
       this.lines.push({ angle: Math.random() * Math.PI * 2, r: Math.random(), speed: 0.6 + Math.random() * 0.8 })
     }
-    // Fog fade for the far ground: fog color at the top, clear at the bottom
-    this.fogStrip = document.createElement('canvas')
-    this.fogStrip.width = 1
-    this.fogStrip.height = 64
-    const fctx = this.fogStrip.getContext('2d')!
-    const gradient = fctx.createLinearGradient(0, 0, 0, 64)
-    gradient.addColorStop(0, FOG)
-    gradient.addColorStop(1, 'rgba(220, 238, 255, 0)')
-    fctx.fillStyle = gradient
-    fctx.fillRect(0, 0, 1, 64)
+  }
+
+  /** Starts to load the land pictures, the buildings and the train fronts. */
+  preload(): void {
+    preloadArt(
+      ...THEMES.flatMap((theme) => [`scenes/${theme.scene}.webp`, ...theme.buildings.map((b) => b.art)]),
+      ...TRAINS.map((train) => train.art)
+    )
   }
 
   resize(view: Viewport): void {
@@ -209,6 +256,7 @@ export class RunnerRenderer {
     this.cosP = Math.cos(pitch)
     this.sinP = Math.sin(pitch)
     this.horizonY = view.height * (HORIZON + shift)
+    this.pixel = view.dpr
     this.view = view
     this.sky = this.paintSky(this.sky?.theme ?? 0)
     this.oldSky = null
@@ -222,58 +270,68 @@ export class RunnerRenderer {
     this.bannerAt = now
   }
 
-  /** The sky layer of one land (themes.ts), 80 px larger than the view for the roll and shake. */
-  private paintSky(theme: number): { theme: number; layer: HTMLCanvasElement } {
+  /**
+   * The sky layer of one land (themes.ts), 80 px larger than the view for the roll and shake.
+   * The land picture covers the sky with its row `base` on the horizon. Below the horizon, the
+   * color of that row turns into the ground color, so the picture runs on into the street.
+   */
+  private paintSky(theme: number): Sky {
     const view = this.view!
-    const scene = this.scenes[theme]
-    const base = THEMES[theme].base
+    const { base, ground, scene } = THEMES[theme]
+    const image = artImage(`scenes/${scene}.webp`)
     const horizon = this.horizonY + 40   // the layer is drawn 40 px above its origin, for roll room
+    let haze = FOG
     const layer = createLayer({ ...view, width: view.width + 80, height: view.height + 80 }, (ctx, width, height) => {
-      // The picture's haze (`base` of the way down) meets the horizon; the land stands above it
-      if (scene.paint(ctx, 0, 0, width, horizon / base, base)) {
-        const haze = ctx.createLinearGradient(0, horizon - 24, 0, horizon + 24)
-        haze.addColorStop(0, 'rgba(255, 255, 255, 0)')
-        haze.addColorStop(1, FOG)
-        ctx.fillStyle = haze
-        ctx.fillRect(0, horizon - 24, width, 48)
-        ctx.fillStyle = FOG
-        ctx.fillRect(0, horizon + 24, width, height - horizon - 24)
-        return
+      if (image) {
+        const scale = Math.max(width / image.naturalWidth, horizon / (base * image.naturalHeight))
+        const w = image.naturalWidth * scale
+        const h = image.naturalHeight * scale
+        ctx.drawImage(image, (width - w) / 2, horizon - base * h, w, h)
+        haze = rowColor(ctx, width * 0.25 * view.dpr, (horizon - 3) * view.dpr, width * 0.5 * view.dpr)
+      } else {
+        this.paintDrawnSky(ctx, width, horizon)
       }
-      const sky = ctx.createLinearGradient(0, 0, 0, horizon)
-      sky.addColorStop(0, SKY_TOP)
-      sky.addColorStop(1, FOG)
-      ctx.fillStyle = sky
-      ctx.fillRect(0, 0, width, horizon + 1)
-      ctx.fillStyle = FOG
+      const below = ctx.createLinearGradient(0, horizon, 0, horizon + HAZE_BAND)
+      below.addColorStop(0, rgb(haze))
+      below.addColorStop(1, rgb(ground))
+      ctx.fillStyle = below
       ctx.fillRect(0, horizon, width, height - horizon)
-
-      // Puffy clouds
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
-      for (let i = 0; i < 6; i++) {
-        const x = ((i * 0.37 + 0.1) % 1) * width
-        const y = horizon * (0.2 + ((i * 0.53) % 0.5))
-        const r = 22 + (i % 3) * 10
-        ctx.beginPath()
-        ctx.arc(x, y, r, 0, Math.PI * 2)
-        ctx.arc(x + r * 0.9, y + 6, r * 0.8, 0, Math.PI * 2)
-        ctx.arc(x - r * 0.9, y + 8, r * 0.7, 0, Math.PI * 2)
-        ctx.fill()
-      }
-
-      // Far city in the haze
-      ctx.fillStyle = 'rgba(168, 190, 230, 0.55)'
-      let x = 0
-      let i = 0
-      while (x < width) {
-        const w = 24 + hash(i, 3) * 40
-        const h = 18 + hash(i, 5) * 60
-        ctx.fillRect(x, horizon - h, w, h + 1)
-        x += w + 4
-        i++
-      }
     }, { opaque: true })
-    return { theme, layer }
+    return { theme, layer, painted: image !== null, haze }
+  }
+
+  /** The sky while the land picture loads: a gradient, clouds and a far city in the haze. */
+  private paintDrawnSky(ctx: CanvasRenderingContext2D, width: number, horizon: number): void {
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon)
+    sky.addColorStop(0, SKY_TOP)
+    sky.addColorStop(1, rgb(FOG))
+    ctx.fillStyle = sky
+    ctx.fillRect(0, 0, width, horizon + 1)
+
+    // Puffy clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+    for (let i = 0; i < 6; i++) {
+      const x = ((i * 0.37 + 0.1) % 1) * width
+      const y = horizon * (0.2 + ((i * 0.53) % 0.5))
+      const r = 22 + (i % 3) * 10
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.arc(x + r * 0.9, y + 6, r * 0.8, 0, Math.PI * 2)
+      ctx.arc(x - r * 0.9, y + 8, r * 0.7, 0, Math.PI * 2)
+      ctx.fill()
+    }
+
+    // Far city in the haze
+    ctx.fillStyle = 'rgba(168, 190, 230, 0.55)'
+    let x = 0
+    let i = 0
+    while (x < width) {
+      const w = 24 + hash(i, 3) * 40
+      const h = 18 + hash(i, 5) * 60
+      ctx.fillRect(x, horizon - h, w, h + 1)
+      x += w + 4
+      i++
+    }
   }
 
   /** Draws the sky of the land at the runner's distance; a new land fades in. */
@@ -285,7 +343,7 @@ export class RunnerRenderer {
       this.oldSky = this.sky && distance > 1 ? this.sky : null
       this.skyAt = now
       this.sky = this.paintSky(theme)
-    } else if (this.scenes[theme].stale) {
+    } else if (!this.sky.painted && artImage(`scenes/${THEMES[theme].scene}.webp`)) {
       // The picture arrived after the first paint
       this.sky = this.paintSky(theme)
     }
@@ -295,13 +353,14 @@ export class RunnerRenderer {
     if (old && fade < 1) {
       drawLayer(ctx, old.layer, -40, -40)
       ctx.globalAlpha = fade
-      const from = THEMES[old.theme].ground
-      const to = THEMES[theme].ground
-      this.ground = rgb(from.map((c, i) => c + (to[i] - c) * fade))
+      this.groundRgb = mix(THEMES[old.theme].ground, THEMES[theme].ground, fade)
+      this.haze = mix(old.haze, this.sky.haze, fade)
     } else {
       this.oldSky = null
-      this.ground = rgb(THEMES[theme].ground)
+      this.groundRgb = THEMES[theme].ground
+      this.haze = this.sky.haze
     }
+    this.ground = rgb(this.groundRgb)
     drawLayer(ctx, this.sky.layer, -40, -40)
     ctx.globalAlpha = 1
   }
@@ -423,10 +482,9 @@ export class RunnerRenderer {
     const near = GROUND_NEAR_Z
     const far = DRAW_DISTANCE
 
+    // The ground reaches the horizon; the track ends at DRAW_DISTANCE under the haze
     ctx.fillStyle = this.ground
-    ctx.beginPath()
-    this.groundRect(-60, 60, near, far)
-    ctx.fill()
+    ctx.fillRect(-this.width, this.horizonY, this.width * 3, this.height * 2)
 
     ctx.fillStyle = BED
     ctx.beginPath()
@@ -458,72 +516,84 @@ export class RunnerRenderer {
       ctx.fill()
     }
 
-    // Far ground fades into the fog
+    // The far ground and the end of the track fade into the haze of the land picture
     if (this.project(0, 0, far - FADE_DISTANCE)) {
       const clearY = this.py
       this.project(0, 0, far)
       const fogY = this.py
-      ctx.drawImage(this.fogStrip, -this.width, fogY, this.width * 3, clearY - fogY)
-      ctx.fillStyle = FOG
-      ctx.fillRect(-this.width, this.horizonY - 60, this.width * 3, fogY - this.horizonY + 61)
+      const top = this.horizonY
+      const end = mix(this.haze, this.groundRgb, 0.35)
+      const haze = ctx.createLinearGradient(0, top, 0, clearY)
+      haze.addColorStop(0, rgb(this.haze))
+      haze.addColorStop(clamp((fogY - top) / (clearY - top), 0, 1), rgb(end))
+      haze.addColorStop(1, rgb(end, 0))
+      ctx.fillStyle = haze
+      ctx.fillRect(-this.width, top, this.width * 3, clearY - top)
     }
   }
 
+  /**
+   * Buildings (themes.ts), beach palms and lamp posts along both sides of the street, far to
+   * near, then the fences. A building or palm is a picture that stands upright and faces the
+   * camera; it grows as it comes closer. Only the ones on screen are drawn.
+   */
   private drawScenery(distance: number): void {
     const ctx = this.ctx
+    this.streetCount = 0
     const nearZ = this.camZ + NEAR + 0.3
-    const firstK = Math.floor((distance + nearZ - BUILDING_LENGTH) / BUILDING_STEP)
-    const lastK = Math.floor((distance + DRAW_DISTANCE) / BUILDING_STEP)
-
+    const firstK = Math.floor((distance + nearZ) / BUILDING_STEP)
+    const lastK = Math.floor((distance + SCENERY_DISTANCE) / BUILDING_STEP)
     for (const side of SIDES) {
-      const inner = side * BUILDING_INNER
-      const outer = side * BUILDING_OUTER
       for (let k = lastK; k >= firstK; k--) {
-        const z0 = k * BUILDING_STEP + 1 - distance
-        const z1 = z0 + BUILDING_LENGTH
-        if (z1 < nearZ || z0 > DRAW_DISTANCE) continue
-        const look = BUILDINGS[Math.floor(hash(k, side) * BUILDINGS.length)]
-        const h = 5 + hash(k, side + 7) * 8
-        const zn = Math.max(z0, nearZ)
-        ctx.globalAlpha = this.fade(z0)
-
-        // Side wall that faces the track, with windows
-        ctx.fillStyle = look.side
-        ctx.beginPath()
-        this.quad(inner, 0, zn, inner, h, zn, inner, h, z1, inner, 0, z1)
-        ctx.fill()
-        if (z0 < 45) {
-          ctx.fillStyle = look.window
-          ctx.beginPath()
-          for (let wz = z0 + 1.2; wz < z1 - 1.2; wz += 2.4) {
-            if (wz < nearZ) continue
-            for (let wy = 1.4; wy < h - 1.4; wy += 2.6) {
-              this.quad(inner, wy, wz, inner, wy + 1.5, wz, inner, wy + 1.5, wz + 1.3, inner, wy, wz + 1.3)
-            }
-          }
-          ctx.fill()
-        }
-
-        // Front wall that faces the runner
-        if (z0 >= nearZ) {
-          ctx.fillStyle = look.face
-          ctx.beginPath()
-          this.quad(inner, 0, z0, outer, 0, z0, outer, h, z0, inner, h, z0)
-          ctx.fill()
-          ctx.fillStyle = look.window
-          ctx.beginPath()
-          for (let wx = 1.2; wx < BUILDING_OUTER - BUILDING_INNER - 1.2; wx += 2.6) {
-            for (let wy = 1.4; wy < h - 1.4; wy += 2.6) {
-              const x = inner + side * wx
-              this.quad(x, wy, z0, x + side * 1.4, wy, z0, x + side * 1.4, wy + 1.5, z0, x, wy + 1.5, z0)
-            }
-          }
-          ctx.fill()
+        // The land of the building's own place: the next land's street shows before you arrive
+        const theme = themeAt(Math.max(0, k * BUILDING_STEP))
+        const looks = THEMES[theme].buildings
+        const pick = Math.floor(hash(k, side) * looks.length)
+        const art = this.buildings[theme][pick]
+        const height = looks[pick].height * (0.88 + hash(k, side + 7) * 0.24)
+        const width = height * art.aspect
+        const z = k * BUILDING_STEP + 1 - distance
+        if (width > 0) this.addStreet(art, side * (BUILDING_INNER + width / 2), z, height, side > 0)
+        if (THEMES[theme].palms && hash(k, side + 3) > 0.3) {
+          this.addStreet(this.palm, side * PALM_X, z + BUILDING_STEP / 2, PALM_HEIGHT * (0.85 + hash(k, side + 5) * 0.3), side > 0)
         }
       }
+      const firstLamp = Math.ceil((distance + nearZ) / LAMP_STEP) * LAMP_STEP - distance
+      for (let z = firstLamp; z < SCENERY_DISTANCE; z += LAMP_STEP) this.addStreet(null, side * LAMP_X, z, LAMP_HEIGHT, side > 0)
+    }
 
+    const items = this.street
+    const count = this.streetCount
+    // Insertion sort, far first
+    for (let i = 1; i < count; i++) {
+      const item = items[i]
+      let j = i - 1
+      while (j >= 0 && items[j].z < item.z) {
+        items[j + 1] = items[j]
+        j--
+      }
+      items[j + 1] = item
+    }
+    // A little room past the screen edges, for the roll
+    const margin = this.width * 0.1
+    for (let i = 0; i < count; i++) {
+      const item = items[i]
+      if (item.z < nearZ || item.z > SCENERY_DISTANCE || !this.project(item.x, 0, item.z)) continue
+      ctx.globalAlpha = clamp((SCENERY_DISTANCE - item.z) / SCENERY_FADE, 0, 1)
+      if (!item.art) {
+        this.drawLamp(item.x, item.z, item.height, item.flip ? -1 : 1)
+        continue
+      }
+      const h = item.height * this.ps
+      const w = h * item.art.aspect
+      const left = this.px - w / 2
+      if (left > this.width + margin || left + w < -margin || this.py - h > this.height) continue
+      item.art.draw(ctx, left, this.py - h, w, h, this.pixel, item.flip)
+    }
+    ctx.globalAlpha = 1
+
+    for (const side of SIDES) {
       // Fence along the track: posts and a top rail
-      ctx.globalAlpha = 1
       const fx = side * FENCE_X
       ctx.fillStyle = FENCE
       ctx.beginPath()
@@ -533,30 +603,39 @@ export class RunnerRenderer {
         this.quad(fx, 0, z, fx, 1.05, z, fx, 1.05, z + 0.18, fx, 0, z + 0.18)
       }
       ctx.fill()
-
-      // Lamp posts
-      ctx.strokeStyle = '#6C6A9C'
-      ctx.lineCap = 'round'
-      const firstLamp = Math.ceil((distance + GROUND_NEAR_Z) / LAMP_STEP) * LAMP_STEP - distance
-      const lx = side * 6
-      for (let z = firstLamp; z < DRAW_DISTANCE; z += LAMP_STEP) {
-        if (!this.project(lx, 0, z)) continue
-        const bx = this.px, by = this.py, s = this.ps
-        if (!this.project(lx - side * 0.8, 4.6, z)) continue
-        ctx.globalAlpha = this.fade(z)
-        ctx.lineWidth = Math.max(1, 0.14 * s)
-        ctx.beginPath()
-        ctx.moveTo(bx, by)
-        ctx.lineTo(bx, this.py)
-        ctx.lineTo(this.px, this.py)
-        ctx.stroke()
-        ctx.fillStyle = '#FFF3B0'
-        ctx.beginPath()
-        ctx.arc(this.px, this.py + 0.15 * s, 0.25 * s, 0, Math.PI * 2)
-        ctx.fill()
-      }
     }
-    ctx.globalAlpha = 1
+  }
+
+  private addStreet(art: Billboard | null, x: number, z: number, height: number, flip: boolean): void {
+    if (this.streetCount === this.street.length) this.street.push({ art, x, z, height, flip })
+    const item = this.street[this.streetCount++]
+    item.art = art
+    item.x = x
+    item.z = z
+    item.height = height
+    item.flip = flip
+  }
+
+  /**
+   * A lamp post whose foot is at the projected point, `height` m tall, with its arm toward
+   * the track (`toward` -1 left, +1 right).
+   */
+  private drawLamp(x: number, z: number, height: number, toward: number): void {
+    const ctx = this.ctx
+    const bx = this.px, by = this.py, s = this.ps
+    if (!this.project(x + toward * 0.8, height, z)) return
+    ctx.strokeStyle = '#6C6A9C'
+    ctx.lineCap = 'round'
+    ctx.lineWidth = Math.max(1, 0.14 * s)
+    ctx.beginPath()
+    ctx.moveTo(bx, by)
+    ctx.lineTo(bx, this.py)
+    ctx.lineTo(this.px, this.py)
+    ctx.stroke()
+    ctx.fillStyle = '#FFF3B0'
+    ctx.beginPath()
+    ctx.arc(this.px, this.py + 0.15 * s, 0.25 * s, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   // ------------------------------------------------------------------ objects
@@ -775,15 +854,19 @@ export class RunnerRenderer {
       ctx.fill()
     }
 
-    if (z0 === front) this.drawTrainFront(look.sprite, x0, x1, front)
+    if (z0 === front) this.drawTrainFront(obj.skin, x0, x1, front)
   }
 
   /**
-   * The painted face on the front of the train. The camera looks down a little, so the face
-   * is a trapezoid on screen; drawing it in strips keeps its edges on the train's corners.
+   * The painted face on the front of the train (its picture, or its sprite while the picture
+   * loads). The camera looks down a little, so the face is a trapezoid on screen; drawing it
+   * in strips keeps its edges on the train's corners.
    */
-  private drawTrainFront(sprite: string, x0: number, x1: number, z: number): void {
-    const image = getSprite(sprite)
+  private drawTrainFront(skin: number, x0: number, x1: number, z: number): void {
+    if (!this.project(x0, TRAIN_HEIGHT, z)) return
+    const top = this.px
+    this.project(x1, TRAIN_HEIGHT, z)
+    const image = this.trainFronts[skin].copy((this.px - top) * this.pixel) ?? getSprite(TRAINS[skin].sprite)
     if (!image.width) return
     const strips = 6
     const stripH = image.height / strips

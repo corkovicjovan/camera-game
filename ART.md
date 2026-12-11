@@ -10,7 +10,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 - Date: 2026-12-11.
 - Price on that date (standard tier): 0.0336 USD for a 1K image and 0.0504 USD for a 2K image, plus 1.50 USD for each million input tokens and 7.50 USD for each million thinking tokens. Source: https://ai.google.dev/gemini-api/docs/pricing.
 - The model gives transparent PNG files when the request sets `background: "transparent"`. So no background removal step is necessary for the objects and the avatar parts.
-- Spend: 112 images for 6.46 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background"), the Settings pictures (8 images, 0.40 USD, stage `settings`), the 11 new game cards (13 images with 2 second tries, 0.69 USD, ids `card-windowwipe` to `card-duel-solo`) and the new Metro Dash card (1 image, 0.05 USD, see "Metro Dash card").
+- Spend: 123 images for 6.99 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background"), the Settings pictures (8 images, 0.40 USD, stage `settings`), the 11 new game cards (13 images with 2 second tries, 0.69 USD, ids `card-windowwipe` to `card-duel-solo`), the new Metro Dash card (1 image, 0.05 USD, see "Metro Dash card") and the Metro Dash street (11 images, 0.53 USD, see "Metro Dash street").
 
 ## Files
 
@@ -27,9 +27,10 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/art/share/` | 1 | 60 kB | Share picture, 1200x630 JPEG |
 | `public/art/costumes/` | 4 | 76 kB | Crown, astronaut helmet, cape, cat ears |
 | `public/art/objects/` | 17 | 200 kB | Objects for the new game ideas (Shape Wall, Goalie, Body Bop, Space Flap, Beat Blocks, Sports Day, Window Wipe) |
+| `public/art/runner/` | 11 | 170 kB | Metro Dash: 8 buildings (3 city, 3 beach, 2 snow) and 3 train fronts |
 | `public/art/settings/` | 8 | 57 kB | Settings screen: a toy kid in the Camera, Shadow and Avatar looks, a picture for each section (Look, Sound, Camera, Players), and the toy gear of the Settings and quick settings buttons |
 
-The app uses the Settings pictures, the icons, the favicon, the iOS launch screens, the menu backgrounds, the cards, the game scenes, the 10 Window Wipe pictures, the screen pictures (camera blocked, offline, new version, win burst), the medals (game-over panel and Sprint Race), the Body Bop bubbles, the Shape Wall panel, the Goalie ball, the Space Flap rock, the Beat Blocks blocks, the Sports Day javelin, the Magic Playroom stages, and the avatar robot with its costumes. `src/game/art.ts` loads them. No two menu cards show the same picture. A solo game and its 2-player game show the same objects, but the solo card shows one player or one object and the 2-player card shows two. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
+The app uses the Settings pictures, the icons, the favicon, the iOS launch screens, the menu backgrounds, the cards, the game scenes, the 10 Window Wipe pictures, the screen pictures (camera blocked, offline, new version, win burst), the medals (game-over panel and Sprint Race), the Body Bop bubbles, the Shape Wall panel, the Goalie ball, the Space Flap rock, the Beat Blocks blocks, the Sports Day javelin, the Magic Playroom stages, the Metro Dash buildings and train fronts, and the avatar robot with its costumes. `src/game/art.ts` loads them. No two menu cards show the same picture. A solo game and its 2-player game show the same objects, but the solo card shows one player or one object and the 2-player card shows two. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
 
 The service worker does not precache `public/art/`. It keeps an art file in the `art` cache the first time the app loads it (`vite.config.ts`, at most 120 files for 30 days).
 
@@ -67,6 +68,14 @@ The middle of both files is a light sky blue wall with low detail. The title, th
 ## Metro Dash card
 
 The runner game had the name Rainbow Runner. Its first card showed a pink sneaker on a rainbow road. On 2026-12-11 the game got the name Metro Dash, and the card `public/art/cards/runner.webp` got a new picture: a toy kid runs along a train track next to a colorful metro train, with a gold coin. The prompt sends the kid of the Settings Camera look (`public/art/settings/look-camera.webp`), the train sprite `rr-train-a.webp` and the coin sprite as references. The prompt also excludes a cap, a hoodie, a spray can, graffiti, a hoverboard and a guard, so that the kid looks like no character of another game. The raw file of the first card is in `~/.cache/camera-game-art/raw/` as `card-runner-v1-rainbow.png`.
+
+## Metro Dash street
+
+On 2026-12-12 the street of Metro Dash got pictures in place of the flat buildings that the code drew. The model made 8 buildings (3 city, 3 beach, 2 snow) and 3 train fronts (teal, coral, lavender), ids `runner-city-a` to `runner-train-c` in stage `runner`. The buildings send the painted scene of their land as a reference, and the train fronts send the Metro Dash card. They use the kind `billboard`: a cut-out that stands on the street, with a flat bottom edge.
+
+Each building shows its front and a narrow right side wall. The game draws it as it is on the left side of the street and mirrored on the right side, so the side wall faces the track on both sides. `themes.ts` gives the height of each building in meters. The train front covers the front face of the train box. The colors of the train sides and roofs in `RunnerRenderer.ts` come from the pictures.
+
+The stage also lists a hurdle, a bar to duck under, a lamp post and three trees (`runner-hurdle` to `runner-pine`). The API stopped the run with HTTP 429 at `runner-hurdle`: the project got to its monthly spending cap. These 6 pictures do not exist. The game still draws the Blender hurdle and bar sprites, the lamp posts in code and the Blender palm (`volley-palm`) on the beach. To make them later, run `node scripts/art/generate.mjs --stage runner`, then `node scripts/art/postprocess.mjs`, and use them in `RunnerRenderer.ts`.
 
 ## Avatar parts
 
