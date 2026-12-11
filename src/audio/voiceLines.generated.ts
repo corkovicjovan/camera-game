@@ -4,6 +4,7 @@ export type VoiceLineId =
   | 'menu.voice_on'
   | 'menu.voice_on.2'
   | 'intro.stars'
+  | 'intro.stars_rush'
   | 'intro.runner'
   | 'intro.boxing'
   | 'intro.archery'
@@ -17,6 +18,8 @@ export type VoiceLineId =
   | 'intro.mirror'
   | 'intro.race'
   | 'intro.bowling'
+  | 'intro.bodybop'
+  | 'intro.windowwipe'
   | 'find.one'
   | 'find.one.2'
   | 'find.one.3'
@@ -38,6 +41,10 @@ export type VoiceLineId =
   | 'find.runner.2'
   | 'find.slice'
   | 'find.slice.2'
+  | 'find.bodybop'
+  | 'find.bodybop.2'
+  | 'find.windowwipe'
+  | 'find.windowwipe.2'
   | 'count.3'
   | 'count.2'
   | 'count.1'
@@ -67,6 +74,15 @@ export type VoiceLineId =
   | 'over.knockout'
   | 'over.knockout.2'
   | 'over.time'
+  | 'over.time_is_up'
+  | 'over.time_is_up.2'
+  | 'over.times_up'
+  | 'over.times_up.2'
+  | 'over.great_bopping'
+  | 'over.great_bopping.2'
+  | 'over.all_clean'
+  | 'over.all_clean.2'
+  | 'over.found_all'
   | 'over.blue_wins'
   | 'over.blue_wins.2'
   | 'over.pink_wins'
@@ -139,6 +155,42 @@ export type VoiceLineId =
   | 'freeze.pink_keep_dancing'
   | 'freeze.green_keep_dancing'
   | 'freeze.orange_keep_dancing'
+  | 'bop.hand'
+  | 'bop.hands'
+  | 'bop.head'
+  | 'bop.elbow'
+  | 'bop.elbows'
+  | 'bop.knee'
+  | 'bop.knees'
+  | 'bop.foot'
+  | 'bop.feet'
+  | 'bop.five'
+  | 'bop.ten'
+  | 'bop.super'
+  | 'bop.use_hand'
+  | 'bop.use_hand.2'
+  | 'bop.use_head'
+  | 'bop.use_head.2'
+  | 'bop.use_elbow'
+  | 'bop.use_elbow.2'
+  | 'bop.use_knee'
+  | 'bop.use_knee.2'
+  | 'bop.use_foot'
+  | 'bop.use_foot.2'
+  | 'wipe.start'
+  | 'wipe.mud'
+  | 'wipe.fog'
+  | 'wipe.see'
+  | 'wipe.see.2'
+  | 'wipe.puppy'
+  | 'wipe.kitties'
+  | 'wipe.robot'
+  | 'wipe.fish'
+  | 'wipe.fruit'
+  | 'wipe.balloons'
+  | 'wipe.disco'
+  | 'wipe.treats'
+  | 'wipe.rainbow'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -157,6 +209,7 @@ export const VOICE_SETTINGS = {"model": "KittenML/kitten-tts-2-mini", "revision"
 export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "voice on": [{"id": "menu.voice_on", "file": "voice/en/menu.voice_on.f1769f62.mp3", "ms": 592}, {"id": "menu.voice_on.2", "file": "voice/en/menu.voice_on.2.5b764928.mp3", "ms": 1013}],
   "catch the stars. catch stars and hearts. dodge clouds and red xs": [{"id": "intro.stars", "file": "voice/en/intro.stars.29276902.mp3", "ms": 3362}],
+  "star rush. catch as many stars as you can in 90 seconds": [{"id": "intro.stars_rush", "file": "voice/en/intro.stars_rush.dc17e050.mp3", "ms": 3521}],
   "rainbow runner. change lanes, jump and squat to dodge": [{"id": "intro.runner", "file": "voice/en/intro.runner.9c7fe3f4.mp3", "ms": 2855}],
   "robot boxing. punch the glowing spots. block or dodge": [{"id": "intro.boxing", "file": "voice/en/intro.boxing.e1032018.mp3", "ms": 2886}],
   "bow hero. arm out, pull back, let go to shoot": [{"id": "intro.archery", "file": "voice/en/intro.archery.b20860dc.mp3", "ms": 2470}],
@@ -170,6 +223,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "copy cat. strike a pose. your friend has to copy it": [{"id": "intro.mirror", "file": "voice/en/intro.mirror.871b0ffd.mp3", "ms": 2815}],
   "sprint race. run on the spot. jump over the hurdles": [{"id": "intro.race", "file": "voice/en/intro.race.1027f11f.mp3", "ms": 2734}],
   "bowling party. swing your arm low to roll. knock all pins": [{"id": "intro.bowling", "file": "voice/en/intro.bowling.f1be8179.mp3", "ms": 2951}],
+  "body bop. pop each bubble with the body part it shows": [{"id": "intro.bodybop", "file": "voice/en/intro.bodybop.c2f7accc.mp3", "ms": 2846}],
+  "window wipe. wipe the window clean with your hands. what is hiding": [{"id": "intro.windowwipe", "file": "voice/en/intro.windowwipe.2a8c731e.mp3", "ms": 3176}],
   "step back until the camera can see you": [{"id": "find.one", "file": "voice/en/find.one.76346af5.mp3", "ms": 2025}, {"id": "find.one.2", "file": "voice/en/find.one.2.edcda94a.mp3", "ms": 2373}, {"id": "find.one.3", "file": "voice/en/find.one.3.b12f4f83.mp3", "ms": 2354}],
   "two players: stand side by side so the camera sees you both": [{"id": "find.two", "file": "voice/en/find.two.7798342d.mp3", "ms": 3170}, {"id": "find.two.2", "file": "voice/en/find.two.2.97afe564.mp3", "ms": 2912}],
   "two players: stand side by side, blue on the left, pink on the right": [{"id": "find.two_colors", "file": "voice/en/find.two_colors.f53b88e4.mp3", "ms": 3364}, {"id": "find.two_colors.2", "file": "voice/en/find.two_colors.2.e3356f58.mp3", "ms": 2782}],
@@ -180,6 +235,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "hold up your hands so the camera can see them": [{"id": "find.puppets", "file": "voice/en/find.puppets.df89cb5c.mp3", "ms": 2346}, {"id": "find.puppets.2", "file": "voice/en/find.puppets.2.2c145435.mp3", "ms": 2236}],
   "step back so the camera sees all of you": [{"id": "find.runner", "file": "voice/en/find.runner.eaa494c9.mp3", "ms": 2170}, {"id": "find.runner.2", "file": "voice/en/find.runner.2.2816d833.mp3", "ms": 2403}],
   "step back so the camera can see your hands": [{"id": "find.slice", "file": "voice/en/find.slice.18665a9c.mp3", "ms": 2366}, {"id": "find.slice.2", "file": "voice/en/find.slice.2.82cfc783.mp3", "ms": 1643}],
+  "step back so the camera sees all of you, from head to feet": [{"id": "find.bodybop", "file": "voice/en/find.bodybop.86f535a2.mp3", "ms": 3156}, {"id": "find.bodybop.2", "file": "voice/en/find.bodybop.2.429b19d6.mp3", "ms": 3339}],
+  "step back so the camera sees you. a grown-up can help wipe": [{"id": "find.windowwipe", "file": "voice/en/find.windowwipe.213b69e3.mp3", "ms": 3167}, {"id": "find.windowwipe.2", "file": "voice/en/find.windowwipe.2.d8d3462f.mp3", "ms": 2529}],
   "three": [{"id": "count.3", "file": "voice/en/count.3.c7b5b676.mp3", "ms": 446}],
   "two": [{"id": "count.2", "file": "voice/en/count.2.f00ad01f.mp3", "ms": 407}],
   "one": [{"id": "count.1", "file": "voice/en/count.1.ecc67d00.mp3", "ms": 403}],
@@ -195,6 +252,11 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "champion": [{"id": "over.champion", "file": "voice/en/over.champion.0cfd0e64.mp3", "ms": 920}],
   "knockout": [{"id": "over.knockout", "file": "voice/en/over.knockout.775d4b45.mp3", "ms": 626}, {"id": "over.knockout.2", "file": "voice/en/over.knockout.2.cb94d31a.mp3", "ms": 844}],
   "time": [{"id": "over.time", "file": "voice/en/over.time.a009121d.mp3", "ms": 586}],
+  "time is up": [{"id": "over.time_is_up", "file": "voice/en/over.time_is_up.55104340.mp3", "ms": 728}, {"id": "over.time_is_up.2", "file": "voice/en/over.time_is_up.2.ed2cd5f1.mp3", "ms": 1285}],
+  "time's up": [{"id": "over.times_up", "file": "voice/en/over.times_up.a009121d.mp3", "ms": 586}, {"id": "over.times_up.2", "file": "voice/en/over.times_up.2.9047081a.mp3", "ms": 734}],
+  "great bopping": [{"id": "over.great_bopping", "file": "voice/en/over.great_bopping.b21309dc.mp3", "ms": 800}, {"id": "over.great_bopping.2", "file": "voice/en/over.great_bopping.2.50a0b32b.mp3", "ms": 1136}],
+  "all clean": [{"id": "over.all_clean", "file": "voice/en/over.all_clean.5d2e4e40.mp3", "ms": 643}, {"id": "over.all_clean.2", "file": "voice/en/over.all_clean.2.72f3c5ef.mp3", "ms": 890}],
+  "you found them all": [{"id": "over.found_all", "file": "voice/en/over.found_all.f52d98f0.mp3", "ms": 911}],
   "blue wins": [{"id": "over.blue_wins", "file": "voice/en/over.blue_wins.e6b98c9c.mp3", "ms": 670}, {"id": "over.blue_wins.2", "file": "voice/en/over.blue_wins.2.c47aad75.mp3", "ms": 1512}],
   "pink wins": [{"id": "over.pink_wins", "file": "voice/en/over.pink_wins.c4a4bbc9.mp3", "ms": 791}, {"id": "over.pink_wins.2", "file": "voice/en/over.pink_wins.2.5a7c4a0e.mp3", "ms": 1623}],
   "green wins": [{"id": "over.green_wins", "file": "voice/en/over.green_wins.ae496278.mp3", "ms": 767}],
@@ -244,5 +306,35 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "blue, keep dancing": [{"id": "freeze.blue_keep_dancing", "file": "voice/en/freeze.blue_keep_dancing.70b9b573.mp3", "ms": 981}],
   "pink, keep dancing": [{"id": "freeze.pink_keep_dancing", "file": "voice/en/freeze.pink_keep_dancing.e1107651.mp3", "ms": 1027}],
   "green, keep dancing": [{"id": "freeze.green_keep_dancing", "file": "voice/en/freeze.green_keep_dancing.3f1ded04.mp3", "ms": 1082}],
-  "orange, keep dancing": [{"id": "freeze.orange_keep_dancing", "file": "voice/en/freeze.orange_keep_dancing.c253ba49.mp3", "ms": 1109}]
+  "orange, keep dancing": [{"id": "freeze.orange_keep_dancing", "file": "voice/en/freeze.orange_keep_dancing.c253ba49.mp3", "ms": 1109}],
+  "hand": [{"id": "bop.hand", "file": "voice/en/bop.hand.cda23a15.mp3", "ms": 628}],
+  "hands": [{"id": "bop.hands", "file": "voice/en/bop.hands.f9eb94b2.mp3", "ms": 694}],
+  "head": [{"id": "bop.head", "file": "voice/en/bop.head.56ac478d.mp3", "ms": 580}],
+  "elbow": [{"id": "bop.elbow", "file": "voice/en/bop.elbow.85e5022a.mp3", "ms": 674}],
+  "elbows": [{"id": "bop.elbows", "file": "voice/en/bop.elbows.6e916076.mp3", "ms": 779}],
+  "knee": [{"id": "bop.knee", "file": "voice/en/bop.knee.5d70fd58.mp3", "ms": 539}],
+  "knees": [{"id": "bop.knees", "file": "voice/en/bop.knees.7232cda5.mp3", "ms": 655}],
+  "foot": [{"id": "bop.foot", "file": "voice/en/bop.foot.281dd3a2.mp3", "ms": 650}],
+  "feet": [{"id": "bop.feet", "file": "voice/en/bop.feet.412dd4f9.mp3", "ms": 647}],
+  "five in a row": [{"id": "bop.five", "file": "voice/en/bop.five.4ed83dde.mp3", "ms": 732}],
+  "ten in a row! wow": [{"id": "bop.ten", "file": "voice/en/bop.ten.e89e1215.mp3", "ms": 1346}],
+  "super bopper": [{"id": "bop.super", "file": "voice/en/bop.super.69f0f1c6.mp3", "ms": 1082}],
+  "use your hand": [{"id": "bop.use_hand", "file": "voice/en/bop.use_hand.f3c6012e.mp3", "ms": 860}, {"id": "bop.use_hand.2", "file": "voice/en/bop.use_hand.2.ea0758bc.mp3", "ms": 1066}],
+  "use your head": [{"id": "bop.use_head", "file": "voice/en/bop.use_head.b11d4b77.mp3", "ms": 797}, {"id": "bop.use_head.2", "file": "voice/en/bop.use_head.2.ebb05f50.mp3", "ms": 954}],
+  "use your elbow": [{"id": "bop.use_elbow", "file": "voice/en/bop.use_elbow.7532fc1e.mp3", "ms": 929}, {"id": "bop.use_elbow.2", "file": "voice/en/bop.use_elbow.2.8f5afe4e.mp3", "ms": 1013}],
+  "use your knee": [{"id": "bop.use_knee", "file": "voice/en/bop.use_knee.ff09c033.mp3", "ms": 767}, {"id": "bop.use_knee.2", "file": "voice/en/bop.use_knee.2.dfedbdb7.mp3", "ms": 891}],
+  "use your foot": [{"id": "bop.use_foot", "file": "voice/en/bop.use_foot.1b0c47fc.mp3", "ms": 851}, {"id": "bop.use_foot.2", "file": "voice/en/bop.use_foot.2.550957a7.mp3", "ms": 960}],
+  "wipe the window! what is hiding": [{"id": "wipe.start", "file": "voice/en/wipe.start.03bc5dfe.mp3", "ms": 1496}],
+  "oh no, mud! wipe it off": [{"id": "wipe.mud", "file": "voice/en/wipe.mud.f683a1e5.mp3", "ms": 1439}],
+  "foggy window! wipe, wipe, wipe": [{"id": "wipe.fog", "file": "voice/en/wipe.fog.0f83bb85.mp3", "ms": 1493}],
+  "i can see something": [{"id": "wipe.see", "file": "voice/en/wipe.see.4f0d6a58.mp3", "ms": 1089}, {"id": "wipe.see.2", "file": "voice/en/wipe.see.2.a5f2718b.mp3", "ms": 1274}],
+  "a puppy! woof woof": [{"id": "wipe.puppy", "file": "voice/en/wipe.puppy.42bc2b8e.mp3", "ms": 1085}],
+  "two kitties! meow": [{"id": "wipe.kitties", "file": "voice/en/wipe.kitties.157d0bb9.mp3", "ms": 1056}],
+  "a robot! beep boop": [{"id": "wipe.robot", "file": "voice/en/wipe.robot.f0ee74cc.mp3", "ms": 1116}],
+  "a fish! blub blub": [{"id": "wipe.fish", "file": "voice/en/wipe.fish.713ed9b1.mp3", "ms": 1025}],
+  "yummy fruit": [{"id": "wipe.fruit", "file": "voice/en/wipe.fruit.4eef4e3d.mp3", "ms": 773}],
+  "balloons! up, up, up": [{"id": "wipe.balloons", "file": "voice/en/wipe.balloons.9a21fce5.mp3", "ms": 1193}],
+  "a disco ball! let's dance": [{"id": "wipe.disco", "file": "voice/en/wipe.disco.b6f088e4.mp3", "ms": 1446}],
+  "yummy treats": [{"id": "wipe.treats", "file": "voice/en/wipe.treats.d2585c6b.mp3", "ms": 776}],
+  "a rainbow and a star": [{"id": "wipe.rainbow", "file": "voice/en/wipe.rainbow.02304335.mp3", "ms": 1098}]
 }

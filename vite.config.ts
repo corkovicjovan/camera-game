@@ -75,6 +75,18 @@ export default defineConfig({
               expiration: { maxEntries: 6, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }
+          },
+          {
+            // Voice lines (public/voice), so a line plays offline after it played once. The
+            // hash in each file name changes with the line. Not precached: 140 files that a
+            // player mostly never hears.
+            urlPattern: /\/voice\/[^?#]+\.mp3$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'voice-lines',
+              expiration: { maxEntries: 300, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] }
+            }
           }
         ]
       }

@@ -116,7 +116,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints, counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
 
-Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. If a line has no recording, or a file does not load (for example offline), the game uses the speech synthesis of the browser for that line.
+Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. If a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line.
 
 The voice says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The music plays quieter while the voice speaks. The voice is silent while the sound is muted. The Voice button on the menu turns it off, and the browser saves that choice. When the voice is on, the first countdown of a game waits until the how-to line ends.
 
@@ -146,7 +146,7 @@ You record the files once on your computer with [Kitten TTS](https://github.com/
    ```
 2. Add or change a row in `scripts/voice/lines.tsv`.
 3. Run `npm run voice`. The script records only the new and changed rows. It deletes the files that no row uses, and it writes the manifest `src/audio/voiceLines.generated.ts`. The first run downloads the model (about 100 MB).
-4. Run `npm run voice:check`. It makes sure that every row has its file, made from the current text and settings.
+4. Run `npm run voice:check`. It makes sure that every row has its file, made from the current text and settings. It also reads the code (`scripts/voice/spoken.mjs`) and finds every text that a `voice.say()` call can say, including the title, how-to, find hint, headline and cheer of each game. The check fails for each such text that has no recording, and it names the text and the file. It also fails when it cannot work out the text of a call. Then write the text as a string, a `const`, or a list or object of strings in the code.
 5. Commit `scripts/voice/lines.tsv`, `public/voice/en/` and `src/audio/voiceLines.generated.ts`.
 
 To change the voice for all lines, edit `VOICE`, `SPEED` or `PITCH` at the top of `scripts/voice/generate.py`, then run `npm run voice` again. To hear a voice before you change it, record a few lines to another folder: `npm run voice -- --voice Max --ids count.go,over.great_try --out /tmp/max`.
@@ -259,6 +259,7 @@ public/voice/en/    # Recorded voice lines (MP3)
 2. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` (see `src/modes/types.ts`). The menu finds it by itself.
 3. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name.
 4. Use `audio.tone()` and `audio.noise()` for new sounds.
+5. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 

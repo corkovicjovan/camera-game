@@ -2,12 +2,14 @@
 // Proves that every line in scripts/voice/lines.tsv has its recording: one MP3 file per row in
 // public/voice/en, listed in src/audio/voiceLines.generated.ts under the right key, made from
 // the current text and voice settings (the hash in the file name), and no file without a row.
-// Also proves that each spoken key is found the same way the game finds it (src/audio/voiceMatch.ts).
+// Also proves that each spoken key is found the same way the game finds it (src/audio/voiceMatch.ts),
+// and that every text the code can pass to voice.say() has a recording (scripts/voice/spoken.mjs).
 //
 //   npm run voice:check
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { spokenTexts } from './spoken.mjs'
 
 const root = join(import.meta.dirname, '..', '..')
 const { VOICE_LINES, VOICE_SETTINGS } = await import(join(root, 'src/audio/voiceLines.generated.ts'))
@@ -66,6 +68,43 @@ for (const row of rows) {
 }
 for (const id of clips.keys()) problems.push(`${id}: in the manifest but not in lines.tsv. Run npm run voice`)
 
+// Every text that the code can say must have a recording. A text of several sentences is
+// reported by its sentences without one: "Time is up!" for "Time is up! Great try!".
+const spoken = spokenTexts(root)
+const missing = new Map()
+let texts = 0
+for (const call of spoken.calls) {
+  for (const text of call.texts) {
+    texts++
+    if (findClips(text, VOICE_LINES)) continue
+    // Split as the player does: the longest run of sentences with a recording, else one sentence is
+    // missing. When no part has a recording, the whole text is missing.
+    const sentences = text.match(/[^.!?]+[.!?]*/g)?.map((s) => s.trim()) ?? [text]
+    const parts = []
+    let found = false
+    for (let start = 0; start < sentences.length;) {
+      let end = sentences.length
+      while (end > start && !findClips(sentences.slice(start, end).join(' '), VOICE_LINES)) end--
+      if (end > start) {
+        found = true
+        start = end
+        continue
+      }
+      parts.push(sentences[start])
+      start++
+    }
+    for (const part of found ? parts : [text]) {
+      if (!missing.has(part)) missing.set(part, found ? `${call.where}, in "${text}"` : call.where)
+    }
+  }
+}
+for (const [part, where] of missing) {
+  problems.push(`"${part}" has no recording (${where}). Add a row to scripts/voice/lines.tsv and run npm run voice`)
+}
+for (const { where, code, why } of spoken.unknown) {
+  problems.push(`${where}: cannot tell what voice.say() says in \`${code}\` (${why}). Use a string, a const or a list in the code`)
+}
+
 const files = readdirSync(join(root, 'public/voice/en'))
 const listed = new Set(Object.values(VOICE_LINES).flat().map((c) => c.file.split('/').pop()))
 for (const file of files) if (!listed.has(file)) problems.push(`public/voice/en/${file}: no line uses it. Run npm run voice`)
@@ -76,4 +115,5 @@ if (problems.length) {
   console.error(`${problems.length} problems`)
   process.exit(1)
 }
-console.log(`ok: ${rows.length} lines, ${files.length} files, ${(bytes / 1024).toFixed(0)} KiB, voice ${voice} (${model}@${revision.slice(0, 8)})`)
+console.log(`ok: ${rows.length} lines, ${files.length} files, ${(bytes / 1024).toFixed(0)} KiB, voice ${voice} (${model}@${revision.slice(0, 8)}). ` +
+  `${spoken.calls.length} voice.say() calls, ${texts} possible texts, all recorded`)
