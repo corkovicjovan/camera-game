@@ -2,6 +2,7 @@ import './menu.css'
 import type { AudioManager } from '../../audio/AudioManager'
 import type { Voice } from '../../audio/Voice'
 import { artUrl } from '../../game/art'
+import { nav, type Screen } from '../../game/nav'
 import type { RunnerSave } from './save'
 import { costumePath, GLOWS, SHOP, type ShopItem } from './wardrobe'
 
@@ -25,6 +26,8 @@ export class RunnerMenu {
   private shown = false
   private armsOnly = false
   private hideTimer = 0
+  /** The open shop is a screen (game/nav.ts): Back, Escape and Done close it. */
+  private readonly shopScreen: Screen = { name: 'shop', leave: () => { this.shop.hidden = true } }
 
   constructor(
     parent: HTMLElement,
@@ -76,10 +79,10 @@ export class RunnerMenu {
     hats.forEach((item, i) => this.tiles.set(item, hatTiles[i]))
     glows.forEach((item, i) => this.tiles.set(item, glowTiles[i]))
     for (const [item, button] of this.tiles) button.addEventListener('click', () => this.pick(item, button))
-    this.shop.querySelector('.rr-done')!.addEventListener('click', () => this.closeShop())
+    this.shop.querySelector('.rr-done')!.addEventListener('click', () => nav.back())
     // A tap on the dim edge around the panel closes the shop too
     this.shop.addEventListener('click', (event) => {
-      if (event.target === this.shop) this.closeShop()
+      if (event.target === this.shop) nav.back()
     })
 
     parent.append(this.bar, this.shop)
@@ -129,17 +132,14 @@ export class RunnerMenu {
     if (!this.shown) return
     this.shown = false
     this.bar.hidden = true
-    this.shop.hidden = true
+    nav.close(this.shopScreen)
   }
 
   private openShop(): void {
     this.refresh()
     this.shop.hidden = false
+    nav.push(this.shopScreen)
     this.shop.querySelector<HTMLButtonElement>('.rr-done')!.focus({ preventScroll: true })
-  }
-
-  private closeShop(): void {
-    this.shop.hidden = true
   }
 
   /** Wears an item; buys it first when it is not owned and the coins are enough. */
