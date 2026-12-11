@@ -277,6 +277,8 @@ export const en = {
   'settings.players': 'Players',
   'settings.player': 'Player: {name}',
   'settings.changePlayer': 'Change player',
+  'settings.musicBy': 'Music by Komiku, cynicmusic, Cleyton Kauffman, Trex0n, Wolfgang_, Kenney and Grieg (Musopen).',
+  'settings.musicCredits': 'Music credits',
   'level.0': 'Easy',
   'level.0.hint': 'Slower, bigger targets',
   'level.1': 'Normal',

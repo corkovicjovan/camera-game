@@ -1,4 +1,5 @@
 import { AudioManager } from '../audio/AudioManager'
+import { gameTrack, MENU_TRACK } from '../audio/music'
 import { Voice } from '../audio/Voice'
 import { CameraError } from '../camera/CameraManager'
 import { loadMode, MODES } from '../modes'
@@ -266,6 +267,11 @@ export class Game {
     }
 
     if (loadSetting(MUTE_KEY) === 'on') this.audio.setMuted(true)
+    // The first tap opens the sound: the menu music loads and starts, unless the tap starts a
+    // game (startGame sets the phase before the microtask runs)
+    this.audio.onFirstUnlock = () => queueMicrotask(() => {
+      if (this.phase === 'READY') this.startMenuMusic()
+    })
     this.createDom()
     this.sim = new URLSearchParams(location.search).has('sim')
     this.vision = this.sim ? new SimVision() : new CameraVision(video)
@@ -280,8 +286,12 @@ export class Game {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.pause()
-      } else {
+        // Also the menu music
+        this.audio.setSuspended(true)
+      } else if (this.isPaused) {
         this.resume()
+      } else {
+        this.audio.setSuspended(false)
       }
     })
 
@@ -623,6 +633,7 @@ export class Game {
     this.setBar('menu')
     this.showProfileButton()
     this.showProgress(this.loaded)
+    this.startMenuMusic()
 
     this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.openGuide())
     // "Show all" turns the filter off; the choices of age and players stay for the next time
@@ -644,6 +655,16 @@ export class Game {
     // The error, update and win pictures go into the art cache now, so they also show offline later
     preloadArt(...Object.values(SCREEN_ART), ...MEDALS.filter(Boolean))
     swapIfIdle()
+  }
+
+  /**
+   * The menu music, from the first tap on: iOS and the autoplay rules of the browsers play
+   * sound only after a tap. It goes on in Settings and the other screens of the menu.
+   */
+  private startMenuMusic(): void {
+    if (!this.audio.unlocked) return
+    this.audio.setTrack(MENU_TRACK)
+    this.audio.startMusic()
   }
 
   /** The player button in the bottom bar of the menu: the color and the name of the player who plays. */
@@ -1062,6 +1083,9 @@ export class Game {
     this.mode = MODES.find(m => m.id === id)!
     this.phase = 'STARTING'
     const run = ++this.run
+    // The menu music stops, and the music of the game loads now: it starts at "Go!"
+    this.audio.stopMusic()
+    this.audio.setTrack(gameTrack(id))
     // The game code and its sprites load while the cards show and the models get ready
     const loading = this.loadGame(this.mode)
 
@@ -1525,7 +1549,7 @@ export class Game {
     // A fanfare and a confetti burst for a winner, a new best or a good round; a soft "aww" otherwise
     const celebrate = isBest || this.mode.players === 2 || result.rating >= 2
     if (celebrate) {
-      this.audio.playLevelUp()
+      this.audio.playWin()
     } else {
       this.audio.playGameOver()
     }
@@ -1578,6 +1602,8 @@ export class Game {
 
   private restartGame(): void {
     this.overlay.classList.add('hidden')
+    // The win music stops; the game music starts again at "Go!"
+    this.audio.stopMusic()
     this.game?.reset()
     // The players are already in view, so go straight to the countdown
     this.startCountdown(performance.now())

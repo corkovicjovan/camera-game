@@ -1,3 +1,5 @@
+import { MUSIC_FILES, WIN_JINGLES, type MusicTrack } from './musicFiles.generated'
+
 // Background music: a gentle C - G - Am - F arpeggio over a soft bass, one chord per bar
 const MUSIC_TEMPO = 112 // beats per minute
 const MUSIC_CHORDS = [
@@ -8,13 +10,43 @@ const MUSIC_CHORDS = [
 ]
 const ARPEGGIO = [0, 1, 2, 1, 3, 2, 1, 2] // chord-note index per eighth note
 const MUSIC_VOLUME = 0.07
+/**
+ * Gain of the recorded loops (public/music). The files are at -16 LUFS and the voice lines at
+ * about -12 LUFS, so the music plays about 14 LU under the voice.
+ */
+const TRACK_VOLUME = 0.3
+/** Gain of the recorded win jingles, a bit louder than the loops. */
+const JINGLE_VOLUME = 0.6
+/** The code-made music hands over to the recording, once it is ready, over this time (s). */
+const TRACK_FADE_IN = 0.6
+/** A recording that stops without a cut fades out with this time constant (s). */
+const TRACK_FADE_OUT = 0.12
+/** The win loop starts this long after the win jingle or fanfare (s). */
+const WIN_LOOP_GAP = 0.3
+/** The code-made fanfare (playLevelUp) is this long (s). */
+const FANFARE = 0.8
 /** The music plays this much quieter while the voice speaks. */
-const DUCKED = 0.35
+const DUCKED = 0.5
 const SCHEDULE_AHEAD = 0.15 // seconds
 const MUSIC_START_DELAY = 0.05 // seconds from startMusic() to the first beat
 
 function midiToFrequency(note: number): number {
   return 440 * Math.pow(2, (note - 69) / 12)
+}
+
+/** What the music plays: a recorded loop, or the music made in code. */
+type MusicOn = MusicTrack | 'code'
+
+interface Playing {
+  track: MusicTrack
+  source: AudioBufferSourceNode
+  gain: GainNode
+}
+
+/** A recording: loading, then decoded. */
+interface Recording {
+  promise: Promise<AudioBuffer>
+  buffer: AudioBuffer | null
 }
 
 export interface ToneOptions {
@@ -28,8 +60,22 @@ export interface ToneOptions {
 export class AudioManager {
   private context: AudioContext | null = null
   private isMuted: boolean = false
-  private musicGain: GainNode | null = null
+  /** All music goes through this gain: mute, the music volume and the ducking. */
+  private musicOut: GainNode | null = null
+  /** The code-made notes go through this gain; a cut disconnects it, so ringing notes stop. */
+  private codeGain: GainNode | null = null
   private musicTimer: number | null = null
+  /** What startMusic() started; null after stopMusic(). */
+  private musicOn: MusicOn | null = null
+  /** The recorded loop that plays now. */
+  private playing: Playing | null = null
+  /** The loop that startMusic() plays; null plays the code-made music. */
+  private track: MusicTrack | null = null
+  /** Loaded and loading recordings, by file. Only the files that the screen needs are kept. */
+  private readonly recordings = new Map<string, Recording>()
+  private wasUnlocked = false
+  /** Runs once, at the first unlock(). */
+  onFirstUnlock: (() => void) | null = null
   private musicStep = 0
   private nextNoteTime = 0
   private tempo = MUSIC_TEMPO
@@ -51,6 +97,14 @@ export class AudioManager {
     source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
     source.connect(ctx.destination)
     source.start()
+    if (this.wasUnlocked) return
+    this.wasUnlocked = true
+    this.onFirstUnlock?.()
+  }
+
+  /** True after the first tap opened the audio output. */
+  get unlocked(): boolean {
+    return this.wasUnlocked
   }
 
   /** The shared context, for the voice clips. */
@@ -61,19 +115,29 @@ export class AudioManager {
   /** Makes the music quieter while the voice speaks. */
   setDucked(ducked: boolean): void {
     this.ducked = ducked
-    const gain = this.musicGain
+    const gain = this.musicOut
     if (gain && this.context) gain.gain.setTargetAtTime(this.musicLevel(), this.context.currentTime, 0.08)
   }
 
   private musicLevel(): number {
-    return this.isMuted ? 0 : MUSIC_VOLUME * this.musicVolume * (this.ducked ? DUCKED : 1)
+    return this.isMuted ? 0 : this.musicVolume * (this.ducked ? DUCKED : 1)
   }
 
   /** Sets the music volume, 0-1; it applies at once, also to music that plays. */
   setMusicVolume(volume: number): void {
     this.musicVolume = volume
-    const gain = this.musicGain
+    const gain = this.musicOut
     if (gain && this.context) gain.gain.setTargetAtTime(this.musicLevel(), this.context.currentTime, 0.05)
+  }
+
+  private music(): GainNode {
+    const ctx = this.ensureContext()
+    if (!this.musicOut) {
+      this.musicOut = ctx.createGain()
+      this.musicOut.gain.value = this.musicLevel()
+      this.musicOut.connect(ctx.destination)
+    }
+    return this.musicOut
   }
 
   private ensureContext(): AudioContext {
@@ -228,9 +292,9 @@ export class AudioManager {
 
   setMuted(muted: boolean): void {
     this.isMuted = muted
-    if (this.musicGain) {
-      this.musicGain.gain.cancelScheduledValues(0)
-      this.musicGain.gain.value = this.musicLevel()
+    if (this.musicOut) {
+      this.musicOut.gain.cancelScheduledValues(0)
+      this.musicOut.gain.value = this.musicLevel()
     }
   }
 
@@ -276,15 +340,158 @@ export class AudioManager {
     return MUSIC_START_DELAY * 1000
   }
 
-  /** Starts the music loop from its first bar; `tempo` in beats per minute. */
+  /** True from startMusic() or playWin() to stopMusic(). */
+  get musicPlaying(): boolean {
+    return this.musicOn !== null
+  }
+
+  /**
+   * Picks the loop that startMusic() plays (src/audio/music.ts); null plays the code-made
+   * music. Starts to load the files that this screen needs and forgets the others: the loop,
+   * and in a game also the win loop and the win jingles.
+   */
+  setTrack(track: MusicTrack | null): void {
+    this.track = track
+    const files = track === 'menu' ? [MUSIC_FILES.menu.file] : [MUSIC_FILES.win.file, ...WIN_JINGLES]
+    if (track && track !== 'menu') files.push(MUSIC_FILES[track].file)
+    for (const file of this.recordings.keys()) if (!files.includes(file)) this.recordings.delete(file)
+    for (const file of files) this.load(file).catch(() => {})
+  }
+
+  private load(file: string): Promise<AudioBuffer> {
+    let recording = this.recordings.get(file)
+    if (!recording) {
+      const promise = fetch(import.meta.env.BASE_URL + file)
+        .then((response) => {
+          if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
+          return response.arrayBuffer()
+        })
+        .then((data) => this.ensureContext().decodeAudioData(data))
+      const entry: Recording = { promise, buffer: null }
+      recording = entry
+      // A failed load (offline, say) is tried again next time
+      promise.then((buffer) => { entry.buffer = buffer }, () => {
+        if (this.recordings.get(file) === entry) this.recordings.delete(file)
+      })
+      this.recordings.set(file, entry)
+    }
+    return recording.promise
+  }
+
+  private decoded(file: string): AudioBuffer | null {
+    return this.recordings.get(file)?.buffer ?? null
+  }
+
+  /**
+   * Starts the music: the loop of setTrack() from its start, or the code-made music from its
+   * first bar, with `tempo` in beats per minute. Until the loop is loaded, and when it cannot
+   * load, the code-made music plays. Nothing changes when this music plays already.
+   */
   startMusic(tempo: number = MUSIC_TEMPO): void {
+    const want: MusicOn = this.track ?? 'code'
+    if (this.musicOn === want) return
+    if (this.musicOn) this.stopMusic(true)
+    this.musicOn = want
+    if (want === 'code') {
+      this.startCode(tempo)
+      return
+    }
+    const { file } = MUSIC_FILES[want]
+    const buffer = this.decoded(file)
+    if (buffer) {
+      this.playLoop(want, buffer, 0, 0)
+      return
+    }
+    this.startCode(tempo)
+    this.load(file).then((loaded) => {
+      if (this.musicOn !== want || this.playing) return
+      this.stopCode(false)
+      this.playLoop(want, loaded, 0, TRACK_FADE_IN)
+    }, () => {
+      if (import.meta.env.DEV) console.warn(`[music] ${file} did not load: the code-made music plays`)
+    })
+  }
+
+  /**
+   * The win: a recorded jingle (the code-made fanfare until the jingles are loaded), then the
+   * win loop once it is loaded. stopMusic() ends it.
+   */
+  playWin(): void {
+    this.stopMusic()
+    const jingles = WIN_JINGLES.map((file) => this.decoded(file)).filter((buffer) => buffer !== null)
+    const ctx = this.ensureContext()
+    let end = ctx.currentTime + FANFARE
+    if (jingles.length > 0) {
+      const jingle = jingles[Math.floor(Math.random() * jingles.length)]
+      const source = ctx.createBufferSource()
+      source.buffer = jingle
+      const gain = ctx.createGain()
+      gain.gain.value = JINGLE_VOLUME
+      source.connect(gain)
+      gain.connect(this.music())
+      source.start()
+      end = ctx.currentTime + jingle.duration
+    } else {
+      this.playLevelUp()
+    }
+    const loop = this.decoded(MUSIC_FILES.win.file)
+    if (!loop) return
+    this.musicOn = 'win'
+    this.playLoop('win', loop, end + WIN_LOOP_GAP - ctx.currentTime, 0)
+  }
+
+  /** Plays a loop, `delay` seconds from now, fading in over `fade` seconds. */
+  private playLoop(track: MusicTrack, buffer: AudioBuffer, delay: number, fade: number): void {
+    const ctx = this.ensureContext()
+    const { loopStart, loopEnd } = MUSIC_FILES[track]
+    const at = ctx.currentTime + delay
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    source.loopStart = loopStart
+    source.loopEnd = loopEnd
+    const gain = ctx.createGain()
+    if (fade > 0) {
+      gain.gain.setValueAtTime(0, at)
+      gain.gain.linearRampToValueAtTime(TRACK_VOLUME, at + fade)
+    } else {
+      gain.gain.value = TRACK_VOLUME
+    }
+    source.connect(gain)
+    gain.connect(this.music())
+    source.start(at, loopStart)
+    this.playing = { track, source, gain }
+  }
+
+  /**
+   * Stops the music. The notes already scheduled ring out and a loop fades out quickly; `cut`
+   * silences them at once, for a sudden stop (Freeze Dance).
+   */
+  stopMusic(cut: boolean = false): void {
+    this.musicOn = null
+    this.stopCode(cut)
+    const playing = this.playing
+    if (!playing || !this.context) return
+    this.playing = null
+    if (cut) {
+      playing.source.stop()
+      playing.gain.disconnect()
+    } else {
+      const now = this.context.currentTime
+      playing.gain.gain.cancelScheduledValues(now)
+      playing.gain.gain.setTargetAtTime(0, now, TRACK_FADE_OUT)
+      playing.source.stop(now + TRACK_FADE_OUT * 6)
+    }
+  }
+
+  private startCode(tempo: number): void {
     if (this.musicTimer !== null) return
     const ctx = this.ensureContext()
-    if (!this.musicGain) {
-      this.musicGain = ctx.createGain()
-      this.musicGain.connect(ctx.destination)
+    if (!this.codeGain) {
+      this.codeGain = ctx.createGain()
+      this.codeGain.gain.value = MUSIC_VOLUME
+      this.codeGain.connect(this.music())
     }
-    this.musicGain.gain.value = this.musicLevel()
     this.tempo = tempo
     this.musicStep = 0
     this.nextNoteTime = ctx.currentTime + MUSIC_START_DELAY
@@ -293,14 +500,11 @@ export class AudioManager {
     this.scheduleMusic()
   }
 
-  /**
-   * Stops scheduling new notes; the notes already scheduled ring out. `cut` silences them
-   * too, for a sudden stop (Freeze Dance).
-   */
-  stopMusic(cut: boolean = false): void {
-    if (cut && this.musicGain) {
-      this.musicGain.disconnect()
-      this.musicGain = null
+  /** Stops scheduling new notes; the notes already scheduled ring out, unless `cut`. */
+  private stopCode(cut: boolean): void {
+    if (cut && this.codeGain) {
+      this.codeGain.disconnect()
+      this.codeGain = null
     }
     if (this.musicTimer === null) return
     window.clearInterval(this.musicTimer)
@@ -309,7 +513,7 @@ export class AudioManager {
 
   private scheduleMusic(): void {
     const ctx = this.context
-    const out = this.musicGain
+    const out = this.codeGain
     if (!ctx || !out) return
     const eighth = 60 / this.tempo / 2
 
