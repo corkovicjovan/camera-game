@@ -41,6 +41,8 @@ export class VisionLoop {
   runPose = true
   /** Look for this many hands; 0 does not run the hand model. */
   maxHands = 0
+  /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
+  masks = true
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -102,7 +104,9 @@ export class VisionLoop {
     if (this.runPose) {
       frame = this.pose.detect(this.image, captured, this.onMasks)
     } else {
-      this.segmenter.copy(this.image)
+      // No masks: the layers empty themselves, so no old camera picture stays in them
+      if (this.masks) this.segmenter.copy(this.image)
+      else this.segmenter.update([], this.image, captured)
       frame = { people: [], timestamp: captured }
     }
     const posed = performance.now()

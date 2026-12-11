@@ -5,11 +5,16 @@
  * before the first load), the game draws its own picture in code.
  */
 
+/** Address of public/art/<path>, also for files that are not pictures (avatars/robot/rig.json). */
+export function artUrl(path: string): string {
+  return `${import.meta.env.BASE_URL}art/${path}`
+}
+
 /** Starts to load public/art/<path>, for example 'objects/goalie-ball.webp'. */
 export function loadArt(path: string): HTMLImageElement {
   const img = new Image()
   img.decoding = 'async'
-  img.src = `${import.meta.env.BASE_URL}art/${path}`
+  img.src = artUrl(path)
   return img
 }
 

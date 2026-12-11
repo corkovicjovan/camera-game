@@ -662,7 +662,8 @@ html, body {
   }
 }
 
-/* Menu buttons in the bottom left: room setup and the display mode (Camera, Shadow) */
+/* Menu buttons in the bottom left: room setup, the display mode (Camera, Shadow, Avatar)
+   and, in Avatar mode, the robot costume */
 .menu-tools {
   position: fixed;
   left: 16px;
@@ -684,6 +685,13 @@ html, body {
   .menu-tools .corner-button {
     width: 52px;
     padding: 0;
+  }
+
+  /* Two buttons per row: the costume button goes above the display button */
+  .menu-tools {
+    width: 112px;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-end;
   }
 
   .menu-tools .tool-label {

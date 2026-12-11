@@ -1,6 +1,7 @@
 import { CameraManager } from '../camera/CameraManager'
 import { HandDetector } from '../pose/HandDetector'
 import { PoseDetector, type PoseFrame, type PoseModel } from '../pose/PoseDetector'
+import { displayUsesMask } from '../renderer/player'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
@@ -48,6 +49,7 @@ export class CameraVision implements VisionSource {
 
   async init(): Promise<void> {
     const start = performance.now()
+    await this.pose.setMasks(displayUsesMask())
     await this.pose.init()
     visionStats.delegate = this.pose.delegate
     visionStats.model = MODEL
@@ -64,15 +66,18 @@ export class CameraVision implements VisionSource {
     // sharper camera picture; the crop scales it back to 640 wide, so the models cost the same.
     // Games without people to frame use the whole picture.
     const sharp = needs.people > 0 && this.framing.settings.zoom > SHARP_ZOOM
+    // The display mode can change in the menu, between games
+    const masks = displayUsesMask()
     await Promise.all([
       this.camera.start(CAMERA_WIDTH || (sharp ? 1280 : 640)),
-      people > 0 ? this.pose.setMaxPeople(people) : null,
+      people > 0 ? this.pose.setMaxPeople(people).then(() => this.pose.setMasks(masks)) : null,
       // The hand model loads the first time a game needs it
       needs.hands > 0 ? this.hands.load().then(() => this.hands.setMaxHands(needs.hands)) : null
     ])
     if (needs.hands > 0) visionStats.handModel = this.hands.delegate
     this.loop.runPose = people > 0
     this.loop.maxHands = needs.hands
+    this.loop.masks = masks
     this.loop.cameraZoom = 1
     const zoom = this.camera.zoom
     visionStats.camera = `${this.video.videoWidth}x${this.video.videoHeight}${zoom ? ` zoom ${zoom.min}-${zoom.max}` : ''}`

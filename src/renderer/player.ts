@@ -1,10 +1,11 @@
+import { drawAvatars, loadAvatar, type Costume } from './avatar'
 import { drawBody, tintGlow, type BodyLayers } from './body'
 
 /**
  * How the games show the players. One setting for the device and all games, saved in the
  * browser. The game rules never read it: they use the pose points only.
  */
-export type DisplayMode = 'camera' | 'shadow'
+export type DisplayMode = 'camera' | 'shadow' | 'avatar'
 
 /** Draws the players of one camera frame; the arguments are those of `drawBody`. */
 type PlayerDrawer = (
@@ -25,6 +26,8 @@ interface DisplayInfo {
    * behind Puppet Show. False keeps every camera pixel off the screen.
    */
   readonly showsCamera: boolean
+  /** The pose model makes the players' silhouettes (masks). Off saves that work on every frame. */
+  readonly usesMask: boolean
   readonly draw: PlayerDrawer
 }
 
@@ -33,16 +36,32 @@ interface DisplayInfo {
  * one more name in `DisplayMode`; the games call `drawPlayer` and need no change.
  */
 const MODES: Record<DisplayMode, DisplayInfo> = {
-  camera: { label: 'Camera', icon: '🎥', showsCamera: true, draw: drawBody },
-  shadow: { label: 'Shadow', icon: '👤', showsCamera: false, draw: drawShadow }
+  camera: { label: 'Camera', icon: '🎥', showsCamera: true, usesMask: true, draw: drawBody },
+  shadow: { label: 'Shadow', icon: '👤', showsCamera: false, usesMask: true, draw: drawShadow },
+  // A robot drawn from the pose points (renderer/avatar); it needs no silhouette
+  avatar: {
+    label: 'Avatar', icon: '🤖', showsCamera: false, usesMask: false,
+    draw: (ctx, _layers, centerX, top, height, color) => drawAvatars(ctx, centerX, top, height, color, costume)
+  }
 }
+
+/** What the robot of Avatar mode wears, in menu order; the first is the default. */
+const COSTUMES: Record<Costume, { readonly label: string; readonly icon: string }> = {
+  none: { label: 'No costume', icon: '👕' },
+  cape: { label: 'Cape', icon: '🦸' },
+  'cat-ears': { label: 'Cat ears', icon: '🐱' },
+  crown: { label: 'Crown', icon: '👑' },
+  helmet: { label: 'Space helmet', icon: '🚀' }
+}
+const COSTUME_ORDER = Object.keys(COSTUMES) as Costume[]
 
 /** In menu order; the first is the default. */
 const DISPLAY_MODES = Object.keys(MODES) as DisplayMode[]
 
 const STORAGE_KEY = 'camera-game-display'
 
-let current = loadMode()
+let { mode: current, costume } = loadSetting()
+if (current === 'avatar') loadAvatar()
 
 /** The mode after the current one, for a switch that steps through them all. */
 export function nextDisplayMode(): DisplayMode {
@@ -53,16 +72,46 @@ export function displayInfo(mode: DisplayMode = current): DisplayInfo {
   return MODES[mode]
 }
 
+export function displayMode(): DisplayMode {
+  return current
+}
+
 /** False while the camera picture must not show anywhere on screen. */
 export function displayShowsCamera(): boolean {
   return MODES[current].showsCamera
 }
 
+/** False while no display mode needs the players' silhouettes, so the pose model can skip them. */
+export function displayUsesMask(): boolean {
+  return MODES[current].usesMask
+}
+
 /** Applies at once and is saved in the browser. */
 export function setDisplayMode(mode: DisplayMode): void {
   current = mode
+  if (mode === 'avatar') loadAvatar()
+  saveSetting()
+}
+
+/** Label and icon of a costume of the Avatar mode robot; default the one it wears. */
+export function costumeInfo(of: Costume = costume): { readonly label: string; readonly icon: string } {
+  return COSTUMES[of]
+}
+
+/** The costume after the current one, for a switch that steps through them all. */
+export function nextCostume(): Costume {
+  return COSTUME_ORDER[(COSTUME_ORDER.indexOf(costume) + 1) % COSTUME_ORDER.length]
+}
+
+/** Applies at once and is saved with the display mode. */
+export function setCostume(next: Costume): void {
+  costume = next
+  saveSetting()
+}
+
+function saveSetting(): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode }))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ mode: current, costume }))
   } catch {
     // localStorage unavailable - the setting lasts until the page closes
   }
@@ -72,18 +121,25 @@ function isMode(value: unknown): value is DisplayMode {
   return typeof value === 'string' && value in MODES
 }
 
-/** `?display=shadow` picks a mode for this page only (for tests and shared links); else the saved choice. */
-function loadMode(): DisplayMode {
-  const param = new URLSearchParams(location.search).get('display')
-  if (isMode(param)) return param
+function isCostume(value: unknown): value is Costume {
+  return typeof value === 'string' && value in COSTUMES
+}
+
+/**
+ * `?display=avatar` and `?costume=crown` pick a mode and a costume for this page only (for
+ * tests and shared links); else the saved choice.
+ */
+function loadSetting(): { mode: DisplayMode; costume: Costume } {
+  let stored: { mode?: unknown; costume?: unknown } | null
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
-    const mode = (stored as { mode?: unknown } | null)?.mode
-    if (isMode(mode)) return mode
+    stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as typeof stored
   } catch {
     // localStorage unavailable or corrupted - use the default
+    stored = null
   }
-  return DISPLAY_MODES[0]
+  const params = new URLSearchParams(location.search)
+  const mode = [params.get('display'), stored?.mode].find(isMode) ?? DISPLAY_MODES[0]
+  return { mode, costume: [params.get('costume'), stored?.costume].find(isCostume) ?? COSTUME_ORDER[0] }
 }
 
 /**
