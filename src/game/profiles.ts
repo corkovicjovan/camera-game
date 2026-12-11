@@ -1,6 +1,7 @@
 import { bodyShape, matchProfile, newProfile, type BodyProfile } from '../pose/calibration'
 import { LM, MIN_VISIBILITY, type Landmark } from '../pose/PoseDetector'
 import { loadSetting, saveSetting } from './device'
+import { t } from '../i18n'
 
 /*
  * Player profiles: a name and a color per player, typed by a grown-up on the menu. Each
@@ -30,15 +31,16 @@ const STATS_KEY = 'camera-game-stats'
 export const MAX_PROFILES = 8
 export const MAX_NAME = 14
 
-export const PROFILE_COLORS: readonly { color: string; name: string }[] = [
-  { color: '#4FA3FF', name: 'Blue' },
-  { color: '#FF7EB6', name: 'Pink' },
-  { color: '#3DBE7A', name: 'Green' },
-  { color: '#FF9F43', name: 'Orange' },
-  { color: '#A57BFF', name: 'Purple' },
-  { color: '#FFC93C', name: 'Yellow' },
-  { color: '#FF5D5D', name: 'Red' },
-  { color: '#2EC4B6', name: 'Teal' }
+/** The colors a player can pick; `name` is for a screen reader, in the language of the screen. */
+export const PROFILE_COLORS: readonly { color: string; readonly name: string }[] = [
+  { color: '#4FA3FF', get name() { return t('color.blue') } },
+  { color: '#FF7EB6', get name() { return t('color.pink') } },
+  { color: '#3DBE7A', get name() { return t('color.green') } },
+  { color: '#FF9F43', get name() { return t('color.orange') } },
+  { color: '#A57BFF', get name() { return t('color.purple') } },
+  { color: '#FFC93C', get name() { return t('color.yellow') } },
+  { color: '#FF5D5D', get name() { return t('color.red') } },
+  { color: '#2EC4B6', get name() { return t('color.teal') } }
 ]
 
 /** A learned body shape follows a new match this much, so it adapts to a growing kid. */
@@ -103,7 +105,7 @@ export function welcomeLine(profile: Profile): string {
 
 /** The name on the screen; a profile without a name is "Player". */
 export function displayName(profile: Profile): string {
-  return profile.name.trim() || 'Player'
+  return profile.name.trim() || t('profiles.default')
 }
 
 /** Text for innerHTML: a typed name may hold < or &. */

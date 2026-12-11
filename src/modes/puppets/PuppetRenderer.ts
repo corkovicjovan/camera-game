@@ -5,6 +5,7 @@ import { displayShowsCamera } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
 import { BUBBLE_MS, POPUP_MS, ROUND_MS, YUCK_MS, type PuppetState } from './PuppetState'
 import type { Character, Puppet, Snack } from './types'
+import { t } from './text'
 
 /** The sprites leave transparent space around the object: object width / image width. */
 const SPRITE_FILL = 0.85
@@ -410,7 +411,8 @@ export class PuppetRenderer {
     const x = Math.min(this.width - 120, Math.max(120, p.x + p.ax * r * 0.4))
     const y = Math.max(this.height * VALANCE + size * 1.5, p.y - r * 1.55 - size)
     ctx.font = `800 ${size}px ${FONT_FAMILY}`
-    const w = ctx.measureText(p.bubble).width + size * 1.1
+    const text = t(p.bubble)
+    const w = ctx.measureText(text).width + size * 1.1
     const h = size * 1.6
     ctx.globalAlpha = fade
     ctx.fillStyle = 'white'
@@ -426,7 +428,7 @@ export class PuppetRenderer {
     ctx.fillStyle = p.yuckAt === p.bubbleAt ? '#5E8A1A' : p.character.outline
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(p.bubble, x, y + size * 0.05)
+    ctx.fillText(text, x, y + size * 0.05)
     ctx.globalAlpha = 1
   }
 
@@ -561,6 +563,7 @@ export class PuppetRenderer {
       ctx.fillRect(p.wristX - 4, p.wristY - 4, 8, 8)
       ctx.font = `700 16px ${FONT_FAMILY}`
       ctx.textAlign = 'center'
+      // i18n-ignore
       ctx.fillText(`open ${p.open.toFixed(2)} [${p.closedAt.toFixed(2)}-${p.openAt.toFixed(2)}]`, p.x, p.y + p.r * 1.4)
     }
   }

@@ -1,5 +1,6 @@
 import { drawAvatars, loadAvatar, type Costume } from './avatar'
 import { drawBody, tintGlow, type BodyLayers } from './body'
+import { t } from '../i18n'
 
 /**
  * How the games show the players. One setting for the device and all games, saved in the
@@ -18,7 +19,7 @@ type PlayerDrawer = (
 ) => void
 
 interface DisplayInfo {
-  /** Label and icon for the menu switch. */
+  /** Label (in the language of the screen) and icon for the menu switch. */
   readonly label: string
   readonly icon: string
   /**
@@ -36,22 +37,22 @@ interface DisplayInfo {
  * one more name in `DisplayMode`; the games call `drawPlayer` and need no change.
  */
 const MODES: Record<DisplayMode, DisplayInfo> = {
-  camera: { label: 'Camera', icon: '🎥', showsCamera: true, usesMask: true, draw: drawBody },
-  shadow: { label: 'Shadow', icon: '👤', showsCamera: false, usesMask: true, draw: drawShadow },
+  camera: { get label() { return t('look.camera') }, icon: '🎥', showsCamera: true, usesMask: true, draw: drawBody },
+  shadow: { get label() { return t('look.shadow') }, icon: '👤', showsCamera: false, usesMask: true, draw: drawShadow },
   // A robot drawn from the pose points (renderer/avatar); it needs no silhouette
   avatar: {
-    label: 'Avatar', icon: '🤖', showsCamera: false, usesMask: false,
+    get label() { return t('look.avatar') }, icon: '🤖', showsCamera: false, usesMask: false,
     draw: (ctx, _layers, centerX, top, height, color) => drawAvatars(ctx, centerX, top, height, color, costume)
   }
 }
 
 /** What the robot of Avatar mode wears, in menu order; the first is the default. */
 const COSTUMES: Record<Costume, { readonly label: string; readonly icon: string }> = {
-  none: { label: 'No costume', icon: '👕' },
-  cape: { label: 'Cape', icon: '🦸' },
-  'cat-ears': { label: 'Cat ears', icon: '🐱' },
-  crown: { label: 'Crown', icon: '👑' },
-  helmet: { label: 'Space helmet', icon: '🚀' }
+  none: { get label() { return t('costume.none') }, icon: '👕' },
+  cape: { get label() { return t('costume.cape') }, icon: '🦸' },
+  'cat-ears': { get label() { return t('costume.cat-ears') }, icon: '🐱' },
+  crown: { get label() { return t('costume.crown') }, icon: '👑' },
+  helmet: { get label() { return t('costume.helmet') }, icon: '🚀' }
 }
 const COSTUME_ORDER = Object.keys(COSTUMES) as Costume[]
 

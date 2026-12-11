@@ -9,10 +9,12 @@
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
 import { atLevel, type Level } from '../../game/level'
 import { LEVELS, type Tuning } from './levels'
+import type { PoseKey } from './text'
 
 export interface DancePose {
   id: string
-  label: string
+  /** Key of the move name in text.ts. */
+  label: PoseKey
   color: string
   /** Screen angle of each part, see PART_COUNT. */
   angles: Float32Array
@@ -34,7 +36,7 @@ type Arms = [number, number, number, number]
 /** Thigh, shin (left), thigh, shin (right): degrees away from straight down, positive = outward. */
 type Legs = [number, number, number, number]
 
-function pose(id: string, label: string, color: string, arms: Arms, legs?: Legs, lean?: number): DancePose {
+function pose(id: string, label: PoseKey, color: string, arms: Arms, legs?: Legs, lean?: number): DancePose {
   const angles = new Float32Array(PART_COUNT)
   const weights = new Float32Array(PART_COUNT)
   const l = legs ?? STANDING
@@ -53,30 +55,30 @@ function pose(id: string, label: string, color: string, arms: Arms, legs?: Legs,
 }
 
 /** The dancer between moves. Not scored. */
-export const REST = pose('rest', 'Get ready!', '#8E7CFF', [18, 22, 18, 22])
+export const REST = pose('rest', 'pose.rest', '#8E7CFF', [18, 22, 18, 22])
 
 export const POSES: Record<string, DancePose> = {}
 for (const p of [
-  pose('hands-up', 'Hands up!', '#FF5D8F', [170, 175, 170, 175]),
-  pose('t-pose', 'T-pose!', '#4FA3FF', [90, 90, 90, 90]),
-  pose('star', 'Star jump!', '#FFB020', [135, 140, 135, 140], [25, 25, 25, 25]),
-  pose('reach-l', 'Reach up!', '#3DCB8C', [170, 175, 15, 15]),
-  pose('reach-r', 'Reach up!', '#3DCB8C', [15, 15, 170, 175]),
-  pose('airplane-l', 'Airplane!', '#47B8E0', [70, 70, 110, 110], undefined, -20),
-  pose('airplane-r', 'Airplane!', '#47B8E0', [110, 110, 70, 70], undefined, 20),
-  pose('flamingo-l', 'Flamingo!', '#FF7EB6', [90, 95, 90, 95], [60, 10, 8, 0]),
-  pose('flamingo-r', 'Flamingo!', '#FF7EB6', [90, 95, 90, 95], [8, 0, 60, 10]),
-  pose('robot', 'Robot!', '#7C8CA8', [20, 95, 20, 95]),
-  pose('muscles', 'Muscles!', '#FF8A3D', [90, 175, 90, 175]),
-  pose('disco-l', 'Disco!', '#B57BFF', [150, 155, -25, -30]),
-  pose('disco-r', 'Disco!', '#B57BFF', [-25, -30, 150, 155]),
-  pose('squat', 'Squat!', '#20C3B0', [90, 90, 90, 90], SQUAT),
-  pose('rocket', 'Rocket!', '#FF5A5F', [170, 175, 170, 175], SQUAT),
-  pose('head', 'Hands on head', '#E26BD8', [140, -130, 140, -130]),
-  pose('hips', 'Hands on hips', '#F2A93B', [45, -45, 45, -45]),
-  pose('hero', 'Superhero!', '#3D7BFF', [45, -45, 170, 175]),
-  pose('stretch-l', 'Side stretch', '#2EC4E8', [10, 10, 170, -150], undefined, -15),
-  pose('stretch-r', 'Side stretch', '#2EC4E8', [170, -150, 10, 10], undefined, 15)
+  pose('hands-up', 'pose.handsUp', '#FF5D8F', [170, 175, 170, 175]),
+  pose('t-pose', 'pose.tPose', '#4FA3FF', [90, 90, 90, 90]),
+  pose('star', 'pose.star', '#FFB020', [135, 140, 135, 140], [25, 25, 25, 25]),
+  pose('reach-l', 'pose.reachUp', '#3DCB8C', [170, 175, 15, 15]),
+  pose('reach-r', 'pose.reachUp', '#3DCB8C', [15, 15, 170, 175]),
+  pose('airplane-l', 'pose.airplane', '#47B8E0', [70, 70, 110, 110], undefined, -20),
+  pose('airplane-r', 'pose.airplane', '#47B8E0', [110, 110, 70, 70], undefined, 20),
+  pose('flamingo-l', 'pose.flamingo', '#FF7EB6', [90, 95, 90, 95], [60, 10, 8, 0]),
+  pose('flamingo-r', 'pose.flamingo', '#FF7EB6', [90, 95, 90, 95], [8, 0, 60, 10]),
+  pose('robot', 'pose.robot', '#7C8CA8', [20, 95, 20, 95]),
+  pose('muscles', 'pose.muscles', '#FF8A3D', [90, 175, 90, 175]),
+  pose('disco-l', 'pose.disco', '#B57BFF', [150, 155, -25, -30]),
+  pose('disco-r', 'pose.disco', '#B57BFF', [-25, -30, 150, 155]),
+  pose('squat', 'pose.squat', '#20C3B0', [90, 90, 90, 90], SQUAT),
+  pose('rocket', 'pose.rocket', '#FF5A5F', [170, 175, 170, 175], SQUAT),
+  pose('head', 'pose.head', '#E26BD8', [140, -130, 140, -130]),
+  pose('hips', 'pose.hips', '#F2A93B', [45, -45, 45, -45]),
+  pose('hero', 'pose.hero', '#3D7BFF', [45, -45, 170, 175]),
+  pose('stretch-l', 'pose.stretch', '#2EC4E8', [10, 10, 170, -150], undefined, -15),
+  pose('stretch-r', 'pose.stretch', '#2EC4E8', [170, -150, 10, 10], undefined, 15)
 ]) POSES[p.id] = p
 
 /** One move in the song. Times are in beats from the first beat of the music. */

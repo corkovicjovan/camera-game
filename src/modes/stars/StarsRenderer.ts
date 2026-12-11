@@ -3,6 +3,7 @@ import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObjec
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import type { Scene } from '../../game/art'
+import { t } from './text'
 import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
@@ -354,7 +355,7 @@ export class StarsRenderer {
     ctx.font = SMALL_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    drawOutlinedText(ctx, `Best ${highScore}`, this.width / 2, 86, 'rgba(255, 255, 255, 0.95)', 4)
+    drawOutlinedText(ctx, t('best', { n: highScore }), this.width / 2, 86, 'rgba(255, 255, 255, 0.95)', 4)
   }
 
   private drawLevel(level: number): void {
@@ -362,7 +363,7 @@ export class StarsRenderer {
     ctx.font = SMALL_FONT
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
-    drawOutlinedText(ctx, `Level ${level}`, this.width - 20, 26, '#E7D4FF', 5)
+    drawOutlinedText(ctx, t('level', { n: level }), this.width - 20, 26, '#E7D4FF', 5)
   }
 
   private drawCombo(combo: number, now: number): void {
@@ -376,7 +377,7 @@ export class StarsRenderer {
     ctx.save()
     ctx.translate(this.width - 20, 60)
     ctx.scale(scale, scale)
-    drawOutlinedText(ctx, `${combo}x combo!`, 0, 0, fill, 6)
+    drawOutlinedText(ctx, t('combo', { n: combo }), 0, 0, fill, 6)
     ctx.restore()
   }
 

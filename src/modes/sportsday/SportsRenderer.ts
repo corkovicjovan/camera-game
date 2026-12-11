@@ -4,6 +4,8 @@ import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { ATTEMPTS, EVENTS, type SportEvent, type SportsState } from './SportsState'
+import { formatNumber } from '../../i18n'
+import { cue, eventName, t } from './text'
 
 const TRACK = '#E8693F'
 const TRACK_DARK = '#C9502C'
@@ -324,9 +326,9 @@ export class SportsRenderer {
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
     ctx.font = BIG_FONT(narrow ? 30 : 40)
-    drawOutlinedText(ctx, event.name, 20, 16, 'white', 7)
+    drawOutlinedText(ctx, eventName(event.id), 20, 16, 'white', 7)
     ctx.font = BIG_FONT(20)
-    const tryText = state.phase === 'ceremony' ? 'Medals!' : `Try ${state.attempt + 1} of ${ATTEMPTS}`
+    const tryText = state.phase === 'ceremony' ? t('medals') : t('try', { n: state.attempt + 1, total: ATTEMPTS })
     drawOutlinedText(ctx, tryText, 20, narrow ? 52 : 62, '#FFD23F', 5)
     // Speed bar
     const barW = narrow ? 120 : 200
@@ -346,7 +348,7 @@ export class SportsRenderer {
     if (best > 0) {
       ctx.textAlign = 'right'
       ctx.font = BIG_FONT(22)
-      drawOutlinedText(ctx, `Best ${best.toFixed(event.digits)} m`, w - 20, 20, 'white', 5)
+      drawOutlinedText(ctx, t('best', { d: formatNumber(best, event.digits) }), w - 20, 20, 'white', 5)
     }
 
     ctx.textAlign = 'center'
@@ -354,27 +356,27 @@ export class SportsRenderer {
     const big = Math.min(72, w * 0.13)
     if (state.phase === 'ready') {
       ctx.font = BIG_FONT(big)
-      drawOutlinedText(ctx, event.name, w / 2, h * 0.32, 'white', 10)
+      drawOutlinedText(ctx, eventName(event.id), w / 2, h * 0.32, 'white', 10)
       ctx.font = BIG_FONT(big * 0.5)
-      drawOutlinedText(ctx, 'Run on the spot!', w / 2, h * 0.32 + big * 0.85, '#FFD23F', 7)
+      drawOutlinedText(ctx, t('runHint'), w / 2, h * 0.32 + big * 0.85, '#FFD23F', 7)
     } else if (state.phase === 'run' && state.inZone) {
       const pulse = 1 + Math.sin(now / 90) * 0.06
       ctx.save()
       ctx.translate(w / 2, h * 0.3)
       ctx.scale(pulse, pulse)
       ctx.font = BIG_FONT(big * 1.2)
-      drawOutlinedText(ctx, event.id === 'longjump' ? 'JUMP!' : 'THROW!', 0, 0, '#FFE15A', 12)
+      drawOutlinedText(ctx, cue(event.id), 0, 0, '#FFE15A', 12)
       ctx.restore()
     } else if (state.phase === 'result') {
       const e = state.event
       const medal = state.medal(e, state.last)
       ctx.font = BIG_FONT(big)
-      drawOutlinedText(ctx, `${state.last.toFixed(event.digits)} m`, w / 2, h * 0.3, 'white', 10)
+      drawOutlinedText(ctx, t('meters', { d: formatNumber(state.last, event.digits) }), w / 2, h * 0.3, 'white', 10)
       this.drawMedal(medal, w / 2, h * 0.3 + big * 1.25, big * 1.4)
       const isBest = state.bests[event.id] === state.last && state.newBest[e]
       if (isBest) {
         ctx.font = BIG_FONT(big * 0.45)
-        drawOutlinedText(ctx, 'New best!', w / 2, h * 0.3 - big * 0.85, '#3DDC97', 6)
+        drawOutlinedText(ctx, t('newBest'), w / 2, h * 0.3 - big * 0.85, '#3DDC97', 6)
       }
     } else if (state.phase === 'ceremony') {
       // Both events with their medal and best distance
@@ -384,14 +386,14 @@ export class SportsRenderer {
         const distance = state.roundBest(i)
         const medal = state.medal(i, distance)
         ctx.font = BIG_FONT(Math.min(30, w * 0.055))
-        drawOutlinedText(ctx, ev.name, x, h * 0.2, 'white', 6)
+        drawOutlinedText(ctx, eventName(ev.id), x, h * 0.2, 'white', 6)
         this.drawMedal(medal, x, h * 0.2 + big * 1.2, big * 1.6)
         if (medal === 0) {
           ctx.font = BIG_FONT(big * 0.4)
-          drawOutlinedText(ctx, 'Good try!', x, h * 0.2 + big * 1.2, '#FFD23F', 5)
+          drawOutlinedText(ctx, t('goodTry'), x, h * 0.2 + big * 1.2, '#FFD23F', 5)
         }
         ctx.font = BIG_FONT(Math.min(34, w * 0.065))
-        drawOutlinedText(ctx, `${distance.toFixed(ev.digits)} m`, x, h * 0.2 + big * 2.3, 'white', 6)
+        drawOutlinedText(ctx, t('meters', { d: formatNumber(distance, ev.digits) }), x, h * 0.2 + big * 2.3, 'white', 6)
       })
     }
   }

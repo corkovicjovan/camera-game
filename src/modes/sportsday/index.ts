@@ -2,6 +2,8 @@ import type { ModeDefinition } from '../types'
 import { SportsRenderer } from './SportsRenderer'
 import { EVENTS, SportsState, type EventId, type SportsEvents } from './SportsState'
 import { playLand, playStep, playTakeoff, playWhistle } from './sounds'
+import { formatNumber } from '../../i18n'
+import { eventName, t } from './text'
 
 const INTROS: Record<EventId, string> = {
   longjump: 'Long jump! Run on the spot, then jump in the yellow zone!',
@@ -73,10 +75,14 @@ export const mode: ModeDefinition = {
         const rating = Math.round(medals.reduce((a, b) => a + b, 0) / medals.length) as 0 | 1 | 2 | 3
         return {
           score,
-          detail: EVENTS.map((ev, i) => `${ev.name} ${bests[i].toFixed(ev.digits)} m`).join(' · '),
+          detail: EVENTS.map((ev, i) => t('detail', { name: eventName(ev.id), d: formatNumber(bests[i], ev.digits) })).join(' · '),
           rating,
-          headline: 'Sports Day!',
-          cheer: score > best() ? 'New high score!' : rating >= 2 ? 'What a champion!' : 'Great try!'
+          headline: { say: 'Sports Day!', text: t('headline') },
+          cheer: score > best()
+            ? { say: 'New high score!', text: t('result.newHighScore') }
+            : rating >= 2
+              ? { say: 'What a champion!', text: t('champion') }
+              : { say: 'Great try!', text: t('result.greatTry') }
         }
       },
 

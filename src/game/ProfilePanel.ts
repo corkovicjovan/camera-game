@@ -2,6 +2,7 @@ import { nav } from './nav'
 import {
   displayName, escapeHtml, MAX_NAME, MAX_PROFILES, PROFILE_COLORS, SPOKEN_NAMES, type Profile, type Profiles
 } from './profiles'
+import { t } from '../i18n'
 
 /*
  * The menu panel "Who is playing?": a tap picks a player. A grown-up adds a player, or edits
@@ -31,15 +32,15 @@ export class ProfilePanel {
         <button class="profile-chip" data-id="${p.id}" aria-pressed="${p.id === active.id}" style="--profile: ${p.color}">
           <span class="profile-dot"></span>${escapeHtml(displayName(p))}
         </button>
-        <button class="profile-edit-button" data-id="${p.id}" aria-label="Change ${escapeHtml(displayName(p))}">✏️</button>
+        <button class="profile-edit-button" data-id="${p.id}" aria-label="${t('profiles.change', { name: escapeHtml(displayName(p)) })}">✏️</button>
       </div>`).join('')
     this.root.innerHTML = `
       <div class="panel card profiles">
-        <h1 class="title card-title">Who is playing?</h1>
+        <h1 class="title card-title">${t('profiles.title')}</h1>
         <div class="profile-list">${chips}</div>
-        ${this.profiles.list.length < MAX_PROFILES ? '<button class="game-over-button change-game-button profile-add">+ New player</button>' : ''}
-        <button class="game-over-button play-again-button profile-done">Done</button>
-        <p class="card-note">Each player has their own best scores and stickers. The camera knows a player again by body shape. It saves two numbers, never a picture.</p>
+        ${this.profiles.list.length < MAX_PROFILES ? `<button class="game-over-button change-game-button profile-add">${t('profiles.add')}</button>` : ''}
+        <button class="game-over-button play-again-button profile-done">${t('profiles.done')}</button>
+        <p class="card-note">${t('profiles.note')}</p>
       </div>
     `
     for (const chip of this.root.querySelectorAll<HTMLButtonElement>('.profile-chip')) {
@@ -72,18 +73,18 @@ export class ProfilePanel {
     const canRemove = profile && this.profiles.list.length > 1
     this.root.innerHTML = `
       <div class="panel card profile-form">
-        <h1 class="title card-title">${profile ? 'Change player' : 'New player'}</h1>
-        <label class="profile-label">Name (typed by a grown-up)
+        <h1 class="title card-title">${profile ? t('profiles.edit') : t('profiles.new')}</h1>
+        <label class="profile-label">${t('profiles.nameLabel')}
           <input class="profile-name" type="text" maxlength="${MAX_NAME}" autocomplete="off" spellcheck="false"
-            list="spoken-names" value="${escapeHtml(profile?.name ?? '')}" placeholder="Name">
+            list="spoken-names" value="${escapeHtml(profile?.name ?? '')}" placeholder="${t('profiles.namePlaceholder')}">
         </label>
         <datalist id="spoken-names">${SPOKEN_NAMES.map((n) => `<option value="${n}"></option>`).join('')}</datalist>
-        <p class="card-note">The voice says the names in the list, for example “Welcome back, Mia!”. It says other names only on the screen.</p>
-        <div class="color-picks" role="group" aria-label="Color">${colors}</div>
-        <button class="game-over-button play-again-button profile-save">Save</button>
-        <button class="game-over-button change-game-button profile-cancel">Cancel</button>
-        ${profile?.shape ? '<button class="text-button profile-forget">Learn the body shape again</button>' : ''}
-        ${canRemove ? '<button class="text-button profile-remove">Remove this player and the scores</button>' : ''}
+        <p class="card-note">${t('profiles.voiceNote')}</p>
+        <div class="color-picks" role="group" aria-label="${t('profiles.color')}">${colors}</div>
+        <button class="game-over-button play-again-button profile-save">${t('profiles.save')}</button>
+        <button class="game-over-button change-game-button profile-cancel">${t('profiles.cancel')}</button>
+        ${profile?.shape ? `<button class="text-button profile-forget">${t('profiles.forget')}</button>` : ''}
+        ${canRemove ? `<button class="text-button profile-remove">${t('profiles.remove')}</button>` : ''}
       </div>
     `
     const input = this.root.querySelector<HTMLInputElement>('.profile-name')!
@@ -108,7 +109,7 @@ export class ProfilePanel {
       nav.back()
     })
     this.root.querySelector('.profile-remove')?.addEventListener('click', () => {
-      if (!confirm(`Remove ${displayName(profile!)} and all the scores and stickers of this player?`)) return
+      if (!confirm(t('profiles.confirmRemove', { name: displayName(profile!) }))) return
       this.profiles.remove(profile!.id)
       this.onSwitch()
       nav.back()

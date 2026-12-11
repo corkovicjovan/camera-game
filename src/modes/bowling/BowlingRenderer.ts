@@ -9,6 +9,8 @@ import {
   DECK_END, GUTTER_WIDTH, KICKBACK, LANE_HALF, LANE_LENGTH, PIN_HEIGHT, PIN_R, PIT_END, type Pin
 } from './physics'
 import { scoreSheet, type FrameView } from './scoring'
+import { t } from './text'
+import { playerName } from '../../i18n'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
@@ -200,24 +202,24 @@ export class BowlingRenderer {
       case 'strike':
         this.flashStart = now
         this.shakeScreen(12, 450)
-        this.showBanner('STRIKE!', 'white', 2300, true)
+        this.showBanner(t('strike'), 'white', 2300, true)
         this.confetti(x, y, 120, 14)
         this.confetti(this.width * 0.2, this.height * 0.35, 40, 10)
         this.confetti(this.width * 0.8, this.height * 0.35, 40, 10)
         break
       case 'spare':
         this.shakeScreen(7, 300)
-        this.showBanner('SPARE!', COLORS[player], 2000)
+        this.showBanner(t('spare'), COLORS[player], 2000)
         this.confetti(x, y, 80, 11)
         break
       case 'gutter':
-        this.showBanner('Gutter!', '#B9B4E8', 1400, false, false)
+        this.showBanner(t('gutter'), '#B9B4E8', 1400, false, false)
         break
       case 'miss':
-        this.showBanner('So close!', '#B9B4E8', 1400, false, false)
+        this.showBanner(t('soClose'), '#B9B4E8', 1400, false, false)
         break
       case 'pins':
-        this.showBanner(pins === 1 ? '1 pin!' : `${pins} pins!`, COLORS[player], 1400, false, pins >= 7)
+        this.showBanner(t('pins', { n: pins }), COLORS[player], 1400, false, pins >= 7)
         if (pins >= 7) this.confetti(x, y, 30, 8)
         break
     }
@@ -687,7 +689,7 @@ export class BowlingRenderer {
         ctx.font = NAME_FONT
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        const label = solo ? 'Your turn' : `${NAMES[i]}'s turn`
+        const label = solo ? t('turn.you') : t('turn.name', { name: playerName(i) })
         const tw = ctx.measureText(label).width + 28
         ctx.fillStyle = COLORS[i]
         ctx.strokeStyle = 'white'
@@ -837,7 +839,7 @@ export class BowlingRenderer {
       ctx.fill()
       ctx.font = NAME_FONT
       ctx.fillStyle = 'white'
-      ctx.fillText(game.players.length === 1 ? 'You' : NAMES[i], x0 + nameW / 2, y + rowH / 2 + 1)
+      ctx.fillText(game.players.length === 1 ? t('you') : playerName(i), x0 + nameW / 2, y + rowH / 2 + 1)
 
       for (let fIdx = 0; fIdx < frames; fIdx++) {
         const cx = x0 + nameW + fIdx * cellW
@@ -899,18 +901,18 @@ export class BowlingRenderer {
 
   private drawTurnBanner(game: BowlingGame): void {
     if (game.phase !== 'aim' || game.clock === 0 || game.phaseTime > 1600) return
-    const t = game.phaseTime / 1600
+    const k = game.phaseTime / 1600
     const ctx = this.ctx
-    const scale = t < 0.15 ? 0.6 + (t / 0.15) * 0.4 : 1
+    const scale = k < 0.15 ? 0.6 + (k / 0.15) * 0.4 : 1
     ctx.save()
-    ctx.globalAlpha = t > 0.8 ? (1 - t) / 0.2 : 1
+    ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1
     ctx.translate(this.width / 2, this.height * 0.27)
     ctx.scale(scale, scale)
     ctx.font = SMALL_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const last = game.frame === game.tuning.frames - 1
-    const text = game.roll === 0 ? (last ? 'Last frame!' : `Frame ${game.frame + 1}`) : 'Again!'
+    const text = game.roll === 0 ? (last ? t('frame.last') : t('frame', { n: game.frame + 1 })) : t('again')
     drawOutlinedText(ctx, text, 0, 0, COLORS[game.active], 10)
     ctx.restore()
   }
@@ -985,9 +987,11 @@ export class BowlingRenderer {
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.fillStyle = 'white'
-    const t = game.lastThrow
+    const throwInfo = game.lastThrow
+    // i18n-ignore
     ctx.fillText(`phase ${game.phase} ${Math.round(game.phaseTime)}ms  wound ${game.swing.wound}  aim ${game.aimX.toFixed(2)}`, 12, 120)
-    if (t) ctx.fillText(`last swing ${Math.round((t.angle * 180) / Math.PI)}° ${t.rate.toFixed(1)} rad/s power ${t.power.toFixed(2)}  target ${game.lane.ball.target.toFixed(2)}`, 12, 140)
+    // i18n-ignore
+    if (throwInfo) ctx.fillText(`last swing ${Math.round((throwInfo.angle * 180) / Math.PI)}° ${throwInfo.rate.toFixed(1)} rad/s power ${throwInfo.power.toFixed(2)}  target ${game.lane.ball.target.toFixed(2)}`, 12, 140)
     for (const p of game.lane.pins) {
       if (!p.standing || !this.project(p.x, 0, p.z)) continue
       ctx.strokeStyle = game.lane.isDown(p) ? 'red' : 'lime'

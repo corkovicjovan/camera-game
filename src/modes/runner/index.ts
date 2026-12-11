@@ -1,6 +1,6 @@
 import type { ModeDefinition } from '../types'
 import { preloadArt } from '../../game/art'
-import { MISSIONS, Missions } from './missions'
+import { missionText, Missions } from './missions'
 import { PoseInput } from './PoseInput'
 import { RunnerMenu } from './RunnerMenu'
 import { RunnerRenderer } from './RunnerRenderer'
@@ -8,6 +8,7 @@ import { RunnerWorld } from './RunnerState'
 import { RunnerSave } from './save'
 import { RunnerSounds } from './sounds'
 import { themeAt, THEMES } from './themes'
+import { t } from './text'
 
 const COIN_COLORS = ['#FFD700', '#FFA500', '#FFF3A0']
 const POOF_COLORS = ['#FFFFFF', '#FFD23F', '#FF9EBB', '#8FD3FE']
@@ -55,7 +56,7 @@ export const mode: ModeDefinition = {
       if (on === input.armsOnly) return
       input.armsOnly = on
       void voice.say(on ? ARMS_ON : ARMS_OFF)
-      renderer.banner(on ? 'Arms mode!' : 'Full body mode!', on ? 'Lean · hands up · hands down' : 'Step · jump · squat', '#5EC8F2', now)
+      renderer.banner(t(on ? 'banner.arms' : 'banner.body'), t(on ? 'banner.armsHow' : 'banner.bodyHow'), '#5EC8F2', now)
     }
     const menu = new RunnerMenu(ctx.canvas.parentElement!, save, voice, audio, () => {
       if (input.armsOnly) {
@@ -147,15 +148,15 @@ export const mode: ModeDefinition = {
             const all = missions.allDone
             sounds.mission()
             void voice.say(all ? ALL_MISSIONS_DONE : MISSION_DONE)
-            const { kind, goal, reward } = done.saved
-            renderer.banner(all ? 'All missions done!' : 'Mission done!', `${MISSIONS[kind].text(goal)} · +${reward} coins`, '#3DBE7A', now)
+            renderer.banner(t(all ? 'banner.allMissionsDone' : 'banner.missionDone'),
+              `${missionText(done.saved)} · ${t('banner.reward', { n: done.saved.reward })}`, '#3DBE7A', now)
           }
           // A new land every 1000 m
           const next = themeAt(world.distance)
           if (next !== land) {
             land = next
             void voice.say(THEMES[land].arrive)
-            if (!done) renderer.banner(THEMES[land].arrive, '', '#FFD23F', now)
+            if (!done) renderer.banner(t(THEMES[land].sign), '', '#FFD23F', now)
           }
         }
 
@@ -166,10 +167,13 @@ export const mode: ModeDefinition = {
         const missionsDone = missions.doneThisRun
         return {
           score,
-          detail: `${Math.floor(world.distance)} m · ${world.coins} coins` +
-            (missionsDone > 0 ? ` · ${missionsDone} ${missionsDone === 1 ? 'mission' : 'missions'}` : ''),
+          detail: `${Math.floor(world.distance)} m · ${t('coins', { n: world.coins })}` +
+            (missionsDone > 0 ? ` · ${t('missionCount', { n: missionsDone })}` : ''),
           rating: score >= 8000 * k ? 3 : score >= 3000 * k ? 2 : score >= 800 * k ? 1 : 0,
-          headline: world.madeIt ? 'Finish!' : 'The puppy caught you!'
+          headline: {
+            say: world.madeIt ? 'Finish!' : 'The puppy caught you!',
+            text: world.madeIt ? t('result.finish') : t('caught')
+          }
         }
       },
 

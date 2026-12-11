@@ -2,6 +2,7 @@ import { clamp } from '../../game/math'
 import { DEFAULT_ARM, type BodyProfile } from '../../pose/calibration'
 import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { OneEuro } from '../../pose/tracking'
+import { t } from './text'
 
 /** Bow arm counts as held out when the wrist is this many shoulder widths from its shoulder. */
 const BOW_OUT = 1.0
@@ -174,7 +175,7 @@ export class BowInput {
     if (bowExt < BOW_OUT * 0.8) {
       if (this.bowLostAt === 0) this.bowLostAt = now
       if (now - this.bowLostAt > BOW_LOST_MS) {
-        if (this.phase === 'drawing' && this.draw >= MIN_DRAW) this.say('Keep your bow arm up!', now)
+        if (this.phase === 'drawing' && this.draw >= MIN_DRAW) this.say(t('notice.armUp'), now)
         this.phase = 'idle'
         this.draw = 0
         this.letGo = false
@@ -259,7 +260,7 @@ export class BowInput {
         return
       }
       // A drop before the draw was held: say so. A fast pull back is just drawing.
-      if (!back && prev >= MIN_DRAW) this.say('Hold still, then let go!', now)
+      if (!back && prev >= MIN_DRAW) this.say(t('notice.holdStill'), now)
     }
     this.letGo = draw >= FULL_DRAW && this.steady(now)
   }

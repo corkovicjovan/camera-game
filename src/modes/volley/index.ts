@@ -1,6 +1,8 @@
 import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { coverRect } from '../../renderer/body'
-import { COLORS, NAMES, VolleyRenderer } from './VolleyRenderer'
+import { playerName } from '../../i18n'
+import { COLORS, VolleyRenderer } from './VolleyRenderer'
+import { t } from './text'
 import { VolleyState, type VolleyEvents } from './VolleyState'
 import { playCheer, playHit, playHurry, playLand, playMiss, playNet, playParty, playPoint, playServe, playTick, playWall } from './sounds'
 
@@ -8,8 +10,10 @@ import { playCheer, playHit, playHurry, playLand, playMiss, playNet, playParty, 
 const RATING_RALLIES = [2, 4, 7]
 /** Keep-up stars, by the most hits in a row. */
 const SOLO_RATING_HITS = [3, 8, 15]
-/** Rally lengths that get a cheer, and what the cheer says. */
-const CHEERS: Record<number, string> = { 3: 'Nice!', 5: 'Super!', 8: 'Amazing!', 10: 'Wow!', 15: 'Legends!', 20: 'Unstoppable!' }
+/** Rally lengths that get a cheer, and the text key of the cheer. */
+const CHEERS: Record<number, Parameters<typeof t>[0]> = {
+  3: 'cheer.nice', 5: 'cheer.super', 8: 'cheer.amazing', 10: 'cheer.wow', 15: 'cheer.legends', 20: 'cheer.unstoppable'
+}
 
 export const mode: ModeDefinition = {
   create: (context) => createVolley(context, false)
@@ -47,12 +51,12 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       const cheer = CHEERS[rally]
       if (!cheer) return
       playCheer(audio, rally)
-      renderer.popup(state.width / 2, state.netTop - state.height * 0.12, cheer, '#FFD23F')
+      renderer.popup(state.width / 2, state.netTop - state.height * 0.12, t(cheer), '#FFD23F')
       renderer.confetti(state.width / 2, state.netTop, '#FFD23F')
     },
     party(ball) {
       playParty(audio)
-      renderer.banner(2, 'Party ball!', '#FFD23F', 1500)
+      renderer.banner(2, t('banner.party'), '#FFD23F', 1500)
       renderer.ring(ball.x, ball.y, ball.r, '#FFD23F')
     },
     point(scorer, ball) {
@@ -62,27 +66,27 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       renderer.confetti(scorer === 0 ? state.width * 0.25 : state.width * 0.75, state.height * 0.35, COLORS[scorer])
       renderer.shakeScreen(6, 220)
       const won = state.matchWon
-      renderer.banner(2, won ? `${NAMES[scorer]} wins!` : `Point ${NAMES[scorer]}!`, COLORS[scorer], 1900)
+      renderer.banner(2, t(won ? 'result.wins' : 'banner.point', { name: playerName(scorer) }), COLORS[scorer], 1900)
     },
     drop(ball, hits) {
       playLand(audio)
       playMiss(audio)
       renderer.sandPuff(ball.x, state.groundY, hits >= 3)
       renderer.shakeScreen(4, 160)
-      renderer.banner(2, hits >= 3 ? `${hits} in a row!` : 'Oops! Again!', hits >= 3 ? '#FFD23F' : 'white', 1900)
+      renderer.banner(2, hits >= 3 ? t('banner.inARow', { n: hits }) : t('banner.oops'), hits >= 3 ? '#FFD23F' : 'white', 1900)
     },
     missedServe(server, ball) {
       playLand(audio)
       playMiss(audio)
       renderer.sandPuff(ball.x, state.groundY, false)
-      renderer.banner(solo ? 2 : server, 'Try again!', COLORS[server], 1800)
+      renderer.banner(solo ? 2 : server, t('banner.tryAgain'), COLORS[server], 1800)
     },
     tick(secondsLeft) {
       playTick(audio, secondsLeft)
     },
     finalStretch() {
       playHurry(audio)
-      renderer.banner(2, '10 seconds!', '#FF6B6B', 1600)
+      renderer.banner(2, t('banner.tenSeconds'), '#FF6B6B', 1600)
     }
   }
 
@@ -125,9 +129,9 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       if (solo) {
         return {
           score: longest,
-          detail: `Most hits in a row · ${state.hits} hits in all`,
+          detail: t('detail.solo', { n: state.hits }),
           rating: SOLO_RATING_HITS.filter((h) => longest >= h).length as 0 | 1 | 2 | 3,
-          headline: 'Time’s up!'
+          headline: { say: 'Time’s up!', text: t('result.timesUp') }
         }
       }
 
@@ -136,11 +140,17 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       const tie = blue === pink
       return {
         score: longest,
-        detail: `Longest rally · Blue ${blue} – Pink ${pink}`,
+        detail: t('detail.duo', { score: t('result.bluePink', { blue, pink }) }),
         rating: RATING_RALLIES.filter((r) => longest >= r).length as 0 | 1 | 2 | 3,
-        headline: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
+        headline: {
+          say: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
+          text: tie ? t('result.tie') : t('result.wins', { name: playerName(blue > pink ? 0 : 1) })
+        },
         headlineColor: tie ? undefined : blue > pink ? COLORS[0] : COLORS[1],
-        cheer: longest > best() ? 'New best rally!' : longest >= 2 ? `Longest rally: ${longest} times over the net!` : 'Great game, both of you!'
+        cheer: {
+          say: longest > best() ? 'New best rally!' : longest >= 2 ? `Longest rally: ${longest} times over the net!` : 'Great game, both of you!',
+          text: longest > best() ? t('end.bestRally') : longest >= 2 ? t('end.rally', { n: longest }) : t('end.bothOfYou')
+        }
       }
     },
 

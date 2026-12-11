@@ -4,6 +4,8 @@ import { BOLD_POINTS, GREAT_POINTS, MirrorState, type MirrorEvents } from './Mir
 import {
   playBeat, playBold, playCopyStart, playFreeze, playGood, playGreat, playMatched, playTry, playTurn
 } from './sounds'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 /**
  * Stars on the game-over panel, by the winner's score out of the most possible: a great copy
@@ -98,9 +100,9 @@ function createMirror(context: ModeContext, solo: boolean): ModeInstance {
         const bestPossible = state.turns * GREAT_POINTS
         return {
           score: blue,
-          detail: greats === 1 ? '1 great copy' : `${greats} great copies`,
+          detail: t('greats', { n: greats }),
           rating: RATING_SHARES.filter((s) => blue >= s * bestPossible).length as 0 | 1 | 2 | 3,
-          headline: 'Well done!'
+          headline: { say: 'Well done!', text: t('wellDone') }
         }
       }
 
@@ -111,11 +113,14 @@ function createMirror(context: ModeContext, solo: boolean): ModeInstance {
       const bestPossible = state.tuning.turnsEach * (GREAT_POINTS + BOLD_POINTS)
       return {
         score: top,
-        detail: `Blue ${blue} – Pink ${pink}`,
+        detail: t('result.bluePink', { blue, pink }),
         rating: RATING_SHARES.filter((s) => top >= s * bestPossible).length as 0 | 1 | 2 | 3,
-        headline: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
+        headline: {
+          say: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
+          text: tie ? t('result.tie') : t('result.wins', { name: playerName(blue > pink ? 0 : 1) })
+        },
         headlineColor: tie ? undefined : COLORS[blue > pink ? 0 : 1],
-        cheer: tie ? 'Perfect copy cats!' : 'Great posing, both of you!'
+        cheer: { say: tie ? 'Perfect copy cats!' : 'Great posing, both of you!', text: t(tie ? 'cheer.tie' : 'cheer.win') }
       }
     },
 

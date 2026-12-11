@@ -69,7 +69,7 @@ export class HandFrameBuilder {
       out.push({
         id: track.id,
         landmarks: track.points,
-        handedness: side >= 0 ? 'Right' : 'Left',
+        handedness: side >= 0 ? 'Right' : 'Left', // i18n-ignore: a hand side, not text
         score: hand?.score ?? 0
       })
     }
@@ -150,7 +150,7 @@ export class HandDetector {
           points: points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: 1 })),
           // MediaPipe names the hands as if the picture were mirrored. Ours is not (we
           // mirror the points above), so its 'Left' is the player's right hand.
-          handedness: category?.categoryName === 'Left' ? 'Right' : 'Left',
+          handedness: category?.categoryName === 'Left' ? 'Right' : 'Left', // i18n-ignore: a hand side
           score: category?.score ?? 1
         })
       })

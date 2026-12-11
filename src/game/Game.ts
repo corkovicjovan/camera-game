@@ -21,7 +21,7 @@ import { ProfilePanel } from './ProfilePanel'
 import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
 import { MEDALS, quitStars, stickerBookHtml } from './stickers'
 import { bestKey, loadLevel, saveLevel, type Level } from './level'
-import { ageBadge, BODY_BADGES, filterText, menuRows, PLAYER_BADGES, SHOW_ALL, type Badge } from './menuGroups'
+import { ageBadge, BODY_BADGES, filterText, menuRows, PLAYER_BADGES, type Badge } from './menuGroups'
 import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
@@ -34,6 +34,8 @@ import { RoomSetup } from './RoomSetup'
 import { menuFilter, settings } from './settings'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
 import type { GamePhase } from './types'
+import { formatNumber, lang, onLangChange, t, type ShellKey } from '../i18n'
+import { modeDescription, modeFindHint, modeTitle } from '../i18n/modes'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
  *  body sizes, then count down 3-2-1. `paused`: the pause panel shows. */
@@ -77,6 +79,8 @@ const NOBODY_MS = 2500
 /** The camera picture shows this faded behind the scene while the game looks for the players. */
 const FIND_CAMERA_ALPHA = 0.35
 
+/** The default find hints: the voice says FIND_HINTS, the screen shows FIND_TEXT. */
+const FIND_TEXT: Record<1 | 2, ShellKey> = { 1: 'find.one', 2: 'find.two' }
 const FIND_HINTS: Record<1 | 2, string> = {
   1: 'Step back until the camera can see you',
   2: 'Two players: stand side by side so the camera sees you both'
@@ -109,11 +113,13 @@ const RELOAD_GUARD_MS = 60_000
 const RELOAD_KEY = 'camera-game-load-reload'
 
 /** How to allow the camera again after a "Block", per system. */
-const ALLOW_STEPS: Record<Platform, string> = {
-  ios: 'Tap <b>aA</b> in the address bar, then <b>Website Settings</b>, then <b>Camera</b>, then <b>Allow</b>.',
-  android: 'Tap the icon left of the address, then <b>Permissions</b>, then <b>Camera</b>, then <b>Allow</b>.',
-  other: 'Click the camera icon in the address bar, then <b>Allow</b>.'
+const ALLOW_STEPS: Record<Platform, ShellKey> = {
+  ios: 'camera.steps.ios',
+  android: 'camera.steps.android',
+  other: 'camera.steps.other'
 }
+/** The error panel text for a camera that does not start, by CameraError problem. */
+const CAMERA_PROBLEMS: Partial<Record<string, ShellKey>> = { missing: 'camera.missing', busy: 'camera.busy' }
 
 /** A phone that turns from portrait to landscape. */
 const ROTATE_ART = `
@@ -141,7 +147,7 @@ function mayReload(): boolean {
 
 /** A score as the menu and the game-over panel show it: race times as "38.4 s". */
 function showScore(mode: ModeInfo, score: number): string {
-  return mode.scoreIsTime ? `${score.toFixed(1)} s` : String(score)
+  return mode.scoreIsTime ? t('menu.seconds', { n: formatNumber(score, 1) }) : String(score)
 }
 
 /** Pictures of the error, update and win screens (public/art/screens). */
@@ -301,7 +307,7 @@ export class Game {
   }
 
   private showLoadError(): void {
-    this.showError('The games could not load. Check the internet connection, then reload the page.', () => location.reload(), true)
+    this.showError(t('app.loadFailed'), () => location.reload(), true)
   }
 
   /**
@@ -342,7 +348,7 @@ export class Game {
       setTimeout(() => location.reload(), 1000)
       return
     }
-    this.showError('This game could not load. Check the internet connection, then try again.', again)
+    this.showError(t('app.gameLoadFailed'), again)
   }
 
   /** Updates the model progress on the menu and on the start screen. */
@@ -351,19 +357,19 @@ export class Game {
     const percent = Math.round(part * 100)
     const pill = this.overlay.querySelector<HTMLElement>('.ready-pill')
     if (pill) {
-      pill.textContent = this.loadFailed ? 'The games could not load. Check the internet.' : `Getting the games ready… ${percent} %`
+      pill.textContent = this.loadFailed ? t('app.readyFailed') : t('app.readyProgress', { n: percent })
       pill.classList.toggle('hidden', part >= 1 && !this.loadFailed)
     }
     this.overlay.querySelector<HTMLElement>('.progress i')?.style.setProperty('width', `${percent}%`)
     const text = this.overlay.querySelector('.progress-text')
-    if (text) text.textContent = `Getting ready… ${percent} %`
+    if (text) text.textContent = t('app.progress', { n: percent })
   }
 
   /** Waits for the models, with a progress bar on the start screen. False when they failed. */
   private async modelsReady(run: number): Promise<boolean> {
     if (this.loaded < 1 && !this.loadFailed) {
       this.overlay.querySelector('.loading-text')?.insertAdjacentHTML('beforebegin', `
-        <div class="progress" role="progressbar" aria-label="Loading the games"><i></i></div>
+        <div class="progress" role="progressbar" aria-label="${t('app.progressLabel')}"><i></i></div>
         <p class="progress-text"></p>
       `)
       this.showProgress(this.loaded)
@@ -421,7 +427,6 @@ export class Game {
     this.backButton.className = 'corner-button back-button'
     this.backButton.hidden = true
     this.backButton.toggleAttribute('data-dwell', true)
-    this.backButton.innerHTML = '<span aria-hidden="true">←</span> Back'
     this.backButton.addEventListener('click', () => nav.back())
     app.appendChild(this.backButton)
 
@@ -429,15 +434,15 @@ export class Game {
     this.bar = document.createElement('div')
     this.bar.className = 'bar'
     this.bar.innerHTML = `
-      <button class="corner-button quick-button" aria-label="Quick settings and pause">
+      <button class="corner-button quick-button">
         <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span>
       </button>
       <button class="corner-button settings-button" data-dwell>
-        <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span> Settings
+        <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span> <span class="bar-label settings-label"></span>
       </button>
       <span class="bar-gap"></span>
       <button class="corner-button profile-button" data-dwell><span class="profile-dot" aria-hidden="true"></span><span class="bar-name"></span></button>
-      <button class="corner-button stickers-button" data-dwell aria-label="Stickers"><span aria-hidden="true">⭐</span><span class="bar-label">Stickers</span></button>
+      <button class="corner-button stickers-button" data-dwell><span aria-hidden="true">⭐</span><span class="bar-label stickers-label"></span></button>
       <button class="corner-button sound-toggle"></button>
     `
     app.appendChild(this.bar)
@@ -462,18 +467,37 @@ export class Game {
     // One target per display mode: the first in the top left corner, the next in the top right
     this.modeTargets = document.createElement('div')
     this.modeTargets.className = 'mode-targets hidden'
-    this.modeTargets.innerHTML = DISPLAY_MODES.map((mode) => {
-      const { icon, label } = displayInfo(mode)
-      return `<button class="mode-target" data-display="${mode}" data-dwell aria-label="Show players as ${label}">
-        <span class="mode-target-icon">${icon}</span><span>${label}</span></button>`
-    }).join('')
+    this.modeTargets.innerHTML = DISPLAY_MODES.map((mode) => `<button class="mode-target" data-display="${mode}" data-dwell>
+        <span class="mode-target-icon">${displayInfo(mode).icon}</span><span class="mode-target-label"></span></button>`).join('')
     app.appendChild(this.modeTargets)
+    this.showLanguage()
+    // A new language in Settings: the bar, the corner buttons and the page show it at once.
+    // The Settings screen draws itself again, and the menu when Back shows it.
+    onLangChange(() => this.showLanguage())
     for (const target of this.modeTargets.querySelectorAll<HTMLButtonElement>('.mode-target')) {
       target.addEventListener('click', () => this.chooseDisplay(target.dataset.display as DisplayMode))
     }
     this.handsFree = new HandsFree(app, (quarter) => {
       this.audio.tone(quarter === 4 ? 1320 : 660 + quarter * 110, { duration: 0.07, volume: 0.12, type: 'triangle' })
     })
+  }
+
+  /** The text of the parts that stay on the page: the page title, the bar, Back and the display targets. */
+  private showLanguage(): void {
+    document.documentElement.lang = lang()
+    document.title = t('app.title')
+    this.backButton.innerHTML = `<span aria-hidden="true">←</span> ${t('bar.back')}`
+    this.quickButton.setAttribute('aria-label', t('bar.quick'))
+    this.bar.querySelector('.settings-label')!.textContent = t('bar.settings')
+    this.bar.querySelector('.stickers-label')!.textContent = t('bar.stickers')
+    this.bar.querySelector('.stickers-button')!.setAttribute('aria-label', t('bar.stickers'))
+    for (const target of this.modeTargets.querySelectorAll<HTMLButtonElement>('.mode-target')) {
+      const { label } = displayInfo(target.dataset.display as DisplayMode)
+      target.querySelector('.mode-target-label')!.textContent = label
+      target.setAttribute('aria-label', t('look.showAs', { look: label }))
+    }
+    this.updateSoundButton(this.audio.muted)
+    this.showProfileButton()
   }
 
   private setBar(screen: BarScreen): void {
@@ -498,7 +522,7 @@ export class Game {
 
   private updateSoundButton(muted: boolean): void {
     this.soundButton.textContent = muted ? '🔇' : '🔊'
-    this.soundButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off')
+    this.soundButton.setAttribute('aria-label', muted ? t('bar.soundOn') : t('bar.soundOff'))
   }
 
   /**
@@ -534,8 +558,8 @@ export class Game {
     this.phase = 'LOADING'
     this.setOverlay(`
       <img class="loading-art" src="${spriteUrl('star')}" alt="">
-      <h1 class="title">Camera Games</h1>
-      <p class="loading-text">Loading the games…</p>
+      <h1 class="title">${t('app.title')}</h1>
+      <p class="loading-text">${t('app.loading')}</p>
     `)
   }
 
@@ -544,8 +568,8 @@ export class Game {
     this.phase = 'LOADING'
     this.setOverlay(`
       <img class="state-art" src="${artUrl(SCREEN_ART.newVersion)}" data-fallback="${spriteUrl('star')}" alt="">
-      <h1 class="title">New games!</h1>
-      <p class="loading-text">Getting the newest version…</p>
+      <h1 class="title">${t('app.newGames')}</h1>
+      <p class="loading-text">${t('app.updating')}</p>
     `)
   }
 
@@ -564,9 +588,9 @@ export class Game {
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
           <span class="poster-art">${this.modeArt(mode, 'mode-art')}</span>
           <span class="mode-text">
-            <span class="mode-name">${mode.title}</span>
-            <span class="mode-desc">${mode.description}</span>
-            ${best > 0 ? `<span class="mode-best">Best ${showScore(mode, best)}</span>` : ''}
+            <span class="mode-name">${modeTitle(mode)}</span>
+            <span class="mode-desc">${modeDescription(mode)}</span>
+            ${best > 0 ? `<span class="mode-best">${t('menu.best', { score: showScore(mode, best) })}</span>` : ''}
           </span>
           <span class="poster-badges" role="img" aria-label="${age.label}, ${players.label}, ${body.label}">
             ${badge(age, 'age')}${badge(players, 'players')}${badge(body, 'body')}
@@ -585,16 +609,16 @@ export class Game {
     `).join('')
     this.setOverlay(`
       <div class="spotlights" aria-hidden="true"></div>
-      <header class="marquee"><h1 class="title">Choose a game</h1></header>
+      <header class="marquee"><h1 class="title">${t('menu.title')}</h1></header>
       <div class="menu-extras">
-        ${filter ? `<button class="filter-bar" data-dwell aria-label="${filterText(filter)}. ${SHOW_ALL}">
-          <span aria-hidden="true">🔎</span>${filterText(filter)} · <b>${SHOW_ALL}</b></button>` : ''}
+        ${filter ? `<button class="filter-bar" data-dwell aria-label="${filterText(filter)}. ${t('menu.showAll')}">
+          <span aria-hidden="true">🔎</span>${filterText(filter)} · <b>${t('menu.showAll')}</b></button>` : ''}
         ${this.dailyCard()}
       </div>
       <p class="ready-pill hidden" role="status"></p>
       <div class="shelves">${shelves}</div>
-      <p class="tip">Stand about two big steps back from the screen.</p>
-      <button class="tip-button">📱 How to set up the phone</button>
+      <p class="tip">${t('menu.tip')}</p>
+      <button class="tip-button">${t('menu.setupPhone')}</button>
     `, 'menu')
     this.setBar('menu')
     this.showProfileButton()
@@ -629,7 +653,7 @@ export class Game {
     const name = displayName(profile)
     button.style.setProperty('--profile', profile.color)
     button.querySelector('.bar-name')!.textContent = name
-    button.setAttribute('aria-label', `Player: ${name}. Change player`)
+    button.setAttribute('aria-label', t('bar.player', { name }))
   }
 
   /** Today's challenge on the menu: a tap starts its game; a gold sticker once it is done. */
@@ -644,10 +668,10 @@ export class Game {
         style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
         ${this.modeArt(mode, 'daily-art')}
         <span class="daily-text">
-          <span class="daily-label">${done ? 'Challenge done!' : 'Today’s challenge'}</span>
-          <span class="daily-goal">${challengeText(challenge, this.level)}</span>
+          <span class="daily-label">${done ? t('daily.done') : t('daily.today')}</span>
+          <span class="daily-goal">${challengeText(challenge, this.level, modeTitle(mode))}</span>
         </span>
-        ${done ? `<img class="daily-medal" src="${artUrl(MEDALS[3])}" alt="Done">` : '<span class="daily-go" aria-hidden="true">▶</span>'}
+        ${done ? `<img class="daily-medal" src="${artUrl(MEDALS[3])}" alt="${t('daily.doneAlt')}">` : '<span class="daily-go" aria-hidden="true">▶</span>'}
       </button>
     `
   }
@@ -656,11 +680,11 @@ export class Game {
    * Today's challenge is for this game and the round meets it: it is marked done for the
    * profile who plays. True only the first time on a day.
    */
-  private checkDaily(score: number, stars: number, detail: string): boolean {
+  private checkDaily(score: number, stars: number, strikes: number): boolean {
     const day = dayKey()
     const challenge = challengeFor(day, MODES.map((m) => m.id))
     if (!challenge || challenge.game !== this.mode.id || this.persistence.dailyDone(day)) return false
-    if (!challengeMet(challenge, this.level, score, stars, detail)) return false
+    if (!challengeMet(challenge, this.level, score, stars, strikes)) return false
     this.persistence.markDaily(day)
     return true
   }
@@ -747,7 +771,7 @@ export class Game {
     this.persistence.use(this.profiles.statsKey())
     if (profile.id === before && this.welcomed.has(profile.id)) return
     this.welcomed.add(profile.id)
-    this.showToast(profile.name.trim() ? `Welcome back, ${profile.name.trim()}!` : 'Welcome back!', profile.color)
+    this.showToast(profile.name.trim() ? t('welcome.name', { name: profile.name.trim() }) : t('welcome.one'), profile.color)
     this.speakFirst(this.run, () => this.voice.say(welcomeLine(profile)))
   }
 
@@ -795,21 +819,21 @@ export class Game {
    */
   private showSetupGuide(): void {
     const homeTip = platform() === 'ios' && !isStandalone()
-      ? '<p class="card-note">Tip: tap Share, then <b>Add to Home Screen</b>. The game then fills the whole screen.</p>'
+      ? `<p class="card-note">${t('guide.homeTip')}</p>`
       : ''
     this.setOverlay(`
       <div class="panel card guide">
         <img class="state-art guide-art" src="${artUrl(SCREEN_ART.onboarding)}" alt="">
-        <h1 class="title card-title">Set up your phone</h1>
+        <h1 class="title card-title">${t('guide.title')}</h1>
         <ol class="guide-steps">
-          <li>Stand the phone up, sideways, at about waist height.</li>
-          <li>Take two big steps back, so it sees you from head to feet.</li>
-          <li>Turn on a light in the room, so it sees you well.</li>
+          <li>${t('guide.step1')}</li>
+          <li>${t('guide.step2')}</li>
+          <li>${t('guide.step3')}</li>
         </ol>
         ${homeTip}
         <div class="game-over-buttons">
-          <button class="game-over-button play-again-button guide-done">Got it</button>
-          <button class="game-over-button change-game-button guide-room">📷 Room setup</button>
+          <button class="game-over-button play-again-button guide-done">${t('guide.done')}</button>
+          <button class="game-over-button change-game-button guide-room">${t('guide.room')}</button>
         </div>
       </div>
     `)
@@ -831,7 +855,7 @@ export class Game {
     this.phase = 'STARTING'
     const run = ++this.run
     this.wake.hold()
-    this.setOverlay('<p class="loading-text">Starting the camera…</p>')
+    this.setOverlay(`<p class="loading-text">${t('app.startingCamera')}</p>`)
     const again = (): void => {
       this.phase = 'READY'
       void this.startRoomSetup()
@@ -886,7 +910,7 @@ export class Game {
       if (result === 'slow') {
         // Turns off the camera if it starts later after all
         this.vision.close()
-        this.showError('The camera did not start. Close other apps that use the camera, then try again.', again)
+        this.showError(t('camera.slow'), again)
         return false
       }
       if (!this.sim) saveSetting(CAMERA_KEY, 'ok')
@@ -897,9 +921,10 @@ export class Game {
       if (run !== this.run) return false
       if (error instanceof CameraError && error.problem === 'blocked') {
         void this.voice.say(SAY_BLOCKED, { interrupt: true })
-        this.showError(`The camera is blocked. ${ALLOW_STEPS[platform()]} Then try again.`, again)
+        this.showError(t('camera.blocked', { steps: t(ALLOW_STEPS[platform()]) }), again)
       } else {
-        this.showError(error instanceof Error ? error.message : 'The camera could not start. Try again.', again)
+        const problem = error instanceof CameraError ? CAMERA_PROBLEMS[error.problem] : undefined
+        this.showError(t(problem ?? 'camera.failed'), again)
       }
       return false
     } finally {
@@ -935,11 +960,11 @@ export class Game {
     this.setOverlay(`
       <div class="panel">
         <img class="state-art" src="${artUrl(art)}" alt="">
-        <h1 class="title">Oh no!</h1>
+        <h1 class="title">${t('error.title')}</h1>
         <p class="error-message">${message}</p>
         <div class="game-over-buttons">
-          <button class="game-over-button play-again-button error-button">${reload ? 'Reload' : 'Try again'}</button>
-          ${reload ? '' : '<button class="game-over-button change-game-button error-menu">Back to the games</button>'}
+          <button class="game-over-button play-again-button error-button">${reload ? t('error.reload') : t('error.again')}</button>
+          ${reload ? '' : `<button class="game-over-button change-game-button error-menu">${t('error.menu')}</button>`}
         </div>
       </div>
     `)
@@ -992,9 +1017,9 @@ export class Game {
     void this.voice.say(SAY_ROTATE, { interrupt: true })
     return this.showCard(run, `
       ${ROTATE_ART}
-      <h1 class="title card-title">Turn your phone sideways</h1>
-      <p class="card-text">Then both players fit in the picture.</p>
-      <button class="game-over-button change-game-button card-skip">Play upright</button>
+      <h1 class="title card-title">${t('rotate.title')}</h1>
+      <p class="card-text">${t('rotate.text')}</p>
+      <button class="game-over-button change-game-button card-skip">${t('rotate.skip')}</button>
     `, (done) => {
       const onResize = (): void => {
         if (!isPortrait()) done()
@@ -1010,10 +1035,10 @@ export class Game {
     void this.voice.say(SAY_CAMERA, { interrupt: true })
     return this.showCard(run, `
       <img class="mode-art card-art" src="${spriteUrl(this.mode.art)}" alt="">
-      <h1 class="title card-title">Camera, please!</h1>
-      <p class="card-text">The game needs the camera to see you move. The picture stays on this device.</p>
-      <button class="game-over-button play-again-button card-allow">📷 Turn on the camera</button>
-      <p class="card-note">Then tap <b>Allow</b> when the browser asks.</p>
+      <h1 class="title card-title">${t('camera.title')}</h1>
+      <p class="card-text">${t('camera.why')}</p>
+      <button class="game-over-button play-again-button card-allow">${t('camera.allow')}</button>
+      <p class="card-note">${t('camera.allowNote')}</p>
     `, (done) => {
       this.overlay.querySelector('.card-allow')!.addEventListener('click', () => {
         // A tap again: sound and the screen lock may start here too
@@ -1050,9 +1075,9 @@ export class Game {
     // The camera takes a moment to start: show the game and how to play it meanwhile
     this.setOverlay(`
       ${this.modeArt(this.mode, 'mode-art start-art')}
-      <h1 class="title">${this.mode.title}</h1>
-      <p class="how-to">${this.mode.description}</p>
-      <p class="loading-text">Starting the camera…</p>
+      <h1 class="title">${modeTitle(this.mode)}</h1>
+      <p class="how-to">${modeDescription(this.mode)}</p>
+      <p class="loading-text">${t('app.startingCamera')}</p>
     `)
     // ...and say it, for kids who cannot read yet
     this.introDone = Promise.resolve()
@@ -1110,15 +1135,15 @@ export class Game {
   private askForDisplay(run: number): Promise<boolean> {
     void this.voice.say(SAY_DISPLAY, { interrupt: true })
     return this.showCard(run, `
-      <h1 class="title card-title">How do you want to look?</h1>
+      <h1 class="title card-title">${t('look.title')}</h1>
       <div class="display-choices">
         ${DISPLAY_MODES.map((mode) => {
           const { icon, label } = displayInfo(mode)
           return `<button class="game-over-button display-choice" data-display="${mode}">
-            <span class="display-choice-icon">${icon}</span>${mode === 'camera' ? 'See me' : label}</button>`
+            <span class="display-choice-icon">${icon}</span>${mode === 'camera' ? t('look.seeMe') : label}</button>`
         }).join('')}
       </div>
-      <p class="card-note">The camera still watches your moves. In Shadow and Avatar mode, the camera picture never shows on the screen. You can change it later in Settings.</p>
+      <p class="card-note">${t('look.note')}</p>
     `, (done) => {
       for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.display-choice')) {
         button.addEventListener('click', () => {
@@ -1280,9 +1305,14 @@ export class Game {
     }
   }
 
-  /** Shown and spoken while the shell waits for the players. */
+  /** Spoken while the shell waits for the players (English, see findText for the screen). */
   private findHint(): string {
     return this.mode.findHint ?? FIND_HINTS[this.mode.players]
+  }
+
+  /** Shown while the shell waits for the players. */
+  private findText(): string {
+    return modeFindHint(this.mode) ?? t(FIND_TEXT[this.mode.players])
   }
 
   private updateHint(now: number): void {
@@ -1291,19 +1321,21 @@ export class Game {
     if (this.stage === 'find') {
       // Nobody at all in the picture: maybe the camera points the wrong way, or the room is dark
       const nobody = now - this.lastPersonAt > NOBODY_MS
-      text = nobody ? NOBODY_HINT : this.findHint()
+      text = nobody ? t('find.nobody') : this.findText()
       if (nobody && !this.introPending) void this.voice.say(NOBODY_HINT, { repeatAfter: FIND_REPEAT_MS })
     } else if (this.stage === 'countdown') {
       text = String(this.lastCount)
       big = true
     } else if (this.stage === 'play' && now - this.playStart < GO_MS) {
-      text = 'Go!'
+      text = t('play.go')
       big = true
     } else if (this.stage === 'play' && now - this.lastPoseAt > LOST_MS) {
       const waiting = this.waitingFor()
       const comeBack = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
         : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
-      text = waiting >= 0 && this.mode.needs !== 'hands' ? `Waiting for player ${waiting + 1}` : comeBack
+      const comeBackText = this.mode.needs === 'hands' ? t('play.comeBackHands')
+        : this.mode.players === 2 ? t('play.comeBackBoth') : t('play.comeBack')
+      text = waiting >= 0 && this.mode.needs !== 'hands' ? t('play.waitingFor', { n: waiting + 1 }) : comeBackText
       void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : comeBack, { repeatAfter: LOST_REPEAT_MS })
     }
 
@@ -1408,12 +1440,12 @@ export class Game {
   private showLeaveQuestion(): void {
     this.setOverlay(`
       <div class="panel">
-        <h1 class="title">Leave the game?</h1>
+        <h1 class="title">${t('leave.title')}</h1>
         <div class="game-over-buttons leave-buttons">
-          <button class="game-over-button change-game-button leave-yes" data-dwell>Yes</button>
-          <button class="game-over-button play-again-button leave-no" data-dwell>No</button>
+          <button class="game-over-button change-game-button leave-yes" data-dwell>${t('leave.yes')}</button>
+          <button class="game-over-button play-again-button leave-no" data-dwell>${t('leave.no')}</button>
         </div>
-        <p class="hands-hint">🙌 Both hands up to play on</p>
+        <p class="hands-hint">${t('leave.hint')}</p>
       </div>
     `, 'scrim')
     const no = this.overlay.querySelector<HTMLButtonElement>('.leave-no')!
@@ -1445,7 +1477,7 @@ export class Game {
     void this.voice.say(SAY_PICK, { interrupt: true })
     this.setOverlay(`
       <div class="panel picker">
-        <h1 class="title">Pick a game</h1>
+        <h1 class="title">${t('picker.title')}</h1>
         <div class="picker-games">
           ${ids.map((id) => {
             const mode = MODES.find((m) => m.id === id)!
@@ -1453,16 +1485,16 @@ export class Game {
               <button class="mode-card picker-card" data-game="${id}" data-dwell
                 style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
                 <img class="mode-art" src="${spriteUrl(mode.art)}" alt="">
-                <span class="mode-name">${mode.title}</span>
+                <span class="mode-name">${modeTitle(mode)}</span>
               </button>
             `
           }).join('')}
         </div>
         <div class="game-over-buttons">
-          <button class="game-over-button change-game-button all-games-button" data-dwell>All games</button>
-          <button class="game-over-button stickers-panel-button" data-dwell>⭐ Stickers</button>
+          <button class="game-over-button change-game-button all-games-button" data-dwell>${t('picker.all')}</button>
+          <button class="game-over-button stickers-panel-button" data-dwell>${t('panel.stickers')}</button>
         </div>
-        <p class="hands-hint">✋ Hold a hand on a game</p>
+        <p class="hands-hint">${t('picker.hint')}</p>
       </div>
     `, 'scrim')
     for (const card of this.overlay.querySelectorAll<HTMLButtonElement>('.picker-card')) {
@@ -1489,7 +1521,7 @@ export class Game {
     const isBest = this.persistence.submit(key, result.score, record, this.mode.scoreIsTime)
     const best = this.persistence.getBest(key)
     const sticker = record && this.persistence.addMedal(key, result.rating)
-    const daily = record && this.checkDaily(result.score, result.rating, result.detail)
+    const daily = record && this.checkDaily(result.score, result.rating, result.strikes ?? 0)
     // A fanfare and a confetti burst for a winner, a new best or a good round; a soft "aww" otherwise
     const celebrate = isBest || this.mode.players === 2 || result.rating >= 2
     if (celebrate) {
@@ -1505,29 +1537,32 @@ export class Game {
       stars += `<img class="rating-star${earned ? ' earned' : ' empty'}" style="--i: ${i}" src="${spriteUrl('star')}" alt="">`
     }
 
-    const headline = result.headline ?? 'Game over'
-    const cheer = result.cheer ?? (isBest ? 'New high score!' : 'Great try!')
-    void this.voice.say(sentences(headline, cheer), { interrupt: true })
+    // The types of RoundResult, so scripts/voice/spoken.mjs finds every headline and cheer of the games
+    const headline: NonNullable<RoundResult['headline']> = result.headline ?? { say: 'Game over', text: t('result.gameOver') }
+    const cheer: NonNullable<RoundResult['cheer']> = result.cheer ?? (isBest
+      ? { say: 'New high score!', text: t('result.newHighScore') }
+      : { say: 'Great try!', text: t('result.greatTry') })
+    void this.voice.say(sentences(headline.say, cheer.say), { interrupt: true })
     // Waits for the line above, so the kid hears it right after the cheer
     void this.voice.say(daily ? sentences(SAY_DAILY, SAY_HANDS_UP) : sticker ? sentences(SAY_STICKER, SAY_HANDS_UP) : SAY_HANDS_UP)
-    const reward = daily ? { medal: 3, text: 'Daily challenge done!' } : sticker ? { medal: result.rating, text: 'New sticker!' } : null
+    const reward = daily ? { medal: 3, text: t('over.dailyDone') } : sticker ? { medal: result.rating, text: t('over.sticker') } : null
     this.setOverlay(`
       <div class="panel${isBest ? ' new-best' : ''}">
         ${celebrate ? `<img class="win-burst" src="${artUrl(SCREEN_ART.winBurst)}" alt="">` : ''}
         ${result.rating > 0 ? `<img class="medal" src="${artUrl(MEDALS[result.rating])}" alt="">` : ''}
-        <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline}</h1>
+        <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline.text}</h1>
         <p class="final-score">${showScore(this.mode, result.score)}</p>
         <p class="final-level">${result.detail}</p>
-        <div class="rating" role="img" aria-label="${result.rating} of 3 stars">${stars}</div>
-        <p class="cheer">${cheer}</p>
-        ${record && !isBest && best > 0 ? `<p class="final-best">Best ${showScore(this.mode, best)}</p>` : ''}
+        <div class="rating" role="img" aria-label="${t('over.stars', { n: result.rating })}">${stars}</div>
+        <p class="cheer">${cheer.text}</p>
+        ${record && !isBest && best > 0 ? `<p class="final-best">${t('menu.best', { score: showScore(this.mode, best) })}</p>` : ''}
         ${reward ? `<p class="reward"><img class="reward-medal" src="${artUrl(MEDALS[reward.medal])}" alt="">${reward.text}</p>` : ''}
         <div class="game-over-buttons">
-          <button class="game-over-button play-again-button" data-dwell>Play again</button>
-          <button class="game-over-button change-game-button" data-dwell>More games</button>
-          <button class="game-over-button stickers-panel-button" data-dwell>⭐ Stickers</button>
+          <button class="game-over-button play-again-button" data-dwell>${t('over.playAgain')}</button>
+          <button class="game-over-button change-game-button" data-dwell>${t('over.moreGames')}</button>
+          <button class="game-over-button stickers-panel-button" data-dwell>${t('panel.stickers')}</button>
         </div>
-        <p class="hands-hint">🙌 Hands up to play again</p>
+        <p class="hands-hint">${t('over.hint')}</p>
       </div>
     `, 'scrim')
 
@@ -1562,7 +1597,7 @@ export class Game {
       const stars = quitStars(this.mode.id, this.level, score)
       this.persistence.submit(key, score)
       this.persistence.addMedal(key, stars)
-      daily = this.checkDaily(score, stars, '')
+      daily = this.checkDaily(score, stars, 0)
     }
 
     this.phase = 'READY'

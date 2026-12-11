@@ -4,6 +4,7 @@ import { Scene } from '../../game/art'
 import { beginHud, createGlow, drawOutlinedText, FONT_FAMILY, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
+import { t } from './text'
 import {
   APPLE_R, ARROW_LENGTH, FLETCH_COLORS, GRAVITY, HEDGE_Z, NEAR, SCARECROW_TOP,
   type Stuck, type Thing
@@ -733,7 +734,7 @@ export class ArcheryRenderer {
       ctx.font = POPUP_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, 'Let go!', x, y + pr + 46 * k, '#3DDC97', 7)
+      drawOutlinedText(ctx, t('letGo'), x, y + pr + 46 * k, '#3DDC97', 7)
     }
   }
 
@@ -764,7 +765,7 @@ export class ArcheryRenderer {
     const round = Math.min(state.round + 1, state.tuning.rounds)
     ctx.textAlign = 'center'
     const { rounds, arrows } = state.tuning
-    drawOutlinedText(ctx, compact ? `${round}/${rounds}` : `Round ${round} of ${rounds}`, W / 2, 34, 'white', 5)
+    drawOutlinedText(ctx, compact ? `${round}/${rounds}` : t('hud.round', { n: round, total: rounds }), W / 2, 34, 'white', 5)
     for (let i = 0; i < arrows; i++) {
       const ax = W / 2 + (i - (arrows - 1) / 2) * 34
       const on = i < state.arrowsLeft
@@ -807,12 +808,12 @@ export class ArcheryRenderer {
     ctx.font = SMALL_FONT
     ctx.textAlign = 'center'
     if (wind === 0) {
-      drawOutlinedText(ctx, 'No wind', x, y + 8, 'white', 5)
+      drawOutlinedText(ctx, t('wind.none'), x, y + 8, 'white', 5)
       return
     }
     const dir = Math.sign(wind)
     const len = 30 + Math.abs(wind) * 45
-    const t = performance.now() / 1000
+    const time = performance.now() / 1000
     const x0 = x - (dir * len) / 2
     const x1 = x + (dir * len) / 2
     ctx.strokeStyle = INK
@@ -838,13 +839,13 @@ export class ArcheryRenderer {
     // Moving dashes along the arrow, so it reads as blowing
     ctx.fillStyle = 'white'
     for (let i = 0; i < 3; i++) {
-      const p = (t * (0.8 + Math.abs(wind)) + i / 3) % 1
+      const p = (time * (0.8 + Math.abs(wind)) + i / 3) % 1
       ctx.globalAlpha = Math.sin(p * Math.PI)
       ctx.fillRect(x0 + dir * len * p - 4, y - 1.5, 8, 3)
     }
     ctx.globalAlpha = 1
     ctx.textAlign = 'center'
-    drawOutlinedText(ctx, 'Wind', x, y + 36, 'white', 5)
+    drawOutlinedText(ctx, t('wind'), x, y + 36, 'white', 5)
   }
 
   /** The player from the camera in a small window, with the bow and pull hands marked. */
@@ -907,9 +908,9 @@ export class ArcheryRenderer {
     const input = state.input
     if (now - input.noticeAt < NOTICE_MS && state.turn !== 'over') hint = input.notice
     else if (state.turn === 'aim' && input.seen) {
-      if (input.phase === 'idle') hint = 'Hold one arm out to the side'
-      else if (input.phase === 'ready') hint = state.shots === 0 ? 'Bring your other hand to it' : ''
-      else if (state.draw < 0.3) hint = 'Pull back to your cheek!'
+      if (input.phase === 'idle') hint = t('hint.armOut')
+      else if (input.phase === 'ready') hint = state.shots === 0 ? t('hint.otherHand') : ''
+      else if (state.draw < 0.3) hint = t('hint.pull')
     }
     if (hint) {
       const bob = Math.sin(performance.now() / 260) * 4
@@ -946,7 +947,7 @@ export class ArcheryRenderer {
       ctx.translate(W / 2, H * 0.32)
       ctx.scale(pop, pop)
       ctx.font = BANNER_FONT
-      drawOutlinedText(ctx, `Round ${state.round + 1}`, 0, 0, 'white', 12)
+      drawOutlinedText(ctx, t('banner.round', { n: state.round + 1 }), 0, 0, 'white', 12)
       ctx.restore()
     } else if (state.turn === 'over') {
       ctx.font = BANNER_FONT
@@ -960,6 +961,7 @@ export class ArcheryRenderer {
     ctx.font = SMALL_FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
+    // i18n-ignore
     drawOutlinedText(ctx, `${i.phase} side ${i.side} draw ${i.draw.toFixed(2)}${i.letGo ? ' let go' : ''} aim ${i.aimX.toFixed(2)},${i.aimY.toFixed(2)}`, 24, this.height - 90, 'white', 4)
   }
 }

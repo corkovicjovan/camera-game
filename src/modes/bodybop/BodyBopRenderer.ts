@@ -4,14 +4,15 @@ import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { COMBO_BONUS_FROM, GROW_MS, ROUND_MS, WOBBLE_MS, type BodyBopState, type Bubble } from './BodyBopState'
+import { lang } from '../../i18n'
+import { t } from './text'
 
-/** Color and name of each part: the bubble, the banner and the ring on the body share it. */
+/** Color of each part: the bubble, the banner and the ring on the body share it. */
 export const PART_COLORS: Record<BodyPart, string> = {
   hand: '#5EC8F2', head: '#FFC93C', elbow: '#B57BFF', knee: '#3DDC97', foot: '#FF7A59'
 }
-export const PART_NAMES: Record<BodyPart, string> = {
-  hand: 'Hand', head: 'Head', elbow: 'Elbow', knee: 'Knee', foot: 'Foot'
-}
+/** The text key of each part name (text.ts). */
+const PART_KEYS = { hand: 'part.hand', head: 'part.head', elbow: 'part.elbow', knee: 'part.knee', foot: 'part.foot' } as const
 const PARTS = Object.keys(PART_COLORS) as BodyPart[]
 const SKIN = '#F7C9A3'
 const MARGIN = 20
@@ -69,6 +70,8 @@ export class BodyBopRenderer {
   private readonly bubbles = new Map<BodyPart, HTMLCanvasElement>()
   /** Parts whose bubble sprite is made from the painted bubble (public/art/objects/bop-<part>.webp). */
   private readonly paintedBubbles = new Set<BodyPart>()
+  /** The language of the words on the bubble sprites. */
+  private bubblesLang = lang()
   private readonly icons = new Map<BodyPart, HTMLCanvasElement>()
   private readonly glows = new Map<BodyPart, HTMLCanvasElement>()
   private readonly particles: Particle[] = []
@@ -102,6 +105,12 @@ export class BodyBopRenderer {
 
   /** The bubble sprite of a part: made from the painted bubble once it has loaded, else drawn in code. */
   private bubble(part: BodyPart): HTMLCanvasElement {
+    // The sprites hold the part word: draw them again in a new language
+    if (this.bubblesLang !== lang()) {
+      this.bubblesLang = lang()
+      this.paintedBubbles.clear()
+      for (const p of PARTS) this.bubbles.set(p, makeBubble(p, this.icons.get(p)!))
+    }
     if (!this.paintedBubbles.has(part)) {
       const art = artImage(bubbleArt(part))
       if (art) {
@@ -304,11 +313,18 @@ export class BodyBopRenderer {
     // On a phone only the word fits between the score and the time; the bubbles show the icon
     const narrow = this.width < 600
     const size = narrow ? 0 : Math.min(110, this.height * 0.13)
-    const fontSize = Math.round(Math.min(64, this.width * 0.1))
+    let fontSize = Math.round(Math.min(64, this.width * 0.1))
     ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`
-    const text = `${PART_NAMES[state.called]}!`
-    const textWidth = ctx.measureText(text).width
+    const text = `${t(PART_KEYS[state.called])}!`
+    let textWidth = ctx.measureText(text).width
     const gap = narrow ? 0 : 10
+    // A long word (Serbian "Stopalo!") shrinks to stay between the score and the time
+    const room = this.width * (narrow ? 0.5 : 0.6) - size - gap
+    if (textWidth > room) {
+      fontSize = Math.floor((fontSize * room) / textWidth)
+      ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`
+      textWidth = ctx.measureText(text).width
+    }
     const total = size + gap + textWidth
     ctx.save()
     ctx.translate(this.width / 2, 24 + Math.max(size, fontSize) / 2)
@@ -331,7 +347,7 @@ export class BodyBopRenderer {
     if (state.combo >= 3) {
       ctx.font = SMALL_FONT
       const bonus = state.combo >= COMBO_BONUS_FROM ? ' · 2x' : ''
-      drawOutlinedText(ctx, `${state.combo} in a row${bonus}`, 20, 76, '#FFD23F', 5)
+      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${bonus}`, 20, 76, '#FFD23F', 5)
     }
     // Time left, top right: a shrinking bar under the seconds
     const seconds = Math.ceil(state.remaining / 1000)
@@ -423,9 +439,10 @@ function drawBubbleWord(ctx: CanvasRenderingContext2D, part: BodyPart, c: number
   ctx.lineJoin = 'round'
   ctx.lineWidth = 8
   ctx.strokeStyle = 'white'
-  ctx.strokeText(PART_NAMES[part], c, c + r * 0.6)
+  const word = t(PART_KEYS[part])
+  ctx.strokeText(word, c, c + r * 0.6)
   ctx.fillStyle = INK
-  ctx.fillText(PART_NAMES[part], c, c + r * 0.6)
+  ctx.fillText(word, c, c + r * 0.6)
 }
 
 /** A soap bubble tinted in the part color, with the part icon and its word inside. */

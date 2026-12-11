@@ -4,6 +4,8 @@ import { Scene } from '../../game/art'
 import { beginHud, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 import { FINAL_MS, type Balloon, type DuelState } from './DuelState'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
@@ -566,16 +568,16 @@ export class DuelRenderer {
     ctx.lineWidth = 18
     ctx.strokeRect(x0 + 9, 9, half - 18, this.height - 18)
     // Falling snow, worked out from the time so it needs no state
-    const t = now / 1000
+    const sec = now / 1000
     for (let k = 0; k < 16; k++) {
-      const fx = x0 + ((k * 0.618 + Math.sin(t + k) * 0.03) % 1) * half
-      const fy = ((k * 0.37 + t * (0.12 + (k % 4) * 0.03)) % 1) * this.height
-      this.drawFlake(fx, fy, 7 + (k % 3) * 3, t + k)
+      const fx = x0 + ((k * 0.618 + Math.sin(sec + k) * 0.03) % 1) * half
+      const fy = ((k * 0.37 + sec * (0.12 + (k % 4) * 0.03)) % 1) * this.height
+      this.drawFlake(fx, fy, 7 + (k % 3) * 3, sec + k)
     }
     ctx.font = SMALL_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, `Frozen! ${Math.ceil(left)}`, x0 + half / 2, this.height * 0.3, ICE, 7)
+    drawOutlinedText(ctx, t('frozen', { n: Math.ceil(left) }), x0 + half / 2, this.height * 0.3, ICE, 7)
     ctx.globalAlpha = 1
   }
 
@@ -597,7 +599,7 @@ export class DuelRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     // A kid who walked over to the other side is asked back to their own side
-    const text = crossed ? `${NAMES[i]}, stand here!` : 'Come back!'
+    const text = crossed ? t('standHere', { name: playerName(i) }) : t('comeBack')
     const scale = Math.min(1, (half * 0.9) / ctx.measureText(text).width)
     ctx.save()
     ctx.translate(x0 + half / 2, this.height * 0.62)
@@ -660,7 +662,7 @@ export class DuelRenderer {
       }
 
       const grow = elapsed < 350 ? 0.4 + (elapsed / 350) * 0.6 : 1 + Math.sin(now / 260 + s) * 0.05
-      const text = this.solo ? 'Time’s up!' : won ? 'Winner!' : 'Great try!'
+      const text = this.solo ? t('result.timesUp') : won ? t('winner') : t('result.greatTry')
       ctx.font = won ? BANNER_FONT : SMALL_BANNER_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -742,7 +744,7 @@ export class DuelRenderer {
       ctx.globalAlpha = labelAlpha
       ctx.font = LABEL_FONT
       for (let i = 0; i < this.count; i++) {
-        const text = i === 0 ? 'Pop blue ones!' : 'Pop pink ones!'
+        const text = t(i === 0 ? 'popBlue' : 'popPink')
         const w = ctx.measureText(text).width + 64
         const x = i === 0 ? 16 : width - 16 - w
         const besideTimer = 16 + w < width / 2 - tr - 8

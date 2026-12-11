@@ -4,6 +4,8 @@ import { Scene } from '../../game/art'
 import { beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 export const COLORS = ['#4FA3FF', '#FF7EB6', '#3DDC97', '#FF9F1C'] as const
 export const NAMES = ['Blue', 'Pink', 'Green', 'Orange'] as const
@@ -326,8 +328,8 @@ export class FreezeRenderer {
     const widths = this.cardWidths
     widths.length = 0
     for (const p of players) {
-      const nameW = state.solo ? 0 : ctx.measureText(NAMES[p.slot]).width + pad
-      const right = ctx.measureText(p.lives === 0 ? 'OUT' : String(p.score)).width
+      const nameW = state.solo ? 0 : ctx.measureText(playerName(p.slot)).width + pad
+      const right = ctx.measureText(p.lives === 0 ? t('out') : String(p.score)).width
       const w = pad * 3 + nameW + LIVES * heart * 1.02 + Math.max(right, heart)
       widths.push(w)
       total += w + gap
@@ -355,8 +357,8 @@ export class FreezeRenderer {
       ctx.stroke()
       let cx = x + jolt + pad
       if (!state.solo) {
-        drawOutlinedText(ctx, NAMES[p.slot], cx, h / 2, 'white', 5)
-        cx += ctx.measureText(NAMES[p.slot]).width + pad
+        drawOutlinedText(ctx, playerName(p.slot), cx, h / 2, 'white', 5)
+        cx += ctx.measureText(playerName(p.slot)).width + pad
       }
       const alpha = ctx.globalAlpha
       for (let k = 0; k < LIVES; k++) {
@@ -364,7 +366,7 @@ export class FreezeRenderer {
         drawSprite(ctx, 'heart', cx + heart * 0.5 + k * heart * 1.02, h / 2, heart)
       }
       ctx.globalAlpha = alpha
-      drawOutlinedText(ctx, out ? 'OUT' : String(p.score), cx + LIVES * heart * 1.02 + pad, h / 2, 'white', 5)
+      drawOutlinedText(ctx, out ? t('out') : String(p.score), cx + LIVES * heart * 1.02 + pad, h / 2, 'white', 5)
       if (judging && !p.caught && !out && state.present(p, now)) {
         const barW = w * 0.8
         const bx = x + (w - barW) / 2
@@ -411,7 +413,7 @@ export class FreezeRenderer {
     if (!state.solo) {
       // A pill with the name and a little point down to the head, kept under the cards
       ctx.font = MARK_FONT
-      const name = NAMES[p.slot]
+      const name = playerName(p.slot)
       const w = ctx.measureText(name).width + 24
       const h = 30
       const x = Math.max(8, Math.min(this.width - w - 8, mark.x - w / 2))
@@ -428,15 +430,15 @@ export class FreezeRenderer {
 
     if ((state.phase === 'freeze' || state.phase === 'result') && p.caught) {
       // "MOVED!" stamps down on the player who moved
-      const t = Math.min(1, (now - p.caughtAt) / 350)
-      const scale = Math.max(0, easeOutBack(t)) * (1 + (1 - t) * 0.6)
+      const grow = Math.min(1, (now - p.caughtAt) / 350)
+      const scale = Math.max(0, easeOutBack(grow)) * (1 + (1 - grow) * 0.6)
       const size = Math.round(Math.max(34, Math.min(80, torsoPx * 0.55)))
       ctx.save()
       ctx.translate(chest.x, chest.y)
       ctx.rotate(-0.12)
       ctx.scale(scale, scale)
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, 'MOVED!', 0, 0, RED, 10)
+      drawOutlinedText(ctx, t('moved').toUpperCase(), 0, 0, RED, 10)
       ctx.restore()
     } else if (state.phase === 'dance' && p.lazyMs >= LAZY_MS && !out) {
       // Standing still while the music plays: a wiggling reminder
@@ -445,7 +447,7 @@ export class FreezeRenderer {
       ctx.translate(chest.x, chest.y)
       ctx.rotate(Math.sin(now / 110) * 0.15)
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, 'Dance!', 0, 0, '#FFD23F', 8)
+      drawOutlinedText(ctx, t('dance'), 0, 0, '#FFD23F', 8)
       ctx.restore()
     }
     ctx.textBaseline = 'alphabetic'
@@ -461,7 +463,7 @@ export class FreezeRenderer {
       const size = Math.round(Math.min(width * 0.09, 84))
       const y = top + size * 0.55
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
-      const text = 'DANCE!'
+      const text = t('dance').toUpperCase()
       const total = ctx.measureText(text).width
       let x = width / 2 - total / 2
       ctx.textAlign = 'left'
@@ -474,15 +476,15 @@ export class FreezeRenderer {
         x += lw
       }
     } else if (state.phase === 'freeze') {
-      const t = Math.min(1, (now - state.phaseStart) / 300)
-      const scale = Math.max(0, easeOutBack(t))
+      const grow = Math.min(1, (now - state.phaseStart) / 300)
+      const scale = Math.max(0, easeOutBack(grow))
       const size = Math.round(Math.min(width * 0.12, 110))
       const y = top + size * 0.55
       ctx.save()
       ctx.translate(width / 2, y)
       ctx.scale(scale, scale)
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, 'FREEZE!', 0, 0, '#E3F9FF', 12)
+      drawOutlinedText(ctx, t('freeze').toUpperCase(), 0, 0, '#E3F9FF', 12)
       ctx.restore()
       // The ice bar melts away as the freeze runs out
       const left = Math.max(0, Math.min(1, (state.phaseEnd - now) / (state.phaseEnd - state.judgeFrom)))
@@ -520,7 +522,7 @@ export class FreezeRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const round = Math.min(ROUNDS, state.round + (state.phase === 'dance' || state.phase === 'freeze' ? 1 : 0))
-    drawOutlinedText(ctx, `Round ${Math.max(1, round)} of ${ROUNDS}`, this.width / 2, this.height - 42 - this.view.safe.bottom, 'white', 6)
+    drawOutlinedText(ctx, t('round', { n: Math.max(1, round), total: ROUNDS }), this.width / 2, this.height - 42 - this.view.safe.bottom, 'white', 6)
     ctx.textBaseline = 'alphabetic'
   }
 
@@ -556,6 +558,7 @@ export class FreezeRenderer {
       ctx.lineWidth = 2
       ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)
       ctx.fillStyle = 'white'
+      // i18n-ignore
       ctx.fillText(`id ${p.id} motion ${p.motion.toFixed(2)} wobble ${p.wobble.toFixed(2)}`, a.x, b.y + 20)
     }
   }
@@ -564,10 +567,11 @@ export class FreezeRenderer {
 /** The banner after a freeze: who moved, or praise when nobody did. */
 export function resultLine(state: FreezeState): string {
   const caught = state.lastCaught
-  if (caught.length === 0) return state.solo ? 'Great freeze!' : 'Everyone froze!'
-  if (state.solo) return 'You moved!'
-  const names = caught.map((p) => NAMES[p.slot])
-  return names.length === 1 ? `${names[0]} moved!` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} moved!`
+  if (caught.length === 0) return t(state.solo ? 'greatFreeze' : 'everyoneFroze')
+  if (state.solo) return t('youMoved')
+  const names = caught.map((p) => playerName(p.slot))
+  if (names.length === 1) return t('nameMoved', { name: names[0] })
+  return t('namesMoved', { names: names.slice(0, -1).join(', '), last: names[names.length - 1] })
 }
 
 /** A disco stage: dark purple wall with string lights, a glowing tiled floor. */

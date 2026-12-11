@@ -5,6 +5,7 @@ import { beginHud, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, N
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { GUARD_GLOVES, KO_MS, LEVELS, ROUND_MS, SWING_MS, ZONE_X, ZONE_Y, type BoxingState } from './BoxingState'
 import type { Hand, PunchInput } from './PunchInput'
+import { t } from './text'
 
 /**
  * Robot sprite layout, in robot sizes from the sprite center (see sprites_boxing.py):
@@ -657,21 +658,21 @@ export class BoxingRenderer {
 
   private drawBanner(state: BoxingState): void {
     const b = state.banner
-    const t = state.clock - b.at
-    const last = b.text === 'K.O.!' ? KO_MS - 200 : b.text === 'Champion!' || b.text === 'Time!' ? 4000 : 900
-    if (t > last) return
+    const age = state.clock - b.at
+    const last = b.key === 'banner.ko' ? KO_MS - 200 : b.key === 'banner.champion' || b.key === 'banner.time' ? 4000 : 900
+    if (age > last) return
     const ctx = this.ctx
-    const pop = t < 160 ? 0.4 + 0.8 * (t / 160) : t < 260 ? 1.2 - 0.2 * ((t - 160) / 100) : 1
+    const pop = age < 160 ? 0.4 + 0.8 * (age / 160) : age < 260 ? 1.2 - 0.2 * ((age - 160) / 100) : 1
     const scale = Math.min(this.width / 900, this.height / 700, 1.4) * pop
     ctx.save()
-    ctx.globalAlpha = t > last - 200 ? (last - t) / 200 : 1
+    ctx.globalAlpha = age > last - 200 ? (last - age) / 200 : 1
     ctx.translate(this.width / 2, this.height * 0.3)
     ctx.rotate(-0.05)
     ctx.scale(scale, scale)
     ctx.font = BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, b.text, 0, 0, b.color, 12)
+    drawOutlinedText(ctx, t(b.key), 0, 0, b.color, 12)
     ctx.restore()
   }
 
@@ -732,7 +733,7 @@ export class BoxingRenderer {
     }
     ctx.font = SMALL_FONT
     ctx.textAlign = 'left'
-    drawOutlinedText(ctx, 'KO', bx + barW + 10, by + barH / 2 + 1, '#FFD23F', 5)
+    drawOutlinedText(ctx, t('hud.ko'), bx + barW + 10, by + barH / 2 + 1, '#FFD23F', 5)
     // Head icon, cut from the robot sprite
     const img = getSprite(level.sprite)
     ctx.drawImage(img, img.width * 0.29, img.height * 0.08, img.width * 0.42, img.height * 0.42,

@@ -15,6 +15,8 @@ import {
 import { buildRoutine, OUTRO_BEATS, POSES, REST, type DancePose, type Note, type Routine } from './poses'
 import { LEVELS, type Tuning } from './levels'
 import { DanceSounds } from './sounds'
+import { lang, type Lang } from '../../i18n'
+import { t } from './text'
 
 // ---------------------------------------------------------------- tuning
 
@@ -68,7 +70,9 @@ const MILESTONE_MS = 1100
 const MILESTONE_EVERY = 10
 
 interface Judgement {
-  label: string
+  label: 'judge.perfect' | 'judge.good' | 'judge.ok' | 'judge.miss'
+  /** Its count on the game-over panel. */
+  detail: 'detail.perfect' | 'detail.good' | 'detail.ok' | null
   color: string
   points: number
   accuracy: number
@@ -79,11 +83,14 @@ const GOOD = 1
 const OK = 2
 const MISS = 3
 const JUDGEMENTS: Judgement[] = [
-  { label: 'Perfect!', color: '#FFD23F', points: 100, accuracy: 1 },
-  { label: 'Good!', color: '#5BEA9B', points: 60, accuracy: 0.7 },
-  { label: 'OK', color: '#7CC4FF', points: 30, accuracy: 0.4 },
-  { label: 'Miss', color: '#D9CCFF', points: 0, accuracy: 0 }
+  { label: 'judge.perfect', detail: 'detail.perfect', color: '#FFD23F', points: 100, accuracy: 1 },
+  { label: 'judge.good', detail: 'detail.good', color: '#5BEA9B', points: 60, accuracy: 0.7 },
+  { label: 'judge.ok', detail: 'detail.ok', color: '#7CC4FF', points: 30, accuracy: 0.4 },
+  { label: 'judge.miss', detail: null, color: '#D9CCFF', points: 0, accuracy: 0 }
 ]
+/** What the voice says on the game-over panel, by stars; the screen shows text.ts `headline.<stars>`. */
+const HEADLINES = ['Keep dancing!', 'Nice moves!', 'Great dancing!', 'Dance star!'] as const
+const HEADLINE_KEYS = ['headline.0', 'headline.1', 'headline.2', 'headline.3'] as const
 
 const MATCHED = '#45E089'
 const PARTY = ['#FF5D8F', '#FFD23F', '#4FD8FF', '#B57BFF', '#5BEA9B', '#FF9A3D']
@@ -140,6 +147,9 @@ export class DanceGame {
   private readonly scene = new Scene('dance-stage', 'dance-stage-portrait', { wash: 'rgba(30, 20, 80, 0.25)' })
   private cards = new Map<string, HTMLCanvasElement>()
   private cardSize = 96
+  /** The pixel ratio and the language the cards were drawn in: a new language draws them again. */
+  private cardDpr = 1
+  private cardLang: Lang | null = null
   /** Bottom edge of the move track, and the center of its hit ring. */
   private trackBottom = 0
   private hitX = 0
@@ -261,8 +271,15 @@ export class DanceGame {
     this.scene.setLayer(view, (ctx, w, h) => {
       if (!this.scene.paint(ctx, 0, 0, w, h, 0.4)) paintStage(ctx, w, h)
     }, { margin: 20, opaque: true })
+    this.cardDpr = view.dpr
+    this.bakeCards()
+  }
+
+  /** Draws the move cards at the card size, with the move names in the language of the screen. */
+  private bakeCards(): void {
+    this.cardLang = lang()
     this.cards.clear()
-    for (const pose of Object.values(POSES)) this.cards.set(pose.id, makeCard(pose, this.cardSize, view.dpr))
+    for (const pose of Object.values(POSES)) this.cards.set(pose.id, makeCard(pose, this.cardSize, this.cardDpr))
   }
 
   /** Fits the whole camera frame into the player area, so the player never hides under the track. */
@@ -488,13 +505,16 @@ export class DanceGame {
     const rating = accuracy >= 0.75 ? 3 : accuracy >= 0.5 ? 2 : accuracy >= 0.2 ? 1 : 0
     // Only the judgements the player earned, so a perfect round does not read "0 Good"
     const parts: string[] = []
-    for (const j of [PERFECT, GOOD, OK]) if (this.counts[j] > 0) parts.push(`${this.counts[j]} ${JUDGEMENTS[j].label.replace('!', '')}`)
-    if (this.bestCombo >= 3) parts.push(`Best combo ${this.bestCombo}`)
+    for (const j of [PERFECT, GOOD, OK]) {
+      const key = JUDGEMENTS[j].detail
+      if (key && this.counts[j] > 0) parts.push(t(key, { n: this.counts[j] }))
+    }
+    if (this.bestCombo >= 3) parts.push(t('detail.bestCombo', { n: this.bestCombo }))
     return {
       score: this.score,
       detail: parts.join(' · '),
       rating,
-      headline: ['Keep dancing!', 'Nice moves!', 'Great dancing!', 'Dance star!'][rating]
+      headline: { say: HEADLINES[rating], text: t(HEADLINE_KEYS[rating]) }
     }
   }
 
@@ -719,7 +739,7 @@ export class DanceGame {
     drawDancer(ctx, this.coachJoints, size, pose.color)
 
     // Move name above the dancer, popping when it changes; a cheer once the song is over
-    const label = pose === REST && this.coachIndex >= 0 ? 'Yay!' : pose.label
+    const label = t(pose === REST && this.coachIndex >= 0 ? 'yay' : pose.label)
     const labelY = Math.max(Math.min(top - 18 * s, this.coachJoints[HEAD * 2 + 1] - size * 0.2), this.trackBottom + 26 * s)
     const popT = (now - this.coachChangedAt) / LABEL_POP_MS
     const pop = popT < 1 ? 1 + 0.35 * Math.sin(popT * Math.PI) : 1
@@ -801,6 +821,7 @@ export class DanceGame {
 
   private drawCard(ns: NoteState, now: number, beat: number, hitX: number, midY: number, span: number): void {
     const ctx = this.ctx
+    if (this.cardLang !== lang()) this.bakeCards()
     const card = this.cards.get(ns.note.pose.id)
     if (!card) return
     const size = this.cardSize
@@ -823,20 +844,20 @@ export class DanceGame {
     // Hold: bar fills while the pose is kept. Sized to the card, so it stays readable on phones.
     if (note.hold > 0) {
       const u = d / 96
-      const t = Math.max(0, Math.min(1, (beat - note.beat) / note.hold))
+      const held = Math.max(0, Math.min(1, (beat - note.beat) / note.hold))
       const w = d * 0.84
       const y = midY + d / 2 - 15 * u
       ctx.fillStyle = 'rgba(30, 18, 70, 0.7)'
       roundRect(ctx, x - w / 2, y, w, 9 * u, 4.5 * u)
       ctx.fill()
       ctx.fillStyle = '#FFD23F'
-      roundRect(ctx, x - w / 2, y, w * t, 9 * u, 4.5 * u)
+      roundRect(ctx, x - w / 2, y, w * held, 9 * u, 4.5 * u)
       ctx.fill()
       if (ns.doneAt === Infinity) {
         ctx.font = `800 ${Math.round(17 * u)}px ${FONT_FAMILY}`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
-        drawOutlinedText(ctx, note.hold > 1 ? `HOLD ${note.hold}` : 'HOLD', x, midY - d / 2 + 14 * u, '#FFD23F', 4.5 * u)
+        drawOutlinedText(ctx, note.hold > 1 ? t('holdBeats', { n: note.hold }) : t('hold'), x, midY - d / 2 + 14 * u, '#FFD23F', 4.5 * u)
       }
     }
 
@@ -862,7 +883,7 @@ export class DanceGame {
     if (this.combo >= 2) {
       const bump = 1 + 0.25 * Math.max(0, 1 - (now - this.feedback.at) / 200)
       ctx.font = `800 ${Math.round(30 * s * bump)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, `Combo ${this.combo}`, x, y + 64 * s, '#FFD23F', 6 * s)
+      drawOutlinedText(ctx, t('combo', { n: this.combo }), x, y + 64 * s, '#FFD23F', 6 * s)
     }
 
     // "Hold it!" while a hold runs
@@ -876,7 +897,7 @@ export class DanceGame {
       ctx.save()
       ctx.translate(centerX, this.height - 120 * s)
       ctx.scale(wobble, wobble)
-      drawOutlinedText(ctx, 'Hold it!', 0, 0, '#FFD23F', 8 * s)
+      drawOutlinedText(ctx, t('holdIt'), 0, 0, '#FFD23F', 8 * s)
       ctx.restore()
     }
 
@@ -885,8 +906,9 @@ export class DanceGame {
     if (this.started && !this.legsSeen && shown?.note.pose.legs) {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `800 ${Math.round(Math.max(20, 30 * s))}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, 'Step back! Show your legs', centerX, this.height - 175 * s, 'white', 7 * s)
+      const text = t('stepBack')
+      fitFont(ctx, text, Math.round(Math.max(20, 30 * s)), this.area.width - 32 * s)
+      drawOutlinedText(ctx, text, centerX, this.height - 175 * s, 'white', 7 * s)
     }
   }
 
@@ -894,19 +916,19 @@ export class DanceGame {
     const ctx = this.ctx
     const s = this.s
     const fb = this.feedback
-    const t = (now - fb.at) / FEEDBACK_MS
-    if (fb.judgement >= 0 && t < 1) {
+    const ft = (now - fb.at) / FEEDBACK_MS
+    if (fb.judgement >= 0 && ft < 1) {
       const j = JUDGEMENTS[fb.judgement]
-      const pop = t < 0.15 ? 0.6 + (t / 0.15) * 0.6 : 1.2 - Math.min(1, (t - 0.15) / 0.1) * 0.2
+      const pop = ft < 0.15 ? 0.6 + (ft / 0.15) * 0.6 : 1.2 - Math.min(1, (ft - 0.15) / 0.1) * 0.2
       const big = fb.judgement === PERFECT ? 1.25 : fb.judgement === MISS ? 0.75 : 1
       ctx.save()
-      ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1
-      ctx.translate(Math.max(160 * s, Math.min(this.width - 160 * s, fb.x)), Math.max(this.trackBottom + 60 * s, fb.y) - t * 30 * s)
+      ctx.globalAlpha = ft > 0.7 ? (1 - ft) / 0.3 : 1
+      ctx.translate(Math.max(160 * s, Math.min(this.width - 160 * s, fb.x)), Math.max(this.trackBottom + 60 * s, fb.y) - ft * 30 * s)
       ctx.scale(pop * big, pop * big)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = `900 ${Math.round(64 * s)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, j.label, 0, 0, j.color, 10 * s)
+      drawOutlinedText(ctx, t(j.label), 0, 0, j.color, 10 * s)
       ctx.restore()
     }
 
@@ -915,8 +937,9 @@ export class DanceGame {
       ctx.globalAlpha = hb > 0.7 ? (1 - hb) / 0.3 : 1
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `800 ${Math.round(36 * s)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, `Hold bonus +${this.holdBonus.points}`, this.area.x + this.area.width / 2, this.height - 120 * s - hb * 30 * s, '#5BEA9B', 7 * s)
+      const text = t('holdBonus', { n: this.holdBonus.points })
+      fitFont(ctx, text, Math.round(36 * s), this.area.width - 32 * s)
+      drawOutlinedText(ctx, text, this.area.x + this.area.width / 2, this.height - 120 * s - hb * 30 * s, '#5BEA9B', 7 * s)
       ctx.globalAlpha = 1
     }
 
@@ -932,7 +955,7 @@ export class DanceGame {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       ctx.font = `900 ${Math.round(80 * s)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, `${this.milestone.combo} combo!`, 0, 0, '#FF7EB6', 12 * s)
+      drawOutlinedText(ctx, t('comboBanner', { n: this.milestone.combo }), 0, 0, '#FF7EB6', 12 * s)
       ctx.restore()
     }
   }
@@ -943,6 +966,7 @@ export class DanceGame {
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     const scores = this.partScores
+    // i18n-ignore
     let text = `match ${this.liveMatch.toFixed(2)} |`
     for (let i = 0; i < PART_COUNT; i++) text += ` ${scores[i].toFixed(1)}`
     drawOutlinedText(ctx, text, 16, this.trackBottom + 8, 'white', 4)
@@ -1081,13 +1105,21 @@ function makeCard(pose: DancePose, size: number, dpr: number): HTMLCanvasElement
   let font = size * 0.15
   ctx.font = `800 ${font}px ${FONT_FAMILY}`
   const maxWidth = size * 0.82
-  const width = ctx.measureText(pose.label).width
+  const label = t(pose.label)
+  const width = ctx.measureText(label).width
   if (width > maxWidth) {
     font *= maxWidth / width
     ctx.font = `800 ${font}px ${FONT_FAMILY}`
   }
-  drawOutlinedText(ctx, pose.label, size / 2, size * 0.83, 'white', size * 0.045)
+  drawOutlinedText(ctx, label, size / 2, size * 0.83, 'white', size * 0.045)
   return canvas
+}
+
+/** Sets a bold font of `size` px, smaller when `text` would be wider than `maxWidth`. */
+function fitFont(ctx: CanvasRenderingContext2D, text: string, size: number, maxWidth: number): void {
+  ctx.font = `800 ${size}px ${FONT_FAMILY}`
+  const width = ctx.measureText(text).width
+  if (width > maxWidth) ctx.font = `800 ${Math.floor(size * maxWidth / width)}px ${FONT_FAMILY}`
 }
 
 /** The color mixed halfway to white, for the card gradient. */

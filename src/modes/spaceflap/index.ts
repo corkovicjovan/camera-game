@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { FlapRenderer } from './FlapRenderer'
 import { FlapState, type FlapEvents } from './FlapState'
 import { playBigStar, playBump, playFlap, playStar, playTick } from './sounds'
+import { t } from './text'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [10, 25, 40]
@@ -83,10 +84,14 @@ export const mode: ModeDefinition = {
         const score = state.score
         return {
           score,
-          detail: `${state.stars} stars · best run ${state.bestCombo}`,
+          detail: t('detail', { n: state.stars, combo: state.bestCombo }),
           rating: RATING_SCORES.filter((s) => score >= s).length as 0 | 1 | 2 | 3,
-          headline: 'Time!',
-          cheer: score > best() ? 'New high score!' : score >= RATING_SCORES[1] ? 'Star catcher!' : 'Great try!'
+          headline: { say: 'Time!', text: t('headline') },
+          cheer: score > best()
+            ? { say: 'New high score!', text: t('result.newHighScore') }
+            : score >= RATING_SCORES[1]
+              ? { say: 'Star catcher!', text: t('cheer') }
+              : { say: 'Great try!', text: t('result.greatTry') }
         }
       },
 

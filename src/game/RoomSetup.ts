@@ -2,6 +2,7 @@ import { displayShowsCamera, drawPlayer } from '../renderer/player'
 import { MAX_ZOOM } from '../vision/Framing'
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
 import type { VisionSource } from '../vision/VisionSource'
+import { t } from '../i18n'
 
 /** One press of an arrow button moves the view by this part of its own size. */
 const PAN_STEP = 0.12
@@ -23,32 +24,32 @@ export class RoomSetup {
 
   constructor(root: HTMLElement, private readonly vision: VisionSource, onDone: () => void) {
     root.innerHTML = `
-      <h1 class="title setup-title">Room setup</h1>
+      <h1 class="title setup-title">${t('room.title')}</h1>
       <div class="setup">
-        <canvas class="setup-preview" aria-label="Camera picture. The bright frame is what the games see."></canvas>
+        <canvas class="setup-preview" aria-label="${t('room.preview')}"></canvas>
         <div class="setup-controls">
-          <p class="setup-hint">Stand where you will play. Your whole body should fit in the bright frame.</p>
+          <p class="setup-hint">${t('room.hint')}</p>
           <label class="setup-row setup-auto">
-            <input type="checkbox"> <span>Auto fit: follow the players</span>
+            <input type="checkbox"> <span>${t('room.auto')}</span>
           </label>
           <label class="setup-row">
-            <span>Zoom</span>
+            <span>${t('room.zoom')}</span>
             <input class="setup-zoom" type="range" min="1" max="${MAX_ZOOM}" step="0.05">
           </label>
-          <div class="setup-pan" role="group" aria-label="Move the frame">
-            <button class="setup-arrow" data-dx="0" data-dy="-1" aria-label="Up">▲</button>
-            <button class="setup-arrow" data-dx="-1" data-dy="0" aria-label="Left">◀</button>
-            <button class="setup-arrow" data-dx="1" data-dy="0" aria-label="Right">▶</button>
-            <button class="setup-arrow" data-dx="0" data-dy="1" aria-label="Down">▼</button>
+          <div class="setup-pan" role="group" aria-label="${t('room.pan')}">
+            <button class="setup-arrow" data-dx="0" data-dy="-1" aria-label="${t('room.up')}">▲</button>
+            <button class="setup-arrow" data-dx="-1" data-dy="0" aria-label="${t('room.left')}">◀</button>
+            <button class="setup-arrow" data-dx="1" data-dy="0" aria-label="${t('room.right')}">▶</button>
+            <button class="setup-arrow" data-dx="0" data-dy="1" aria-label="${t('room.down')}">▼</button>
           </div>
-          <p class="setup-note">Zoom brings players in a big room closer. The camera cannot show more than its widest view: if you do not fit at 1x, step back.</p>
+          <p class="setup-note">${t('room.zoomNote')}</p>
           <label class="setup-row setup-lite">
-            <input type="checkbox"> <span>Lite: faster on slow phones</span>
+            <input type="checkbox"> <span>${t('lite.toggle')}</span>
           </label>
           <p class="setup-note setup-lite-note"></p>
           <div class="setup-buttons">
-            <button class="game-over-button setup-reset">Reset</button>
-            <button class="game-over-button play-again-button setup-done">Done</button>
+            <button class="game-over-button setup-reset">${t('room.reset')}</button>
+            <button class="game-over-button play-again-button setup-done">${t('room.done')}</button>
           </div>
         </div>
       </div>
@@ -68,9 +69,9 @@ export class RoomSetup {
     const showLite = (changed: boolean): void => {
       lite.checked = liteOn()
       const reason = liteAutoReason()
-      liteNote.textContent = changed ? 'This applies from the next game.'
-        : reason ? `On by itself: this device is slow (${reason}).`
-          : 'Shadow mode then draws the body from its points, and Camera mode shows the whole picture.'
+      liteNote.textContent = changed ? t('room.liteNext')
+        : reason ? t('lite.auto', { reason })
+          : t('room.liteNote')
     }
     showLite(false)
     lite.addEventListener('change', () => {

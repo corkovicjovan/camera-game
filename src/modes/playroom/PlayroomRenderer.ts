@@ -4,13 +4,13 @@ import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
 import { SCENE_MS, type PlayroomState } from './PlayroomState'
 import type { Scene } from './scene'
+import { t } from './text'
 
 /** The glow around the players in each scene. */
 const GLOWS = ['rgba(200, 235, 255, 0.95)', 'rgba(255, 236, 150, 0.95)', 'rgba(190, 160, 255, 0.95)']
 const DOT_COLORS = ['#7FD3FF', '#7FCB6A', '#8C6BFF']
 /** A new scene fades in over this long, ms. */
 const FADE_MS = 800
-const HINT = 'Both hands up: a new place!'
 
 /** Draws the painted stage, the players, the scene in front of them and the scene dots. */
 export class PlayroomRenderer {
@@ -105,14 +105,14 @@ export class PlayroomRenderer {
       }
     }
     // The hint fades in and out now and then, for the grown-ups
-    const t = (now / 1000) % 20
-    const alpha = t < 6 ? Math.min(1, t, 6 - t) : 0
+    const cycle = (now / 1000) % 20
+    const alpha = cycle < 6 ? Math.min(1, cycle, 6 - cycle) : 0
     if (alpha <= 0) return
     ctx.globalAlpha = alpha
     ctx.font = `800 ${Math.round(Math.min(22, width * 0.045))}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    drawOutlinedText(ctx, HINT, width / 2, y + 26, 'white', 5)
+    drawOutlinedText(ctx, t('hint'), width / 2, y + 26, 'white', 5)
     ctx.globalAlpha = 1
   }
 }

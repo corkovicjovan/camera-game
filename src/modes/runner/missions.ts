@@ -2,6 +2,7 @@ import type { Level } from '../../game/level'
 import type { Tuning } from './levels'
 import type { RunnerWorld } from './RunnerState'
 import type { RunnerSave, SavedMission } from './save'
+import { t, type TextKey } from './text'
 
 /*
  * Missions: three goals for one run, such as "Collect 50 coins". A goal counts within one run.
@@ -15,7 +16,8 @@ export type MissionKind = 'coins' | 'hurdles' | 'bars' | 'trains' | 'meters' | '
 interface MissionInfo {
   /** Goal for each tier at Big kid. */
   readonly goals: readonly number[]
-  readonly text: (goal: number) => string
+  /** Key of its text in text.ts, with the goal as `n`. */
+  readonly text: TextKey
   /** Sprite drawn next to the mission. */
   readonly icon: string
   /** What the world counted this run. */
@@ -23,12 +25,17 @@ interface MissionInfo {
 }
 
 export const MISSIONS: Record<MissionKind, MissionInfo> = {
-  coins: { goals: [30, 50, 80, 120, 160], text: (n) => `Collect ${n} coins`, icon: 'coin', count: (w) => w.coins },
-  hurdles: { goals: [4, 8, 12, 18, 25], text: (n) => `Jump ${n} hurdles`, icon: 'barrier', count: (w) => w.hurdlesJumped },
-  bars: { goals: [3, 6, 10, 14, 20], text: (n) => `Duck under ${n} bars`, icon: 'rr-bar', count: (w) => w.barsDucked },
-  trains: { goals: [1, 2, 3, 5, 7], text: (n) => `Ride ${n} ${n === 1 ? 'train' : 'trains'}`, icon: 'rr-train-a', count: (w) => w.trainsRidden },
-  meters: { goals: [300, 500, 800, 1200, 2000], text: (n) => `Run ${n} m`, icon: 'star', count: (w) => w.distance },
-  powers: { goals: [1, 2, 3, 4, 5], text: (n) => `Grab ${n} ${n === 1 ? 'power-up' : 'power-ups'}`, icon: 'pu-magnet', count: (w) => w.powersGrabbed }
+  coins: { goals: [30, 50, 80, 120, 160], text: 'mission.coins', icon: 'coin', count: (w) => w.coins },
+  hurdles: { goals: [4, 8, 12, 18, 25], text: 'mission.hurdles', icon: 'barrier', count: (w) => w.hurdlesJumped },
+  bars: { goals: [3, 6, 10, 14, 20], text: 'mission.bars', icon: 'rr-bar', count: (w) => w.barsDucked },
+  trains: { goals: [1, 2, 3, 5, 7], text: 'mission.trains', icon: 'rr-train-a', count: (w) => w.trainsRidden },
+  meters: { goals: [300, 500, 800, 1200, 2000], text: 'mission.meters', icon: 'star', count: (w) => w.distance },
+  powers: { goals: [1, 2, 3, 4, 5], text: 'mission.powers', icon: 'pu-magnet', count: (w) => w.powersGrabbed }
+}
+
+/** The text of a mission, such as "Collect 50 coins", in the language of the player. */
+export function missionText(mission: SavedMission): string {
+  return t(MISSIONS[mission.kind].text, { n: mission.goal })
 }
 const KINDS = Object.keys(MISSIONS) as MissionKind[]
 const TIERS = MISSIONS.coins.goals.length

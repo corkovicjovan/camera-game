@@ -9,9 +9,11 @@ import {
   R_HIP, R_KN, R_SH, R_WR
 } from '../dance/figure'
 import type { Shape } from './shapes'
-import { CLOSE, FIT, RESULT_MS, TIPS, type Grade, type Player, type ShapeWallState } from './ShapeWallState'
+import { CLOSE, FIT, RESULT_MS, type Grade, type Player, type ShapeWallState, type Tip } from './ShapeWallState'
+import { t } from './text'
 
 export const COLORS = ['#4FA3FF', '#FF7EB6'] as const
+/** The player names as the voice says them; the screen shows playerName(). */
 export const NAMES = ['Blue', 'Pink'] as const
 const DEEP = ['#2569C9', '#D9407F'] as const
 const GREEN = '#3DDC97'
@@ -19,12 +21,17 @@ const YELLOW = '#FFD23F'
 const ORANGE = '#FF8A3D'
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF', '#FF7EB6']
 
-const STAMP: Record<Grade, { text: string; color: string }> = {
-  perfect: { text: 'Perfect!', color: GREEN },
-  fit: { text: 'You fit!', color: GREEN },
-  close: { text: 'So close!', color: YELLOW },
-  bonk: { text: 'Bonk!', color: ORANGE }
-}
+/** The color of each grade; its text is text.ts `grade.<grade>`. */
+const STAMP_COLOR: Record<Grade, string> = { perfect: GREEN, fit: GREEN, close: YELLOW, bonk: ORANGE }
+const STAMP_KEY = {
+  perfect: 'grade.perfect', fit: 'grade.fit', close: 'grade.close', bonk: 'grade.bonk'
+} as const satisfies Record<Grade, string>
+/** The text.ts key of each tip; the voice says the English TIPS. */
+const TIP_KEY = {
+  armsUp: 'tip.armsUp', armsDown: 'tip.armsDown', armUp: 'tip.armUp', armDown: 'tip.armDown',
+  legsOut: 'tip.legsOut', legsIn: 'tip.legsIn', legOut: 'tip.legOut', legIn: 'tip.legIn',
+  leanMore: 'tip.leanMore', standStraight: 'tip.standStraight'
+} as const satisfies Record<Tip, string>
 
 /**
  * The figure joints of each scored part, in part order (see pose/poseMatch): upper arm, forearm
@@ -586,7 +593,7 @@ export class ShapeWallRenderer {
       ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, fit ? 'Hold it!' : 'Almost!', 0, 0, fit ? GREEN : YELLOW, 6)
+      drawOutlinedText(ctx, t(fit ? 'holdIt' : 'almost'), 0, 0, fit ? GREEN : YELLOW, 6)
       ctx.restore()
     }
   }
@@ -597,9 +604,9 @@ export class ShapeWallRenderer {
     const ctx = this.ctx
     const j = this.holes[p.slot]
     const size = this.holeSize[p.slot]
-    const t = state.phaseTime
+    const age = state.phaseTime
     // Dizzy stars around the head, under the text
-    if (p.grade === 'bonk' && t < 1300) {
+    if (p.grade === 'bonk' && age < 1300) {
       const hx = p.anchorX
       const hy = p.anchorY - p.torso * 1.45
       const r = p.torso * 0.4
@@ -608,30 +615,39 @@ export class ShapeWallRenderer {
         drawSprite(ctx, 'star', hx + Math.cos(a) * r, hy + Math.sin(a) * r * 0.35, Math.max(24, p.torso * 0.22), a)
       }
     }
-    const grow = t < 260 ? 0.4 + easeOutBack(t / 260) * 0.6 : 1
-    const fade = t > RESULT_MS - 300 ? Math.max(0, (RESULT_MS - t) / 300) : 1
+    const grow = age < 260 ? 0.4 + easeOutBack(age / 260) * 0.6 : 1
+    const fade = age > RESULT_MS - 300 ? Math.max(0, (RESULT_MS - age) / 300) : 1
     const fontSize = Math.round(Math.min(this.width * 0.075, 84, Math.max(34, size * 0.09)))
-    const { text, color } = STAMP[p.grade]
+    const text = t(STAMP_KEY[p.grade])
+    const color = STAMP_COLOR[p.grade]
     ctx.font = `900 ${fontSize}px ${FONT_FAMILY}`
     const halfText = ctx.measureText(text).width / 2 + 10
     // On the screen, on the player's own half when two play, and below the card and the scores
     const two = state.players.every((q) => q.inWall)
     const half = this.width / 2
-    const lo = (two && p.slot === 1 ? half : 0) + halfText
-    const hi = (two && p.slot === 0 ? half : this.width) - halfText
+    const left = two && p.slot === 1 ? half : 0
+    const right = two && p.slot === 0 ? half : this.width
+    const lo = left + halfText
+    const hi = right - halfText
     const x = lo < hi ? Math.min(hi, Math.max(lo, j[HEAD * 2])) : (lo + hi) / 2
     const y = Math.max(12 + this.cardSize + fontSize * 0.7, j[HEAD * 2 + 1] - size * 0.2)
     ctx.save()
     ctx.globalAlpha = fade
     ctx.translate(x, y)
-    ctx.rotate(p.grade === 'bonk' ? Math.sin(t / 60) * 0.06 : -0.06)
+    ctx.rotate(p.grade === 'bonk' ? Math.sin(age / 60) * 0.06 : -0.06)
     ctx.scale(grow, grow)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, text, 0, 0, color, Math.max(8, fontSize * 0.16))
     if (p.tip) {
-      ctx.font = `800 ${Math.round(fontSize * 0.45)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, TIPS[p.tip], 0, fontSize * 0.8, 'white', Math.max(6, fontSize * 0.1))
+      // The tip shrinks to stay on the player's side of the screen
+      const tip = t(TIP_KEY[p.tip])
+      const tipSize = Math.round(fontSize * 0.45)
+      ctx.font = `800 ${tipSize}px ${FONT_FAMILY}`
+      const room = (2 * Math.min(x - left, right - x) - 20) / grow
+      const tipWidth = ctx.measureText(tip).width
+      if (room > 0 && tipWidth > room) ctx.font = `800 ${Math.floor(tipSize * room / tipWidth)}px ${FONT_FAMILY}`
+      drawOutlinedText(ctx, tip, 0, fontSize * 0.8, 'white', Math.max(6, fontSize * 0.1))
     }
     ctx.restore()
   }
@@ -700,7 +716,11 @@ export class ShapeWallRenderer {
     ctx.font = `800 ${Math.round(size * 0.13)}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, shape.spec.name, size / 2, size * 0.86, 'white', Math.max(4, size * 0.035))
+    const name = t(shape.spec.name)
+    const nameSize = Math.round(size * 0.13)
+    const nameWidth = ctx.measureText(name).width
+    if (nameWidth > size * 0.9) ctx.font = `800 ${Math.floor(nameSize * size * 0.9 / nameWidth)}px ${FONT_FAMILY}`
+    drawOutlinedText(ctx, name, size / 2, size * 0.86, 'white', Math.max(4, size * 0.035))
     ctx.restore()
   }
 
@@ -822,6 +842,7 @@ export class ShapeWallRenderer {
     ctx.textAlign = 'left'
     ctx.fillStyle = INK
     const text = state.players.map((p) => `${NAMES[p.slot]} ${p.match.toFixed(2)}/${p.best.toFixed(2)}`).join('  ')
+    // i18n-ignore
     ctx.fillText(`${state.phase} wall ${state.wall} z ${state.z.toFixed(2)}  ${text}`, 20, this.height - 20)
   }
 }

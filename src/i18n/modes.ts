@@ -1,0 +1,154 @@
+import type { ModeInfo } from '../modes/types.ts'
+import { lang } from './index.ts'
+
+/**
+ * The menu text of each game in Serbian. The English text is in the game's meta.ts, where the
+ * voice reads it too (the voice says the English title and description when a game starts).
+ * `findHint` is needed exactly for the games whose meta.ts has one.
+ */
+export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description: string; findHint?: string }>> = {
+  archery: {
+    title: 'Streličar',
+    description: 'Ispruži ruku, povuci i pusti strelu!',
+    findHint: 'Odmakni se da ti kamera vidi obe ruke'
+  },
+  beatblocks: {
+    title: 'Beat Blocks',
+    description: 'Preseci svaki blok kako strelica pokazuje. Leva ruka plava, desna roze!',
+    findHint: 'Odmakni se da te kamera vidi, i obe ruke'
+  },
+  bodybop: {
+    title: 'Body Bop',
+    description: 'Probuši mehurić delom tela koji je na njemu!',
+    findHint: 'Odmakni se da te kamera vidi od glave do pete'
+  },
+  'bowling-solo': {
+    title: 'Kuglanje',
+    description: 'Korakom nišani, zamahni rukom nisko i kotrljaj!'
+  },
+  bowling: {
+    title: 'Kuglanje u dvoje',
+    description: 'Zamahni rukom nisko i kotrljaj. Obori sve čunjeve!',
+    findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
+  },
+  boxing: {
+    title: 'Robot boks',
+    description: 'Udari svetle tačke. Blokiraj ili izmakni se!',
+    findHint: 'Odmakni se da ti kamera vidi ruke i glavu'
+  },
+  dance: {
+    title: 'Plesna žurka',
+    description: 'Ponavljaj pokrete plesača u ritmu.',
+    findHint: 'Odmakni se dok te kamera ne vidi od glave do kolena'
+  },
+  'duel-solo': {
+    title: 'Baloni',
+    description: 'Buši plave balone rukama ili glavom!'
+  },
+  duel: {
+    title: 'Bitka balona',
+    description: 'Buši balone svoje boje. Pobedi druga!',
+    findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
+  },
+  freeze: {
+    title: 'Ples i kip',
+    description: 'Pleši uz muziku. Kad stane, budi kip!',
+    findHint: 'Odmakni se da te kamera vidi. I drugari mogu da plešu!'
+  },
+  goalie: {
+    title: 'Golman',
+    description: 'Brani lopte rukama, glavom ili telom!',
+    findHint: 'Odmakni se da te kamera vidi. I drug može da igra!'
+  },
+  'mirror-solo': {
+    title: 'Ponovi za trenerom',
+    description: 'Gledaj trenerovu pozu, pa je ponovi!'
+  },
+  mirror: {
+    title: 'Ponovi pozu',
+    description: 'Napravi pozu. Drug mora da je ponovi!',
+    findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
+  },
+  playroom: {
+    title: 'Čarobna igraonica',
+    description: 'Sneg, lišće i mehurići se igraju s tobom. Mrdaj se i tresi!',
+    findHint: 'Odmakni se da te kamera vidi. I drugari mogu da se igraju!'
+  },
+  puppets: {
+    title: 'Lutke',
+    description: 'Tvoje ruke su lutke. Otvori šaku i njam!',
+    findHint: 'Podigni ruke da ih kamera vidi'
+  },
+  'race-solo': {
+    title: 'Trka sa satom',
+    description: 'Trči u mestu. Obori svoj rekord!'
+  },
+  race: {
+    title: 'Trka',
+    description: 'Trči u mestu. Preskoči prepone!',
+    findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
+  },
+  runner: {
+    title: 'Dugin trkač',
+    description: 'Menjaj staze, skači i čučni da izbegneš prepreke.',
+    findHint: 'Odmakni se da te kamera vidi od glave do pete'
+  },
+  shapewall: {
+    title: 'Zid oblika',
+    description: 'Stiže zid sa rupom! Napravi isti oblik da prođeš.',
+    findHint: 'Odmakni se da te kamera vidi. I drug može da se pridruži!'
+  },
+  slice: {
+    title: 'Seci voće',
+    description: 'Zamahni i iseci voće. Pazi na bombe!',
+    findHint: 'Odmakni se da ti kamera vidi ruke'
+  },
+  spaceflap: {
+    title: 'Svemirski let',
+    description: 'Mahni rukama da letiš. Nagni se da skreneš. Skupljaj zvezde!',
+    findHint: 'Odmakni se da ti kamera vidi obe ruke'
+  },
+  sportsday: {
+    title: 'Sportski dan',
+    description: 'Trči u mestu, pa skoči daleko ili baci daleko. Osvoji medalje!',
+    findHint: 'Odmakni se da te kamera vidi od glave do pete'
+  },
+  'stars-rush': {
+    title: 'Zvezdana trka',
+    description: 'Uhvati što više zvezda za 90 sekundi.'
+  },
+  stars: {
+    title: 'Hvataj zvezde',
+    description: 'Hvataj zvezde i srca. Izbegavaj oblake i crvene iksove.'
+  },
+  'volley-solo': {
+    title: 'Lopta gore',
+    description: 'Odbijaj loptu za plažu gore. Ne daj joj da padne!'
+  },
+  volley: {
+    title: 'Odbojka na plaži',
+    description: 'Prebaci loptu preko mreže!',
+    findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
+  },
+  windowwipe: {
+    title: 'Čist prozor',
+    description: 'Obriši prozor rukama. Šta se krije iza?',
+    findHint: 'Odmakni se da te kamera vidi. Odrasli mogu da pomognu u brisanju!'
+  }
+}
+
+/** The title of a game in the language of the screen. */
+export function modeTitle(mode: Pick<ModeInfo, 'id' | 'title'>): string {
+  return lang() === 'sr' ? MODE_TEXT_SR[mode.id]?.title ?? mode.title : mode.title
+}
+
+/** The how-to line of a game in the language of the screen. */
+export function modeDescription(mode: Pick<ModeInfo, 'id' | 'description'>): string {
+  return lang() === 'sr' ? MODE_TEXT_SR[mode.id]?.description ?? mode.description : mode.description
+}
+
+/** The game's own hint while the shell waits for the players; undefined for the default hint. */
+export function modeFindHint(mode: Pick<ModeInfo, 'id' | 'findHint'>): string | undefined {
+  if (mode.findHint === undefined) return undefined
+  return lang() === 'sr' ? MODE_TEXT_SR[mode.id]?.findHint ?? mode.findHint : mode.findHint
+}

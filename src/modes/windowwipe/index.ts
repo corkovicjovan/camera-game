@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { WipeRenderer } from './WipeRenderer'
 import { PICTURES_PER_ROUND, WipeState, type WipeEvents } from './WipeState'
 import { playCover, playMelt, playReveal, playSqueak } from './sounds'
+import { t } from './text'
 
 /** One squeak per this many ms at most while a hand wipes. */
 const SQUEAK_MS = 140
@@ -72,10 +73,10 @@ export const mode: ModeDefinition = {
         if (state.phase !== 'done') return null
         return {
           score: state.found,
-          detail: `${PICTURES_PER_ROUND} hidden pictures found`,
+          detail: t('detail', { n: PICTURES_PER_ROUND }),
           rating: 3,
-          headline: 'All clean!',
-          cheer: 'You found them all!',
+          headline: { say: 'All clean!', text: t('headline') },
+          cheer: { say: 'You found them all!', text: t('cheer') },
           // Every round finds the same number of pictures: there is no best to beat
           record: false
         }

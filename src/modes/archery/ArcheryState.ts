@@ -4,6 +4,7 @@ import type { Landmark } from '../../pose/PoseDetector'
 import { BowInput, type BowPhase } from './BowInput'
 import { LEVELS, type Tuning } from './levels'
 import type { ArcherySounds } from './sounds'
+import { t } from './text'
 import {
   APPLE_POINTS, APPLE_R, ARROW_SPEED, BALLOON_POINTS, BALLOON_R, BULLSEYE, EYE_Y, FLETCH_COLORS,
   FOCAL, GOLD_POINTS, GRAVITY, HEDGE_Z, HORIZON, LAUNCH_X, LAUNCH_Y, LAUNCH_Z, MOVING_BONUS, RING_POINTS,
@@ -224,12 +225,12 @@ export class ArcheryState {
     const shot = this.input.shot
     this.input.shot = 0
     if (shot > 0 && this.turn === 'aim') this.shoot(shot)
-    else if (shot > 0 && this.turn !== 'over') this.input.say('Wait for the next arrow!', now)
+    else if (shot > 0 && this.turn !== 'over') this.input.say(t('notice.wait'), now)
 
     switch (this.turn) {
       case 'aim':
         if (this.time >= this.tuning.roundMs) {
-          this.input.say("Time's up!", now)
+          this.input.say(t('result.timesUp'), now)
           this.nextRound()
         }
         break
@@ -379,7 +380,7 @@ export class ArcheryState {
     this.turnAt = this.clock
     if (this.round + 1 >= this.tuning.rounds) {
       this.turn = 'over'
-      this.overText = this.hits > 0 ? 'Great shooting!' : 'All done!'
+      this.overText = this.hits > 0 ? t('over.great') : t('over.done')
       this.fx.sounds.over()
       return
     }
@@ -512,10 +513,10 @@ export class ArcheryState {
   /** The arrow arrives: score, effects, and an arrow left stuck where it can stay. */
   private resolve(): void {
     const f = this.flight
-    const t = f.end
-    const x = f.ox + f.vx * t + 0.5 * f.wind * t * t
-    const y = f.oy + f.vy * t - 0.5 * GRAVITY * t * t
-    const z = f.oz + f.vz * t
+    const end = f.end
+    const x = f.ox + f.vx * end + 0.5 * f.wind * end * end
+    const y = f.oy + f.vy * end - 0.5 * GRAVITY * end * end
+    const z = f.oz + f.vz * end
     const thing = f.thing >= 0 ? this.things[f.thing] : null
     this.score += f.points
     const sounds = this.fx.sounds
@@ -527,7 +528,7 @@ export class ArcheryState {
         this.stick(f.thing, x - thingX(thing!, this.worldT), y - thing!.y, z)
         if (f.follow) {
           this.bullseyes++
-          this.bigHit('Bullseye!')
+          this.bigHit(t('hit.bullseye'))
           sounds.bullseye()
           this.burst(x, y, z - 0.1, 50, null, 0.09)
           this.fx.shake(12, 400)
@@ -546,7 +547,7 @@ export class ArcheryState {
         sounds.pop(gold)
         this.burst(x, y, z, gold ? 40 : 22, gold ? '#FFD23F' : thing!.color === 'red' ? '#F2414B' : '#3FA9F5', 0.08)
         if (gold) {
-          this.bigHit('Golden!')
+          this.bigHit(t('hit.golden'))
           this.burst(x, y, z, 30, null, 0.1)
         }
         this.fx.shake(gold ? 10 : 5, 200)
@@ -559,7 +560,7 @@ export class ArcheryState {
         sounds.apple()
         this.burst(x, y, z, 26, '#F0303A', 0.07)
         this.burst(x, y, z, 12, '#FFF1C9', 0.06)
-        this.bigHit('Apple!')
+        this.bigHit(t('hit.apple'))
         this.fx.shake(10, 350)
         this.popup(`+${f.points}`, '#3DDC97', x, y + 0.6, z, true)
         break
@@ -568,13 +569,13 @@ export class ArcheryState {
         thing!.hitAt = this.worldT
         this.stick(f.thing, x - thingX(thing!, this.worldT), y, z)
         sounds.oops()
-        this.popup('Oops!', '#FFD23F', x, y + 0.5, z, false)
+        this.popup(t('oops'), '#FFD23F', x, y + 0.5, z, false)
         break
       default:
         this.stick(-1, x, y, z)
         sounds.miss()
         this.burst(x, Math.max(0.05, y), z, 8, f.hit === 'hedge' ? '#E8C27A' : '#7BC96F', 0.04)
-        this.popup(this.flightPower < this.tuning.fullDraw * 0.85 && f.hit === 'ground' ? 'Pull more!' : 'Miss', 'white', x, Math.max(y, 0) + 0.6, z, false)
+        this.popup(this.flightPower < this.tuning.fullDraw * 0.85 && f.hit === 'ground' ? t('pullMore') : t('miss'), 'white', x, Math.max(y, 0) + 0.6, z, false)
     }
   }
 

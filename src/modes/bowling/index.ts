@@ -2,6 +2,8 @@ import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { BowlingGame, type GameEvents } from './BowlingGame'
 import { BowlingRenderer, COLORS, NAMES } from './BowlingRenderer'
 import { scoreSheet } from './scoring'
+import { t } from './text'
+import { playerName } from '../../i18n'
 import {
   playBallHit, playBumper, playBumpersUp, playGutter, playPinHit, playPins, playRelease, playRumble,
   playSpare, playStrike, playTurn, playVictory
@@ -67,7 +69,7 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
     release(_player, speed, auto) {
       rollSpeed = speed
       playRelease(audio, speed)
-      renderer.showPopup(auto ? 'Here it goes!' : `${Math.round(speed * 3.6)} km/h`, 'white', 1300)
+      renderer.showPopup(auto ? t('release.auto') : t('speed', { n: Math.round(speed * 3.6) }), 'white', 1300)
     },
     result(player, outcome, pins) {
       renderer.celebrate(outcome, player, pins)
@@ -130,7 +132,7 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
         playVictory(audio, 0)
         let strikes = 0
         for (const frame of scoreSheet(game.players[0].rolls, frames)) for (const m of frame.marks) if (m === 'X') strikes++
-        return { score: top, detail: strikes === 1 ? '1 strike' : `${strikes} strikes`, rating }
+        return { score: top, detail: t('strikes', { n: strikes }), rating, strikes }
       }
 
       const [blue, pink] = scores
@@ -138,11 +140,17 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
       playVictory(audio, winner)
       return {
         score: top,
-        detail: `Blue ${blue} – Pink ${pink}`,
+        detail: t('result.bluePink', { blue, pink }),
         rating,
-        headline: winner === 2 ? 'It’s a tie!' : `${NAMES[winner]} wins!`,
+        headline: {
+          say: winner === 2 ? 'It’s a tie!' : `${NAMES[winner]} wins!`,
+          text: winner === 2 ? t('result.tie') : t('result.wins', { name: playerName(winner) })
+        },
         headlineColor: winner === 2 ? undefined : COLORS[winner],
-        cheer: top > best() ? 'New high score!' : winner === 2 ? 'Super close! Play again?' : 'Great bowling, both of you!'
+        cheer: {
+          say: top > best() ? 'New high score!' : winner === 2 ? 'Super close! Play again?' : 'Great bowling, both of you!',
+          text: top > best() ? t('result.newHighScore') : winner === 2 ? t('cheer.close') : t('cheer.both')
+        }
       }
     },
 

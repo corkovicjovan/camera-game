@@ -3,6 +3,7 @@ import { BoxingRenderer } from './BoxingRenderer'
 import { BoxingState, LEVELS } from './BoxingState'
 import { PunchInput } from './PunchInput'
 import { BoxingSounds } from './sounds'
+import { t } from './text'
 
 declare global {
   interface Window {
@@ -47,14 +48,19 @@ export const mode: ModeDefinition = {
         return {
           score,
           detail: state.finishedAt
-            ? `All ${LEVELS.length} robots KO in ${clock}`
+            ? t('detail.champion', { n: LEVELS.length, clock })
             : state.kos > 0
-              ? `${state.kos} KO, ${state.hits} ${state.hits === 1 ? 'hit' : 'hits'}`
-              : `${state.hits} ${state.hits === 1 ? 'hit' : 'hits'}`,
+              ? t('detail.kos', { kos: state.kos, n: state.hits })
+              : t('detail.hits', { n: state.hits }),
           rating: Math.max(state.kos, state.hits >= 12 ? 1 : 0) as 0 | 1 | 2 | 3,
-          headline: state.finishedAt ? 'Champion!' : state.kos > 0 ? 'Knockout!' : 'Time!',
+          headline: {
+            say: state.finishedAt ? 'Champion!' : state.kos > 0 ? 'Knockout!' : 'Time!',
+            text: t(state.finishedAt ? 'banner.champion' : state.kos > 0 ? 'headline.knockout' : 'banner.time')
+          },
           // A new best keeps the shell's own cheer
-          cheer: state.defended >= 3 && score <= best() ? `Great dodging: ${state.defended} saves!` : undefined
+          cheer: state.defended >= 3 && score <= best()
+            ? { say: `Great dodging: ${state.defended} saves!`, text: t('cheer.dodging', { n: state.defended }) }
+            : undefined
         }
       },
 

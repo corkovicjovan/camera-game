@@ -1,6 +1,7 @@
 import { atLevel, type Level } from '../../game/level'
 import { LEVELS, type Tuning } from './levels'
 import type { PoseInput } from './PoseInput'
+import type { TextKey } from './text'
 import {
   BAR_BOTTOM, BAR_DEPTH, COIN_Y, DRAW_DISTANCE, DUCK_HEIGHT, HURDLE_DEPTH, HURDLE_HEIGHT, LANE_X,
   POWER_SECONDS, RAMP_LENGTH, RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH,
@@ -34,11 +35,12 @@ const RUNNER_HALF_DEPTH = 0.35
 const LANE_HALF = TRAIN_WIDTH / 2
 
 const POWER_KINDS: PowerKind[] = ['magnet', 'double', 'sneakers', 'shield']
-const POWER_HINTS: Record<PowerKind, string> = {
-  magnet: 'Coin magnet!',
-  double: 'Double points!',
-  sneakers: 'Super jump!',
-  shield: 'Shield!'
+/** Keys of the hints in text.ts. */
+const POWER_HINTS: Record<PowerKind, TextKey> = {
+  magnet: 'power.magnet',
+  double: 'power.double',
+  sneakers: 'power.sneakers',
+  shield: 'power.shield'
 }
 
 /** What happened during one update; reused every frame. */
@@ -121,7 +123,8 @@ export class RunnerWorld {
   /** 1 while running, eases to 0 while the camera cannot see the player (set by the mode). */
   pace = 1
   endTimer = 0
-  hint = ''
+  /** Key of the help text shown now (text.ts), or '' for none. */
+  hint: TextKey | '' = ''
   hintTimer = 0
 
   // What the runner did this run, for the missions
@@ -475,7 +478,7 @@ export class RunnerWorld {
     if (obj.hinted || obj.lane !== this.lane || z0 < 0 || z0 > this.speed * 1.6) return
     obj.hinted = true
     if (this.y >= TRAIN_HEIGHT - 0.6) return
-    const text = obj.kind === 'hurdle' ? 'Jump!' : obj.kind === 'bar' ? 'Duck!' : obj.ramp ? 'Run up!' : 'Move!'
+    const text: TextKey = obj.kind === 'hurdle' ? 'hint.jump' : obj.kind === 'bar' ? 'hint.duck' : obj.ramp ? 'hint.runUp' : 'hint.move'
     const count = this.hintCounts[text] ?? 0
     if (count >= HINTS_PER_KIND) return
     this.hintCounts[text] = count + 1

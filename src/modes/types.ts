@@ -140,12 +140,17 @@ export interface ModeInstance {
   activePlayers?(): readonly number[]
 }
 
+/**
+ * The game-over panel. The voice says `headline.say` and `cheer.say` in English (each text
+ * needs a recording, see scripts/voice); the screen shows `text` from the game's text table.
+ */
 export interface RoundResult {
   score: number
-  detail: string           // small line under the score, e.g. "Level 3"
+  detail: string           // small line under the score, from the text table, e.g. "Level 3"
   rating: 0 | 1 | 2 | 3    // stars on the game-over panel
-  headline?: string        // default "Game over"
+  headline?: { say: string; text: string } // default "Game over"
   headlineColor?: string   // outline color of the headline, e.g. the winner's color; default dark ink
-  cheer?: string           // default "New high score!" or "Great try!"
+  cheer?: { say: string; text: string }    // default "New high score!" or "Great try!"
   record?: boolean         // false: do not save as best score, e.g. a race nobody finished
+  strikes?: number         // bowling: strikes in the round, for the daily challenge
 }

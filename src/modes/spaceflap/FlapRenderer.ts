@@ -4,6 +4,7 @@ import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, Fram
 import { drawPlayer } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
 import { GROUND, ROUND_MS, type Bird, type FlapState, type Thing } from './FlapState'
+import { t } from './text'
 
 const MARGIN = 20
 /** The bird body is drawn this big once and scaled down. */
@@ -323,7 +324,7 @@ export class FlapRenderer {
     ctx.textBaseline = 'middle'
     const y = this.height * 0.3
     const bounce = Math.abs(Math.sin(now / 220)) * 10
-    drawOutlinedText(ctx, 'Flap your arms!', this.width / 2, y, '#FFE27A', 10)
+    drawOutlinedText(ctx, t('banner'), this.width / 2, y, '#FFE27A', 10)
     // An up arrow over the bird
     ctx.fillStyle = '#FFE27A'
     ctx.strokeStyle = INK
@@ -352,8 +353,8 @@ export class FlapRenderer {
     ctx.font = SCORE_FONT
     drawOutlinedText(ctx, String(state.score), 20, 14, '#FFE27A', 8)
     ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, `Level ${state.level}`, 20, 76, 'white', 5)
-    if (state.combo >= 5) drawOutlinedText(ctx, `${state.combo} in a row`, 20, 102, '#FFE27A', 5)
+    drawOutlinedText(ctx, t('level', { n: state.level }), 20, 76, 'white', 5)
+    if (state.combo >= 5) drawOutlinedText(ctx, t('combo', { n: state.combo }), 20, 102, '#FFE27A', 5)
     // Time left, top right
     const seconds = Math.ceil(state.remaining / 1000)
     const barW = narrow ? 70 : 120

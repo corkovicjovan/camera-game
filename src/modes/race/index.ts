@@ -4,6 +4,8 @@ import { COLORS, RaceRenderer } from './RaceRenderer'
 import { loadGhost, saveGhost } from './ghost'
 import { PHOTO_FINISH_S, RaceState, TRACK_M, type RaceEvents } from './RaceState'
 import { playClear, playFinish, playJump, playPhoto, playStep, playTrip } from './sounds'
+import { formatNumber, playerName } from '../../i18n'
+import { t } from './text'
 
 /**
  * Test hook, only with `?sim` in the address. The stick figures cannot lift their knees, so
@@ -29,8 +31,9 @@ const SIM = new URLSearchParams(location.search).get('sim')
 /** Stars on the game-over panel, by the winner's time (or the time trial's time) in seconds. */
 const RATING_TIMES = [60, 45, 36]
 
-function seconds(t: number): string {
-  return `${t.toFixed(1)} s`
+/** A time on the screen, e.g. "38.4 s" ("38,4 s" in Serbian). */
+function seconds(time: number): string {
+  return t('seconds', { t: formatNumber(time, 1) })
 }
 
 /** Lifts the stick figures' knees in turn, `steps` times a second. */
@@ -85,7 +88,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
     trip(player) {
       playTrip(audio)
       renderer.shakeScreen(5, 200)
-      renderer.banner(player, 'Oops!', 'white', 800)
+      renderer.banner(player, t('oops'), 'white', 800)
     },
     finish(player, place, seconds) {
       // Time trial: a first place for beating the ghost, or for the first run
@@ -95,8 +98,8 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       renderer.cheer(first ? 3500 : 2000)
       renderer.confetti(solo ? 0 : first ? -1 : player, first ? 120 : 50)
       renderer.shakeScreen(6, 260)
-      if (solo) renderer.banner(2, ghost && first ? 'New best time!' : 'Finish!', first ? '#FFD23F' : 'white', 2200)
-      else if (place === 1) renderer.banner(2, `${player === 0 ? 'Blue' : 'Pink'} wins!`, COLORS[player], 2200)
+      if (solo) renderer.banner(2, t(ghost && first ? 'newBest' : 'result.finish'), first ? '#FFD23F' : 'white', 2200)
+      else if (place === 1) renderer.banner(2, t('result.wins', { name: playerName(player) }), COLORS[player], 2200)
     },
     photo() {
       playPhoto(audio)
@@ -156,9 +159,9 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
         if (Number.isNaN(time)) {
           return {
             score: 0,
-            detail: `${Math.floor(blue.distance)} m`,
+            detail: t('meters', { d: Math.floor(blue.distance) }),
             rating: 0,
-            headline: 'Time’s up!',
+            headline: { say: 'Time’s up!', text: t('result.timesUp') },
             record: false
           }
         }
@@ -167,9 +170,9 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
         if (!ghost || time < ghost.time) saveGhost({ time, trace: state.trace }, context.level)
         return {
           score: Math.round(time * 10) / 10,
-          detail: ghost ? `Your best before: ${seconds(ghost.time)}` : 'Your first time: now beat it!',
+          detail: ghost ? t('detail.before', { time: seconds(ghost.time) }) : t('detail.first'),
           rating: Math.max(1, RATING_TIMES.filter((t) => time <= t * state.tuning.ratingScale).length) as 1 | 2 | 3,
-          headline: 'Finish!'
+          headline: { say: 'Finish!', text: t('result.finish') }
         }
       }
 
@@ -182,17 +185,22 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       else if (!Number.isNaN(times[1])) winner = 1
       else winner = Math.abs(blue.distance - pink.distance) < 0.5 ? -1 : blue.distance > pink.distance ? 0 : 1
       const show = (r: typeof blue) =>
-        Number.isNaN(r.finishTime) ? `${Math.min(TRACK_M, Math.floor(r.distance))} m` : seconds(r.finishTime)
+        Number.isNaN(r.finishTime) ? t('meters', { d: Math.min(TRACK_M, Math.floor(r.distance)) }) : seconds(r.finishTime)
       const best = winner < 0 ? Math.min(times[0], times[1]) : times[winner]
       const close = both && Math.abs(times[0] - times[1]) < PHOTO_FINISH_S
       // The best is the winner's time: the lowest time is the best (scoreIsTime)
       return {
         score: Number.isNaN(best) ? 0 : Math.round(best * 10) / 10,
-        detail: `Blue ${show(blue)} – Pink ${show(pink)}`,
+        detail: t('result.bluePink', { blue: show(blue), pink: show(pink) }),
         rating: (Number.isNaN(best) ? 0 : Math.max(1, RATING_TIMES.filter((t) => best <= t * state.tuning.ratingScale).length)) as 0 | 1 | 2 | 3,
-        headline: winner < 0 ? 'It’s a tie!' : winner === 0 ? 'Blue wins!' : 'Pink wins!',
+        headline: {
+          say: winner < 0 ? 'It’s a tie!' : winner === 0 ? 'Blue wins!' : 'Pink wins!',
+          text: winner < 0 ? t('result.tie') : t('result.wins', { name: playerName(winner) })
+        },
         headlineColor: winner < 0 ? undefined : COLORS[winner],
-        cheer: close ? 'What a photo finish!' : 'Great race, both of you!',
+        cheer: close
+          ? { say: 'What a photo finish!', text: t('cheer.photo') }
+          : { say: 'Great race, both of you!', text: t('cheer.both') },
         record: !Number.isNaN(best)
       }
     },

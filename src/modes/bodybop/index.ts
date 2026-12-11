@@ -1,8 +1,9 @@
 import type { BodyPart } from '../../game/bodyPoints'
 import type { ModeDefinition } from '../types'
-import { BodyBopRenderer, PART_COLORS, PART_NAMES } from './BodyBopRenderer'
+import { BodyBopRenderer, PART_COLORS } from './BodyBopRenderer'
 import { BodyBopState, type BodyBopEvents } from './BodyBopState'
 import { playBoing, playCall, playCombo, playFizz, playPop, playTick } from './sounds'
+import { t } from './text'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [8, 18, 30]
@@ -10,6 +11,8 @@ const RATING_SCORES = [8, 18, 30]
 const COMBO_CHEERS = new Map([[5, 'Five in a row!'], [10, 'Ten in a row! Wow!'], [15, 'Super bopper!']])
 /** The voice repeats "Use your elbow!" no sooner than this. */
 const WRONG_REPEAT_MS = 3500
+/** What the voice says for a part (the screen shows text.ts `part.<part>`). */
+const PART_NAMES: Record<BodyPart, string> = { hand: 'Hand', head: 'Head', elbow: 'Elbow', knee: 'Knee', foot: 'Foot' }
 /** What the voice says for a wave with a bubble on each side. */
 const PLURALS: Record<BodyPart, string> = { hand: 'Hands', head: 'Head', elbow: 'Elbows', knee: 'Knees', foot: 'Feet' }
 
@@ -78,10 +81,14 @@ export const mode: ModeDefinition = {
         const score = state.score
         return {
           score,
-          detail: `${state.pops} bubbles · best run ${state.bestCombo} in a row`,
+          detail: t('detail', { n: state.pops, combo: state.bestCombo }),
           rating: RATING_SCORES.filter((s) => score >= s).length as 0 | 1 | 2 | 3,
-          headline: 'Time’s up!',
-          cheer: score > best() ? 'New high score!' : score >= RATING_SCORES[1] ? 'Great bopping!' : 'Great try!'
+          headline: { say: 'Time’s up!', text: t('result.timesUp') },
+          cheer: score > best()
+            ? { say: 'New high score!', text: t('result.newHighScore') }
+            : score >= RATING_SCORES[1]
+              ? { say: 'Great bopping!', text: t('cheer') }
+              : { say: 'Great try!', text: t('result.greatTry') }
         }
       },
 

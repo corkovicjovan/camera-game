@@ -1,6 +1,7 @@
 import { artImage } from '../../game/art'
 import { LM, MIN_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import type { Costume } from '../../renderer/avatar'
+import type { TextKey } from './text'
 
 /*
  * What the runner can wear: one costume (the pictures in public/art/costumes, the same that the
@@ -13,7 +14,8 @@ export type GlowId = 'white' | 'gold' | 'pink' | 'mint' | 'purple' | 'sky'
 export interface ShopItem {
   /** Saved in the list of things the player owns. */
   readonly id: string
-  readonly label: string
+  /** Key of its name in text.ts. */
+  readonly label: TextKey
   readonly price: number
   /** A costume picture (public/art/costumes) or a glow color. */
   readonly costume?: Hat
@@ -32,15 +34,15 @@ export const GLOWS: Record<GlowId, string> = {
 
 /** In shop order. */
 export const SHOP: readonly ShopItem[] = [
-  { id: 'cat-ears', label: 'Cat ears', price: 150, costume: 'cat-ears' },
-  { id: 'cape', label: 'Cape', price: 250, costume: 'cape' },
-  { id: 'crown', label: 'Crown', price: 350, costume: 'crown' },
-  { id: 'helmet', label: 'Space helmet', price: 500, costume: 'helmet' },
-  { id: 'glow-gold', label: 'Gold glow', price: 60, glow: 'gold' },
-  { id: 'glow-pink', label: 'Pink glow', price: 60, glow: 'pink' },
-  { id: 'glow-mint', label: 'Mint glow', price: 60, glow: 'mint' },
-  { id: 'glow-purple', label: 'Purple glow', price: 60, glow: 'purple' },
-  { id: 'glow-sky', label: 'Sky glow', price: 60, glow: 'sky' }
+  { id: 'cat-ears', label: 'item.catEars', price: 150, costume: 'cat-ears' },
+  { id: 'cape', label: 'item.cape', price: 250, costume: 'cape' },
+  { id: 'crown', label: 'item.crown', price: 350, costume: 'crown' },
+  { id: 'helmet', label: 'item.helmet', price: 500, costume: 'helmet' },
+  { id: 'glow-gold', label: 'item.goldGlow', price: 60, glow: 'gold' },
+  { id: 'glow-pink', label: 'item.pinkGlow', price: 60, glow: 'pink' },
+  { id: 'glow-mint', label: 'item.mintGlow', price: 60, glow: 'mint' },
+  { id: 'glow-purple', label: 'item.purpleGlow', price: 60, glow: 'purple' },
+  { id: 'glow-sky', label: 'item.skyGlow', price: 60, glow: 'sky' }
 ]
 
 /** Glow items have no costume, so `undefined` must not count as a hat. */

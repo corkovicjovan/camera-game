@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { BeatRenderer } from './BeatRenderer'
 import { BeatState, type BeatEvents } from './BeatState'
 import { playBeat, playBump, playCombo, playCut, playMiss, playPart } from './sounds'
+import { t } from './text'
 
 /** Stars on the game-over panel, by the share of blocks cut. */
 const RATING_SHARES = [0.35, 0.6, 0.85]
@@ -28,7 +29,7 @@ export const mode: ModeDefinition = {
         const perfect = block.judgement === 'perfect'
         playCut(audio, perfect, combo)
         renderer.slice(block, x, y, size, perfect)
-        renderer.popup(x, y - size * 0.6, perfect ? `Perfect! +${points}` : `Good +${points}`, perfect ? '#FFD23F' : 'white')
+        renderer.popup(x, y - size * 0.6, t(perfect ? 'perfect' : 'good', { n: points }), perfect ? '#FFD23F' : 'white')
         const cheer = COMBO_CHEERS.get(combo)
         if (cheer) {
           playCombo(audio)
@@ -38,7 +39,7 @@ export const mode: ModeDefinition = {
       miss(block) {
         playMiss(audio)
         const land = state.landing(block.note)
-        renderer.popup(land.x, land.y - state.blockSize * 0.6, 'Miss', '#B8B8D8')
+        renderer.popup(land.x, land.y - state.blockSize * 0.6, t('miss'), '#B8B8D8')
       },
       wrongHand(block) {
         playBump(audio)
@@ -83,10 +84,14 @@ export const mode: ModeDefinition = {
         const score = state.score
         return {
           score,
-          detail: `${state.cuts} of ${total} blocks · ${state.perfects} perfect · best run ${state.bestCombo}`,
+          detail: t('detail', { cuts: state.cuts, n: total, perfects: state.perfects, combo: state.bestCombo }),
           rating: RATING_SHARES.filter((s) => share >= s).length as 0 | 1 | 2 | 3,
-          headline: 'Song over!',
-          cheer: score > best() ? 'New high score!' : share >= RATING_SHARES[1] ? 'Great rhythm!' : 'Great try!'
+          headline: { say: 'Song over!', text: t('headline') },
+          cheer: score > best()
+            ? { say: 'New high score!', text: t('result.newHighScore') }
+            : share >= RATING_SHARES[1]
+              ? { say: 'Great rhythm!', text: t('cheer') }
+              : { say: 'Great try!', text: t('result.greatTry') }
         }
       },
 

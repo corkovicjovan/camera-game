@@ -3,6 +3,7 @@ import { LM } from '../../pose/PoseDetector'
 import { Scene } from '../../game/art'
 import { StarsRenderer, type PlayerView } from './StarsRenderer'
 import { GameState, RUSH_MS } from './StarsState'
+import { t } from './text'
 
 /** Time constant for smoothing the drawn player between pose updates. */
 const VIEW_SMOOTHING_MS = 70
@@ -28,9 +29,9 @@ function create(roundMs: number | null) {
       const rating = RUSH_STARS.filter((at) => state.score >= at).length as RoundResult['rating']
       return {
         score: state.score,
-        detail: `Level ${state.level} · Best combo ${state.maxCombo}`,
+        detail: t('detail', { level: state.level, combo: state.maxCombo }),
         rating,
-        headline: 'Time is up!'
+        headline: { say: 'Time is up!', text: t('result.timesUp') }
       }
     }
 

@@ -2,6 +2,8 @@ import type { ModeDefinition } from '../types'
 import { COLORS, NAMES, ShapeWallRenderer } from './ShapeWallRenderer'
 import { POINTS, ShapeWallState, TIPS, type ShapeWallEvents } from './ShapeWallState'
 import { playBonk, playClose, playCount, playFitting, playPass, playWall } from './sounds'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 declare global {
   interface Window {
@@ -97,20 +99,25 @@ export const mode: ModeDefinition = {
           const fits = top?.fits ?? 0
           return {
             score,
-            detail: `${fits} of ${walls} walls fit`,
+            detail: t('fits', { fits, walls }),
             rating,
-            headline: fits === walls ? 'Wall master!' : 'All walls done!',
-            cheer: fits === walls ? 'You fit through every wall!' : undefined
+            headline: fits === walls
+              ? { say: 'Wall master!', text: t('wallMaster') }
+              : { say: 'All walls done!', text: t('allDone') },
+            cheer: fits === walls ? { say: 'You fit through every wall!', text: t('everyWall') } : undefined
           }
         }
         const tie = ranked[1].score === score
         return {
           score,
-          detail: ranked.map((p) => `${NAMES[p.slot]} ${p.score}`).join(' · '),
+          detail: ranked.map((p) => `${playerName(p.slot)} ${p.score}`).join(' · '),
           rating,
-          headline: tie ? 'It’s a tie!' : `${NAMES[top.slot]} wins!`,
+          headline: {
+            say: tie ? 'It’s a tie!' : `${NAMES[top.slot]} wins!`,
+            text: tie ? t('result.tie') : t('result.wins', { name: playerName(top.slot) })
+          },
           headlineColor: tie ? undefined : COLORS[top.slot],
-          cheer: tie ? 'Super shapes, both of you!' : 'Great shapes, both of you!'
+          cheer: { say: tie ? 'Super shapes, both of you!' : 'Great shapes, both of you!', text: t(tie ? 'cheer.tie' : 'cheer.win') }
         }
       },
 

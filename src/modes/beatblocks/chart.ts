@@ -28,7 +28,9 @@ export interface Note {
 export interface Part {
   /** First arrival beat of the part. */
   beat: number
-  /** What the voice and the banner say when the part starts. */
+  /** Which part: picks the banner text (text.ts `part.<id>`). */
+  id: keyof typeof PART_LINES
+  /** What the voice says when the part starts. */
   line: string
 }
 
@@ -111,9 +113,9 @@ export function makeChart(): Chart {
   return {
     notes,
     parts: [
-      { beat: EVERY_WAY, line: PART_LINES.everyWay },
-      { beat: FASTER, line: PART_LINES.faster },
-      { beat: BOTH, line: PART_LINES.both }
+      { beat: EVERY_WAY, id: 'everyWay', line: PART_LINES.everyWay },
+      { beat: FASTER, id: 'faster', line: PART_LINES.faster },
+      { beat: BOTH, id: 'both', line: PART_LINES.both }
     ],
     endBeat: LAST + OUTRO
   }

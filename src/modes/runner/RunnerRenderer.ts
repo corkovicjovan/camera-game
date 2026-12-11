@@ -1,4 +1,4 @@
-import { MISSIONS, type ActiveMission, type Missions } from './missions'
+import { MISSIONS, missionText, type ActiveMission, type Missions } from './missions'
 import { BODY_TORSOS, type PoseInput } from './PoseInput'
 import type { RunnerWorld } from './RunnerState'
 import type { RunnerSave } from './save'
@@ -8,6 +8,7 @@ import {
   RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH, type Particle, type PowerKind, type WorldObject
 } from './types'
 import { drawCostumeOnBody, GLOWS } from './wardrobe'
+import { t } from './text'
 import { drawAvatars } from '../../renderer/avatar'
 import type { BodyLayers } from '../../renderer/body'
 import { displayMode, drawPlayer } from '../../renderer/player'
@@ -75,13 +76,16 @@ const HINT_FONT = `900 64px ${FONT_FAMILY}`
 const BANNER_FONT = `900 44px ${FONT_FAMILY}`
 const BANNER_SMALL_FONT = `800 22px ${FONT_FAMILY}`
 const MISSION_TITLE_FONT = `900 24px ${FONT_FAMILY}`
-const MISSION_FONT = `800 19px ${FONT_FAMILY}`
+const MISSION_FONT_SIZE = 19
+const MISSION_FONT = `800 ${MISSION_FONT_SIZE}px ${FONT_FAMILY}`
 const MISSION_COUNT_FONT = `800 18px ${FONT_FAMILY}`
 
 /** The sky of a new land fades in over this time. */
 const SKY_FADE_MS = 1500
 /** Mission card before the run: its design width (it shrinks to fit), and its row height. */
 const CARD_WIDTH = 340
+/** Width for a mission's text on the card, between its icon and its reward. */
+const MISSION_TEXT_ROOM = CARD_WIDTH - 56 - 92
 const CARD_ROW = 40
 /** A banner (mission done, a new land) shows this long. */
 const BANNER_MS = 2400
@@ -1038,7 +1042,7 @@ export class RunnerRenderer {
     drawOutlinedText(ctx, coinText, right, 70, '#FFD23F', 6)
     drawSprite(ctx, 'coin', right - ctx.measureText(coinText).width - 24, 86, 36 * coinPop)
     ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, `Best ${best}`, right, 108, 'rgba(255, 255, 255, 0.95)', 4)
+    drawOutlinedText(ctx, t('best', { n: best }), right, 108, 'rgba(255, 255, 255, 0.95)', 4)
 
     // Hearts, top left; a lost heart swells and fades
     if (world.hearts < this.shownHearts) this.heartLostAt = now
@@ -1081,21 +1085,22 @@ export class RunnerRenderer {
 
     // Help for the first obstacles and for power-ups, under the score so they never overlap
     if (world.hintTimer > 0 && world.hint) {
-      const t = world.hintTimer
+      const timer = world.hintTimer
+      const hint = t(world.hint)
       ctx.font = HINT_FONT
-      if (world.hint !== this.hintText) {
-        this.hintText = world.hint
-        this.hintWidth = ctx.measureText(world.hint).width + 24
+      if (hint !== this.hintText) {
+        this.hintText = hint
+        this.hintWidth = ctx.measureText(hint).width + 24
       }
       const fit = Math.min(1, (this.width - 32) / this.hintWidth)
-      const pop = (1 + Math.max(0, t - 1.2) * 1.5) * fit
+      const pop = (1 + Math.max(0, timer - 1.2) * 1.5) * fit
       ctx.save()
-      ctx.globalAlpha = clamp(t / 0.3, 0, 1)
+      ctx.globalAlpha = clamp(timer / 0.3, 0, 1)
       ctx.translate(this.cx, Math.max(175, this.height * 0.22))
       ctx.scale(pop, pop)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, world.hint, 0, 0, '#FFD23F', 10)
+      drawOutlinedText(ctx, hint, 0, 0, '#FFD23F', 10)
       ctx.restore()
     }
   }
@@ -1129,7 +1134,7 @@ export class RunnerRenderer {
       ctx.textAlign = 'left'
       ctx.font = MISSION_TITLE_FONT
       ctx.fillStyle = INK
-      ctx.fillText('Missions', 16, 26)
+      ctx.fillText(t('missions'), 16, 26)
       missions.forEach((mission, i) => {
         const y = 52 + i * CARD_ROW + CARD_ROW / 2 - 6
         const info = MISSIONS[mission.saved.kind]
@@ -1137,7 +1142,11 @@ export class RunnerRenderer {
         ctx.textAlign = 'left'
         ctx.font = MISSION_FONT
         ctx.fillStyle = INK
-        ctx.fillText(info.text(mission.saved.goal), 56, y)
+        // A long text (Serbian) gets a smaller font, so it stays clear of the reward
+        const text = missionText(mission.saved)
+        const size = Math.floor(MISSION_FONT_SIZE * Math.min(1, MISSION_TEXT_ROOM / ctx.measureText(text).width))
+        if (size < MISSION_FONT_SIZE) ctx.font = `800 ${size}px ${FONT_FAMILY}`
+        ctx.fillText(text, 56, y)
         ctx.textAlign = 'right'
         ctx.font = MISSION_COUNT_FONT
         ctx.fillStyle = '#E89A00'
@@ -1218,9 +1227,13 @@ export class RunnerRenderer {
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     const lines = [
+      // i18n-ignore
       `lane ${world.lane} x ${world.x.toFixed(2)} y ${world.y.toFixed(2)} ground ${world.groundY.toFixed(2)}`,
+      // i18n-ignore
       `body x ${input.bodyX.toFixed(2)} rise ${input.rise.toFixed(2)} drop ${input.drop.toFixed(2)} duck ${input.ducking}`,
+      // i18n-ignore
       `arms only ${input.armsOnly} lean ${input.lean.toFixed(2)} feet hidden ${(input.feetHiddenMs / 1000).toFixed(1)} s`,
+      // i18n-ignore
       `speed ${world.speed.toFixed(1)} m/s  distance ${world.distance.toFixed(0)} m`
     ]
     lines.forEach((line, i) => ctx.fillText(line, 90, this.height * 0.5 + i * 18))

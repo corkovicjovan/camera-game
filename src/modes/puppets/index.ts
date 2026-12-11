@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { PuppetRenderer } from './PuppetRenderer'
 import { PuppetState } from './PuppetState'
 import { PuppetSounds } from './sounds'
+import { t } from './text'
 
 export const mode: ModeDefinition = {
   create(context) {
@@ -32,10 +33,10 @@ export const mode: ModeDefinition = {
         const score = state.score
         return {
           score,
-          headline: 'Bravo!',
+          headline: { say: 'Bravo!', text: t('bravo') },
           detail: state.bestCombo >= 3
-            ? `Snacks ${state.eatenCount}, best combo ${state.bestCombo}`
-            : `Snacks ${state.eatenCount}`,
+            ? t('snacksCombo', { n: state.eatenCount, combo: state.bestCombo })
+            : t('snacks', { n: state.eatenCount }),
           // Guessed for kids: about one snack in three eaten, with some combos, gives 2 stars
           rating: score >= 60 ? 3 : score >= 30 ? 2 : score >= 10 ? 1 : 0
         }

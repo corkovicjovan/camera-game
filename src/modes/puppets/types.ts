@@ -1,4 +1,5 @@
 import type { SpriteName } from '../../renderer/sprites'
+import type { Bubble } from './text'
 
 /** One puppet look. Every hand gets one; the same hand keeps it. */
 export interface Character {
@@ -10,26 +11,26 @@ export interface Character {
   outline: string
   /** Babble pitch, Hz. */
   pitch: number
-  /** Things it says while it talks without food. */
-  words: string[]
+  /** Things it says while it talks without food: keys of text.ts. */
+  words: Bubble[]
 }
 
 export const CHARACTERS: Character[] = [
   {
     feature: 'dragon', body: '#4CC94F', light: '#9BF08A', dark: '#2E9A3A', belly: '#C8F59A', outline: '#1F5E2A',
-    pitch: 300, words: ['Roar!', 'Rawr!', 'Grr!', 'Blah!']
+    pitch: 300, words: ['say.roar', 'say.rawr', 'say.grr', 'say.blah']
   },
   {
     feature: 'monster', body: '#FF6FB5', light: '#FFB3DA', dark: '#D9458F', belly: '#FFD1E8', outline: '#8A1F57',
-    pitch: 420, words: ['Boo!', 'Nom?', 'Hee!', 'Blah!']
+    pitch: 420, words: ['say.boo', 'say.nom', 'say.hee', 'say.blah']
   },
   {
     feature: 'frog', body: '#4FA3FF', light: '#A8D4FF', dark: '#2B78D9', belly: '#CFE8FF', outline: '#1B4A8A',
-    pitch: 240, words: ['Ribbit!', 'Croak!', 'Blub!', 'Ooh!']
+    pitch: 240, words: ['say.ribbit', 'say.croak', 'say.blub', 'say.ooh']
   },
   {
     feature: 'cat', body: '#FF9F3D', light: '#FFD08A', dark: '#E0761A', belly: '#FFE6C2', outline: '#8A4A10',
-    pitch: 560, words: ['Meow!', 'Mew?', 'Purr!', 'Nya!']
+    pitch: 560, words: ['say.meow', 'say.mew', 'say.purr', 'say.nya']
   }
 ]
 
@@ -116,7 +117,7 @@ export interface Puppet {
   blinkAt: number
   lookX: number
   lookY: number
-  bubble: string
+  bubble: Bubble | null // key of the speech bubble text
   bubbleAt: number
 }
 

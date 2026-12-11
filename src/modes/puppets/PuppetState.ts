@@ -6,6 +6,7 @@ import { coverRect, type Rect } from '../../renderer/body'
 import { LEVELS, type Tuning } from './levels'
 import type { PuppetSounds } from './sounds'
 import { CHARACTERS, SNACKS, type Particle, type Popup, type Puppet, type Snack, type SnackKind } from './types'
+import type { Bubble } from './text'
 
 export const ROUND_MS = 70000
 /** Yucky socks come only after this much play. */
@@ -249,7 +250,7 @@ export class PuppetState {
       open: 0, closedAt: CLOSED_START, openAt: OPEN_START, neutral: 0, armed: false,
       eaten: 0, grow: 1, happyAt: -Infinity, yuckAt: -Infinity, chompAt: -Infinity, talkAt: -Infinity,
       blinkAt: now + 1000 + Math.random() * 2000, lookX: 0.6, lookY: 0,
-      bubble: '', bubbleAt: -Infinity
+      bubble: null, bubbleAt: -Infinity
     }
   }
 
@@ -374,7 +375,7 @@ export class PuppetState {
     this.crumbs(zone.x, zone.y, s.kind.crumb, s.kind.gold ? 18 : 10, s.kind.gold === true)
     if (s.kind.yucky) {
       p.yuckAt = now
-      this.say(p, 'Bleh!', now)
+      this.say(p, 'say.bleh', now)
       this.combo = 0
       this.sounds.yuck()
       return
@@ -397,11 +398,11 @@ export class PuppetState {
     this.sounds.yum(p.character.pitch, this.combo)
     if (s.kind.gold) {
       this.sounds.gold()
-      this.say(p, 'Wow!', now)
+      this.say(p, 'say.wow', now)
     } else if (favorite) {
-      this.say(p, 'Yum yum!', now)
+      this.say(p, 'say.yumYum', now)
     } else if (this.combo % 3 === 0) {
-      this.say(p, this.combo >= 6 ? 'Yummy!' : 'Yum!', now)
+      this.say(p, this.combo >= 6 ? 'say.yummy' : 'say.yum', now)
     }
     if (this.multiplier > before) {
       this.comboAt = now
@@ -419,7 +420,7 @@ export class PuppetState {
     }
   }
 
-  private say(p: Puppet, text: string, now: number): void {
+  private say(p: Puppet, text: Bubble, now: number): void {
     p.bubble = text
     p.bubbleAt = now
   }

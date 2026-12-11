@@ -1,5 +1,7 @@
 import type { Landmark } from '../pose/PoseDetector'
 
+// i18n-ignore-file: the `?stats` overlay is for developers and stays in English
+
 /**
  * Timing and smoothness numbers for the camera models. Add `?stats` to the address to
  * see them on screen; `visionStats.summary()` and `visionStats.reset()` in the console

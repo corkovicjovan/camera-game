@@ -209,8 +209,9 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 
 ## Settings
 
-The bottom bar of the menu has the ⚙️ Settings button on the left, and the player button and ⭐ Stickers on the right. The bar is see-through, so the stage shows through it. The Settings screen has five sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
+The bottom bar of the menu has the ⚙️ Settings button on the left, and the player button and ⭐ Stickers on the right. The bar is see-through, so the stage shows through it. The Settings screen has six sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
 
+- Language / Jezik: English or Srpski for the text on the screen (see [On-screen Text](#on-screen-text)). The voice always speaks English.
 - Look: Camera, Shadow or Avatar, each with a preview picture. With Avatar chosen, the robot costumes show below.
 - Sound: sound on or off, the music volume, the voice coach on or off, and the voice volume. A press on a volume button plays a short bit of music or a voice line at the new volume.
 - Camera: the front or the back camera, the mirror, Lite and Room setup. The camera choice shows only on a device with two cameras. Some browsers list one camera only until the camera started once.
@@ -276,6 +277,26 @@ You record the files once on your computer with [Kitten TTS](https://github.com/
 To change the voice for all lines, edit `VOICE`, `SPEED` or `PITCH` at the top of `scripts/voice/generate.py`, then run `npm run voice` again. To hear a voice before you change it, record a few lines to another folder: `npm run voice -- --voice Max --ids count.go,over.great_try --out /tmp/max`.
 
 The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/KittenML/kitten-tts-2-mini) by KittenML, at a fixed Hugging Face commit, made with the Python package `kittenml` 0.9.9. The model and the package use the Apache-2.0 license, so the recordings can be shared freely. Do not use the model `KittenML/kitten-tts-2` (1.7B). Its license is not open, and the script refuses it.
+
+## On-screen Text
+
+All text on the screen is in English and in Serbian (Latin script). The player picks the language in Settings, under "Language / Jezik". The first time, the game uses Serbian when the first language of the browser is `sr`, `hr`, `bs` or `sh`, and English for any other. The browser saves the choice in the key `camera-game-lang`. A new choice changes the text at once, without a reload. The voice coach always speaks English, because its lines are recordings.
+
+The text is in tables of keys, never in the code:
+
+- `src/i18n/en.ts` and `src/i18n/sr.ts`: the menu, Settings, the panels and the words that all games share (player names, "Game over", "It’s a tie!").
+- `src/modes/<id>/text.ts`: the text of one game, an `en` and an `sr` table. This text loads with the code of the game.
+- `src/i18n/modes.ts`: the Serbian title, how-to and find hint of each game. The English text is in the `meta.ts` of the game, because the voice reads it from there.
+
+`t(key, params)` gives the text in the language of the screen. The shell uses `t` from `src/i18n`. A game uses the `t` from its own `text.ts`, which also knows the shared keys.
+
+### Add a Text
+
+1. Add a key with its English text to the English table: `'hud.level': 'Level {n}'`. `{n}` is a param. For a word that changes with a number, use a plural: `{ one: '{n} star', other: '{n} stars' }`.
+2. Add the same key with its Serbian text to the Serbian table. A Serbian plural has three forms: `one` (1, 21, 31), `few` (2 to 4, 22 to 24) and `other` (0, 5 to 20, 25): `{ one: '{n} zvezda', few: '{n} zvezde', other: '{n} zvezda' }`. Use short, friendly words for kids. Serbian past tense has a male and a female form, so use the present tense, a command or a noun ("Bravo!", not "Uspeo si!").
+3. In the code, call `t('hud.level', { n: level })` at the moment the text shows. Do not call `t` when a module loads: the language can change later. A table of labels holds keys, not text. A number with decimals goes through `formatNumber(value, digits)`, which writes "38,4" in Serbian.
+4. A text that the voice also says stays in English in the `voice.say()` call. The screen shows the `t` text. The headline and cheer of a round result have both: `headline: { say: 'Time’s up!', text: t('result.timesUp') }`.
+5. Run `npm test`. TypeScript and `scripts/i18n.test.mjs` fail when a key is missing in one language. The test also runs `scripts/i18n-leftovers.mjs`, which lists each English text in `src/` that is outside the tables. Text for developers only (a debug overlay) gets the comment `// i18n-ignore` on its line or the line above.
 
 ## Display Modes
 
@@ -433,7 +454,8 @@ public/voice/en/    # Recorded voice lines (MP3)
 4. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name. List each sprite that the game draws in `sprites` in `meta.ts`. In development, the console shows an error for a sprite that is not in the list.
 5. Use `audio.tone()` and `audio.noise()` for new sounds.
 6. Add `src/modes/<name>/levels.ts` with the numbers of the game for each difficulty: one row per number, `[Easy, Normal, Hard]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
-7. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
+7. Add `src/modes/<name>/text.ts` with the on-screen text of the game in English and Serbian (see [Add a Text](#add-a-text)), and the Serbian title and how-to in `src/i18n/modes.ts`.
+8. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
