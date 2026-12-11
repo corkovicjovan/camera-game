@@ -221,7 +221,7 @@ Bow Hero uses the arm length and the level arm for the aim and the full draw. Th
 
 ## Age Presets
 
-Three pictures at the top of the menu set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
+Three pictures at the top of the menu set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every preset. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
 
 ## Play Without a Camera
 
