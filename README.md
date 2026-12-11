@@ -123,6 +123,7 @@ Players take turns, 5 frames each. Step left or right to aim, then swing your ar
 - **No Data Collection** - Everything runs locally, camera feed never leaves your device
 - **Players, Stickers and a Daily Challenge** - Each player has a name, a color, best scores and a sticker book, saved only on the device
 - **App Tour** - A short tour with a voice shows how to use the app. It opens on the first visit, and the ❓ Help button opens it again
+- **Game Tutorials** - Each game has a tutorial of 2 to 4 short steps with a voice, a picture or a move of the coach figure. It opens at the first start of the game, and the ❓ button opens it again while the game looks for the players
 
 ## Quick Start
 
@@ -146,7 +147,7 @@ Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mj
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
-Run `npm run check:game -- <game id>` after `npm run build` to check that a game draws its world, for example `npm run check:game -- runner` for Metro Dash. The game id is the `data-mode` of its menu card, and you can give more than one id. The check starts each game in headless Chrome with the sound off and simulated players (`?sim=auto`). It looks at the lower middle of the game picture after 3 s of play, and again after 3 s of slow frames (about 20 frames a second, as on a hot laptop). The check fails when that area is one flat color, or when the page has an uncaught error. One game takes about 15 s. Set `SHOT` to a folder to save a screenshot of each look (`<id>.png` and `<id>-slow.png`).
+Run `npm run check:game -- <game id>` after `npm run build` to check that a game draws its world, for example `npm run check:game -- runner` for Metro Dash. The game id is the `data-mode` of its menu card, and you can give more than one id. The check starts each game in headless Chrome with the sound off and simulated players (`?sim=auto`). It looks at the lower middle of the game picture after 3 s of play, and again after 3 s of slow frames (about 20 frames a second, as on a hot laptop). The check fails when that area is one flat color, or when the page has an uncaught error. Before the round, the check makes sure that the tutorial of the game opens by itself, that the round does not start under it, and that Skip closes it. One game takes about 18 s. Set `SHOT` to a folder to save a screenshot of the tutorial and of each look (`<id>-tutorial.png`, `<id>.png` and `<id>-slow.png`).
 
 ## Controls
 
@@ -187,6 +188,7 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 | Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
 | Sound on/off | Press `M`, or use the speaker button. The browser saves the choice |
 | How to use the app | Tap ❓ Help in the bottom bar of the menu. The tour also opens by itself on the first visit (see [App Tour](#app-tour)) |
+| How to play a game | While the game looks for the players, tap ❓ in the bottom bar, or hold the hand cursor on it. The tutorial also opens by itself at the first start of each game (see [Game Tutorials](#game-tutorials)) |
 | Settings | Tap the ⚙️ Settings button on the menu (see [Settings](#settings)) |
 | Voice coach on/off, volume | Use the Sound section of Settings |
 | Camera, Shadow or Avatar look | Use the Look section of Settings, or the quick settings during a game |
@@ -239,6 +241,7 @@ The player stands 2 to 3 m from the screen, so the game-over panel and the pause
 - More games: on the game-over panel and the pause panel, "More games" opens a short list of the 4 games played last. Hold the cursor on a game to start it. "All games" opens the full menu. On the full menu, the camera is off.
 - Sticker book: on the game-over panel and in the short game list, hold the cursor on "⭐ Stickers". To close the book, hold the cursor on "Close", or put both hands up for 1.5 s. The panel from before comes back.
 - Display mode: while the game looks for the players, and on the game-over panel, big buttons at the top of the screen switch between Camera, Shadow and Avatar. On the pause panel (the quick settings), the same three looks are big picture buttons. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
+- Game tutorial: while the game looks for the players, hold the cursor on ❓ in the bottom bar. The tutorial of the game opens. Hold the cursor on Skip to close it.
 - Back: on the quick settings, the game-over panel, the short game list, the sticker book and the "Leave the game?" question, hold the cursor on Back in the top-left corner. While the game looks for the players, the cursor does not press Back, because the hand is near it when it reaches for the display mode buttons. On "Leave the game?", both hands up means No.
 
 While the game looks for the players, it shows the game scene and a dashed body outline for each player. The whole camera picture does not show here. In Camera mode, a player shows as the cut-out as soon as the camera finds them. The head, the hands and the feet of an outline turn green when the camera sees them. When the camera sees nobody for 2.5 s, the hint says "I can’t see you yet. Stand in front of the camera."
@@ -458,7 +461,7 @@ src/
 ├── audio/          # Sound effects, music and the voice coach
 ├── camera/         # Camera access and video handling
 ├── game/           # Menu, countdown, game over, saved scores, players, stickers, daily challenge, tours
-├── modes/          # One folder per game: meta.ts (menu card) and index.ts (game code)
+├── modes/          # One folder per game: meta.ts (menu card), index.ts (game code), tutorial.ts
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── windowwipe/ # Window Wipe
@@ -502,7 +505,8 @@ public/voice/en/    # Recorded voice lines (MP3)
 5. Use `audio.tone()` and `audio.noise()` for new sounds.
 6. Add `src/modes/<name>/levels.ts` with the numbers of the game for each difficulty: one row per number, `[Easy, Normal, Hard]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
 7. Add `src/modes/<name>/text.ts` with the on-screen text of the game in English and Serbian (see [Add a Text](#add-a-text)), and the Serbian title and how-to in `src/i18n/modes.ts`.
-8. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
+8. Add `src/modes/<name>/tutorial.ts` with the tutorial of the game (see [Add a Game Tutorial](#add-a-game-tutorial)). `npm test` fails for a game without one.
+9. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
@@ -547,22 +551,46 @@ The code:
 - `src/game/tour.ts`: the step type, the step order, the place of the spotlight and the card, and the "seen" flag. It needs no browser, so `scripts/tour.test.mjs` tests it.
 - `src/game/TourView.ts`: `openTour(tour, host)` shows a tour as a screen of `nav.ts`. While it shows, the hand cursor presses only the buttons of the tour.
 - `src/game/appTour.ts`: the step list of the app tour.
+- `src/game/tutorials.ts`: loads the tutorial of a game (see [Game Tutorials](#game-tutorials)).
 
-### Add a Tour
+### Tour Steps
 
-A game tour needs only a step list. Each step has:
+Each step of a tour has:
 
 - `text`: the key of the sentence on the screen, in a text table (see [Add a Text](#add-a-text)).
 - `say`: the English line that the voice says. Add a row for it to `scripts/voice/lines.tsv`, then run `npm run voice` (see [Add or Change a Voice Line](#add-or-change-a-voice-line)).
 - `target` (optional): a CSS selector of the part of the screen that the step explains. One spotlight goes around all matches that show. If no match shows, the card stands in the middle of the screen.
-- `demo` (optional): `{ poses: ['hands-up'] }` makes the coach figure show the poses of `src/modes/dance/poses.ts` in turn. `{ art: 'settings/quick-button.webp', icon: '⚙️' }` shows a picture of `public/art`, with an emoji when the picture cannot load.
+- `demo` (optional): what the card shows above the sentence. There are three kinds:
+  - `{ poses: ['hands-up', 'step-l'] }`: the coach figure moves into each pose in turn. A pose is a pose of `src/modes/dance/poses.ts` or a move of `COACH_MOVES` in `src/game/tour.ts`. `COACH_MOVES` holds the moves that no dance game uses, for example a side step, a punch, a bow draw and a bowling swing. They are not in `poses.ts`, because Copy the Coach picks its poses from all poses there.
+  - `{ art: 'settings/quick-button.webp', icon: '⚙️' }`: a picture of `public/art`, with an emoji when the picture cannot load.
+  - `{ icons: ['🖐️', '✊'] }`: emojis that show in turn, like a small flip book. With reduced motion, all emojis show at once.
 
-To add a tour to a game:
+A tour with `auto: true` goes on by itself. Each step stays until its voice line ends, then 0.9 s more, and at least 3.5 s in all (`autoStepMs` in `src/game/tour.ts`). After the last step, the tour closes. Next, Back and Skip still work, and Skip is a big pink button.
 
-1. Add the step texts to the `text.ts` of the game, in English and in Serbian.
-2. Write the tour in the game folder: `export const TOUR: Tour<keyof typeof en> = { id: 'dance', t, steps: [...] }`, with the `en` table and the `t` of the game. The `id` names the "seen" flag, so each tour opens by itself once.
-3. Open it from `src/game/Game.ts`, which has the voice and the hand cursor: `openTour(TOUR, { root: this.app, voice: this.voice, handsFree: this.handsFree })`. To open it once only, open it when `firstVisit(TOUR.id)` is true. If the camera runs, turn the hand cursor on with `handsFree.setEnabled(true)` before you open the tour.
-4. Run `npm test` and `npm run voice:check`.
+`openTour(tour, host, onClose)` opens a tour. `onClose` runs after the tour closes, in any way.
+
+## Game Tutorials
+
+Each game has a tutorial of 2 to 4 short steps: the goal, the main move, and a tip. Many players are 3 to 10 years old and cannot read. Thus each step has one English sentence that the voice says, the same sentence on the screen in English or Serbian, and a picture or a move. The picture is the poster of the game, an object of the game or a few emojis. The coach figure of Dance Party shows the moves.
+
+- The tutorial opens by itself at the first start of each game on the device, when the game looks for the players. The browser saves the key `camera-game-tour-<game id>`, for example `camera-game-tour-stars`, when the tutorial opens.
+- While the game looks for the players, the bottom bar shows ❓. A tap on it, or the hand cursor held on it for 1.2 s, opens the tutorial again.
+- The tutorial goes on by itself and closes after its last step. No tutorial takes more than 20 s. Skip, the Back button in the corner, the browser Back button and `Escape` close it at any time.
+- While the tutorial shows, the round does not start, the find hints are silent, and the display mode buttons are hidden. When it closes, the game looks for the players as before.
+
+The code:
+
+- `src/modes/<id>/tutorial.ts`: the step list of the game, `TUTORIAL`.
+- `src/i18n/tutorials.ts`: the text of all tutorial steps, in English and Serbian. The English text of a step is its voice line, word for word.
+- `src/game/tutorials.ts`: loads the tutorial of a game when the game starts. Each tutorial is a small file of its own, so the menu does not load them.
+- `src/game/Game.ts` (`openTutorial`): opens the tutorial and holds the round while it shows.
+
+### Add a Game Tutorial
+
+1. Add the step texts to `src/i18n/tutorials.ts`, in English and in Serbian. Name the keys `<game id>.goal`, `<game id>.move` and `<game id>.tip`. Keep each sentence short: about 10 words.
+2. Write `src/modes/<id>/tutorial.ts`: `export const TUTORIAL: Tour<TutorialKey> = { id: '<id>', t: tutorialText, auto: true, steps: [...] }`. The `id` must be the game id. The `say` of each step is its English text, word for word. Give each step a `demo` (see [Tour Steps](#tour-steps)).
+3. Add a row to `scripts/voice/lines.tsv` for each new sentence, with the id `tutorial.<game>.<step>`. A sentence that another tutorial says already needs no new row. Then run `npm run voice`.
+4. Run `npm test` and `npm run voice:check`. `scripts/tutorials.test.mjs` makes sure that each game has a tutorial of 2 to 4 steps, that each step has its text in English and Serbian, a recorded voice line and a demo that exists, and that no tutorial takes more than 20 s.
 
 ## Game Art
 

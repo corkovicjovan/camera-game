@@ -4,6 +4,8 @@
  * that it explains. Next, Back and Skip move through it, by touch or with the hand cursor.
  *
  * - appTour.ts: the tour of the app, from the Help button and once on the first visit.
+ * - src/modes/<id>/tutorial.ts: the tutorial of each game (an `auto` tour), from the "?" button
+ *   while the game looks for the players, and once at the first start of the game.
  * - TourView.ts: shows a tour as a screen of nav.ts, so Escape and the browser Back close it.
  * - This module: the step list type and the parts that need no browser, so `node --test` can
  *   test them (scripts/tour.test.mjs). It has no imports for the same reason.
@@ -15,11 +17,53 @@
 export type TourDemo =
   /**
    * The coach figure moves from standing into each pose in turn: pose ids of
-   * src/modes/dance/poses.ts, for example `hands-up`.
+   * src/modes/dance/poses.ts, for example `hands-up`, or of COACH_MOVES below.
    */
   | { readonly poses: readonly string[] }
   /** A picture under public/art (art.ts), and an emoji for when it cannot load. */
   | { readonly art: string; readonly icon: string }
+  /** Emojis that show in turn, a small flip book: `['🖐️', '✊']` opens and closes a hand. */
+  | { readonly icons: readonly string[] }
+
+/**
+ * Moves of the coach figure that the dance games do not use, so they are not in
+ * src/modes/dance/poses.ts (Copy the Coach picks from all poses there). The numbers are in
+ * degrees, as in the `pose` function of poses.ts: arms are upper arm and forearm (left), upper
+ * arm and forearm (right), away from hanging down, positive is outward. Legs are thigh and shin
+ * in the same way. `lean` tilts the body, positive to the right of the screen.
+ */
+export const COACH_MOVES: Readonly<Record<string, {
+  readonly color: string
+  readonly arms: readonly [number, number, number, number]
+  readonly legs?: readonly [number, number, number, number]
+  readonly lean?: number
+}>> = {
+  // A step to the side: one leg out, the body leans a little after it
+  'step-l': { color: '#3DCB8C', arms: [50, 50, 20, 20], legs: [42, 12, 8, 0], lean: -15 },
+  'step-r': { color: '#3DCB8C', arms: [20, 20, 50, 50], legs: [8, 0, 42, 12], lean: 15 },
+  // Punches up and out to a glowing spot, and both gloves up in front of the face
+  'punch-l': { color: '#FF5A5F', arms: [110, 110, 25, -150] },
+  'punch-r': { color: '#FF5A5F', arms: [25, -150, 110, 110] },
+  block: { color: '#7C8CA8', arms: [20, -165, 20, -165] },
+  // The bow arm out to the side, the other hand pulled back to the cheek
+  'draw-bow': { color: '#F2A93B', arms: [90, 90, 75, -100] },
+  // A bowling swing: the arm back, then low across in front of the body
+  'swing-back': { color: '#FF9F4A', arms: [10, 10, 50, 50] },
+  'swing-low': { color: '#FF9F4A', arms: [10, 10, -30, -30] }
+}
+
+/**
+ * An `auto` tour goes on by itself: each step waits for the end of its voice line and a short
+ * pause, at least AUTO_MIN_MS in all. After the last step the tour closes. The game tutorials
+ * are auto tours, because the youngest players cannot read and need no button to go on.
+ */
+export const AUTO_PAUSE_MS = 900
+export const AUTO_MIN_MS = 3500
+
+/** How long a step of an auto tour shows, for a voice line of `voiceMs` (0: no voice). */
+export function autoStepMs(voiceMs: number): number {
+  return Math.max(AUTO_MIN_MS, voiceMs + AUTO_PAUSE_MS)
+}
 
 export interface TourStep<K extends string = string> {
   /** The key of the sentence on the screen, in the text table of the tour (src/i18n). */
@@ -40,6 +84,8 @@ export interface Tour<K extends string = string> {
   /** The `t` of the text table that holds the step keys. */
   readonly t: (key: K) => string
   readonly steps: readonly TourStep<K>[]
+  /** The steps go on by themselves, and the tour closes after the last (see AUTO_MIN_MS). */
+  readonly auto?: boolean
 }
 
 /** Which step shows. */

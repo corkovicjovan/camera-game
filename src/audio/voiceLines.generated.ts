@@ -413,6 +413,78 @@ export type VoiceLineId =
   | 'tour.app.player'
   | 'tour.app.daily'
   | 'tour.app.help'
+  | 'tutorial.stars.goal'
+  | 'tutorial.stars.move'
+  | 'tutorial.stars.tip'
+  | 'tutorial.stars_rush.goal'
+  | 'tutorial.stars_rush.tip'
+  | 'tutorial.windowwipe.goal'
+  | 'tutorial.windowwipe.move'
+  | 'tutorial.windowwipe.tip'
+  | 'tutorial.playroom.goal'
+  | 'tutorial.playroom.move'
+  | 'tutorial.playroom.tip'
+  | 'tutorial.runner.goal'
+  | 'tutorial.runner.move'
+  | 'tutorial.runner.tip'
+  | 'tutorial.boxing.goal'
+  | 'tutorial.boxing.move'
+  | 'tutorial.boxing.tip'
+  | 'tutorial.archery.goal'
+  | 'tutorial.archery.move'
+  | 'tutorial.archery.tip'
+  | 'tutorial.puppets.goal'
+  | 'tutorial.puppets.move'
+  | 'tutorial.puppets.tip'
+  | 'tutorial.slice.goal'
+  | 'tutorial.slice.move'
+  | 'tutorial.slice.tip'
+  | 'tutorial.beatblocks.goal'
+  | 'tutorial.beatblocks.move'
+  | 'tutorial.bodybop.goal'
+  | 'tutorial.bodybop.move'
+  | 'tutorial.bodybop.tip'
+  | 'tutorial.goalie.goal'
+  | 'tutorial.goalie.move'
+  | 'tutorial.goalie.tip'
+  | 'tutorial.spaceflap.goal'
+  | 'tutorial.spaceflap.move'
+  | 'tutorial.bowling_solo.goal'
+  | 'tutorial.bowling_solo.move'
+  | 'tutorial.bowling_solo.tip'
+  | 'tutorial.sportsday.goal'
+  | 'tutorial.sportsday.move'
+  | 'tutorial.sportsday.tip'
+  | 'tutorial.dance.goal'
+  | 'tutorial.dance.move'
+  | 'tutorial.dance.tip'
+  | 'tutorial.freeze.goal'
+  | 'tutorial.freeze.move'
+  | 'tutorial.freeze.tip'
+  | 'tutorial.shapewall.goal'
+  | 'tutorial.shapewall.move'
+  | 'tutorial.shapewall.tip'
+  | 'tutorial.duel_solo.goal'
+  | 'tutorial.duel_solo.move'
+  | 'tutorial.duel_solo.tip'
+  | 'tutorial.volley_solo.goal'
+  | 'tutorial.volley_solo.move'
+  | 'tutorial.volley_solo.tip'
+  | 'tutorial.mirror_solo.goal'
+  | 'tutorial.mirror_solo.move'
+  | 'tutorial.mirror_solo.tip'
+  | 'tutorial.race_solo.goal'
+  | 'tutorial.race_solo.move'
+  | 'tutorial.race_solo.tip'
+  | 'tutorial.duel.goal'
+  | 'tutorial.duel.tip'
+  | 'tutorial.volley.goal'
+  | 'tutorial.volley.tip'
+  | 'tutorial.mirror.goal'
+  | 'tutorial.mirror.move'
+  | 'tutorial.mirror.tip'
+  | 'tutorial.race.goal'
+  | 'tutorial.bowling.goal'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -756,5 +828,77 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "in settings, pick camera, shadow or avatar, and change the sound, the camera, how hard the games are, and which games show": [{"id": "tour.app.settings", "file": "voice/en/tour.app.settings.794cc9c3.mp3", "ms": 5768}],
   "tap your name to change the player, and the star to see your stickers": [{"id": "tour.app.player", "file": "voice/en/tour.app.player.0e03eb58.mp3", "ms": 3350}],
   "play today's challenge to win a gold sticker": [{"id": "tour.app.daily", "file": "voice/en/tour.app.daily.6b974d90.mp3", "ms": 2151}],
-  "tap the question mark any time to see this again": [{"id": "tour.app.help", "file": "voice/en/tour.app.help.eec7aeeb.mp3", "ms": 2655}]
+  "tap the question mark any time to see this again": [{"id": "tour.app.help", "file": "voice/en/tour.app.help.eec7aeeb.mp3", "ms": 2655}],
+  "catch the falling stars and hearts with your body": [{"id": "tutorial.stars.goal", "file": "voice/en/tutorial.stars.goal.87005ad8.mp3", "ms": 2370}],
+  "step left and right to get under them": [{"id": "tutorial.stars.move", "file": "voice/en/tutorial.stars.move.47cc47ce.mp3", "ms": 2002}],
+  "dodge the storm clouds and the red xs": [{"id": "tutorial.stars.tip", "file": "voice/en/tutorial.stars.tip.2562cadb.mp3", "ms": 1947}],
+  "catch as many stars as you can in 90 seconds": [{"id": "tutorial.stars_rush.goal", "file": "voice/en/tutorial.stars_rush.goal.f8f20878.mp3", "ms": 2654}],
+  "when the clock turns red, hurry up": [{"id": "tutorial.stars_rush.tip", "file": "voice/en/tutorial.stars_rush.tip.9642aad4.mp3", "ms": 1754}],
+  "a picture hides behind the foggy window": [{"id": "tutorial.windowwipe.goal", "file": "voice/en/tutorial.windowwipe.goal.157b5e7b.mp3", "ms": 1973}],
+  "wipe with your hands in big circles": [{"id": "tutorial.windowwipe.move", "file": "voice/en/tutorial.windowwipe.move.ed535514.mp3", "ms": 1936}],
+  "a grown-up or a friend can wipe too": [{"id": "tutorial.windowwipe.tip", "file": "voice/en/tutorial.windowwipe.tip.421670d5.mp3", "ms": 1864}],
+  "snow, leaves and bubbles play with you": [{"id": "tutorial.playroom.goal", "file": "voice/en/tutorial.playroom.goal.b2402201.mp3", "ms": 1795}],
+  "wiggle, wave and shake your whole body": [{"id": "tutorial.playroom.move", "file": "voice/en/tutorial.playroom.move.ab81e0cb.mp3", "ms": 1879}],
+  "put both hands up for a new place": [{"id": "tutorial.playroom.tip", "file": "voice/en/tutorial.playroom.tip.2986a174.mp3", "ms": 1812}],
+  "run along the train tracks and collect coins": [{"id": "tutorial.runner.goal", "file": "voice/en/tutorial.runner.goal.3d84a686.mp3", "ms": 2238}],
+  "step left or right to change lanes": [{"id": "tutorial.runner.move", "file": "voice/en/tutorial.runner.move.45893ac9.mp3", "ms": 1903}],
+  "jump over hurdles and squat under bars": [{"id": "tutorial.runner.tip", "file": "voice/en/tutorial.runner.tip.11ce2cc5.mp3", "ms": 2252}],
+  "punch the glowing spots on the robot": [{"id": "tutorial.boxing.goal", "file": "voice/en/tutorial.boxing.goal.ce6f2a7d.mp3", "ms": 1812}],
+  "punch with one hand, then the other": [{"id": "tutorial.boxing.move", "file": "voice/en/tutorial.boxing.move.f5990e1e.mp3", "ms": 1831}],
+  "when the robot swings, block or lean away": [{"id": "tutorial.boxing.tip", "file": "voice/en/tutorial.boxing.tip.f0b6dbca.mp3", "ms": 2171}],
+  "shoot arrows at the targets and balloons": [{"id": "tutorial.archery.goal", "file": "voice/en/tutorial.archery.goal.6fd7c9f0.mp3", "ms": 1982}],
+  "hold one arm out, and pull the other hand back to your cheek": [{"id": "tutorial.archery.move", "file": "voice/en/tutorial.archery.move.caa12ce7.mp3", "ms": 3093}],
+  "hold still, then let go to shoot": [{"id": "tutorial.archery.tip", "file": "voice/en/tutorial.archery.tip.7e30f5d7.mp3", "ms": 1682}],
+  "your hands are puppets on a little stage": [{"id": "tutorial.puppets.goal", "file": "voice/en/tutorial.puppets.goal.c245e819.mp3", "ms": 1968}],
+  "open and close your hand to eat the snacks": [{"id": "tutorial.puppets.move", "file": "voice/en/tutorial.puppets.move.3eec6417.mp3", "ms": 2210}],
+  "do not eat the stinky sock": [{"id": "tutorial.puppets.tip", "file": "voice/en/tutorial.puppets.tip.cd0ba7a6.mp3", "ms": 1486}],
+  "slice the flying fruit with your hands": [{"id": "tutorial.slice.goal", "file": "voice/en/tutorial.slice.goal.3c98205d.mp3", "ms": 1939}],
+  "swipe fast, like a sword": [{"id": "tutorial.slice.move", "file": "voice/en/tutorial.slice.move.04543641.mp3", "ms": 1380}],
+  "do not touch the bombs": [{"id": "tutorial.slice.tip", "file": "voice/en/tutorial.slice.tip.9268f280.mp3", "ms": 1322}],
+  "cut the blocks on the beat of the music": [{"id": "tutorial.beatblocks.goal", "file": "voice/en/tutorial.beatblocks.goal.8f02f56c.mp3", "ms": 2032}],
+  "blue blocks with your left hand, pink with your right": [{"id": "tutorial.beatblocks.move", "file": "voice/en/tutorial.beatblocks.move.671f29f3.mp3", "ms": 2412}],
+  "pop the bubbles with the body part they show": [{"id": "tutorial.bodybop.goal", "file": "voice/en/tutorial.bodybop.goal.3ba4aefa.mp3", "ms": 2186}],
+  "listen: hand, head, elbow, knee or foot": [{"id": "tutorial.bodybop.move", "file": "voice/en/tutorial.bodybop.move.fd571662.mp3", "ms": 2172}],
+  "pop many in a row for double points": [{"id": "tutorial.bodybop.tip", "file": "voice/en/tutorial.bodybop.tip.bd99ea8b.mp3", "ms": 2004}],
+  "stop the balls before they reach the goal": [{"id": "tutorial.goalie.goal", "file": "voice/en/tutorial.goalie.goal.a5870875.mp3", "ms": 2019}],
+  "put a hand, your head or your body on the ring": [{"id": "tutorial.goalie.move", "file": "voice/en/tutorial.goalie.move.a38ffab0.mp3", "ms": 2368}],
+  "some balls go far, so take a big step": [{"id": "tutorial.goalie.tip", "file": "voice/en/tutorial.goalie.tip.38a62a94.mp3", "ms": 2101}],
+  "fly the space bird and catch the stars": [{"id": "tutorial.spaceflap.goal", "file": "voice/en/tutorial.spaceflap.goal.e3835459.mp3", "ms": 1973}],
+  "flap your arms down to fly up": [{"id": "tutorial.spaceflap.move", "file": "voice/en/tutorial.spaceflap.move.297ea97d.mp3", "ms": 1617}],
+  "roll the ball and knock down all the pins": [{"id": "tutorial.bowling_solo.goal", "file": "voice/en/tutorial.bowling_solo.goal.f21b7562.mp3", "ms": 2069}],
+  "step left or right to aim": [{"id": "tutorial.bowling_solo.move", "file": "voice/en/tutorial.bowling_solo.move.b7d9bfe9.mp3", "ms": 1435}],
+  "swing your arm back and forward to roll": [{"id": "tutorial.bowling_solo.tip", "file": "voice/en/tutorial.bowling_solo.tip.b3ed6ca2.mp3", "ms": 2023}],
+  "win a medal in the long jump and the javelin": [{"id": "tutorial.sportsday.goal", "file": "voice/en/tutorial.sportsday.goal.beec6383.mp3", "ms": 2314}],
+  "run on the spot as fast as you can": [{"id": "tutorial.sportsday.move", "file": "voice/en/tutorial.sportsday.move.bbd2770f.mp3", "ms": 1862}],
+  "in the yellow zone, jump up or throw your arm up high": [{"id": "tutorial.sportsday.tip", "file": "voice/en/tutorial.sportsday.tip.d4cacbed.mp3", "ms": 2656}],
+  "copy each move when its card reaches the ring": [{"id": "tutorial.dance.goal", "file": "voice/en/tutorial.dance.goal.94c1cae4.mp3", "ms": 2287}],
+  "use your arms and legs, just like the dancer": [{"id": "tutorial.dance.move", "file": "voice/en/tutorial.dance.move.5bbd14ff.mp3", "ms": 2373}],
+  "some moves are holds, so keep still": [{"id": "tutorial.dance.tip", "file": "voice/en/tutorial.dance.tip.8958678e.mp3", "ms": 1882}],
+  "dance while the music plays": [{"id": "tutorial.freeze.goal", "file": "voice/en/tutorial.freeze.goal.c31b7628.mp3", "ms": 1421}],
+  "when the music stops, freeze like a statue": [{"id": "tutorial.freeze.move", "file": "voice/en/tutorial.freeze.move.d734d211.mp3", "ms": 2186}],
+  "if you move in the freeze, you lose a heart": [{"id": "tutorial.freeze.tip", "file": "voice/en/tutorial.freeze.tip.43044b4d.mp3", "ms": 1978}],
+  "a wall with a hole comes toward you": [{"id": "tutorial.shapewall.goal", "file": "voice/en/tutorial.shapewall.goal.df91ae41.mp3", "ms": 1640}],
+  "make the same shape with your body to fit through": [{"id": "tutorial.shapewall.move", "file": "voice/en/tutorial.shapewall.move.3f61dffa.mp3", "ms": 2342}],
+  "parts that turn green fit, so fix the rest": [{"id": "tutorial.shapewall.tip", "file": "voice/en/tutorial.shapewall.tip.66cb906e.mp3", "ms": 2455}],
+  "pop as many balloons as you can": [{"id": "tutorial.duel_solo.goal", "file": "voice/en/tutorial.duel_solo.goal.72134e44.mp3", "ms": 1722}],
+  "reach out with your hands, or use your head": [{"id": "tutorial.duel_solo.move", "file": "voice/en/tutorial.duel_solo.move.22d4c2dc.mp3", "ms": 2064}],
+  "stay away from the spiky balloon": [{"id": "tutorial.duel_solo.tip", "file": "voice/en/tutorial.duel_solo.tip.34a07905.mp3", "ms": 1642}],
+  "keep the beach ball up in the air": [{"id": "tutorial.volley_solo.goal", "file": "voice/en/tutorial.volley_solo.goal.b0911344.mp3", "ms": 1651}],
+  "bump it up with your hands or your head": [{"id": "tutorial.volley_solo.move", "file": "voice/en/tutorial.volley_solo.move.58240b84.mp3", "ms": 1983}],
+  "do not let it land in the sand": [{"id": "tutorial.volley_solo.tip", "file": "voice/en/tutorial.volley_solo.tip.11dfd7d0.mp3", "ms": 1691}],
+  "watch the coach strike a pose": [{"id": "tutorial.mirror_solo.goal", "file": "voice/en/tutorial.mirror_solo.goal.dd8a6d0c.mp3", "ms": 1380}],
+  "then copy it before the time runs out": [{"id": "tutorial.mirror_solo.move", "file": "voice/en/tutorial.mirror_solo.move.2818992b.mp3", "ms": 1982}],
+  "a close copy gives more points": [{"id": "tutorial.mirror_solo.tip", "file": "voice/en/tutorial.mirror_solo.tip.964c2ef4.mp3", "ms": 1683}],
+  "run 100 meters as fast as you can": [{"id": "tutorial.race_solo.goal", "file": "voice/en/tutorial.race_solo.goal.5a7085e7.mp3", "ms": 2392}],
+  "run on the spot, and lift your knees high": [{"id": "tutorial.race_solo.move", "file": "voice/en/tutorial.race_solo.move.40a9fdd7.mp3", "ms": 1939}],
+  "jump over the hurdles": [{"id": "tutorial.race_solo.tip", "file": "voice/en/tutorial.race_solo.tip.a70d5c5f.mp3", "ms": 1112}],
+  "blue on the left, pink on the right: pop the balloons on your side": [{"id": "tutorial.duel.goal", "file": "voice/en/tutorial.duel.goal.66bfe6ce.mp3", "ms": 3166}],
+  "balloons in your own color give two points": [{"id": "tutorial.duel.tip", "file": "voice/en/tutorial.duel.tip.f86e45e4.mp3", "ms": 2013}],
+  "bump the ball over the net to your friend's side": [{"id": "tutorial.volley.goal", "file": "voice/en/tutorial.volley.goal.727f307e.mp3", "ms": 2330}],
+  "if it lands on your side, your friend gets a point": [{"id": "tutorial.volley.tip", "file": "voice/en/tutorial.volley.tip.80537f67.mp3", "ms": 2478}],
+  "take turns: the leader strikes a pose": [{"id": "tutorial.mirror.goal", "file": "voice/en/tutorial.mirror.goal.adee12f8.mp3", "ms": 1939}],
+  "the other player copies it, fast": [{"id": "tutorial.mirror.move", "file": "voice/en/tutorial.mirror.move.73f2ea25.mp3", "ms": 1719}],
+  "a bold pose gives the leader a bonus point": [{"id": "tutorial.mirror.tip", "file": "voice/en/tutorial.mirror.tip.9ef13184.mp3", "ms": 2223}],
+  "race your friend to the finish line": [{"id": "tutorial.race.goal", "file": "voice/en/tutorial.race.goal.4ae10a2a.mp3", "ms": 1686}],
+  "take turns, and knock down all the pins": [{"id": "tutorial.bowling.goal", "file": "voice/en/tutorial.bowling.goal.16b361e1.mp3", "ms": 2025}]
 }

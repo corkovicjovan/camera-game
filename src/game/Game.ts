@@ -39,11 +39,13 @@ import { rotateReason, type RotateReason } from './rotate'
 import { menuFilter, settings } from './settings'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
 import { APP_TOUR } from './appTour'
-import { firstVisit } from './tour'
+import { firstVisit, type Tour } from './tour'
 import { openTour } from './TourView'
+import { loadTutorial } from './tutorials'
 import type { GamePhase } from './types'
 import { formatNumber, lang, onLangChange, t, type ShellKey } from '../i18n'
 import { modeDescription, modeFindHint, modeTitle } from '../i18n/modes'
+import type { TutorialKey } from '../i18n/tutorials'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
  *  body sizes, then count down 3-2-1. `paused`: the pause panel shows. */
@@ -51,11 +53,12 @@ type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'paused' | 'over'
 
 /**
  * Which buttons the bottom bar shows: `menu` Settings on a solid bar; `play` the quick
- * settings gear and sound; `plain` sound only; `none` no bar (Room setup and Settings have
- * their own buttons). The Back button is not in the bar: it is in the top left corner on
- * every screen but the menu.
+ * settings gear and sound; `plain` sound only; `find` the "?" of the game tutorial and sound,
+ * while a game looks for the players; `none` no bar (Room setup and Settings have their own
+ * buttons). The Back button is not in the bar: it is in the top left corner on every screen
+ * but the menu.
  */
-type BarScreen = 'menu' | 'play' | 'plain' | 'none'
+type BarScreen = 'menu' | 'play' | 'plain' | 'find' | 'none'
 
 const COUNT_MS = 800
 const GO_MS = 700
@@ -235,6 +238,9 @@ export class Game {
   private run = 0
   /** Ends the wait for a card (turn the phone, allow the camera) when the player goes back. */
   private endCardWait: (() => void) | null = null
+  /** The tutorial of the running game (src/modes/<id>/tutorial.ts), and whether it shows. */
+  private tutorial: Tour<TutorialKey> | null = null
+  private tutorialOpen = false
 
   /** One instance per game, made at its first start, once its code and sprites have loaded. */
   private readonly instances = new Map<string, Promise<ModeInstance>>()
@@ -500,9 +506,11 @@ export class Game {
     this.quickButton = this.bar.querySelector('.quick-button')!
     this.quickButton.addEventListener('click', () => this.pauseGame())
     this.bar.querySelector('.settings-button')!.addEventListener('click', () => this.openSettings())
+    // On the menu the app tour; while a game looks for the players, the tutorial of the game
     this.bar.querySelector('.help-button')!.addEventListener('click', () => {
       this.voice.unlock()
-      this.openHelp()
+      if (this.phase === 'PLAYING') this.openTutorial()
+      else this.openHelp()
     })
     this.bar.querySelector('.profile-button')!.addEventListener('click', () => this.openProfiles())
     this.bar.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
@@ -1149,6 +1157,7 @@ export class Game {
     this.audio.setTrack(gameTrack(id))
     // The game code and its sprites load while the cards show and the models get ready
     const loading = this.loadGame(this.mode)
+    const tutorial = loadTutorial(id)
 
     const rotate = rotateReason(this.mode)
     if (rotate && isPhone() && isPortrait() && !await this.askToRotate(run, rotate)) return
@@ -1189,8 +1198,10 @@ export class Game {
       if (run === this.run) this.gameLoadFailed(error, again)
       return
     }
+    const steps = await tutorial
     if (run !== this.run) return
     this.game = game
+    this.tutorial = steps
     this.sizeGame(game)
     this.needs = { people, hands: this.mode.hands ?? 0 }
     this.lastFrame = null
@@ -1200,7 +1211,7 @@ export class Game {
     if (people > 0) this.vision.framing.need = this.mode.players
 
     this.overlay.classList.add('hidden')
-    this.setBar('plain')
+    this.setBar('find')
 
     game.reset()
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
@@ -1215,6 +1226,24 @@ export class Game {
     this.phase = 'PLAYING'
     this.lastFrameTime = performance.now()
     this.gameLoop()
+    // The first start of this game on this device: its tutorial, before the round can start
+    if (this.tutorial && firstVisit(this.tutorial.id)) this.openTutorial()
+  }
+
+  /**
+   * The tutorial of the game, while the game looks for the players: by itself at the first
+   * start of the game, and from the "?" in the bar. The round cannot start while it shows
+   * (handlePose), and the hand cursor presses its buttons.
+   */
+  private openTutorial(): void {
+    const tour = this.tutorial
+    if (!tour || this.tutorialOpen || this.phase !== 'PLAYING' || this.stage !== 'find') return
+    this.tutorialOpen = true
+    this.showModeTargets(false)
+    openTour(tour, { root: this.app, voice: this.voice, handsFree: this.handsFree }, () => {
+      this.tutorialOpen = false
+      if (this.phase === 'PLAYING' && this.stage === 'find') this.showModeTargets(true)
+    })
   }
 
   /** First start: "See me" (Camera) or Shadow, as two big buttons. */
@@ -1309,7 +1338,7 @@ export class Game {
           this.recognize(look.shape)
         }
       }
-      if (!seen || !this.vision.framing.settled || this.introPending || this.look?.waiting(now)) return
+      if (!seen || !this.vision.framing.settled || this.introPending || this.tutorialOpen || this.look?.waiting(now)) return
       if (this.needCalibration) this.startCalibration()
       else this.startCountdown(now)
     }
@@ -1341,6 +1370,7 @@ export class Game {
 
   private startCalibration(): void {
     this.stage = 'calibrate'
+    this.setBar('plain')
     this.handsFree.setEnabled(false)
     this.showModeTargets(false)
     // From now on each player number stays with its kid, so the sizes stay with the right player
@@ -1382,7 +1412,7 @@ export class Game {
       return
     }
     if (this.stage === 'find') {
-      if (!this.introPending && now - this.lastPoseAt > FIND_SPEAK_MS) {
+      if (!this.introPending && !this.tutorialOpen && now - this.lastPoseAt > FIND_SPEAK_MS) {
         void this.voice.say(this.findHint(), { repeatAfter: FIND_REPEAT_MS })
       }
       return
@@ -1417,7 +1447,8 @@ export class Game {
   private updateHint(now: number): void {
     let text = ''
     let big = false
-    if (this.stage === 'find') {
+    // While the tutorial shows, it talks and covers the screen: no hint over it
+    if (this.stage === 'find' && !this.tutorialOpen) {
       // Nobody at all in the picture: maybe the camera points the wrong way, or the room is dark
       const nobody = now - this.lastPersonAt > NOBODY_MS
       text = nobody ? t('find.nobody') : this.findText()
