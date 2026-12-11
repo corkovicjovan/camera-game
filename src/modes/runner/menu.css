@@ -1,0 +1,176 @@
+/* Rainbow Runner menu: the shop and the arms-only switch, shown between runs (RunnerMenu.ts) */
+.rr-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 30;
+}
+
+.rr-bar[hidden],
+.rr-shop[hidden] {
+  display: none;
+}
+
+.rr-chip {
+  height: 52px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 26px;
+  background: rgba(43, 45, 91, 0.55);
+  color: white;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rr-chip[aria-pressed="true"] {
+  background: var(--mint);
+  box-shadow: 0 4px 0 var(--mint-deep);
+}
+
+.rr-chip:focus-visible,
+.rr-item:focus-visible,
+.rr-done:focus-visible {
+  outline: 4px solid white;
+  outline-offset: 4px;
+}
+
+/* Narrow screens: icons and numbers only, so the chips fit between the corner buttons */
+@media (max-width: 560px) {
+  .rr-chip {
+    padding: 0 14px;
+  }
+
+  .rr-chip-label {
+    display: none;
+  }
+}
+
+.rr-shop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 16px;
+  background: rgba(43, 45, 91, 0.45);
+  z-index: 40;
+}
+
+.rr-shop-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(94vw, 640px);
+  padding: 22px;
+  border-radius: 32px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 10px 0 rgba(43, 45, 91, 0.35);
+}
+
+.rr-shop-title {
+  font-size: 32px;
+  font-weight: 900;
+}
+
+.rr-bank {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--sun-deep);
+}
+
+.rr-group {
+  font-size: 18px;
+  font-weight: 800;
+  opacity: 0.7;
+}
+
+.rr-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.rr-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 3px solid #E4E6F2;
+  border-radius: 20px;
+  background: #F6F7FB;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.rr-item.worn {
+  border-color: var(--mint);
+  background: #E5F8EE;
+}
+
+.rr-item.locked {
+  opacity: 0.6;
+}
+
+.rr-item.nope {
+  animation: rr-shake 0.35s;
+}
+
+@keyframes rr-shake {
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.rr-item img,
+.rr-swatch {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+
+.rr-swatch {
+  border-radius: 50%;
+  border: 4px solid white;
+  box-shadow: 0 0 0 3px var(--swatch), 0 0 18px 6px var(--swatch);
+  background: var(--swatch);
+}
+
+.rr-none {
+  font-size: 40px;
+  line-height: 56px;
+}
+
+.rr-price {
+  color: var(--sun-deep);
+}
+
+.rr-item.worn .rr-price {
+  color: var(--mint-deep);
+}
+
+.rr-done {
+  margin-top: 6px;
+  padding: 12px 40px;
+  border: none;
+  border-radius: 24px;
+  background: var(--bubblegum);
+  box-shadow: 0 6px 0 var(--bubblegum-deep);
+  color: white;
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+}

@@ -386,3 +386,16 @@ sports.good_jump	Good jump!
 sports.good_throw	Good throw!
 sports.new_best	New best!	And a new best!
 sports.medal_time	Medal time!	It’s medal time!
+
+# Rainbow Runner: src/modes/runner (missions and arms only in index.ts, lands in themes.ts, shop in RunnerMenu.ts)
+runner.mission_done	Mission done!
+runner.mission_done.2	Mission done!	Mission complete! Great job!
+runner.mission_done.3	Mission done!	You did it! Mission done!
+runner.missions_all	All three missions done!	All three missions done! Wow!
+runner.arms_on	Arms mode! Lean to change lanes. Hands up to jump. Hands down to duck.
+runner.arms_off	Full body mode! Step, jump and squat.
+runner.land_city	Back to the city!
+runner.land_beach	Welcome to the beach!
+runner.land_snow	Snow land! Brr!	Snow land! Brrr!
+runner.new_costume	New costume!	Ooh! A new costume!
+runner.more_coins	You need more coins!	You need more coins! Run and collect them!

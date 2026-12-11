@@ -20,7 +20,9 @@ export const LEVELS = {
   /** Meters to the end of the run; 0 runs until the hearts are gone. */
   finishMeters: [1200,  0,     0],
   /** Scale of the score needed for each star on the result panel. */
-  ratingScale:  [0.5,   1,     1]
+  ratingScale:  [0.5,   1,     1],
+  /** Scale of the mission goals (missions.ts), and the coins a mission pays. */
+  missionScale: [0.5,   1,     1.5]
 } as const
 
 export type Tuning = Tuned<typeof LEVELS>

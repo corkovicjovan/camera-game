@@ -1,8 +1,13 @@
 import type { ModeDefinition } from '../types'
+import { preloadArt } from '../../game/art'
+import { MISSIONS, Missions } from './missions'
 import { PoseInput } from './PoseInput'
+import { RunnerMenu } from './RunnerMenu'
 import { RunnerRenderer } from './RunnerRenderer'
 import { RunnerWorld } from './RunnerState'
+import { RunnerSave } from './save'
 import { RunnerSounds } from './sounds'
+import { themeAt, THEMES } from './themes'
 
 const COIN_COLORS = ['#FFD700', '#FFA500', '#FFF3A0']
 const POOF_COLORS = ['#FFFFFF', '#FFD23F', '#FF9EBB', '#8FD3FE']
@@ -10,6 +15,17 @@ const SHIELD_COLORS = ['#4A9BFF', '#BFE0FF', '#FFFFFF']
 const AWAY_MS = 1000
 const PACE_EASE_MS = 300
 const CLEAR_AHEAD = 25     // m of track cleared while the player is away
+/**
+ * Arms only turns on by itself when the camera has not seen an ankle for this long (a small
+ * room, a phone close up), and off again when it has seen one this long without a break.
+ */
+const FEET_HIDDEN_MS = 3000
+const FEET_SEEN_MS = 4000
+
+const MISSION_DONE = 'Mission done!'
+const ALL_MISSIONS_DONE = 'All three missions done!'
+const ARMS_ON = 'Arms mode! Lean to change lanes. Hands up to jump. Hands down to duck.'
+const ARMS_OFF = 'Full body mode! Step, jump and squat.'
 
 export const mode: ModeDefinition = {
   id: 'runner',
@@ -22,16 +38,53 @@ export const mode: ModeDefinition = {
   findHint: 'Step back so the camera sees all of you',
 
   create(context) {
-    const { ctx, audio, body, best, cameraAspect } = context
-    const renderer = new RunnerRenderer(ctx, body, cameraAspect)
+    const { ctx, audio, voice, body, best, cameraAspect } = context
+    const save = new RunnerSave()
+    const missions = new Missions(save)
+    const renderer = new RunnerRenderer(ctx, body, cameraAspect, save, missions)
     const world = new RunnerWorld()
-    const input = new PoseInput()
+    const input = new PoseInput(cameraAspect)
     const sounds = new RunnerSounds(audio)
     let lastRender = performance.now()
     // When the camera loses the player, the run eases to a stop and waits for them
     let lastPose = performance.now()
+    /** Arms only turned on by itself; a tap on the switch turns the automatic switch off for this visit. */
+    let autoArms = false
+    let autoBlocked = false
+    /** The coins of this run are in the shop bank. */
+    let banked = false
+    let land = 0
     // With ?sim, test scripts can set up a scene, e.g. runner.powers.magnet = 10 or runnerInput.baseHipY
-    if (window.sim) Object.assign(window, { runner: world, runnerInput: input })
+    if (window.sim) Object.assign(window, { runner: world, runnerInput: input, runnerSave: save })
+
+    /** Uses the arms-only choice of the menu or the automatic switch, and says when it changes. */
+    const applyArms = (now: number): void => {
+      const on = save.data.armsOnly || autoArms
+      menu.refresh(on)
+      if (on === input.armsOnly) return
+      input.armsOnly = on
+      void voice.say(on ? ARMS_ON : ARMS_OFF)
+      renderer.banner(on ? 'Arms mode!' : 'Full body mode!', on ? 'Lean · hands up · hands down' : 'Step · jump · squat', '#5EC8F2', now)
+    }
+    const menu = new RunnerMenu(ctx.canvas.parentElement!, save, voice, audio, () => {
+      if (input.armsOnly) {
+        save.data.armsOnly = false
+        autoArms = false
+        autoBlocked = true
+      } else {
+        save.data.armsOnly = true
+      }
+      save.write()
+      applyArms(performance.now())
+    })
+
+    /** Puts the coins of the run in the shop bank, once. */
+    const bankCoins = (): void => {
+      if (banked) return
+      banked = true
+      save.data.bank += world.coins
+      save.write()
+    }
 
     return {
       resize(viewport) {
@@ -41,13 +94,27 @@ export const mode: ModeDefinition = {
       reset() {
         world.reset(context.level)
         input.reset()
+        input.armsOnly = save.data.armsOnly || autoArms
+        missions.start(context.level, world.tuning)
+        banked = false
+        land = 0
         lastPose = performance.now()
+        preloadArt(...THEMES.map((theme) => `scenes/${theme.scene}.webp`))
       },
 
-      onPose({ players: [person], timestamp }) {
+      onPose({ players: [person], timestamp }, now) {
         if (!person) return
         input.update(person, timestamp)
         lastPose = performance.now()
+        // The camera does not see the feet (a small room, a phone): arms only, by itself
+        if (save.data.armsOnly || autoBlocked) return
+        if (!autoArms && input.feetHiddenMs > FEET_HIDDEN_MS) {
+          autoArms = true
+          applyArms(now)
+        } else if (autoArms && input.feetSeenMs > FEET_SEEN_MS) {
+          autoArms = false
+          applyArms(now)
+        }
       },
 
       update(deltaTime, now) {
@@ -83,12 +150,33 @@ export const mode: ModeDefinition = {
         if (events.powerUp) sounds.powerUp()
         if (events.powerEnded) sounds.powerEnd()
 
+        if (!world.ending) {
+          const done = missions.update(world, context.level, now)
+          if (done) {
+            const all = missions.allDone
+            sounds.mission()
+            void voice.say(all ? ALL_MISSIONS_DONE : MISSION_DONE)
+            const { kind, goal, reward } = done.saved
+            renderer.banner(all ? 'All missions done!' : 'Mission done!', `${MISSIONS[kind].text(goal)} · +${reward} coins`, '#3DBE7A', now)
+          }
+          // A new land every 1000 m
+          const next = themeAt(world.distance)
+          if (next !== land) {
+            land = next
+            void voice.say(THEMES[land].arrive)
+            if (!done) renderer.banner(THEMES[land].arrive, '', '#FFD23F', now)
+          }
+        }
+
         if (!world.finished) return null
+        bankCoins()
         const score = Math.floor(world.score)
         const k = world.tuning.ratingScale
+        const missionsDone = missions.doneThisRun
         return {
           score,
-          detail: `${Math.floor(world.distance)} m · ${world.coins} coins`,
+          detail: `${Math.floor(world.distance)} m · ${world.coins} coins` +
+            (missionsDone > 0 ? ` · ${missionsDone} ${missionsDone === 1 ? 'mission' : 'missions'}` : ''),
           rating: score >= 8000 * k ? 3 : score >= 3000 * k ? 2 : score >= 800 * k ? 1 : 0,
           headline: world.madeIt ? 'Finish!' : 'The puppy caught you!'
         }
@@ -98,9 +186,12 @@ export const mode: ModeDefinition = {
         if (!world.running) world.idle(now - lastRender, input)
         lastRender = now
         renderer.render(world, input, now, best(), debug)
+        // The shop and the arms-only switch, between runs only
+        menu.frame(!world.running || world.finished, input.armsOnly)
       },
 
       quitScore() {
+        bankCoins()
         return Math.floor(world.score)
       }
     }

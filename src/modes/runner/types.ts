@@ -51,6 +51,8 @@ export interface WorldObject {
   power: PowerKind
   active: boolean
   hinted: boolean
+  /** Hurdles, bars and trains: the runner got past it (or crashed into it), for the missions. */
+  cleared: boolean
   // Coins pulled by the magnet fly in runner space
   pulled: boolean
   px: number

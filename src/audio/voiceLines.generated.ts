@@ -339,6 +339,17 @@ export type VoiceLineId =
   | 'sports.good_throw'
   | 'sports.new_best'
   | 'sports.medal_time'
+  | 'runner.mission_done'
+  | 'runner.mission_done.2'
+  | 'runner.mission_done.3'
+  | 'runner.missions_all'
+  | 'runner.arms_on'
+  | 'runner.arms_off'
+  | 'runner.land_city'
+  | 'runner.land_beach'
+  | 'runner.land_snow'
+  | 'runner.new_costume'
+  | 'runner.more_coins'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -612,5 +623,14 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "good jump": [{"id": "sports.good_jump", "file": "voice/en/sports.good_jump.985163fa.mp3", "ms": 705}],
   "good throw": [{"id": "sports.good_throw", "file": "voice/en/sports.good_throw.33c8b56b.mp3", "ms": 650}],
   "new best": [{"id": "sports.new_best", "file": "voice/en/sports.new_best.f57ba589.mp3", "ms": 917}],
-  "medal time": [{"id": "sports.medal_time", "file": "voice/en/sports.medal_time.090e0148.mp3", "ms": 946}]
+  "medal time": [{"id": "sports.medal_time", "file": "voice/en/sports.medal_time.090e0148.mp3", "ms": 946}],
+  "mission done": [{"id": "runner.mission_done", "file": "voice/en/runner.mission_done.f575d5e2.mp3", "ms": 677}, {"id": "runner.mission_done.2", "file": "voice/en/runner.mission_done.2.89a32fcd.mp3", "ms": 1531}, {"id": "runner.mission_done.3", "file": "voice/en/runner.mission_done.3.26c84a01.mp3", "ms": 1342}],
+  "all three missions done": [{"id": "runner.missions_all", "file": "voice/en/runner.missions_all.c27ef60f.mp3", "ms": 1499}],
+  "arms mode! lean to change lanes. hands up to jump. hands down to duck": [{"id": "runner.arms_on", "file": "voice/en/runner.arms_on.3e16decf.mp3", "ms": 3744}],
+  "full body mode! step, jump and squat": [{"id": "runner.arms_off", "file": "voice/en/runner.arms_off.96f9387f.mp3", "ms": 2103}],
+  "back to the city": [{"id": "runner.land_city", "file": "voice/en/runner.land_city.dada999f.mp3", "ms": 956}],
+  "welcome to the beach": [{"id": "runner.land_beach", "file": "voice/en/runner.land_beach.f2aca2db.mp3", "ms": 977}],
+  "snow land! brr": [{"id": "runner.land_snow", "file": "voice/en/runner.land_snow.50eaacf5.mp3", "ms": 1022}],
+  "new costume": [{"id": "runner.new_costume", "file": "voice/en/runner.new_costume.8ceeec58.mp3", "ms": 1061}],
+  "you need more coins": [{"id": "runner.more_coins", "file": "voice/en/runner.more_coins.ca769b07.mp3", "ms": 2027}]
 }
