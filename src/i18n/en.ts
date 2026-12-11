@@ -43,6 +43,7 @@ export const en = {
   'bar.soundOn': 'Turn sound on',
   'bar.soundOff': 'Turn sound off',
   'bar.player': 'Player: {name}. Change player',
+  'bar.help': 'Help',
 
   // How the players look: display modes and the costumes of the robot
   'look.camera': 'Camera',
@@ -285,5 +286,22 @@ export const en = {
   'level.1.hint': 'The usual game',
   'level.2': 'Hard',
   'level.2.hint': 'Faster, trickier',
-  'level.note': 'Makes every game slower or faster. The menu still shows all games.'
+  'level.note': 'Makes every game slower or faster. The menu still shows all games.',
+
+  // Tours (src/game/TourView.ts) and the steps of the app tour (src/game/appTour.ts)
+  'tour.label': 'How to play',
+  'tour.count': '{n} of {total}',
+  'tour.next': 'Next',
+  'tour.back': 'Back',
+  'tour.skip': 'Skip',
+  'tour.done': 'Done',
+  'tour.app.place': 'Stand the phone or laptop up at waist height, then take two big steps back.',
+  'tour.app.pick': 'Tap a poster to pick a game.',
+  'tour.app.hands': 'In a game, hold one hand still on a button to press it, and put both hands up to play again.',
+  'tour.app.back': 'Tap Back, or the Back button of the browser, to go back or to leave a game.',
+  'tour.app.gear': 'During a game, tap the gear or hold your hand on it to pause and change quick settings.',
+  'tour.app.settings': 'In Settings, pick Camera, Shadow or Avatar, and change the sound, the camera, how hard the games are, and which games show.',
+  'tour.app.player': 'Tap your name to change the player, and the star to see your stickers.',
+  'tour.app.daily': 'Play today’s challenge to win a gold sticker.',
+  'tour.app.help': 'Tap the question mark any time to see this again.'
 } satisfies Table

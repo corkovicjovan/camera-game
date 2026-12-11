@@ -122,6 +122,7 @@ Players take turns, 5 frames each. Step left or right to aim, then swing your ar
 - **Offline Support** - Works as a PWA, install it on your device
 - **No Data Collection** - Everything runs locally, camera feed never leaves your device
 - **Players, Stickers and a Daily Challenge** - Each player has a name, a color, best scores and a sticker book, saved only on the device
+- **App Tour** - A short tour with a voice shows how to use the app. It opens on the first visit, and the ❓ Help button opens it again
 
 ## Quick Start
 
@@ -183,6 +184,7 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 | Press a button without touch | Raise one hand above your shoulder: a hand cursor shows. Hold it on a big button for 1.2 s |
 | Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
 | Sound on/off | Press `M`, or use the speaker button. The browser saves the choice |
+| How to use the app | Tap ❓ Help in the bottom bar of the menu. The tour also opens by itself on the first visit (see [App Tour](#app-tour)) |
 | Settings | Tap the ⚙️ Settings button on the menu (see [Settings](#settings)) |
 | Voice coach on/off, volume | Use the Sound section of Settings |
 | Camera, Shadow or Avatar look | Use the Look section of Settings, or the quick settings during a game |
@@ -209,7 +211,7 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 
 ## Settings
 
-The bottom bar of the menu has the ⚙️ Settings button on the left, and the player button and ⭐ Stickers on the right. The bar is see-through, so the stage shows through it. The Settings screen has six sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
+The bottom bar of the menu has the ⚙️ Settings and ❓ Help buttons on the left, and the player button and ⭐ Stickers on the right. On a phone, Help and Stickers show only their icon, and on a narrow phone Settings does too. The bar is see-through, so the stage shows through it. The Settings screen has six sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
 
 - Language / Jezik: English or Srpski for the text on the screen (see [On-screen Text](#on-screen-text)). The voice always speaks English.
 - Look: Camera, Shadow or Avatar, each with a preview picture. With Avatar chosen, the robot costumes show below.
@@ -225,6 +227,8 @@ The camera choices apply from the next camera start. The camera is off on the me
 During a game, the toy gear in the bottom bar opens the quick settings: the look (Camera, Shadow, Avatar), sound on or off, Go on, More games and Menu. The game stands still while the panel shows. A tap opens it. Without touch, raise one hand above your shoulder, with the other hand down, and hold it on the gear for 1.2 s. The gear fills while you hold. Two raised hands never open it, and the gear sits in the bottom bar, away from the play area. In Puppet Show the hands are the puppets, so there only a tap opens it.
 
 ## Hands-Free Play
+
+The ❓ Help tour of the menu shows these moves with the coach figure (see [App Tour](#app-tour)).
 
 The player stands 2 to 3 m from the screen, so the game-over panel and the pause panel work without touch.
 
@@ -429,7 +433,7 @@ src/
 ├── assets/sprites/ # Game art, rendered in Blender
 ├── audio/          # Sound effects, music and the voice coach
 ├── camera/         # Camera access and video handling
-├── game/           # Menu, countdown, game over, saved scores, players, stickers, daily challenge
+├── game/           # Menu, countdown, game over, saved scores, players, stickers, daily challenge, tours
 ├── modes/          # One folder per game: meta.ts (menu card) and index.ts (game code)
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
@@ -497,6 +501,44 @@ To add a screen:
 5. If Back must do something else first, give the screen `back()`. Return `true` to stay on the screen. A game returns `true` and asks "Leave the game?". The quick settings panel resumes the game in `back()`, then closes.
 
 Use `nav.home()` to go to the menu from any screen, for example "All games". Use `nav.close(screen)` to close a screen that went away by itself, for example the runner shop when a run starts. Do not call `history.pushState` or `history.back` yourself. A panel over a game panel (quick settings, game-over) uses `pushPanel` in `src/game/Game.ts`. On Back, it brings the panel from before back as it was.
+
+## App Tour
+
+The app tour shows how to use the app in nine short steps. Each step shows one sentence and the voice says it. A spotlight (a hole of light in a dark veil) shows the part of the screen that the step explains. The steps:
+
+1. Where to put the phone or the laptop, and how far to stand. Spotlight: the setup tip on the menu.
+2. Tap a poster to pick a game. Spotlight: the first poster.
+3. In a game, hold one hand still on a button to press it, and put both hands up to play again. The coach figure of Dance Party shows the two moves.
+4. Back, or the Back button of the browser, goes back and leaves a game. Spotlight: the Back button.
+5. During a game, the gear opens the quick settings. The card shows the gear.
+6. Settings: the look (Camera, Shadow, Avatar), the sound, the camera, the difficulty and the menu filter. Spotlight: Settings.
+7. The player button and the sticker book. Spotlight: both buttons.
+8. Today's challenge. Spotlight: the challenge card.
+9. The question mark opens the tour again. Spotlight: Help.
+
+Next, Back and Skip move through the tour. A tap or the hand cursor presses them. Skip, Done on the last step, the Back button in the corner, the browser Back button and `Escape` close the tour. The tour opens by itself once, on the first visit to the menu, before any game asks for the camera. The browser saves the key `camera-game-tour-app` when the tour opens. On a phone, the phone setup guide then opens by itself only on a later visit, because the first step of the tour says the same. The ❓ Help button in the bottom bar of the menu opens the tour at any time.
+
+The code:
+
+- `src/game/tour.ts`: the step type, the step order, the place of the spotlight and the card, and the "seen" flag. It needs no browser, so `scripts/tour.test.mjs` tests it.
+- `src/game/TourView.ts`: `openTour(tour, host)` shows a tour as a screen of `nav.ts`. While it shows, the hand cursor presses only the buttons of the tour.
+- `src/game/appTour.ts`: the step list of the app tour.
+
+### Add a Tour
+
+A game tour needs only a step list. Each step has:
+
+- `text`: the key of the sentence on the screen, in a text table (see [Add a Text](#add-a-text)).
+- `say`: the English line that the voice says. Add a row for it to `scripts/voice/lines.tsv`, then run `npm run voice` (see [Add or Change a Voice Line](#add-or-change-a-voice-line)).
+- `target` (optional): a CSS selector of the part of the screen that the step explains. One spotlight goes around all matches that show. If no match shows, the card stands in the middle of the screen.
+- `demo` (optional): `{ poses: ['hands-up'] }` makes the coach figure show the poses of `src/modes/dance/poses.ts` in turn. `{ art: 'settings/quick-button.webp', icon: '⚙️' }` shows a picture of `public/art`, with an emoji when the picture cannot load.
+
+To add a tour to a game:
+
+1. Add the step texts to the `text.ts` of the game, in English and in Serbian.
+2. Write the tour in the game folder: `export const TOUR: Tour<keyof typeof en> = { id: 'dance', t, steps: [...] }`, with the `en` table and the `t` of the game. The `id` names the "seen" flag, so each tour opens by itself once.
+3. Open it from `src/game/Game.ts`, which has the voice and the hand cursor: `openTour(TOUR, { root: this.app, voice: this.voice, handsFree: this.handsFree })`. To open it once only, open it when `firstVisit(TOUR.id)` is true. If the camera runs, turn the hand cursor on with `handsFree.setEnabled(true)` before you open the tour.
+4. Run `npm test` and `npm run voice:check`.
 
 ## Game Art
 

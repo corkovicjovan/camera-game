@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Start test: loads the built app (dist) in headless, muted Chrome with a fresh profile, and fails
 // when the menu does not show the game cards within 15 s, or when the page has an uncaught error
-// or an unhandled promise rejection. Then it reloads the page (a returning visit, with the saved
-// settings of the first visit) and checks the same again. No game starts.
+// or an unhandled promise rejection. The app tour must open by itself on the first visit. Then it
+// reloads the page (a returning visit, with the saved settings of the first visit) and checks the
+// same again; the tour must not open again. No game starts.
 //
 //   npm run smoke     (builds with vite first, then runs this script)
 //
@@ -116,7 +117,9 @@ try {
     await sleep(500)
     if (errors.length) throw new Error(`${visit}: the page has an uncaught error`)
     if (!cards) throw new Error(`${visit}: no game cards on the menu after ${MENU_TIMEOUT_MS / 1000} s`)
-    console.log(`smoke: ${visit}: ${cards} game cards after ${((Date.now() - start) / 1000).toFixed(1)} s, no uncaught error`)
+    const { result: tour } = await send('Runtime.evaluate', { expression: 'document.querySelector(".tour") !== null', returnByValue: true })
+    if (tour.value !== (visit === 'first visit')) throw new Error(`${visit}: the app tour is ${tour.value ? 'open' : 'not open'}`)
+    console.log(`smoke: ${visit}: ${cards} game cards after ${((Date.now() - start) / 1000).toFixed(1)} s, tour ${tour.value ? 'open' : 'closed'}, no uncaught error`)
   }
   ws.close()
 } catch (error) {

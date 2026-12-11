@@ -61,6 +61,11 @@ export class HandsFree {
   /** The one button a hold can press while the cursor is off, see the guard in the header. */
   guard: HTMLElement | null = null
   /**
+   * Set while a layer covers the screen (a tour, TourView.ts): the cursor presses only the
+   * buttons inside it, never a button that the layer hides.
+   */
+  scope: HTMLElement | null = null
+  /**
    * Hands up counts only after the hands were down once while the button showed, so kids who
    * cheer with their arms up at the end of a round do not start the next one by accident.
    */
@@ -195,7 +200,7 @@ export class HandsFree {
   }
 
   private hitTest(x: number, y: number): HTMLElement | null {
-    for (const el of document.querySelectorAll<HTMLElement>('[data-dwell]')) {
+    for (const el of (this.scope ?? document).querySelectorAll<HTMLElement>('[data-dwell]')) {
       if (near(el, x, y)) return el
     }
     return null

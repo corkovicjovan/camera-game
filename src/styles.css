@@ -1008,7 +1008,7 @@ html, body {
   gap: 6px;
 }
 
-.bar[data-screen="menu"] :is(.settings-button, .profile-button, .stickers-button),
+.bar[data-screen="menu"] :is(.settings-button, .help-button, .profile-button, .stickers-button),
 .bar[data-screen="play"] :is(.quick-button, .sound-toggle),
 .bar[data-screen="plain"] .sound-toggle {
   display: flex;
@@ -1033,10 +1033,39 @@ html, body {
   white-space: nowrap;
 }
 
-/* Narrow phones: the sticker button shows only its star, so the three buttons fit */
-@media (max-width: 479px) {
-  .stickers-button .bar-label {
+/* Help: a "?" in a sun-colored circle, then its label */
+.help-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* Phones: Help and Stickers show only their "?" and star, so the four buttons fit. Narrow
+   phones: Settings shows only its gear too. Each keeps its name for screen readers (aria-label). */
+@media (max-width: 719px) {
+  .stickers-button .bar-label,
+  .help-button .bar-label {
     display: none;
+  }
+
+  .help-button {
+    padding: 0 11px;
+  }
+}
+
+@media (max-width: 479px) {
+  .settings-button .bar-label {
+    display: none;
+  }
+
+  .bar .settings-button {
+    padding: 0 6px;
   }
 
   .bar-name {
@@ -1117,6 +1146,198 @@ html, body {
 
 .guide-steps li + li {
   margin-top: 6px;
+}
+
+/* A tour (TourView.ts): a dark veil over the screen with a hole of light around the part that
+   the step explains, and a card with the sentence and the buttons. Under the Back button in
+   the corner (z-index 45), which closes the tour, and under the hand cursor. The veil takes
+   the taps, so nothing under it can be pressed. */
+.tour {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  overflow: hidden;
+}
+
+.tour-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 20px;
+  box-shadow: 0 0 0 4px white, 0 0 0 200vmax rgba(24, 26, 64, 0.62);
+  transition: transform 0.25s ease, width 0.25s ease, height 0.25s ease;
+  pointer-events: none;
+}
+
+/* No part to show: the veil covers all of the screen */
+.tour.no-spot {
+  background: rgba(24, 26, 64, 0.62);
+}
+
+.tour.no-spot .tour-spot {
+  display: none;
+}
+
+.tour-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min(460px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border-radius: 24px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 8px 0 rgba(43, 45, 91, 0.35);
+  text-align: center;
+  transition: transform 0.25s ease;
+}
+
+.tour-count {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0.6;
+}
+
+.tour-demo {
+  display: grid;
+  place-items: center;
+}
+
+.tour-demo[hidden] {
+  display: none;
+}
+
+.tour-coach {
+  width: 120px;
+  height: 132px;
+}
+
+.tour-art {
+  width: auto;
+  height: 110px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.tour-icon {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.tour-text {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.tour-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.tour-gap {
+  flex: 1;
+}
+
+/* 52 px tall like the bar buttons; a held hand fills them from the left (data-dwell) */
+.tour-button {
+  height: 52px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 26px;
+  background-color: var(--ink);
+  background-image: linear-gradient(90deg, rgba(255, 201, 60, 0.75) calc(var(--dwell, 0) * 100%), transparent 0);
+  color: white;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Narrow phones: smaller buttons without the arrows, so the three fit on one line in Serbian too */
+@media (max-width: 419px) {
+  .tour-card {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .tour-buttons {
+    gap: 6px;
+  }
+
+  .tour-button {
+    padding: 0 12px;
+    font-size: 18px;
+  }
+
+  .tour-button [aria-hidden] {
+    display: none;
+  }
+}
+
+.tour-next {
+  background-color: var(--mint-deep);
+}
+
+.tour-skip {
+  background-color: rgba(43, 45, 91, 0.15);
+  color: var(--ink);
+}
+
+.tour-back:disabled {
+  visibility: hidden;
+}
+
+.tour-button:focus-visible {
+  outline: 4px solid var(--sun);
+  outline-offset: 3px;
+}
+
+/* Short screens (a phone on its side): a smaller card, so the spotlight keeps room */
+@media (max-height: 500px) {
+  .tour-card {
+    gap: 4px;
+    padding: 10px 14px 12px;
+  }
+
+  .tour-coach {
+    width: 82px;
+    height: 90px;
+  }
+
+  .tour-art {
+    height: 72px;
+  }
+
+  .tour-icon {
+    font-size: 44px;
+  }
+
+  .tour-text {
+    font-size: 18px;
+  }
+
+  .tour-button {
+    height: 46px;
+    padding: 0 14px;
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot,
+  .tour-card {
+    transition: none;
+  }
 }
 
 /* Touch-free buttons: the hand cursor and the fill of the button it holds (HandsFree.ts) */

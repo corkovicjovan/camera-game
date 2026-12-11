@@ -86,6 +86,8 @@ export function looksLikeWords(text) {
   const words = plain.split(/[\s]+/).filter(Boolean)
   // Class lists and CSS: every word is lower case with a dash, or a CSS value is in it
   if (words.every((w) => /^[a-z0-9_:-]+$/.test(w)) && words.some((w) => /[-_:]/.test(w))) return false
+  // CSS selectors: `.bar .settings-button, .daily-card`, each word a tag, a class or an id
+  if (words.every((w) => /^([a-z]+)?([.#][a-z0-9_-]+|:[a-z-]+(\([^)]*\))?)*,?$/.test(w)) && words.some((w) => /[.#]/.test(w))) return false
   if (filled.split(/[\s,]+/).filter(Boolean).every((w) => CSS_WORD.test(w))) return false
   if (words.length >= 2) return words.some((w) => /[A-Za-z]{2,}/.test(w))
   // One word: shown when it starts with a capital letter or stands next to a hole

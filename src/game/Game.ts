@@ -34,6 +34,9 @@ import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import { RoomSetup } from './RoomSetup'
 import { menuFilter, settings } from './settings'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
+import { APP_TOUR } from './appTour'
+import { firstVisit } from './tour'
+import { openTour } from './TourView'
 import type { GamePhase } from './types'
 import { formatNumber, lang, onLangChange, t, type ShellKey } from '../i18n'
 import { modeDescription, modeFindHint, modeTitle } from '../i18n/modes'
@@ -312,8 +315,10 @@ export class Game {
     nav.start(window, this.menuScreen, (screen) => {
       this.backButton.hidden = screen === this.menuScreen
     })
-    // First start on a phone: how to set it up
-    if (isPhone() && loadSetting(GUIDE_KEY) === null) this.openGuide()
+    // First visit: the tour of the app, which also says how to set up. Later, a first start
+    // on a phone shows the phone setup guide
+    if (firstVisit(APP_TOUR.id)) this.openHelp()
+    else if (isPhone() && loadSetting(GUIDE_KEY) === null) this.openGuide()
   }
 
   private showLoadError(): void {
@@ -450,6 +455,7 @@ export class Game {
       <button class="corner-button settings-button" data-dwell>
         <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span> <span class="bar-label settings-label"></span>
       </button>
+      <button class="corner-button help-button" data-dwell><span class="help-icon" aria-hidden="true">?</span><span class="bar-label help-label"></span></button>
       <span class="bar-gap"></span>
       <button class="corner-button profile-button" data-dwell><span class="profile-dot" aria-hidden="true"></span><span class="bar-name"></span></button>
       <button class="corner-button stickers-button" data-dwell><span aria-hidden="true">⭐</span><span class="bar-label stickers-label"></span></button>
@@ -463,6 +469,10 @@ export class Game {
     this.quickButton = this.bar.querySelector('.quick-button')!
     this.quickButton.addEventListener('click', () => this.pauseGame())
     this.bar.querySelector('.settings-button')!.addEventListener('click', () => this.openSettings())
+    this.bar.querySelector('.help-button')!.addEventListener('click', () => {
+      this.voice.unlock()
+      this.openHelp()
+    })
     this.bar.querySelector('.profile-button')!.addEventListener('click', () => this.openProfiles())
     this.bar.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
     this.soundButton = this.bar.querySelector('.sound-toggle')!
@@ -499,8 +509,11 @@ export class Game {
     this.backButton.innerHTML = `<span aria-hidden="true">←</span> ${t('bar.back')}`
     this.quickButton.setAttribute('aria-label', t('bar.quick'))
     this.bar.querySelector('.settings-label')!.textContent = t('bar.settings')
+    this.bar.querySelector('.settings-button')!.setAttribute('aria-label', t('bar.settings'))
     this.bar.querySelector('.stickers-label')!.textContent = t('bar.stickers')
     this.bar.querySelector('.stickers-button')!.setAttribute('aria-label', t('bar.stickers'))
+    this.bar.querySelector('.help-label')!.textContent = t('bar.help')
+    this.bar.querySelector('.help-button')!.setAttribute('aria-label', t('bar.help'))
     for (const target of this.modeTargets.querySelectorAll<HTMLButtonElement>('.mode-target')) {
       const { label } = displayInfo(target.dataset.display as DisplayMode)
       target.querySelector('.mode-target-label')!.textContent = label
@@ -543,6 +556,15 @@ export class Game {
     if (this.phase !== 'READY') return
     let screen = this.showSettings()
     nav.push({ name: 'settings', show: () => { screen = this.showSettings() }, leave: () => screen.stop() })
+  }
+
+  /**
+   * The tour of the app (appTour.ts): from the Help button, and by itself on the first visit.
+   * Without a tap the voice may stay silent until the first tap on Next (iOS, Chrome).
+   */
+  private openHelp(): void {
+    if (this.phase !== 'READY') return
+    openTour(APP_TOUR, { root: this.app, voice: this.voice, handsFree: this.handsFree })
   }
 
   private showSettings(): SettingsScreen {
