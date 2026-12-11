@@ -1,8 +1,8 @@
 import { AudioManager } from '../audio/AudioManager'
 import { Voice } from '../audio/Voice'
 import { CameraError } from '../camera/CameraManager'
-import { MODES } from '../modes'
-import type { GameFrame, ModeDefinition, ModeInstance, RoundResult } from '../modes/types'
+import { loadMode, MODES } from '../modes'
+import type { GameFrame, ModeInfo, ModeInstance, RoundResult } from '../modes/types'
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { artUrl, cardArtUrl, preloadArt } from './art'
@@ -86,6 +86,12 @@ const SAY_MODE: Record<DisplayMode, string> = { camera: 'Camera mode!', shadow: 
 /** The display mode key of renderer/player; unset until the player picked a mode once. */
 const DISPLAY_KEY = 'camera-game-display'
 const NOBODY_HINT = 'I can’t see you yet. Stand in front of the camera.'
+/**
+ * When a game could not load, the page reloads once to get the newest version. Another
+ * failure within this time shows the error panel, so a page never reloads in a loop.
+ */
+const RELOAD_GUARD_MS = 60_000
+const RELOAD_KEY = 'camera-game-load-reload'
 
 /** How to allow the camera again after a "Block", per system. */
 const ALLOW_STEPS: Record<Platform, string> = {
@@ -106,8 +112,20 @@ const ROTATE_ART = `
   </svg>
 `
 
+/** True at most once per RELOAD_GUARD_MS in this tab; it notes the reload. */
+function mayReload(): boolean {
+  try {
+    if (Date.now() - (Number(sessionStorage.getItem(RELOAD_KEY)) || 0) < RELOAD_GUARD_MS) return false
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()))
+    return true
+  } catch {
+    // No sessionStorage: never reload, so the page cannot reload in a loop
+    return false
+  }
+}
+
 /** A score as the menu and the game-over panel show it: race times as "38.4 s". */
-function showScore(mode: ModeDefinition, score: number): string {
+function showScore(mode: ModeInfo, score: number): string {
   return mode.scoreIsTime ? `${score.toFixed(1)} s` : String(score)
 }
 
@@ -161,9 +179,9 @@ export class Game {
   /** Ends the wait for a card (turn the phone, allow the camera) when the player goes back. */
   private endCardWait: (() => void) | null = null
 
-  /** One instance per game, made once the sprites have loaded. */
-  private readonly instances = new Map<string, ModeInstance>()
-  private mode: ModeDefinition = MODES[0]
+  /** One instance per game, made at its first start, once its code and sprites have loaded. */
+  private readonly instances = new Map<string, Promise<ModeInstance>>()
+  private mode: ModeInfo = MODES[0]
   private game: ModeInstance | null = null
 
   private phase: GamePhase = 'LOADING'
@@ -229,7 +247,7 @@ export class Game {
 
     this.showLoading()
 
-    // The menu needs only the sprites. The models (about 8 MB on the first start) load
+    // The menu needs no game code. The models (about 8 MB on the first start) load
     // meanwhile; the menu shows their progress, and a game start waits for them.
     this.visionReady = this.vision.init((part) => this.showProgress(part * 0.95))
     this.visionReady.then(() => this.showProgress(1), (error) => {
@@ -237,29 +255,7 @@ export class Game {
       this.loadFailed = true
       this.showProgress(this.loaded)
     })
-    try {
-      await loadSprites()
-    } catch (error) {
-      console.error('Init error:', error)
-      this.showLoadError()
-      return
-    }
 
-    const ctx = getGameContext(this.canvas)
-    const shell = this
-    for (const mode of MODES) {
-      this.instances.set(mode.id, mode.create({
-        ctx,
-        audio: this.audio,
-        voice: this.voice,
-        body: this.vision.layers,
-        cameraAspect: () => this.vision.aspect,
-        get level() { return shell.level },
-        best: () => this.persistence.getBest(this.bestKey(mode))
-      }))
-    }
-
-    // Scenery layers need the sprites, so size the canvas only after they load
     window.addEventListener('resize', () => this.handleResize())
     this.handleResize()
     this.showModeSelect()
@@ -269,6 +265,47 @@ export class Game {
 
   private showLoadError(): void {
     this.showError('The games could not load. Check the internet connection, then reload the page.', () => location.reload(), true)
+  }
+
+  /**
+   * The code and the sprites of a game; its instance is made at its first start. A failed
+   * load is forgotten, so the next start tries again.
+   */
+  private loadGame(mode: ModeInfo): Promise<ModeInstance> {
+    let game = this.instances.get(mode.id)
+    if (game) return game
+    const ctx = getGameContext(this.canvas)
+    const shell = this
+    game = Promise.all([loadMode(mode), loadSprites(mode.sprites)]).then(([definition]) => definition.create({
+      ctx,
+      audio: this.audio,
+      voice: this.voice,
+      body: this.vision.layers,
+      cameraAspect: () => this.vision.aspect,
+      get level() { return shell.level },
+      best: () => this.persistence.getBest(this.bestKey(mode))
+    }))
+    this.instances.set(mode.id, game)
+    game.catch(() => this.instances.delete(mode.id))
+    return game
+  }
+
+  /**
+   * A game could not load. After a deploy, a tab that still runs the old version asks for
+   * old files that the new version removed: a reload on the menu gets the new version. It
+   * reloads once only; offline without the service worker it shows the error panel.
+   */
+  private gameLoadFailed(error: unknown, again: () => void): void {
+    console.error('Game load error:', error)
+    // Offline, the service worker still has the new version
+    const controlled = 'serviceWorker' in navigator && navigator.serviceWorker.controller !== null
+    if ((navigator.onLine || controlled) && mayReload()) {
+      this.goToModeSelect()
+      this.showUpdating()
+      setTimeout(() => location.reload(), 1000)
+      return
+    }
+    this.showError('This game could not load. Check the internet connection, then try again.', again)
   }
 
   /** Updates the model progress on the menu and on the start screen. */
@@ -391,7 +428,7 @@ export class Game {
   }
 
   /** Where the best score of a game is saved: one best per level. */
-  private bestKey(mode: ModeDefinition): string {
+  private bestKey(mode: ModeInfo): string {
     return bestKey(mode.id, this.level)
   }
 
@@ -452,7 +489,7 @@ export class Game {
 
   private showModeSelect(): void {
     this.phase = 'READY'
-    const card = (mode: ModeDefinition): string => {
+    const card = (mode: ModeInfo): string => {
       const best = this.persistence.getBest(this.bestKey(mode))
       return `
         <button class="mode-card" data-mode="${mode.id}"
@@ -524,7 +561,7 @@ export class Game {
   }
 
   /** The card picture of a game; the Blender sprite for a game without one, or when it cannot load. */
-  private modeArt(mode: ModeDefinition, className: string): string {
+  private modeArt(mode: ModeInfo, className: string): string {
     const sprite = spriteUrl(mode.art)
     const card = cardArtUrl(mode.id)
     return card
@@ -758,10 +795,10 @@ export class Game {
   private async startGame(id: string): Promise<void> {
     if (this.phase !== 'READY') return
     this.mode = MODES.find(m => m.id === id)!
-    this.game = this.instances.get(id)!
-    this.sizeGame(this.game)
     this.phase = 'STARTING'
     const run = ++this.run
+    // The game code and its sprites load while the cards show and the models get ready
+    const loading = this.loadGame(this.mode)
 
     if (this.mode.players === 2 && isPhone() && isPortrait() && !await this.askToRotate(run)) return
     if (!this.sim && loadSetting(CAMERA_KEY) !== 'ok' && await this.cameraPermission() !== 'granted') {
@@ -795,6 +832,16 @@ export class Game {
       void this.startGame(id)
     }
     if (!await this.modelsReady(run)) return
+    let game: ModeInstance
+    try {
+      game = await loading
+    } catch (error) {
+      if (run === this.run) this.gameLoadFailed(error, again)
+      return
+    }
+    if (run !== this.run) return
+    this.game = game
+    this.sizeGame(game)
     this.needs = { people, hands: this.mode.hands ?? 0 }
     this.lastFrame = null
     this.lastPersonAt = performance.now()
@@ -805,7 +852,7 @@ export class Game {
     this.overlay.classList.add('hidden')
     this.setBar('game')
 
-    this.game.reset()
+    game.reset()
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
     this.vision.framing.unlock()
     this.stage = 'find'

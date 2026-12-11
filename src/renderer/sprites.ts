@@ -1,8 +1,8 @@
 // Pre-rendered 3D sprites (made in Blender, see scripts/blender/render_sprites.py).
 // One drawImage per object is much cheaper than paths + gradients + shadowBlur.
 //
-// Every WebP in src/assets/sprites is a sprite named after its file, so a game
-// adds art by adding a file: no list to edit.
+// Every WebP in src/assets/sprites is a sprite named after its file. A game lists the
+// sprites it draws in its meta.ts (`sprites`); they are decoded when the game starts.
 
 const URLS: Record<string, string> = {}
 for (const [path, url] of Object.entries(
@@ -14,7 +14,8 @@ for (const [path, url] of Object.entries(
 /** File name of a sprite in src/assets/sprites, without ".webp". */
 export type SpriteName = string
 
-const images = new Map<SpriteName, HTMLImageElement>()
+/** Every sprite decoded so far, or still decoding. They stay for the next game. */
+const images = new Map<SpriteName, { img: HTMLImageElement; decoded: Promise<void> }>()
 
 export function spriteUrl(name: SpriteName): string {
   const url = URLS[name]
@@ -22,20 +23,33 @@ export function spriteUrl(name: SpriteName): string {
   return url
 }
 
-/** Loads and decodes every sprite. Call once before the first frame. */
-export async function loadSprites(): Promise<void> {
-  await Promise.all(Object.keys(URLS).map(async (name) => {
+function load(name: SpriteName): { img: HTMLImageElement; decoded: Promise<void> } {
+  let sprite = images.get(name)
+  if (!sprite) {
     const img = new Image()
-    img.src = URLS[name]
-    await img.decode()
-    images.set(name, img)
-  }))
+    img.src = spriteUrl(name)
+    sprite = { img, decoded: img.decode() }
+    images.set(name, sprite)
+    // A failed decode (offline, file gone after a deploy) may try again at the next game start
+    sprite.decoded.catch(() => images.delete(name))
+  }
+  return sprite
 }
 
+/** Loads and decodes these sprites. Call before the first frame of the game that draws them. */
+export async function loadSprites(names: readonly SpriteName[]): Promise<void> {
+  await Promise.all(names.map((name) => load(name).decoded))
+}
+
+/**
+ * A sprite that `loadSprites` decoded. Any other sprite starts to load now and draws nothing
+ * until it is ready; in development that is an error, so the list in meta.ts gets fixed.
+ */
 export function getSprite(name: SpriteName): HTMLImageElement {
-  const img = images.get(name)
-  if (!img) throw new Error(`Sprite "${name}" is not loaded`)
-  return img
+  const sprite = images.get(name)
+  if (sprite) return sprite.img
+  if (import.meta.env.DEV) console.error(`Sprite "${name}" was not decoded at the game start: add it to \`sprites\` in the game's meta.ts`)
+  return load(name).img
 }
 
 /** Draws a square sprite centered on (x, y). scaleX < 1 squashes it, e.g. for a spinning coin. */

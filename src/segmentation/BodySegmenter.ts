@@ -1,4 +1,5 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
+import { LM, MIN_HAND_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
 const GLOW_WIDTH = 64
@@ -12,6 +13,23 @@ const HOLD_MS = 200
 /** Mask confidence ramp: below LOW is background, above LOW + 1/RAMP is fully the player. */
 const LOW = 0.25
 const RAMP = 2
+
+/** Width of the silhouette drawn from the pose points (Lite); the upscale softens its edges. */
+const FIGURE_WIDTH = 128
+/**
+ * The drawn figure, in torso lengths (shoulders to hips): limb thickness, from the first
+ * point to the second, and the head and hand radius.
+ */
+const LIMBS: readonly (readonly [number, number, number])[] = [
+  [LM.leftShoulder, LM.leftElbow, 0.26], [LM.leftElbow, LM.leftWrist, 0.22],
+  [LM.rightShoulder, LM.rightElbow, 0.26], [LM.rightElbow, LM.rightWrist, 0.22],
+  [LM.leftHip, LM.leftKnee, 0.36], [LM.leftKnee, LM.leftAnkle, 0.28], [LM.leftAnkle, LM.leftFootIndex, 0.18],
+  [LM.rightHip, LM.rightKnee, 0.36], [LM.rightKnee, LM.rightAnkle, 0.28], [LM.rightAnkle, LM.rightFootIndex, 0.18]
+]
+const TORSO_EDGE = 0.3
+const NECK = 0.24
+const HEAD = 0.32
+const HAND = 0.13
 
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext('2d')
@@ -58,6 +76,48 @@ export class BodySegmenter {
     this.compose(image)
   }
 
+  /**
+   * Lite profile, no masks: the layers come from the pose points instead. The glow is a
+   * figure drawn from the points (round limbs, a torso, a head). `camera` (Camera mode) puts
+   * the whole view in bodyCanvas, not cut out; else bodyCanvas is the figure, whose shape
+   * is all that Shadow mode uses.
+   */
+  figures(people: readonly TrackedPerson[], image: HTMLVideoElement | HTMLCanvasElement, camera: boolean): void {
+    const { width, height } = size(image)
+    const w = FIGURE_WIDTH
+    const h = Math.round((w * height) / width)
+    if (this.maskCanvas.width !== w || this.maskCanvas.height !== h) {
+      this.maskCanvas.width = w
+      this.maskCanvas.height = h
+      this.maskImage = null
+    }
+    const ctx = this.maskCtx
+    ctx.clearRect(0, 0, w, h)
+    ctx.fillStyle = ctx.strokeStyle = 'white'
+    ctx.lineCap = ctx.lineJoin = 'round'
+    for (const person of people) drawFigure(ctx, person.landmarks, w, h)
+
+    if (camera) {
+      this.fit(image)
+      this.bodyCtx.globalCompositeOperation = 'copy'
+      this.bodyCtx.drawImage(image, 0, 0, width, height)
+    } else {
+      if (this.bodyCanvas.width !== w || this.bodyCanvas.height !== h) {
+        this.bodyCanvas.width = w
+        this.bodyCanvas.height = h
+      }
+      this.bodyCtx.globalCompositeOperation = 'copy'
+      this.bodyCtx.drawImage(this.maskCanvas, 0, 0)
+    }
+    const glowHeight = Math.round((GLOW_WIDTH * height) / width)
+    if (this.glowCanvas.width !== GLOW_WIDTH || this.glowCanvas.height !== glowHeight) {
+      this.glowCanvas.width = GLOW_WIDTH
+      this.glowCanvas.height = glowHeight
+    }
+    this.glowCtx.globalCompositeOperation = 'copy'
+    this.glowCtx.drawImage(this.maskCanvas, 0, 0, GLOW_WIDTH, glowHeight)
+  }
+
   /** Without the pose model there are no masks: show the whole view, with a full glow. */
   copy(image: HTMLVideoElement | HTMLCanvasElement): void {
     const { width, height } = this.fit(image)
@@ -69,8 +129,7 @@ export class BodySegmenter {
 
   /** Sizes the layers to the picture the model saw. */
   private fit(image: HTMLVideoElement | HTMLCanvasElement): { width: number; height: number } {
-    const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width
-    const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height
+    const { width, height } = size(image)
     if (this.bodyCanvas.width !== width || this.bodyCanvas.height !== height) {
       this.bodyCanvas.width = width
       this.bodyCanvas.height = height
@@ -123,5 +182,69 @@ export class BodySegmenter {
 
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(this.maskCanvas, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
+  }
+}
+
+function size(image: HTMLVideoElement | HTMLCanvasElement): { width: number; height: number } {
+  return image instanceof HTMLVideoElement
+    ? { width: image.videoWidth, height: image.videoHeight }
+    : { width: image.width, height: image.height }
+}
+
+/**
+ * One person as a filled figure in a w x h picture of the view. The points are mirrored
+ * (x = 0 is the left of the screen); the layers are not, so x flips here.
+ */
+function drawFigure(ctx: CanvasRenderingContext2D, lm: readonly Landmark[], w: number, h: number): void {
+  const seen = (i: number): boolean => lm[i].visibility >= MIN_HAND_VISIBILITY
+  const x = (i: number): number => (1 - lm[i].x) * w
+  const y = (i: number): number => lm[i].y * h
+  const shoulders = seen(LM.leftShoulder) && seen(LM.rightShoulder)
+  if (!shoulders) return
+  const neckX = (x(LM.leftShoulder) + x(LM.rightShoulder)) / 2
+  const neckY = (y(LM.leftShoulder) + y(LM.rightShoulder)) / 2
+  const hips = seen(LM.leftHip) && seen(LM.rightHip)
+  // The torso length sets the size of everything; without hips the shoulder width stands in
+  const torso = hips
+    ? Math.hypot((x(LM.leftHip) + x(LM.rightHip)) / 2 - neckX, (y(LM.leftHip) + y(LM.rightHip)) / 2 - neckY)
+    : Math.hypot(x(LM.leftShoulder) - x(LM.rightShoulder), y(LM.leftShoulder) - y(LM.rightShoulder)) * 1.4
+  if (!(torso > 0)) return
+
+  ctx.lineWidth = torso * TORSO_EDGE
+  ctx.beginPath()
+  ctx.moveTo(x(LM.leftShoulder), y(LM.leftShoulder))
+  ctx.lineTo(x(LM.rightShoulder), y(LM.rightShoulder))
+  if (hips) {
+    ctx.lineTo(x(LM.rightHip), y(LM.rightHip))
+    ctx.lineTo(x(LM.leftHip), y(LM.leftHip))
+  }
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  for (const [a, b, thickness] of LIMBS) {
+    if (!seen(a) || !seen(b)) continue
+    ctx.lineWidth = torso * thickness
+    ctx.beginPath()
+    ctx.moveTo(x(a), y(a))
+    ctx.lineTo(x(b), y(b))
+    ctx.stroke()
+  }
+  for (const wrist of [LM.leftWrist, LM.rightWrist]) {
+    if (!seen(wrist)) continue
+    ctx.beginPath()
+    ctx.arc(x(wrist), y(wrist), torso * HAND, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  if (seen(LM.nose)) {
+    ctx.lineWidth = torso * NECK
+    ctx.beginPath()
+    ctx.moveTo(neckX, neckY)
+    ctx.lineTo(x(LM.nose), y(LM.nose))
+    ctx.stroke()
+    ctx.beginPath()
+    // The nose is low in the head: its middle is a little higher
+    ctx.arc(x(LM.nose), y(LM.nose) - torso * HEAD * 0.3, torso * HEAD, 0, Math.PI * 2)
+    ctx.fill()
   }
 }

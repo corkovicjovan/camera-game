@@ -114,24 +114,10 @@ function create(roundMs: number | null) {
 }
 
 export const mode: ModeDefinition = {
-  id: 'stars',
-  title: 'Catch the Stars',
-  description: 'Catch stars and hearts. Dodge clouds and red Xs.',
-  art: 'star',
-  card: { color: '#FFC93C', deep: '#E89A00', ink: '#2B2D5B' },
-  players: 1,
-  order: 10,
   create: create(null)
 }
 
 /** The timed menu entry, see src/modes/stars-rush. */
 export const rushMode: ModeDefinition = {
-  id: 'stars-rush',
-  title: 'Star Rush',
-  description: 'Catch as many stars as you can in 90 seconds.',
-  art: 'star',
-  card: { color: '#FF9F1C', deep: '#D46F00', ink: '#2B2D5B' },
-  players: 1,
-  order: 11,
   create: create(RUSH_MS)
 }

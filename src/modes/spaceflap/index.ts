@@ -23,15 +23,6 @@ declare global {
 }
 
 export const mode: ModeDefinition = {
-  id: 'spaceflap',
-  title: 'Space Flap',
-  description: 'Flap your arms to fly. Lean to steer. Pop the stars!',
-  art: 'spaceflap-card',
-  card: { color: '#B57BFF', deep: '#7B4FD0' },
-  players: 1,
-  order: 34,
-  findHint: 'Step back so the camera can see both your arms',
-
   create(context) {
     const { ctx, audio, voice, body, cameraAspect, best } = context
     const renderer = new FlapRenderer(ctx, body, cameraAspect)

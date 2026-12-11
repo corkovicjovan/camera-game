@@ -8,11 +8,14 @@ import type { Viewport } from '../renderer/canvas'
 import type { SpriteName } from '../renderer/sprites'
 
 /**
- * One game on the menu. Each game lives in its own folder, src/modes/<id>/, and its
- * index.ts exports `mode: ModeDefinition`. The menu finds every such folder by itself.
+ * One game on the menu. Each game lives in its own folder, src/modes/<id>/. Its meta.ts
+ * exports `meta: ModeInfo` (the menu card and what the shell needs before the game runs), and
+ * its index.ts exports `mode: ModeDefinition` (the game code). The menu finds every such
+ * folder by itself. The menu loads only the meta.ts files; the code of a game loads, in a
+ * file of its own, when the game starts.
  */
-export interface ModeDefinition {
-  id: string            // also the key for the saved best score
+export interface ModeInfo {
+  id: string            // the folder name; also the key for the saved best score
   title: string
   description: string   // one short sentence on the menu card: how to play
   art: SpriteName       // picture on the menu card
@@ -40,6 +43,16 @@ export interface ModeDefinition {
    * first round, once per player and session, and hands the result to `calibrated`.
    */
   calibration?: readonly CalStep[]
+  /**
+   * Every sprite (src/assets/sprites) the game code draws. They are decoded when the game
+   * starts, before its first frame. A sprite missing here shows an error in development and
+   * appears a moment late in the game.
+   */
+  sprites: readonly SpriteName[]
+}
+
+/** The code of one game: src/modes/<id>/index.ts exports it as `mode`. */
+export interface ModeDefinition {
   create(context: ModeContext): ModeInstance
 }
 

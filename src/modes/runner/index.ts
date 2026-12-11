@@ -28,15 +28,6 @@ const ARMS_ON = 'Arms mode! Lean to change lanes. Hands up to jump. Hands down t
 const ARMS_OFF = 'Full body mode! Step, jump and squat.'
 
 export const mode: ModeDefinition = {
-  id: 'runner',
-  title: 'Rainbow Runner',
-  description: 'Change lanes, jump and squat to dodge.',
-  art: 'coin',
-  card: { color: '#FF5D8F', deep: '#C93367' },
-  players: 1,
-  order: 20,
-  findHint: 'Step back so the camera sees all of you',
-
   create(context) {
     const { ctx, audio, voice, body, best, cameraAspect } = context
     const save = new RunnerSave()

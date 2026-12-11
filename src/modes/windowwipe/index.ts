@@ -1,6 +1,6 @@
 import type { ModeDefinition } from '../types'
 import { WipeRenderer } from './WipeRenderer'
-import { MAX_PEOPLE, PICTURES_PER_ROUND, WipeState, type WipeEvents } from './WipeState'
+import { PICTURES_PER_ROUND, WipeState, type WipeEvents } from './WipeState'
 import { playCover, playMelt, playReveal, playSqueak } from './sounds'
 
 /** One squeak per this many ms at most while a hand wipes. */
@@ -16,16 +16,6 @@ declare global {
 }
 
 export const mode: ModeDefinition = {
-  id: 'windowwipe',
-  title: 'Window Wipe',
-  description: 'Wipe the window clean with your hands. What is hiding?',
-  art: 'rr-pup',
-  card: { color: '#8FD8FF', deep: '#3F95C9', ink: '#2B2D5B' },
-  players: 1,
-  maxPeople: MAX_PEOPLE,
-  order: 12,
-  findHint: 'Step back so the camera sees you. A grown-up can help wipe!',
-
   create(context) {
     const { ctx, audio, voice, body, cameraAspect } = context
     const renderer = new WipeRenderer(ctx, body, cameraAspect)

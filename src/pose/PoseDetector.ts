@@ -92,7 +92,7 @@ export interface TrackedPerson {
 export interface PoseFrame {
   people: TrackedPerson[]
   timestamp: number
-  /** The hands seen in this frame, only for games that ask for hands (ModeDefinition.hands). */
+  /** The hands seen in this frame, only for games that ask for hands (ModeInfo.hands). */
   hands?: TrackedHand[]
 }
 
@@ -265,6 +265,11 @@ export class PoseDetector {
   /** 'GPU', or 'CPU' when the GPU could not start. */
   delegate: 'GPU' | 'CPU' = 'GPU'
 
+  /** How many people the model looks for, see setMaxPeople. */
+  get numPoses(): number {
+    return this.maxPeople
+  }
+
   constructor(private readonly model: PoseModel = 'lite') {}
 
   /** `onProgress` gets the part of the model file downloaded so far, 0-1, when the size is known. */
@@ -302,10 +307,11 @@ export class PoseDetector {
    * How many people to look for; more people cost more time per frame. The model always
    * looks for at least two: in a 1-player game a second person who walks in then gets a
    * track of their own, instead of the model jumping from the player to them, and the shell
-   * keeps following the player (pose/players).
+   * keeps following the player (pose/players). `spare` false (the Lite profile, see
+   * vision/lite) looks for exactly `count` people, which costs less on a slow device.
    */
-  async setMaxPeople(count: number): Promise<void> {
-    const look = Math.max(SPARE_PEOPLE, count)
+  async setMaxPeople(count: number, spare = true): Promise<void> {
+    const look = spare ? Math.max(SPARE_PEOPLE, count) : count
     this.frames.maxPeople = look
     if (look === this.maxPeople) return
     this.maxPeople = look

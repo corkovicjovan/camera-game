@@ -2,7 +2,7 @@ import { FRAME_MS } from '../../game/types'
 import type { ModeDefinition } from '../types'
 import { ForestScene } from './forest'
 import { PlayroomRenderer } from './PlayroomRenderer'
-import { MAX_PEOPLE, PlayroomState } from './PlayroomState'
+import { PlayroomState } from './PlayroomState'
 import type { Scene, SceneEvents } from './scene'
 import { SnowScene } from './snow'
 import { playKick, playLand, playPop, playScene, playShake } from './sounds'
@@ -33,16 +33,6 @@ declare global {
 }
 
 export const mode: ModeDefinition = {
-  id: 'playroom',
-  title: 'Magic Playroom',
-  description: 'Snow, leaves and bubbles play with you. Move, wiggle and shake!',
-  art: 'snowflake',
-  card: { color: '#7FD3FF', deep: '#4F7FD9', ink: '#2B2D5B' },
-  players: 1,
-  maxPeople: MAX_PEOPLE,
-  order: 13,
-  findHint: 'Step back so the camera sees you. Friends can play too!',
-
   create({ ctx, audio, voice, body, cameraAspect }) {
     let lastShake = 0
     const events: SceneEvents = {

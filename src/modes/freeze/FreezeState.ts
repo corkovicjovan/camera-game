@@ -7,8 +7,7 @@ import { LEVELS, type Tuning } from './levels'
 export const LIVES = 3
 /** The game ends after this many freezes, or when every player is out of hearts. */
 export const ROUNDS = 10
-/** Up to this many friends can dance together. */
-export const MAX_PLAYERS = 4
+export { MAX_PLAYERS } from './meta'
 /** Points for holding a freeze. */
 export const FREEZE_POINTS = 25
 /** Dancing earns one point per this much time of real moving. */

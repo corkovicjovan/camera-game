@@ -1,6 +1,6 @@
 import type { ModeDefinition } from '../types'
 import { GoalieRenderer } from './GoalieRenderer'
-import { GoalieState, MAX_PLAYERS, type GoalieEvents } from './GoalieState'
+import { GoalieState, type GoalieEvents } from './GoalieState'
 import { playAim, playCombo, playGoal, playKick, playSave, playTick } from './sounds'
 
 /** Stars on the game-over panel, by the score. */
@@ -18,16 +18,6 @@ declare global {
 }
 
 export const mode: ModeDefinition = {
-  id: 'goalie',
-  title: 'Goalie',
-  description: 'Stop the balls with your hands, head or body!',
-  art: 'goalie-card',
-  card: { color: '#3DDC97', deep: '#1E9E63', ink: '#2B2D5B' },
-  players: 1,
-  maxPeople: MAX_PLAYERS,
-  order: 33,
-  findHint: 'Step back so the camera sees you. A friend can play too!',
-
   create(context) {
     const { ctx, audio, voice, body, cameraAspect, best } = context
     const renderer = new GoalieRenderer(ctx, body, cameraAspect)

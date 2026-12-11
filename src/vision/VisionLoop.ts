@@ -1,6 +1,7 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { HandDetector } from '../pose/HandDetector'
 import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
+import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
 import type { FrameCropper } from './FrameCropper'
 import type { Framing } from './Framing'
@@ -15,6 +16,16 @@ const MAX_BUSY = 0.6
 const MAX_SKIPS = 3
 /** One slow run (the very first one builds GPU programs) must not slow down later runs. */
 const MAX_SAMPLE_MS = 60
+
+/**
+ * The slow check of the Lite profile (vision/lite): after a warm-up, a pose rate under
+ * SLOW_HZ in SLOW_WINDOWS windows in a row, while the loop skipped camera frames (the model,
+ * not the camera, holds it back), finds the device slow.
+ */
+const SLOW_HZ = 15
+const SLOW_WARM_UP_MS = 3000
+const SLOW_WINDOW_MS = 4000
+const SLOW_WINDOWS = 2
 
 /**
  * Runs the pose model once per new camera frame (not per display frame), on the view
@@ -43,6 +54,12 @@ export class VisionLoop {
   maxHands = 0
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
+  /** Lite profile: the pose model makes no masks, so the layers are drawn from the points. */
+  lite = false
+  /** Called once when the pose rate stays low (see SLOW_HZ); null: no check. */
+  onSlow: ((poseHz: number) => void) | null = null
+  /** The current window of the slow check. */
+  private readonly rate = { start: 0, runs: 0, skips: 0, slowWindows: 0 }
 
   constructor(
     private readonly video: HTMLVideoElement,
@@ -59,6 +76,7 @@ export class VisionLoop {
   start(): void {
     if (this.running) return
     this.running = true
+    Object.assign(this.rate, { start: performance.now() + SLOW_WARM_UP_MS, runs: 0, skips: 0, slowWindows: 0 })
     this.handle = this.video.requestVideoFrameCallback(this.step)
   }
 
@@ -88,10 +106,12 @@ export class VisionLoop {
     const every = Math.ceil(this.workMs / (MAX_BUSY * this.frameMs))
     if (this.skips + 1 < Math.min(every, MAX_SKIPS + 1)) {
       this.skips++
+      this.rate.skips++
       if (visionStats.enabled) visionStats.cameraFrame(0)
       return
     }
     this.skips = 0
+    if (this.runPose && this.onSlow) this.checkRate(now)
 
     const start = performance.now()
     // Capture time gives the filters the true spacing of the frames
@@ -101,7 +121,13 @@ export class VisionLoop {
     this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
     const cropped = performance.now()
     let frame: PoseFrame
-    if (this.runPose) {
+    if (this.runPose && this.lite) {
+      frame = this.pose.detect(this.image, captured)
+      const figuresAt = performance.now()
+      if (this.masks) this.segmenter.figures(frame.people, this.image, displayShowsCamera())
+      else this.segmenter.update([], this.image, captured)
+      if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - figuresAt)
+    } else if (this.runPose) {
       frame = this.pose.detect(this.image, captured, this.onMasks)
     } else {
       // No masks: the layers empty themselves, so no old camera picture stays in them
@@ -116,6 +142,7 @@ export class VisionLoop {
     this.onPose(frame)
 
     const sample = Math.min(MAX_SAMPLE_MS, end - start)
+    this.rate.runs++
     this.workMs = this.workMs ? this.workMs * 0.8 + sample * 0.2 : sample
     if (visionStats.enabled) {
       visionStats.firstDetectMs ||= end - start
@@ -127,5 +154,23 @@ export class VisionLoop {
       const first = frame.people[0]
       visionStats.points(first?.rawLandmarks ?? null, first?.landmarks ?? null)
     }
+  }
+
+  /** Closes a window of the slow check when it is full; see SLOW_HZ. */
+  private checkRate(now: number): void {
+    const rate = this.rate
+    const elapsed = now - rate.start
+    if (elapsed < SLOW_WINDOW_MS) {
+      // Still in the warm-up (elapsed < 0): count nothing yet
+      if (elapsed < 0) rate.runs = rate.skips = 0
+      return
+    }
+    const hz = (rate.runs * 1000) / elapsed
+    rate.slowWindows = hz < SLOW_HZ && rate.skips > 0 ? rate.slowWindows + 1 : 0
+    Object.assign(rate, { start: now, runs: 0, skips: 0 })
+    if (rate.slowWindows < SLOW_WINDOWS) return
+    const onSlow = this.onSlow
+    this.onSlow = null
+    onSlow?.(hz)
   }
 }

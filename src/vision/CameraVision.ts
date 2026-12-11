@@ -5,6 +5,7 @@ import { displayUsesMask } from '../renderer/player'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
+import { liteAuto, liteOn, liteState, markSlow } from './lite'
 import { VisionLoop } from './VisionLoop'
 import type { VisionNeeds, VisionSource } from './VisionSource'
 import { visionStats } from './VisionStats'
@@ -21,6 +22,8 @@ const CAMERA_WIDTH = Number(params.get('camera')) || 0
 
 /** Above this zoom the camera is asked for more pixels, so the zoomed view stays sharp. */
 const SHARP_ZOOM = 1.3
+/** Camera width in the Lite profile (vision/lite). */
+const LITE_CAMERA_WIDTH = 480
 
 export class CameraVision implements VisionSource {
   private readonly camera: CameraManager
@@ -49,9 +52,12 @@ export class CameraVision implements VisionSource {
 
   async init(onProgress?: (fraction: number) => void): Promise<void> {
     const start = performance.now()
-    await this.pose.setMasks(displayUsesMask())
+    await this.pose.setMasks(displayUsesMask() && !liteOn())
     await this.pose.init(onProgress)
+    // A phone whose GPU cannot run the model is slow: Lite from the first game on (auto)
+    if (this.pose.delegate === 'CPU') markSlow('pose on CPU')
     visionStats.delegate = this.pose.delegate
+    visionStats.lite = liteState()
     visionStats.model = MODEL
     visionStats.initMs = performance.now() - start
   }
@@ -66,18 +72,28 @@ export class CameraVision implements VisionSource {
     // sharper camera picture; the crop scales it back to 640 wide, so the models cost the same.
     // Games without people to frame use the whole picture.
     const sharp = needs.people > 0 && this.framing.settings.zoom > SHARP_ZOOM
-    // The display mode can change in the menu, between games
+    // The display mode can change in the menu, between games; Lite can turn on between games
     const masks = displayUsesMask()
+    const lite = liteOn()
+    visionStats.lite = liteState()
     await Promise.all([
-      this.camera.start(CAMERA_WIDTH || (sharp ? 1280 : 640)),
-      people > 0 ? this.pose.setMaxPeople(people).then(() => this.pose.setMasks(masks)) : null,
+      this.camera.start(CAMERA_WIDTH || (lite ? LITE_CAMERA_WIDTH : sharp ? 1280 : 640)),
+      people > 0 ? this.pose.setMaxPeople(people, !lite).then(() => this.pose.setMasks(masks && !lite)) : null,
       // The hand model loads the first time a game needs it
       needs.hands > 0 ? this.hands.load().then(() => this.hands.setMaxHands(needs.hands)) : null
     ])
     if (needs.hands > 0) visionStats.handModel = this.hands.delegate
+    visionStats.numPoses = people > 0 ? this.pose.numPoses : 0
     this.loop.runPose = people > 0
     this.loop.maxHands = needs.hands
     this.loop.masks = masks
+    this.loop.lite = lite
+    // Too slow for the full profile: Lite from the next game start on, so the camera and the
+    // model do not change under a running round
+    this.loop.onSlow = liteAuto() ? (hz) => {
+      markSlow(`pose ${hz.toFixed(1)} Hz`)
+      visionStats.lite = liteState()
+    } : null
     this.loop.cameraZoom = 1
     const zoom = this.camera.zoom
     visionStats.camera = `${this.video.videoWidth}x${this.video.videoHeight}${zoom ? ` zoom ${zoom.min}-${zoom.max}` : ''}`
@@ -128,7 +144,8 @@ export class CameraVision implements VisionSource {
   }
 
   async applyDisplayMode(): Promise<void> {
-    await this.pose.setMasks(displayUsesMask())
+    this.loop.masks = displayUsesMask()
+    await this.pose.setMasks(displayUsesMask() && !this.loop.lite)
   }
 
   resume(): void {

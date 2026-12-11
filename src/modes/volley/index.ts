@@ -12,26 +12,11 @@ const SOLO_RATING_HITS = [3, 8, 15]
 const CHEERS: Record<number, string> = { 3: 'Nice!', 5: 'Super!', 8: 'Amazing!', 10: 'Wow!', 15: 'Legends!', 20: 'Unstoppable!' }
 
 export const mode: ModeDefinition = {
-  id: 'volley',
-  title: 'Beach Volley',
-  description: 'Bump the beach ball over the net!',
-  art: 'volley-card',
-  card: { color: '#FFD98A', deep: '#1E8FD8', ink: '#2B2D5B' },
-  players: 2,
-  order: 51,
-  findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   create: (context) => createVolley(context, false)
 }
 
 /** Keep-up: one kid keeps the ball in the air for 60 s. Its menu entry is src/modes/volley-solo. */
 export const soloMode: ModeDefinition = {
-  id: 'volley-solo',
-  title: 'Keep It Up',
-  description: 'Bump the beach ball up. Don’t let it land!',
-  art: 'volley-ball',
-  card: { color: '#FFD98A', deep: '#E0A100', ink: '#2B2D5B' },
-  players: 1,
-  order: 46,
   create: (context) => createVolley(context, true)
 }
 
