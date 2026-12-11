@@ -8,7 +8,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Solo Bowling, Dance Party, Freeze Dance.
+1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Solo Bowling, Dance Party, Freeze Dance, Shape Wall (a friend can join).
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 ### Catch the Stars
@@ -45,6 +45,9 @@ Each round plays a different routine. Most rounds get a new mix of the 20 moves,
 
 ### Freeze Dance
 Dance while the music plays. When the music stops, freeze! The game measures how fast your body points move. If you move during the freeze, you lose a heart, the game shows "MOVED!" on you, and your body glows red. Each freeze you hold gives 25 points, and dancing to the music gives points too. If you stand still while the music plays, the game tells you to dance. Each round, the music gets faster, the dance gets shorter, and the freeze gets longer. Friends can join: the camera follows up to 4 dancers, each with a color, a name and 3 hearts. The game ends after 10 freezes, or when everybody is out of hearts. Your stars depend on how many freezes you held.
+
+### Shape Wall
+A foam wall comes down a long hall toward you. It has a hole in the shape of a body: a rocket, an airplane, a star, a flamingo and more. A card shows the shape, and the voice says it. Make the same shape with your body before the wall arrives, and you fit through the hole. A stick figure of the shape sits on your body: each part turns green when you match it. The game counts 3-2-1 before the wall arrives. A perfect fit gives 3 points, a fit 2, and "So close!" 1, with a tip such as "Arm up more!". If you do not fit, the soft wall bonks you and you get a tip for the next one. A round has 8 walls. The first walls are easy shapes with only the arms. Then come bent arms, a lean and the legs, and the walls come faster. A friend can join: two kids stand side by side, and each one gets a hole in the same wall. The best score is saved.
 
 ### Balloon Battle (2 players)
 Two players stand side by side: Blue on the left, Pink on the right. Pop balloons on your own side with your hands or your head. Your own color gives 2 points, other balloons 1 point and gold balloons 5 points. An ice balloon freezes the other player for a moment. A spiky balloon stuns you, so avoid it. After 60 seconds the player with more points wins. In the last 10 seconds more and faster balloons come.
@@ -102,6 +105,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Pop (Body Bop) | Touch a bubble with the body part that the game calls and the bubble shows |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
 | Dance and freeze (Freeze Dance) | Dance while the music plays; stand still as a statue when it stops |
+| Fit through (Shape Wall) | Make the shape on the card with your body before the wall arrives |
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
 | Hit the ball (Beach Volley) | Bump the ball over the net with a hand or your head |
 | Lead / copy (Copy Cat) | Strike a pose when you lead; copy your friend's pose when you follow |
@@ -184,6 +188,8 @@ In `?sim`, the calibration steps work with the stick figure: set `sim.people[0].
 
 In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`, `'result'` or `'over'`) and `freeze.players` (lives, points, motion and wobble of each player). For example, `freeze.players[0].lives = 1` ends the game at the next move.
 
+In Shape Wall, `shapewall` holds the game: `shapewall.shape` (the shape of the wall now), `shapewall.phase` (`'preview'`, `'approach'` or `'result'`) and `shapewall.players` (points and fit of each player). The simulator brings two stick figures. For one player, run `sim.people.splice(1)` before the countdown. Set `leftArm` and `rightArm` of a stick figure to match the shape, for example `Math.PI` for the Rocket.
+
 In Dance Party, `dance` holds the game. `dance.routine.name` is `'classic'` or `'mix'`, and `dance.routine.key` lists the moves of the round. To check 2000 routines in a row without a browser, run:
 
 ```bash
@@ -237,6 +243,7 @@ src/
 │   ├── slice/      # Super Slice
 │   ├── bodybop/    # Body Bop
 │   ├── dance/      # Dance Party
+│   ├── shapewall/  # Shape Wall
 │   ├── duel/       # Balloon Battle (2 players)
 │   ├── volley/     # Beach Volley (2 players)
 │   ├── mirror/     # Copy Cat (2 players)
