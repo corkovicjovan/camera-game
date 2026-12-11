@@ -28,6 +28,9 @@ export type VoiceLineId =
   | 'intro.beatblocks'
   | 'intro.playroom'
   | 'intro.sportsday'
+  | 'start.rotate'
+  | 'start.camera'
+  | 'start.blocked'
   | 'find.one'
   | 'find.one.2'
   | 'find.one.3'
@@ -370,6 +373,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "beat blocks. swipe each block the way its arrow points: blue with your left hand, pink with your right": [{"id": "intro.beatblocks", "file": "voice/en/intro.beatblocks.d875ee75.mp3", "ms": 4735}],
   "magic playroom. snow, leaves and bubbles play with you. move, wiggle and shake": [{"id": "intro.playroom", "file": "voice/en/intro.playroom.1831dc47.mp3", "ms": 3922}],
   "sports day. long jump and javelin: run on the spot, then jump or throw. win medals": [{"id": "intro.sportsday", "file": "voice/en/intro.sportsday.81e80a90.mp3", "ms": 4260}],
+  "turn your phone sideways, so you both fit": [{"id": "start.rotate", "file": "voice/en/start.rotate.ebe47e07.mp3", "ms": 2087}],
+  "ask a grown-up to tap the green button": [{"id": "start.camera", "file": "voice/en/start.camera.2bc75944.mp3", "ms": 1931}],
+  "the camera is blocked. ask a grown-up for help": [{"id": "start.blocked", "file": "voice/en/start.blocked.490ce491.mp3", "ms": 2477}],
   "step back until the camera can see you": [{"id": "find.one", "file": "voice/en/find.one.76346af5.mp3", "ms": 2025}, {"id": "find.one.2", "file": "voice/en/find.one.2.edcda94a.mp3", "ms": 2373}, {"id": "find.one.3", "file": "voice/en/find.one.3.b12f4f83.mp3", "ms": 2354}],
   "two players: stand side by side so the camera sees you both": [{"id": "find.two", "file": "voice/en/find.two.7798342d.mp3", "ms": 3170}, {"id": "find.two.2", "file": "voice/en/find.two.2.97afe564.mp3", "ms": 2912}],
   "two players: stand side by side, blue on the left, pink on the right": [{"id": "find.two_colors", "file": "voice/en/find.two_colors.f53b88e4.mp3", "ms": 3364}, {"id": "find.two_colors.2", "file": "voice/en/find.two_colors.2.e3356f58.mp3", "ms": 2782}],

@@ -462,7 +462,6 @@ export class DanceGame {
     if (this.combo % MILESTONE_EVERY === 0) {
       this.milestone.combo = this.combo
       this.milestone.at = now
-      navigator.vibrate?.([60, 40, 60])
     }
     this.cardBurst(ns)
   }

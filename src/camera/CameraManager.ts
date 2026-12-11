@@ -4,9 +4,20 @@ export interface CameraZoom {
   max: number
 }
 
+/** Why the camera did not start. `cancelled`: stop() came before the camera was ready. */
+export type CameraProblem = 'blocked' | 'missing' | 'busy' | 'cancelled'
+
+export class CameraError extends Error {
+  constructor(readonly problem: CameraProblem, message: string) {
+    super(message)
+  }
+}
+
 export class CameraManager {
   private video: HTMLVideoElement
   private stream: MediaStream | null = null
+  /** Counts start() and stop() calls, so a start that ends after a stop turns its camera off again. */
+  private generation = 0
   /** Set when the camera can zoom by itself (many phones, some webcams). */
   zoom: CameraZoom | null = null
 
@@ -16,12 +27,14 @@ export class CameraManager {
 
   /** `width`: the camera width to ask for; more pixels keep a zoomed-in view sharp. */
   async start(width = 640): Promise<void> {
+    const generation = ++this.generation
+    let stream: MediaStream
     try {
       // On a landscape screen a 4:3 picture loses a quarter of its height to the cover
       // fit, which cuts off heads and feet; a 16:9 picture fills the screen. Portrait
       // keeps 4:3: phones turn it into 3:4, which already shows the whole body height.
       const wide = innerWidth > innerHeight
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
           width: { ideal: width },
@@ -32,7 +45,24 @@ export class CameraManager {
         },
         audio: false
       })
-
+    } catch (error) {
+      if (error instanceof DOMException) {
+        if (error.name === 'NotAllowedError') {
+          throw new CameraError('blocked', 'The camera is blocked.')
+        }
+        if (error.name === 'NotFoundError') {
+          throw new CameraError('missing', 'No camera was found. Connect a camera, then try again.')
+        }
+      }
+      throw new CameraError('busy', 'The camera could not start. Close other apps that use the camera, then try again.')
+    }
+    // The player went back, or the start took too long, while the camera turned on
+    if (generation !== this.generation) {
+      stream.getTracks().forEach(track => track.stop())
+      throw new CameraError('cancelled', 'The camera start was cancelled.')
+    }
+    this.stream = stream
+    try {
       this.video.srcObject = this.stream
       this.zoom = null
       const track = this.stream.getVideoTracks()[0]
@@ -45,16 +75,9 @@ export class CameraManager {
       }
       await this.video.play()
       this.video.classList.add('visible')
-    } catch (error) {
-      if (error instanceof DOMException) {
-        if (error.name === 'NotAllowedError') {
-          throw new Error('The camera is blocked. Allow camera access in the browser settings, then try again.')
-        }
-        if (error.name === 'NotFoundError') {
-          throw new Error('No camera was found. Connect a camera, then try again.')
-        }
-      }
-      throw new Error('The camera could not start. Close other apps that use the camera, then try again.')
+    } catch {
+      this.stop()
+      throw new CameraError('busy', 'The camera could not start. Close other apps that use the camera, then try again.')
     }
   }
 
@@ -67,6 +90,7 @@ export class CameraManager {
   }
 
   stop(): void {
+    this.generation++
     if (this.stream) {
       this.stream.getTracks().forEach(track => track.stop())
       this.stream = null

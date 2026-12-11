@@ -377,14 +377,12 @@ export class SliceState {
     this.popup(`${count} fruit combo! +${count}`, this.comboX, this.comboY - 40, true)
     this.fx.sounds.combo(count)
     this.fx.shake(7, 220)
-    navigator.vibrate?.(60)
   }
 
   private explode(thing: Thing): void {
     this.boomAt = this.time
     this.fx.sounds.bomb()
     this.fx.shake(16, 450)
-    navigator.vibrate?.(200)
     this.flash(thing.x, thing.y, 'boom')
     for (let i = 0; i < 30; i++) {
       const a = Math.random() * Math.PI * 2

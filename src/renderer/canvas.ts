@@ -3,10 +3,82 @@ import { FRAME_MS } from '../game/types'
 /** Above 2x the extra pixels cost fill rate but are not visible at arm's length from the screen. */
 const MAX_DPR = 2
 
+/** Edges in CSS pixels. */
+export interface Insets {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 export interface Viewport {
   width: number   // CSS pixels
   height: number  // CSS pixels
   dpr: number
+  /** The notch, the round corners and the home bar of a phone cover these edges. */
+  safe: Insets
+}
+
+export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
+
+let insetProbe: HTMLDivElement | null = null
+
+/** The safe-area insets of the screen (`env(safe-area-inset-*)`), read from a hidden element. */
+export function safeInsets(): Insets {
+  if (!insetProbe) {
+    insetProbe = document.createElement('div')
+    insetProbe.style.cssText = 'position: fixed; visibility: hidden; pointer-events: none; ' +
+      'padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+    document.body.appendChild(insetProbe)
+  }
+  const style = getComputedStyle(insetProbe)
+  return {
+    top: parseFloat(style.paddingTop) || 0,
+    right: parseFloat(style.paddingRight) || 0,
+    bottom: parseFloat(style.paddingBottom) || 0,
+    left: parseFloat(style.paddingLeft) || 0
+  }
+}
+
+/** A view whose short side is under this many CSS pixels is a phone. */
+const PHONE_SHORT = 500
+/**
+ * The HUD on a phone is this much bigger than on a laptop. The phone stands 2 m away and one
+ * CSS pixel is about 0.16 mm, so the HUD needs every pixel it can get without covering the game.
+ */
+const PHONE_HUD = 1.2
+/** A HUD narrower than this (in HUD units) puts its parts in a compact layout. */
+const COMPACT_HUD = 600
+
+/** HUD size factor: 1 on a laptop, bigger on a phone (seen from 2 m) and on a big TV. */
+export function hudScale(view: Viewport): number {
+  const short = Math.min(view.width, view.height)
+  if (short < PHONE_SHORT) return PHONE_HUD
+  return Math.min(2.5, Math.max(1, short / 800))
+}
+
+/** The space a HUD draws in, in HUD units: CSS pixels divided by `scale`. */
+export interface HudBox {
+  width: number
+  height: number
+  scale: number
+  /** Narrow (a phone in portrait): fewer parts side by side. */
+  compact: boolean
+}
+
+/**
+ * Starts drawing a HUD: moves the context inside the safe area and scales it by `hudScale`,
+ * so HUD code draws at laptop sizes in a box of `width` x `height` units. Call
+ * `ctx.restore()` when the HUD is drawn.
+ */
+export function beginHud(ctx: CanvasRenderingContext2D, view: Viewport): HudBox {
+  const scale = hudScale(view)
+  const { safe } = view
+  ctx.save()
+  ctx.translate(safe.left, safe.top)
+  ctx.scale(scale, scale)
+  const width = (view.width - safe.left - safe.right) / scale
+  return { width, height: (view.height - safe.top - safe.bottom) / scale, scale, compact: width < COMPACT_HUD }
 }
 
 /** Opaque context: the game always paints the full frame, so the browser can skip blending with the page. */
@@ -23,7 +95,7 @@ export function fitCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext
   canvas.width = Math.round(rect.width * dpr)
   canvas.height = Math.round(rect.height * dpr)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  return { width: rect.width, height: rect.height, dpr }
+  return { width: rect.width, height: rect.height, dpr, safe: safeInsets() }
 }
 
 /**
@@ -79,7 +151,7 @@ export interface LayerOptions {
  * The paint fills the view size; with a margin it is stretched to cover the margin too.
  */
 export function createLayer(
-  view: Viewport,
+  view: Pick<Viewport, 'width' | 'height' | 'dpr'>,
   paint: (ctx: CanvasRenderingContext2D, width: number, height: number) => void,
   { margin = 0, opaque = false }: LayerOptions = {}
 ): HTMLCanvasElement {

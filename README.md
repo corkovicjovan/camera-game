@@ -153,12 +153,24 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Keep up (Keep It Up) | Bump the ball up with a hand or your head |
 | Run (Sprint Race, Time Trial) | Run on the spot with high knees, or pump your arms; jump over hurdles |
 | Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
-| Leave a game | Press the Back button in the bottom-left corner |
-| Debug mode | Press `D` to see collision boxes |
-| Sound on/off | Press `M`, or use the speaker button |
+| Leave a game | Press the Back button in the bottom-left corner, or press `Escape` |
+| Play again | Press `Enter` on the game-over panel |
+| Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
+| Sound on/off | Press `M`, or use the speaker button. The browser saves the choice |
 | Voice coach on/off | Use the Voice button on the menu |
 | Camera, Shadow or Avatar look | Use the 🎥 Camera / 👤 Shadow / 🤖 Avatar button on the menu |
 | Robot costume (Avatar) | Use the costume button next to it on the menu |
+
+## Playing on a Phone
+
+Put the phone upright on a table or a shelf, at about waist height, and step two big steps back. Turn the phone sideways for 2-player games: a phone in portrait shows only a narrow strip of the room. Before a 2-player game, a phone in portrait shows a "Turn your phone sideways" card. The game starts when you turn the phone, or when you tap "Play upright".
+
+- The screen stays on while a game runs (Screen Wake Lock API). On the menu, the phone can lock as usual.
+- If the game goes to the background (a call, another app), it pauses. When you come back, it counts 3-2-1 again before play goes on.
+- The first time a game starts, a card says why the game needs the camera. Then the browser asks for the permission. The camera picture stays on the device.
+- If the camera is blocked, the panel shows the steps to allow it again for iPhone, Android or a computer, and a "Try again" button.
+- If the camera does not start after 10 seconds, the panel shows "Try again". While the camera starts, the Back button is always there.
+- The buttons stay out of the notch and the home bar. The game does not vibrate, because the phone stands on a table or a stand.
 
 ## Voice Coach
 

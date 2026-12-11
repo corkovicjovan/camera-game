@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { beginHud, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { GUARD_GLOVES, KO_MS, LEVELS, ROUND_MS, SWING_MS, ZONE_X, ZONE_Y, type BoxingState } from './BoxingState'
 import type { Hand, PunchInput } from './PunchInput'
@@ -31,6 +31,10 @@ export class BoxingRenderer {
   private height = 0
   /** The robot crowd picture, darkened and soft so the robot and the gloves stand out. */
   private readonly scene = new Scene('boxing-arena', null, { wash: 'rgba(27, 20, 70, 0.3)', blur: 2 })
+  private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
+  /** Bottom of the KO meter in CSS pixels; a narrow screen shows the player picture below it. */
+  private hudBottom = 0
+  private compactHud = false
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly zoneGlow = createGlow('rgba(255, 230, 90, 0.9)')
@@ -55,6 +59,7 @@ export class BoxingRenderer {
   }
 
   resize(view: Viewport): void {
+    this.view = view
     this.width = view.width
     this.height = view.height
     this.scene.setLayer(view, (ctx, width, height) => {
@@ -672,6 +677,7 @@ export class BoxingRenderer {
 
   private drawHud(state: BoxingState): void {
     const ctx = this.ctx
+    const { width, scale, compact } = beginHud(ctx, this.view)
     const pad = 16
     // Timer: a ring that runs down
     const left = state.remainingMs / ROUND_MS
@@ -699,14 +705,17 @@ export class BoxingRenderer {
 
     ctx.font = SCORE_FONT
     ctx.textAlign = 'left'
-    drawOutlinedText(ctx, String(state.score), pad, ty + tr + 34, 'white', 7)
+    // Narrow screen: the score sits next to the timer, and the KO meter gets its own row below
+    if (compact) drawOutlinedText(ctx, String(state.score), tx + tr + 14, ty + 4, 'white', 7)
+    else drawOutlinedText(ctx, String(state.score), pad, ty + tr + 34, 'white', 7)
 
     // KO meter: the robot's head, then its energy bar
     const level = LEVELS[state.level]
-    const barW = Math.min(this.width * 0.4, 460)
+    const icon = 64
     const barH = 28
-    const bx = (this.width - barW) / 2 + 24
-    const by = pad + 12
+    const barW = compact ? width - 2 * pad - icon * 0.8 - 44 : Math.min(width * 0.4, 460)
+    const bx = compact ? pad + icon * 0.8 : (width - barW) / 2 + 24
+    const by = compact ? ty + tr + 20 : pad + 12
     const ratio = state.hp / level.hp
     ctx.fillStyle = 'rgba(20, 16, 60, 0.75)'
     ctx.strokeStyle = '#FFFFFF'
@@ -726,12 +735,11 @@ export class BoxingRenderer {
     drawOutlinedText(ctx, 'KO', bx + barW + 10, by + barH / 2 + 1, '#FFD23F', 5)
     // Head icon, cut from the robot sprite
     const img = getSprite(level.sprite)
-    const icon = 64
     ctx.drawImage(img, img.width * 0.29, img.height * 0.08, img.width * 0.42, img.height * 0.42,
       bx - icon * 0.8, by + barH / 2 - icon / 2, icon, icon)
     // One dot per robot: knocked-out ones show a star
     for (let i = 0; i < LEVELS.length; i++) {
-      const dx = this.width / 2 + (i - 1) * 30 + 24
+      const dx = (compact ? bx + barW / 2 : width / 2 + 24) + (i - 1) * 30
       const dy = by + barH + 22
       if (i < state.kos) {
         drawSprite(ctx, 'star', dx, dy, 28)
@@ -745,6 +753,9 @@ export class BoxingRenderer {
         ctx.stroke()
       }
     }
+    ctx.restore()
+    this.compactHud = compact
+    this.hudBottom = this.view.safe.top + (by + barH + 36) * scale
   }
 
   /** Small picture of the player in the top-right corner, so they see the camera follows them. */
@@ -753,8 +764,9 @@ export class BoxingRenderer {
     const aspect = this.cameraAspect()
     const ph = Math.min(this.height * 0.2, 150)
     const pw = ph * aspect
-    const px = this.width - pw - 16
-    const py = 16
+    const px = this.width - pw - 16 - this.view.safe.right
+    // Narrow screen: below the KO meter, so it does not cover it
+    const py = this.compactHud ? this.hudBottom + 8 : 16 + this.view.safe.top
     ctx.save()
     ctx.beginPath()
     ctx.roundRect(px, py, pw, ph, 14)
