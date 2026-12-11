@@ -10,12 +10,14 @@ import { artUrl, cardArtUrl, preloadArt } from './art'
 import { coverRect } from '../renderer/body'
 import { fitCanvas, getGameContext, NO_INSETS, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
+import { drawEdgeMarkers } from '../renderer/edgeMarkers'
 import { DISPLAY_MODES, displayInfo, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
 import type { VisionNeeds, VisionSource } from '../vision/VisionSource'
+import { screenPart, WHOLE_VIEW, type ViewPart } from '../vision/screenRect'
 import { CalibrationWizard } from './CalibrationWizard'
 import { challengeFor, challengeMet, challengeText, dayKey } from './daily'
 import { ProfilePanel } from './ProfilePanel'
@@ -27,11 +29,13 @@ import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
 } from './device'
+import { edgeHint, HintTimer, type EdgeHint } from './edgeHints'
 import { drawFindGuide } from './FindGuide'
 import { HandsFree } from './HandsFree'
 import { PersistenceManager } from './PersistenceManager'
 import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import { RoomSetup } from './RoomSetup'
+import { rotateReason, type RotateReason } from './rotate'
 import { menuFilter, settings } from './settings'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
 import { APP_TOUR } from './appTour'
@@ -88,7 +92,30 @@ const FIND_HINTS: Record<1 | 2, string> = {
   2: 'Two players: stand side by side so the camera sees you both'
 }
 const COUNT_WORDS = ['Go!', 'One', 'Two', 'Three']
-const SAY_ROTATE = 'Turn your phone sideways, so you both fit!'
+/** The "Turn your phone sideways" card, by the reason to turn (game/rotate): spoken line and text. */
+const SAY_ROTATE: Record<RotateReason, string> = {
+  two: 'Turn your phone sideways, so you both fit!',
+  friends: 'Turn your phone sideways, so your friends fit too!',
+  arms: 'Turn your phone sideways, so your arms fit!'
+}
+const ROTATE_TEXT: Record<RotateReason, ShellKey> = { two: 'rotate.text', friends: 'rotate.textFriends', arms: 'rotate.textArms' }
+/** The edge and distance hints during play (game/edgeHints): spoken line and text. */
+const HINT_SAY: Record<EdgeHint, string> = {
+  stepLeft: 'Step left',
+  stepRight: 'Step right',
+  stepBack: 'Step back',
+  comeCloser: 'Come closer',
+  handsIn: 'Hands in the picture',
+  moveApart: 'Move apart'
+}
+const HINT_TEXT: Record<EdgeHint, ShellKey> = {
+  stepLeft: 'hint.stepLeft',
+  stepRight: 'hint.stepRight',
+  stepBack: 'hint.stepBack',
+  comeCloser: 'hint.comeCloser',
+  handsIn: 'hint.handsIn',
+  moveApart: 'hint.moveApart'
+}
 const SAY_CAMERA = 'Ask a grown-up to tap the green button.'
 const SAY_BLOCKED = 'The camera is blocked. Ask a grown-up for help.'
 const SAY_HANDS_UP = 'Hands up to play again!'
@@ -236,6 +263,12 @@ export class Game {
   private needCalibration = false
   /** Which person is which player, see pose/players. */
   private readonly slots = new PlayerSlots()
+  /** The part of the view that the screen shows (vision/screenRect), as of the last pose frame. */
+  private part: ViewPart = WHOLE_VIEW
+  private readonly hintTimer = new HintTimer()
+  /** The edge or distance hint that shows now, and the one the voice said last (once per showing). */
+  private edge: EdgeHint | null = null
+  private spokenEdge: EdgeHint | null = null
 
   private app!: HTMLElement
   private overlay!: HTMLDivElement
@@ -668,7 +701,7 @@ export class Game {
         this.voice.unlock()
         this.wake.hold()
         const mode = MODES.find(m => m.id === button.dataset.mode)!
-        if (isPhone()) enterFullscreen(mode.players === 2)
+        if (isPhone()) enterFullscreen(rotateReason(mode) !== null)
         this.playGame(mode.id)
       })
     }
@@ -902,14 +935,19 @@ export class Game {
       void this.startRoomSetup()
     }
     if (!await this.modelsReady(run)) return
-    if (!await this.openCamera(run, { people: 2, hands: 0 }, (frame) => updateAvatars(frame, this.vision.aspect), again)) return
+    const onFrame = (frame: PoseFrame): void => {
+      updateAvatars(frame, this.vision.aspect)
+      // Room setup does not know the players: auto fit frames everyone, for the shape of the game screen
+      this.vision.framing.observe(frame.people, performance.now(), screenPart(this.vision.aspect, this.view.width / this.view.height))
+    }
+    if (!await this.openCamera(run, { people: 2, hands: 0 }, onFrame, again)) return
     this.phase = 'READY'
     // Frame whoever stands there: one player or two
     this.vision.framing.need = 1
     this.vision.framing.unlock()
     this.setOverlay('', 'setup')
     this.setBar('none')
-    this.setup = new RoomSetup(this.overlay, this.vision, () => nav.back())
+    this.setup = new RoomSetup(this.overlay, this.vision, () => this.view.width / this.view.height, () => nav.back())
   }
 
   /** Room setup closed: also stops a camera that is still starting. */
@@ -1053,13 +1091,16 @@ export class Game {
     return run === this.run
   }
 
-  /** Two players do not fit side by side in a phone held upright: ask to turn it first. */
-  private askToRotate(run: number): Promise<boolean> {
-    void this.voice.say(SAY_ROTATE, { interrupt: true })
+  /**
+   * Two or more people, or wide arms, do not fit in a phone held upright (it shows about 60 %
+   * of the view width): ask to turn it first.
+   */
+  private askToRotate(run: number, reason: RotateReason): Promise<boolean> {
+    void this.voice.say(SAY_ROTATE[reason], { interrupt: true })
     return this.showCard(run, `
       ${ROTATE_ART}
       <h1 class="title card-title">${t('rotate.title')}</h1>
-      <p class="card-text">${t('rotate.text')}</p>
+      <p class="card-text">${t(ROTATE_TEXT[reason])}</p>
       <button class="game-over-button change-game-button card-skip">${t('rotate.skip')}</button>
     `, (done) => {
       const onResize = (): void => {
@@ -1109,7 +1150,8 @@ export class Game {
     // The game code and its sprites load while the cards show and the models get ready
     const loading = this.loadGame(this.mode)
 
-    if (this.mode.players === 2 && isPhone() && isPortrait() && !await this.askToRotate(run)) return
+    const rotate = rotateReason(this.mode)
+    if (rotate && isPhone() && isPortrait() && !await this.askToRotate(run, rotate)) return
     if (!this.sim && loadSetting(CAMERA_KEY) !== 'ok' && await this.cameraPermission() !== 'granted') {
       if (run !== this.run || !await this.askForCamera(run)) return
     }
@@ -1234,7 +1276,7 @@ export class Game {
   }
 
   private handlePose(frame: PoseFrame): void {
-    updateAvatars(frame, this.vision.aspect)
+    updateAvatars(frame, this.vision.aspect, this.vision.showOnly)
     if (!this.game) return
     const handsOnly = this.mode.needs === 'hands'
     const now = performance.now()
@@ -1246,6 +1288,17 @@ export class Game {
     const players = this.slots.update(frame.people, now)
     const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : this.playersInView(players)
     if (seen) this.lastPoseAt = now
+    this.part = this.mode.customView ? WHOLE_VIEW : screenPart(this.vision.aspect, this.view.width / this.view.height)
+    // Auto fit frames the players only, not a bystander, for the part the screen shows
+    this.vision.framing.observe(players, now, this.part)
+    // A 1-player game draws only its player during a round; before it, everyone shows
+    const round = this.stage === 'calibrate' || this.stage === 'countdown' || this.stage === 'play'
+    this.vision.showOnly = round && !handsOnly && (this.mode.maxPeople ?? this.mode.players) === 1 ? players[0]?.id ?? -1 : null
+    // Never during the countdown or "Go!"; "come back" (nobody seen) goes first
+    const hint = this.stage === 'play' && seen && !handsOnly && now - this.playStart >= GO_MS
+      ? edgeHint({ players: players.map((p) => p?.landmarks ?? null), part: this.part, body: this.mode.body, mirror: settings.get().mirror })
+      : null
+    this.edge = this.hintTimer.update(hint, now)
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
       const look = this.look
@@ -1309,6 +1362,8 @@ export class Game {
 
   private startCountdown(now: number): void {
     this.stage = 'countdown'
+    this.hintTimer.reset()
+    this.edge = this.spokenEdge = null
     this.setBar('play')
     this.handsFree.setEnabled(false)
     // During play one hand held on the gear opens the quick settings; the hands of a
@@ -1381,7 +1436,11 @@ export class Game {
         : this.mode.players === 2 ? t('play.comeBackBoth') : t('play.comeBack')
       text = waiting >= 0 && this.mode.needs !== 'hands' ? t('play.waitingFor', { n: waiting + 1 }) : comeBackText
       void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : comeBack, { repeatAfter: LOST_REPEAT_MS })
+    } else if (this.stage === 'play' && this.edge) {
+      text = t(HINT_TEXT[this.edge])
+      if (this.edge !== this.spokenEdge) void this.voice.say(HINT_SAY[this.edge])
     }
+    this.spokenEdge = text === '' ? null : this.edge
 
     if (text === this.hintText) return
     this.hintText = text
@@ -1412,6 +1471,9 @@ export class Game {
     if (this.stage === 'play' && this.resolution.tick(now, this.view.dpr)) this.handleResize()
     this.game.render(now, this.showDebug)
     if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
+    if ((this.stage === 'countdown' || this.stage === 'play') && this.mode.needs !== 'hands' && !this.mode.customView) {
+      drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, this.mode.body)
+    }
     this.updateHint(now)
 
     this.animationId = requestAnimationFrame(this.gameLoop)
@@ -1425,7 +1487,7 @@ export class Game {
   private drawFindGuide(): void {
     const { width, height } = this.view
     const rect = coverRect(width, height, this.vision.aspect)
-    drawFindGuide(getGameContext(this.canvas), width, height, rect, this.mode.players, this.lastFrame?.people ?? [])
+    drawFindGuide(getGameContext(this.canvas), width, height, rect, this.mode.players, this.lastFrame?.people ?? [], this.part)
   }
 
   /**

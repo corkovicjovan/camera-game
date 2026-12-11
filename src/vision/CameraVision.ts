@@ -46,6 +46,14 @@ export class CameraVision implements VisionSource {
     })
   }
 
+  get showOnly(): number | null {
+    return this.loop.showOnly
+  }
+
+  set showOnly(id: number | null) {
+    this.loop.showOnly = id
+  }
+
   get aspect(): number {
     return this.video.videoWidth / this.video.videoHeight || 4 / 3
   }
@@ -65,6 +73,7 @@ export class CameraVision implements VisionSource {
 
   async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
+    this.loop.showOnly = null
     const people = Math.max(needs.people, MIN_PEOPLE)
     visionStats.maxPeople = people
     visionStats.maxHands = needs.hands

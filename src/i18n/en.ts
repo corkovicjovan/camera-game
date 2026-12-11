@@ -125,6 +125,8 @@ export const en = {
   'camera.failed': 'The camera could not start. Try again.',
   'rotate.title': 'Turn your phone sideways',
   'rotate.text': 'Then both players fit in the picture.',
+  'rotate.textFriends': 'Then your friends fit in the picture too.',
+  'rotate.textArms': 'Then your arms fit in the picture when you stretch them out.',
   'rotate.skip': 'Play upright',
   'error.title': 'Oh no!',
   'error.reload': 'Reload',
@@ -143,6 +145,12 @@ export const en = {
   'play.comeBackHands': 'Come back! Hold up your hands',
   'play.comeBackBoth': 'Come back! The camera can’t see you both',
   'play.comeBack': 'Come back! The camera can’t see you',
+  'hint.stepLeft': 'Step left',
+  'hint.stepRight': 'Step right',
+  'hint.stepBack': 'Step back',
+  'hint.comeCloser': 'Come closer',
+  'hint.handsIn': 'Hands in the picture',
+  'hint.moveApart': 'Move apart',
 
   // The calibration before the first round
   'calib.look': 'Stand where the camera can see you',
@@ -223,7 +231,7 @@ export const en = {
 
   // Room setup
   'room.title': 'Room setup',
-  'room.preview': 'Camera picture. The bright frame is what the games see.',
+  'room.preview': 'Camera picture. The bright frame is what the game shows on this screen.',
   'room.hint': 'Stand where you will play. Your whole body should fit in the bright frame.',
   'room.auto': 'Auto fit: follow the players',
   'room.zoom': 'Zoom',

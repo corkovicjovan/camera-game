@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 1,
   body: 'jump',
+  customView: true,
   order: 20,
   findHint: 'Step back so the camera sees all of you',
   sprites: [

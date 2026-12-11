@@ -1,6 +1,7 @@
 import { displayShowsCamera, drawPlayer } from '../renderer/player'
 import { MAX_ZOOM } from '../vision/Framing'
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
+import { screenPart } from '../vision/screenRect'
 import type { VisionSource } from '../vision/VisionSource'
 import { t } from '../i18n'
 
@@ -9,8 +10,10 @@ const PAN_STEP = 0.12
 
 /**
  * Room setup screen: a live mirrored camera picture where the bright frame is what the
- * games see, with zoom, pan (buttons or drag), auto fit and reset. Changes apply at once
- * and are saved by Framing.
+ * game shows on this screen, with zoom, pan (buttons or drag), auto fit and reset. The game
+ * draws the view with a cover fit, so the frame is the part of the view that has the shape of
+ * the screen (vision/screenRect), not the whole view. Changes apply at once and are saved by
+ * Framing.
  */
 export class RoomSetup {
   private readonly preview: HTMLCanvasElement
@@ -22,7 +25,10 @@ export class RoomSetup {
   private readonly rect = { x: 0, y: 0, width: 1, height: 1 }
   private drag: { x: number; y: number } | null = null
 
-  constructor(root: HTMLElement, private readonly vision: VisionSource, onDone: () => void) {
+  /** `screenAspect` gives the width / height of the game screen. */
+  constructor(
+    root: HTMLElement, private readonly vision: VisionSource, private readonly screenAspect: () => number, onDone: () => void
+  ) {
     root.innerHTML = `
       <h1 class="title setup-title">${t('room.title')}</h1>
       <div class="setup">
@@ -143,33 +149,42 @@ export class RoomSetup {
     rect.y = (cssHeight - rect.height) / 2
     if (camera) this.vision.drawWide(ctx, rect.x, rect.y, rect.width, rect.height)
 
-    // Dim the picture (more outside the view), then show the cut-out players at full
-    // brightness inside the view, so it is clear who the games can see
+    // The view, and the part of it that the game screen shows (the screen cuts off the rest)
     const framing = this.vision.framing
     const crop = framing.crop
     const vx = rect.x + crop.x * rect.width
     const vy = rect.y + crop.y * rect.height
     const vw = crop.w * rect.width
     const vh = crop.h * rect.height
+    const part = screenPart(aspect, this.screenAspect())
+    const sx = vx + part.x * vw
+    const sy = vy + part.y * vh
+    const sw = part.w * vw
+    const sh = part.h * vh
+    // Dim the picture outside the screen part, then show the cut-out players at full
+    // brightness inside it, so it is clear who the game shows
     ctx.fillStyle = 'rgba(43, 45, 91, 0.45)'
     ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
     ctx.beginPath()
     ctx.rect(rect.x, rect.y, rect.width, rect.height)
-    ctx.rect(vx, vy, vw, vh)
+    ctx.rect(sx, sy, sw, sh)
     ctx.fill('evenodd')
     const body = this.vision.layers.bodyCanvas
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(sx, sy, sw, sh)
+    ctx.clip()
     if (!camera) {
       drawPlayer(ctx, this.vision.layers, vx + vw / 2, vy, vh, 'white')
     } else if (body.width > 0) {
-      ctx.save()
       ctx.translate(vx + vw, vy)
       ctx.scale(-1, 1)
       ctx.drawImage(body, 0, 0, vw, vh)
-      ctx.restore()
     }
+    ctx.restore()
     ctx.lineWidth = 4
     ctx.strokeStyle = 'white'
-    ctx.strokeRect(vx, vy, vw, vh)
+    ctx.strokeRect(sx, sy, sw, sh)
 
     if (framing.settings.auto && document.activeElement !== this.zoom) {
       this.zoom.value = String(framing.view.zoom)

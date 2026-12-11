@@ -1,4 +1,5 @@
-import { LM, type PoseFrame } from '../pose/PoseDetector'
+import { LM, type TrackedPerson } from '../pose/PoseDetector'
+import { WHOLE_VIEW, type ViewPart } from './screenRect'
 
 /*
  * Room setup: which part of the camera picture the games get.
@@ -9,8 +10,9 @@ import { LM, type PoseFrame } from '../pose/PoseDetector'
  * picture, games see the same aspect ratio at any zoom and need no changes.
  *
  * Auto fit frames the players (head to feet, all of them, with room to move) while the
- * shell waits for them. The shell locks the view for a round, so game coordinates do
- * not move during play.
+ * shell waits for them: only the players, not a bystander, and so that they fit in the part
+ * of the view that the screen shows (vision/screenRect). The shell locks the view for a
+ * round, so game coordinates do not move during play.
  */
 
 export const MAX_ZOOM = 2.5
@@ -155,17 +157,23 @@ export class Framing {
     this.save()
   }
 
-  /** Auto fit: aims the view at the players in this frame (points in view coordinates). */
-  observe(frame: PoseFrame, now: number): void {
+  /**
+   * Auto fit: aims the view at the players of this frame (points in view coordinates; null for
+   * a place with nobody), so that they fit in `screen`, the part of the view that the screen shows.
+   */
+  observe(players: readonly (TrackedPerson | null)[], now: number, screen: ViewPart = WHOLE_VIEW): void {
     if (this.locked || !this.settings.auto || this.need === 0) return
-    if (frame.people.length < Math.max(1, this.need)) {
+    let count = 0
+    for (const person of players) if (person) count++
+    if (count < Math.max(1, this.need)) {
       if (now - this.lastSeen > LOST_MS) Object.assign(this.target, { zoom: 1, x: 0.5, y: 0.5 })
       return
     }
-    // Box around everyone, in widest-picture coordinates
+    // Box around the players, in widest-picture coordinates
     const { x: cx, y: cy, w: cw } = this.crop
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
-    for (const person of frame.people) {
+    for (const person of players) {
+      if (!person) continue
       const lm = person.landmarks
       for (const p of lm) {
         // Unsure points, and guesses outside the view, would pull the box anywhere
@@ -192,7 +200,8 @@ export class Framing {
     top = cy + top * cw
     bottom = cy + bottom * cw
 
-    const zoom = Math.min(1 / ((bottom - top) * HEIGHT_ROOM), 1 / ((right - left) * WIDTH_ROOM))
+    // The screen shows the middle part of the view, at any zoom: the box must fit in that part
+    const zoom = Math.min(screen.h / ((bottom - top) * HEIGHT_ROOM), screen.w / ((right - left) * WIDTH_ROOM))
     const next = { zoom, x: (left + right) / 2, y: (top + bottom) / 2 }
     clampView(next)
     if (!this.aimed || Math.abs(next.zoom - this.target.zoom) > ZOOM_STEP ||

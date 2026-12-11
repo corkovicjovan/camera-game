@@ -34,6 +34,19 @@ export interface ModeInfo {
   scoreIsTime?: boolean
   /** Look for up to this many people, for games that friends can join; default `players`. */
   maxPeople?: number
+  /**
+   * The arms reach far out to the sides (a bow, swipes, flaps, poses). A phone held upright
+   * shows only about 60 % of the view width, so the shell asks to turn the phone sideways, as
+   * it does for games with more than one person (game/rotate).
+   */
+  wideArms?: boolean
+  /**
+   * The game draws the view in a place and size of its own (a small window, a lane, a frame
+   * that follows the body), not over the whole screen with a cover fit (`coverRect`). Then the
+   * screen cuts nothing off the view: auto fit and the edge hints use the whole view, and the
+   * shell draws no edge markers (game/edgeHints).
+   */
+  customView?: boolean
   order: number         // menu position, low first
   findHint?: string     // shown while waiting for the players; there is a default per player count
   /**

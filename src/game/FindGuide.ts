@@ -1,10 +1,13 @@
 import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
 import type { Rect } from '../renderer/body'
+import { screenX, screenY, type ViewPart } from '../vision/screenRect'
 
 /**
  * While the game waits for the players: one dashed body outline per player, where that player
- * should stand. The head, the hands and the feet of an outline turn green when the camera
- * sees them on the player who stands nearest to it, so a kid sees what is still missing.
+ * should stand. The head, the hands and the feet of an outline turn green when the screen
+ * shows them on the player who stands nearest to it, so a kid sees what is still missing.
+ * `part` is the part of the view that the screen shows (vision/screenRect): a foot that the
+ * camera sees but the screen cuts off stays white.
  */
 
 const SEEN = '#3DDC97'
@@ -20,14 +23,15 @@ export function drawFindGuide(
   height: number,
   rect: Rect,
   players: number,
-  people: readonly TrackedPerson[]
+  people: readonly TrackedPerson[],
+  part: ViewPart
 ): void {
   const h = Math.min(height * HEIGHT, (width / players) * 1.6)
   const top = (height - h) / 2
   for (let i = 0; i < players; i++) {
     const cx = (width * (i + 1)) / (players + 1)
     const person = nearest(people, rect, cx)
-    const seen = (part: Part): boolean => person !== null && partSeen(person.landmarks, part)
+    const seen = (what: Part): boolean => person !== null && partSeen(person.landmarks, what, part)
     drawOutline(ctx, cx, top, h, seen)
   }
 }
@@ -47,14 +51,16 @@ function nearest(people: readonly TrackedPerson[], rect: Rect, x: number): Track
   return best
 }
 
-function inView(p: Landmark): boolean {
-  return p.visibility >= MIN_VISIBILITY && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1
+function onScreen(p: Landmark, part: ViewPart): boolean {
+  const x = screenX(part, p.x)
+  const y = screenY(part, p.y)
+  return p.visibility >= MIN_VISIBILITY && x > 0 && x < 1 && y > 0 && y < 1
 }
 
-function partSeen(lm: readonly Landmark[], part: Part): boolean {
-  if (part === 'head') return inView(lm[LM.nose])
-  if (part === 'hands') return inView(lm[LM.leftWrist]) && inView(lm[LM.rightWrist])
-  return inView(lm[LM.leftAnkle]) && inView(lm[LM.rightAnkle])
+function partSeen(lm: readonly Landmark[], what: Part, part: ViewPart): boolean {
+  if (what === 'head') return onScreen(lm[LM.nose], part)
+  if (what === 'hands') return onScreen(lm[LM.leftWrist], part) && onScreen(lm[LM.rightWrist], part)
+  return onScreen(lm[LM.leftAnkle], part) && onScreen(lm[LM.rightAnkle], part)
 }
 
 /** A standing body, arms a little out, `h` tall from the top of the head to the feet. */

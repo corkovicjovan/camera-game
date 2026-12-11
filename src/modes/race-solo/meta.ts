@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 1,
   body: 'jump',
+  customView: true,
   scoreIsTime: true,
   order: 48,
   sprites: ['hills', 'race-hurdle', 'race-trophy', 'star']

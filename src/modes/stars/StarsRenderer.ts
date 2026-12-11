@@ -9,8 +9,7 @@ import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /** Where the player is drawn; smoothed every display frame by the game loop. */
 export interface PlayerView {
-  x: number      // 0-1
-  headY: number  // 0-1
+  x: number // body middle, 0-1 of the view; drawn at this part of the screen width, like the catch zone
 }
 
 const OBJECT_SPRITES: Record<ObjectType, SpriteName> = {
@@ -61,6 +60,7 @@ const MILESTONE_DURATION = 600
 export class StarsRenderer {
   private ctx: CanvasRenderingContext2D
   private body: BodyLayers | null = null
+  private aspect = (): number => 4 / 3
   private width = 0
   private height = 0
 
@@ -83,8 +83,10 @@ export class StarsRenderer {
     this.ctx = ctx
   }
 
-  setBody(body: BodyLayers): void {
+  /** `aspect` gives the width / height of the players' layer (the camera view). */
+  setBody(body: BodyLayers, aspect: () => number): void {
     this.body = body
+    this.aspect = aspect
   }
 
   resize(view: Viewport): void {
@@ -219,14 +221,17 @@ export class StarsRenderer {
     ctx.globalAlpha = 1
   }
 
+  /**
+   * The players' layer (the whole view) at screen height, so the body has the size and the
+   * height that the catch zone uses (StarsState: head and torso in view heights times the
+   * screen height). The catch zone puts the body middle at x times the screen width, so the
+   * layer moves sideways until the drawn body middle is there too, at any x and on any screen.
+   */
   private drawPlayer(view: PlayerView, power: PowerUpState): void {
     if (!this.body) return
-    const bodyHeight = this.height * 0.55
-    const headY = view.headY * this.height
-    // The head is about 15% down from the top of the body image
-    const top = headY - bodyHeight * 0.15
     const glow = power.type ? POWER_UP_COLORS[power.type] : 'rgba(255, 255, 255, 0.85)'
-    drawPlayer(this.ctx, this.body, view.x * this.width, top, bodyHeight, glow)
+    const centerX = view.x * this.width - (view.x - 0.5) * this.aspect() * this.height
+    drawPlayer(this.ctx, this.body, centerX, 0, this.height, glow)
   }
 
   private drawObjects(objects: FallingObject[], now: number): void {

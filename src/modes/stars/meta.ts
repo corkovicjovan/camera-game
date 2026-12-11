@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: 1,
   body: 'body',
+  customView: true,
   order: 10,
   sprites: [
     'heart', 'hills', 'pu-double', 'pu-magnet', 'pu-shield', 'pu-slowmo', 'star', 'storm', 'x'

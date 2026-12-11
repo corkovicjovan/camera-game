@@ -32,6 +32,8 @@ export type VoiceLineId =
   | 'intro.playroom'
   | 'intro.sportsday'
   | 'start.rotate'
+  | 'start.rotate_friends'
+  | 'start.rotate_arms'
   | 'start.camera'
   | 'start.blocked'
   | 'start.nobody'
@@ -90,6 +92,12 @@ export type VoiceLineId =
   | 'turn.player1.2'
   | 'turn.player2'
   | 'turn.player2.2'
+  | 'edge.step_left'
+  | 'edge.step_right'
+  | 'edge.step_back'
+  | 'edge.come_closer'
+  | 'edge.hands_in'
+  | 'edge.move_apart'
   | 'over.game_over'
   | 'over.game_over.2'
   | 'over.great_try'
@@ -451,6 +459,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "magic playroom. snow, leaves and bubbles play with you. move, wiggle and shake": [{"id": "intro.playroom", "file": "voice/en/intro.playroom.1831dc47.mp3", "ms": 3922}],
   "sports day. run on the spot, then jump far or throw far. win medals": [{"id": "intro.sportsday", "file": "voice/en/intro.sportsday.163a177d.mp3", "ms": 3565}],
   "turn your phone sideways, so you both fit": [{"id": "start.rotate", "file": "voice/en/start.rotate.ebe47e07.mp3", "ms": 2087}],
+  "turn your phone sideways, so your friends fit too": [{"id": "start.rotate_friends", "file": "voice/en/start.rotate_friends.cf8c0b0b.mp3", "ms": 2462}],
+  "turn your phone sideways, so your arms fit": [{"id": "start.rotate_arms", "file": "voice/en/start.rotate_arms.4314b9ff.mp3", "ms": 2198}],
   "ask a grown-up to tap the green button": [{"id": "start.camera", "file": "voice/en/start.camera.2bc75944.mp3", "ms": 1931}],
   "the camera is blocked. ask a grown-up for help": [{"id": "start.blocked", "file": "voice/en/start.blocked.490ce491.mp3", "ms": 2477}],
   "i can't see you yet. stand in front of the camera": [{"id": "start.nobody", "file": "voice/en/start.nobody.6f767add.mp3", "ms": 2410}],
@@ -485,6 +495,12 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "come back! the camera can't see you both": [{"id": "lost.both", "file": "voice/en/lost.both.24fad773.mp3", "ms": 2084}, {"id": "lost.both.2", "file": "voice/en/lost.both.2.a92dbba4.mp3", "ms": 2313}],
   "player 1, it's your turn": [{"id": "turn.player1", "file": "voice/en/turn.player1.ce9832f0.mp3", "ms": 1411}, {"id": "turn.player1.2", "file": "voice/en/turn.player1.2.5cb5d632.mp3", "ms": 1180}],
   "player 2, it's your turn": [{"id": "turn.player2", "file": "voice/en/turn.player2.4a3bfef4.mp3", "ms": 1408}, {"id": "turn.player2.2", "file": "voice/en/turn.player2.2.23655d60.mp3", "ms": 1118}],
+  "step left": [{"id": "edge.step_left", "file": "voice/en/edge.step_left.be386bed.mp3", "ms": 1298}],
+  "step right": [{"id": "edge.step_right", "file": "voice/en/edge.step_right.e27724b3.mp3", "ms": 1061}],
+  "step back": [{"id": "edge.step_back", "file": "voice/en/edge.step_back.b2bd05e5.mp3", "ms": 989}],
+  "come closer": [{"id": "edge.come_closer", "file": "voice/en/edge.come_closer.b085d2ea.mp3", "ms": 1053}],
+  "hands in the picture": [{"id": "edge.hands_in", "file": "voice/en/edge.hands_in.b3d0fe31.mp3", "ms": 1454}],
+  "move apart": [{"id": "edge.move_apart", "file": "voice/en/edge.move_apart.d3339da0.mp3", "ms": 1861}],
   "game over": [{"id": "over.game_over", "file": "voice/en/over.game_over.04823ebf.mp3", "ms": 678}, {"id": "over.game_over.2", "file": "voice/en/over.game_over.2.1c512d1d.mp3", "ms": 868}],
   "great try": [{"id": "over.great_try", "file": "voice/en/over.great_try.edfa0a0b.mp3", "ms": 672}, {"id": "over.great_try.2", "file": "voice/en/over.great_try.2.0c355f21.mp3", "ms": 652}, {"id": "over.great_try.3", "file": "voice/en/over.great_try.3.63a22319.mp3", "ms": 1151}],
   "new high score": [{"id": "over.high_score", "file": "voice/en/over.high_score.d2819264.mp3", "ms": 812}, {"id": "over.high_score.2", "file": "voice/en/over.high_score.2.05091708.mp3", "ms": 1127}, {"id": "over.high_score.3", "file": "voice/en/over.high_score.3.3f9f7d85.mp3", "ms": 1289}],

@@ -24,6 +24,12 @@ export interface VisionSource {
   readonly aspect: number
   /** Room setup: zoom and pan of the view, auto fit, and the lock during a round. */
   readonly framing: Framing
+  /**
+   * Tracker id (TrackedPerson.id) of the one person that the layers show, or null for
+   * everyone in view. 1-player games set it during a round, so a bystander is not drawn;
+   * an id nobody has (-1) shows nobody. `open` sets it back to null.
+   */
+  showOnly: number | null
   /** Draws the camera's widest picture, mirrored, into this rectangle (setup screen). */
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void
   /** Loads the models; `onProgress` gets the part downloaded so far, 0-1, when it is known. */
