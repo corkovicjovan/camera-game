@@ -2,6 +2,8 @@
 // Plays every game from the menu to the game-over panel with simulated players (`?sim=auto`)
 // in headless Chrome (scripts/shot.mjs: muted, speech stubbed), and saves a screenshot of each
 // game-over panel. Catch the Stars has no end: it plays 20 s, then the screenshot, then Back.
+// Star Rush (the timed Catch the Stars) plays its 90 s to the panel. Dance Party plays twice
+// (Play again) and fails when the second routine is the same as the first (window.dance).
 // The calibration is skipped. Bowling rolls by itself after 1 s instead of 20 s (window.bowling).
 //
 //   npm run build && npx vite preview --port 5231 &
@@ -10,7 +12,7 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 
 const [base = 'http://localhost:5231', folder = '.', ...only] = process.argv.slice(2)
-const GAMES = ['stars', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'dance', 'freeze', 'bowling-solo',
+const GAMES = ['stars', 'stars-rush', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'dance', 'freeze', 'bowling-solo',
   'duel', 'volley', 'mirror', 'race', 'bowling']
 /** Games played at the same time. */
 const PARALLEL = 4
@@ -26,7 +28,17 @@ function steps(id) {
   const fast = id.startsWith('bowling')
     ? [`eval:setInterval(() => { const b = window.bowling; if (b && b.phase === 'aim' && b.phaseTime < 19000) b.phaseStart = b.clock - 19000 }, 200)`]
     : []
-  return [...start, ...fast, `until:${MAX_MS}:document.querySelector('.play-again-button')`, 'wait:2500', `shot:${join(folder, `${id}.png`)}`]
+  // Play again only hides the panel, so wait for a visible button
+  const end = [`until:${MAX_MS}:document.querySelector('.play-again-button')?.checkVisibility()`, 'wait:2500']
+  if (id === 'dance') {
+    // Second round: a new routine (the first one is kept in window.firstRoutine)
+    return [...start, ...end, `shot:${join(folder, 'dance-1.png')}`,
+      `eval:window.firstRoutine = dance.routine; console.log('[routine 1] ' + dance.routine.name + ': ' + dance.routine.key)`,
+      'click:.play-again-button', `until:30000:dance.routine !== window.firstRoutine`,
+      `eval:console.log('[routine 2] ' + dance.routine.name + ': ' + dance.routine.key); if (dance.routine.key === window.firstRoutine.key) throw new Error('Dance Party played the same routine twice')`,
+      ...end, `shot:${join(folder, 'dance-2.png')}`]
+  }
+  return [...start, ...fast, ...end, `shot:${join(folder, `${id}.png`)}`]
 }
 
 function play(id) {
@@ -39,6 +51,7 @@ function play(id) {
     child.on('exit', (code) => {
       const errors = log.split('\n').filter((l) => /exception|Error/.test(l) && !l.startsWith('[voice]'))
       console.log(`${code === 0 && errors.length === 0 ? 'ok  ' : 'FAIL'} ${id} (${Math.round((Date.now() - startAt) / 1000)} s)`)
+      for (const line of log.split('\n')) if (line.includes('[routine')) console.log(`     ${line}`)
       if (code !== 0 || errors.length) console.log(errors.slice(-8).join('\n') || log.split('\n').slice(-8).join('\n'))
       resolve(code === 0 && errors.length === 0)
     })

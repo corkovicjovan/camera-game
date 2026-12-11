@@ -48,6 +48,9 @@ const SMALL_FONT = `800 20px ${FONT_FAMILY}`
 const POPUP_FONT = `800 32px ${FONT_FAMILY}`
 const COMBO_FONT = `800 40px ${FONT_FAMILY}`
 const MILESTONE_FONT = `800 120px ${FONT_FAMILY}`
+const CLOCK_FONT = `800 24px ${FONT_FAMILY}`
+/** The clock turns red and pulses for the last ms of a timed round. */
+const HURRY_MS = 10000
 
 const FLASH_DURATION = 200
 const MILESTONE_DURATION = 600
@@ -155,6 +158,7 @@ export class StarsRenderer {
     this.drawLevel(state.level)
     this.drawCombo(state.combo, now)
     this.drawActivePowerUp(power, now)
+    if (state.roundMs !== null) this.drawClock(state.timeLeft, state.roundMs, now)
     this.drawMilestone(now)
 
     ctx.restore()
@@ -312,7 +316,7 @@ export class StarsRenderer {
       ctx.save()
       ctx.translate(popup.x, popup.y)
       ctx.scale(popup.scale, popup.scale)
-      const fill = popup.value >= 5 ? RAINBOW[Math.floor(now / 100) % RAINBOW.length] : '#FFD23F'
+      const fill = popup.rainbow ? RAINBOW[Math.floor(now / 100) % RAINBOW.length] : '#FFD23F'
       drawOutlinedText(ctx, `+${popup.value}`, 0, 0, fill, 5)
       ctx.restore()
     }
@@ -397,6 +401,28 @@ export class StarsRenderer {
     drawSprite(ctx, POWER_UP_SPRITES[power.type], x, y, radius * 2.1)
   }
 
+  /** Timed round: a pie in the top-left corner that empties, with the seconds left. */
+  private drawClock(remaining: number, roundMs: number, now: number): void {
+    const ctx = this.ctx
+    const x = 52
+    const y = 118
+    const hurry = remaining < HURRY_MS
+    const r = 30 * (hurry ? 1 + Math.max(0, Math.sin(now / 160)) * 0.1 : 1)
+    ctx.fillStyle = 'rgba(43, 45, 91, 0.75)'
+    ctx.beginPath()
+    ctx.arc(x, y, r + 5, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = hurry ? '#FF5D5D' : '#FFD23F'
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + (remaining / roundMs) * Math.PI * 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.font = CLOCK_FONT
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    drawOutlinedText(ctx, String(Math.ceil(remaining / 1000)), x, y + 1, 'white', 5)
+  }
 
   private drawMilestone(now: number): void {
     const progress = (now - this.milestone.startTime) / MILESTONE_DURATION

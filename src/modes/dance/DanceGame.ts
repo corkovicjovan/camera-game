@@ -9,7 +9,7 @@ import {
   HEAD, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, R_AN, R_EL, R_HIP, R_KN, R_SH, R_WR,
   drawDancer, drawStickFigure, layoutFigure
 } from './figure'
-import { buildRoutine, OUTRO_BEATS, POSES, REST, type DancePose, type Note } from './poses'
+import { buildRoutine, OUTRO_BEATS, POSES, REST, type DancePose, type Note, type Routine } from './poses'
 import { DanceSounds } from './sounds'
 
 // ---------------------------------------------------------------- tuning
@@ -154,6 +154,8 @@ export class DanceGame {
   private endBeat = 0
 
   // Round
+  /** The routine of this round: a new one each round, see buildRoutine. */
+  routine: Routine | undefined
   private notes: NoteState[] = []
   private cursor = 0
   private score = 0
@@ -261,7 +263,8 @@ export class DanceGame {
   }
 
   reset(): void {
-    this.notes = buildRoutine().map((note) => ({
+    this.routine = buildRoutine(this.routine)
+    this.notes = this.routine.notes.map((note) => ({
       note, best: 0, judgement: -1, judgedAt: 0, holdSum: 0, holdCount: 0, holdDone: note.hold === 0, doneAt: Infinity
     }))
     const last = this.notes[this.notes.length - 1].note

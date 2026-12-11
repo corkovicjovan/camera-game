@@ -1,27 +1,35 @@
-import type { ModeDefinition } from '../types'
+import type { ModeContext, ModeDefinition, ModeInstance, RoundResult } from '../types'
+import { LM } from '../../pose/PoseDetector'
 import { StarsRenderer, type PlayerView } from './StarsRenderer'
-import { GameState } from './StarsState'
+import { GameState, RUSH_MS } from './StarsState'
 
 /** Time constant for smoothing the drawn player between pose updates. */
 const VIEW_SMOOTHING_MS = 70
+/** Star Rush score for 1, 2 and 3 stars on the game-over panel. */
+const RUSH_STARS = [10, 25, 45]
+/** A tick every second for the last seconds of a Star Rush round. */
+const TICK_SECONDS = 5
 
-export const mode: ModeDefinition = {
-  id: 'stars',
-  title: 'Catch the Stars',
-  description: 'Catch stars and hearts. Dodge clouds and red Xs.',
-  art: 'star',
-  card: { color: '#FFC93C', deep: '#E89A00', ink: '#2B2D5B' },
-  players: 1,
-  order: 10,
-
-  create({ ctx, audio, body, best }) {
+/** The game; `roundMs` null is the endless game, else a timed round of that length. */
+function create(roundMs: number | null) {
+  return ({ ctx, audio, body, best }: ModeContext): ModeInstance => {
     const renderer = new StarsRenderer(ctx)
     renderer.setBody(body)
-    const state = new GameState(0, 0)
+    const state = new GameState(0, 0, roundMs)
     const target: PlayerView = { x: 0.5, headY: 0.4 }
     const view: PlayerView = { x: 0.5, headY: 0.4 }
     let lastRender = performance.now()
-    let lastMilestone = 0
+    let lastTick = Infinity
+
+    function result(): RoundResult {
+      const rating = RUSH_STARS.filter((at) => state.score >= at).length as RoundResult['rating']
+      return {
+        score: state.score,
+        detail: `Level ${state.level} · Best combo ${state.maxCombo}`,
+        rating,
+        headline: 'Time is up!'
+      }
+    }
 
     return {
       resize(viewport) {
@@ -31,19 +39,21 @@ export const mode: ModeDefinition = {
 
       reset() {
         state.reset()
-        lastMilestone = 0
+        lastTick = Infinity
       },
 
       onPose({ players: [person] }) {
         if (!person) return
-        const { bounds } = person
+        const { bounds, landmarks: lm } = person
         target.x = bounds.centerX
         target.headY = bounds.headY
-        state.setPlayerPosition(bounds.centerX, bounds.leftEdge, bounds.rightEdge, bounds.headY)
+        // Shoulder to hip height: the body size for the catch zone
+        const torso = (lm[LM.leftHip].y + lm[LM.rightHip].y - lm[LM.leftShoulder].y - lm[LM.rightShoulder].y) / 2
+        state.setPlayerPosition(bounds.centerX, bounds.leftEdge, bounds.rightEdge, bounds.headY, torso)
       },
 
       update(deltaTime, now) {
-        const { caught, missed, leveledUp, powerUpCollected, shieldBlocked } = state.update(deltaTime, now)
+        const { caught, missed, milestone, powerUpCollected, shieldBlocked, ended } = state.update(deltaTime, now)
 
         if (caught.length > 0) {
           audio.playCatch()
@@ -51,25 +61,20 @@ export const mode: ModeDefinition = {
           for (const obj of caught) {
             renderer.triggerCatchFlash(obj.x, obj.y, obj.type === 'star' ? '#FFD23F' : '#FF5D8F')
           }
+        }
 
-          // Milestone every 10 points
-          if (state.score % 10 === 0 && state.score > lastMilestone) {
-            lastMilestone = state.score
-            audio.playMilestone()
-            renderer.triggerMilestone(state.score)
-            renderer.triggerShake(8, 200)
-            navigator.vibrate?.([100, 50, 100])
-          }
+        // Milestone and level up every 10 points
+        if (milestone > 0) {
+          audio.playMilestone()
+          audio.playLevelUp()
+          renderer.triggerMilestone(milestone)
+          renderer.triggerShake(8, 200)
+          navigator.vibrate?.([100, 50, 100])
         }
 
         if (missed.length > 0) {
           audio.playBadCatch()
           renderer.triggerShake(4, 150)
-        }
-
-        if (leveledUp) {
-          audio.playLevelUp()
-          renderer.triggerShake(6, 200)
         }
 
         if (powerUpCollected) {
@@ -80,6 +85,13 @@ export const mode: ModeDefinition = {
         if (shieldBlocked) {
           audio.playShieldBlock()
           renderer.triggerShake(6, 200)
+        }
+
+        if (ended) return result()
+        const second = Math.ceil(state.timeLeft / 1000)
+        if (second <= TICK_SECONDS && second < lastTick) {
+          lastTick = second
+          audio.tone(second <= 3 ? 1320 : 990, { duration: 0.06, type: 'square', volume: 0.07 })
         }
         // Endless: the player leaves with the back button
         return null
@@ -93,7 +105,31 @@ export const mode: ModeDefinition = {
         renderer.render(state, view, best())
       },
 
-      quitScore: () => state.score
+      // Only the endless game saves its score on Back; a timed round saves at its end
+      quitScore: roundMs === null ? () => state.score : undefined
     }
   }
+}
+
+export const mode: ModeDefinition = {
+  id: 'stars',
+  title: 'Catch the Stars',
+  description: 'Catch stars and hearts. Dodge clouds and red Xs.',
+  art: 'star',
+  card: { color: '#FFC93C', deep: '#E89A00', ink: '#2B2D5B' },
+  players: 1,
+  order: 10,
+  create: create(null)
+}
+
+/** The timed menu entry, see src/modes/stars-rush. */
+export const rushMode: ModeDefinition = {
+  id: 'stars-rush',
+  title: 'Star Rush',
+  description: 'Catch as many stars as you can in 90 seconds.',
+  art: 'star',
+  card: { color: '#FF9F1C', deep: '#D46F00', ink: '#2B2D5B' },
+  players: 1,
+  order: 11,
+  create: create(RUSH_MS)
 }
