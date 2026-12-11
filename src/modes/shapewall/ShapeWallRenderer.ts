@@ -550,33 +550,20 @@ export class ShapeWallRenderer {
     ctx.stroke()
     ctx.globalAlpha = 1
 
-    // A ring around the hole fills up with the fit
-    if (state.phase === 'approach') {
-      const r = Math.max(14, size * 0.07)
-      const x = j[HEAD * 2]
-      // Over the head, but below the card row and the scores
-      const y = Math.max(12 + this.cardSize + r + 34, j[HEAD * 2 + 1] - size * 0.32)
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(43, 45, 91, 0.5)'
-      ctx.fill()
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, p.meter))
-      ctx.closePath()
-      ctx.fillStyle = p.meter >= FIT ? GREEN : p.meter >= CLOSE ? YELLOW : 'white'
-      ctx.fill()
-      ctx.lineWidth = 3
-      ctx.strokeStyle = 'white'
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.stroke()
-      if (p.fitting && Math.sin(now / 120) > 0) {
-        ctx.font = `800 ${Math.round(Math.max(20, size * 0.07))}px ${FONT_FAMILY}`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        drawOutlinedText(ctx, 'Hold it!', x, y - r - 22, GREEN, 6)
-      }
+    // Over the head: "Hold it!" while the player fits, "Almost!" when near
+    if (state.phase === 'approach' && p.meter >= CLOSE) {
+      const fit = p.meter >= FIT
+      const fontSize = Math.round(Math.min(40, Math.max(22, size * 0.06)))
+      const y = Math.max(12 + this.cardSize + fontSize, j[HEAD * 2 + 1] - size * HEAD_R - fontSize)
+      const pulse = fit ? 1 + Math.max(0, Math.sin(now / 110)) * 0.08 : 1
+      ctx.save()
+      ctx.translate(j[HEAD * 2], y)
+      ctx.scale(pulse, pulse)
+      ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      drawOutlinedText(ctx, fit ? 'Hold it!' : 'Almost!', 0, 0, fit ? GREEN : YELLOW, 6)
+      ctx.restore()
     }
   }
 
