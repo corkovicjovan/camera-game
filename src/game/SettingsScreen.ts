@@ -25,6 +25,8 @@ const SAY_LOUD = 'Is this loud enough?'
 const SAY_VOICE_ON = 'Voice on!'
 /** The music plays this long after a press on its volume, so the player hears the new level. */
 const MUSIC_SAMPLE_MS = 1600
+/** Who made the music, and the license of each file. */
+const MUSIC_CREDITS_URL = 'https://github.com/corkovicjovan/camera-game/blob/main/MUSIC-CREDITS.md'
 
 /** A preview picture of each display mode (public/art/settings, see ART.md). */
 const LOOK_ART: Record<DisplayMode, string> = {
@@ -111,6 +113,8 @@ function section(id: keyof typeof SECTION_ART | keyof typeof SECTION_ICON, title
 export class SettingsScreen {
   private twoCameras = false
   private musicTimer = 0
+  /** The music plays because of a press on its volume, and stops after MUSIC_SAMPLE_MS. */
+  private sampling = false
 
   constructor(private readonly root: HTMLElement, private readonly actions: SettingsActions) {
     root.addEventListener('click', (event) => this.click(event))
@@ -165,6 +169,8 @@ export class SettingsScreen {
               ${toggle('voice-on', voice.enabled, voice.enabled ? '🗣️' : '🤫', t('settings.voiceCoach'))}
               ${volume('voice', voiceVolume, '🗣️', t('settings.voice'))}
               ${lang() === 'en' ? '' : `<p class="settings-note">${t('settings.voiceNote')}</p>`}` : ''}
+            <p class="settings-note settings-credits">${t('settings.musicBy')}
+              <a href="${MUSIC_CREDITS_URL}" target="_blank" rel="noopener">${t('settings.musicCredits')}</a></p>
           `)}
           ${section('camera', t('settings.camera'), `
             ${this.twoCameras ? `<div class="settings-choice" role="group" aria-label="${t('settings.whichCamera')}">
@@ -277,11 +283,15 @@ export class SettingsScreen {
     this.render()
   }
 
-  /** A short bit of the game music at the new volume. */
+  /**
+   * A short bit of the music at the new volume. When the menu music plays, the new volume
+   * applies to it, and it goes on.
+   */
   private playMusicSample(): void {
     const { audio } = this.actions
-    if (audio.muted) return
+    if (audio.muted || (audio.musicPlaying && !this.sampling)) return
     clearTimeout(this.musicTimer)
+    this.sampling = true
     audio.startMusic()
     this.musicTimer = window.setTimeout(() => this.stop(), MUSIC_SAMPLE_MS)
   }
@@ -289,6 +299,8 @@ export class SettingsScreen {
   /** Stops the music sample; the screen closes or opens another screen. */
   stop(): void {
     clearTimeout(this.musicTimer)
+    if (!this.sampling) return
+    this.sampling = false
     this.actions.audio.stopMusic()
   }
 }

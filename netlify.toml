@@ -6,8 +6,9 @@
   NODE_VERSION = "20"
 
 # The page, the service worker and the manifest must be checked on each load, so a deploy
-# reaches the players. Only the files in /assets/ and the voice lines in /voice/ have a
-# content hash in the name: they never change, so the browser may keep them for a year.
+# reaches the players. Only the files in /assets/, the voice lines in /voice/ and the music in
+# /music/ have a content hash in the name: they never change, so the browser may keep them for
+# a year.
 [[headers]]
   for = "/assets/*"
   [headers.values]
@@ -15,6 +16,11 @@
 
 [[headers]]
   for = "/voice/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/music/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 

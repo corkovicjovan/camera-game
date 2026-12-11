@@ -97,6 +97,18 @@ export default defineConfig({
             }
           },
           {
+            // Music loops and jingles (public/music, MUSIC-CREDITS.md), so a loop plays offline
+            // after it played once. The hash in each file name changes with the file. Not
+            // precached: about 3.5 MB, and a player hears only the loops of the games played.
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/music/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'music',
+              expiration: { maxEntries: 30, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] }
+            }
+          },
+          {
             // Generated art in public/art (ART.md), cached the first time it is used.
             // The URLs hold no version, so maxAgeSeconds lets changed art arrive.
             urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/art/'),

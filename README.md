@@ -278,6 +278,25 @@ To change the voice for all lines, edit `VOICE`, `SPEED` or `PITCH` at the top o
 
 The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/KittenML/kitten-tts-2-mini) by KittenML, at a fixed Hugging Face commit, made with the Python package `kittenml` 0.9.9. The model and the package use the Apache-2.0 license, so the recordings can be shared freely. Do not use the model `KittenML/kitten-tts-2` (1.7B). Its license is not open, and the script refuses it.
 
+## Music
+
+The menu and most games play recorded music loops from `public/music/`. All files are CC0 or public domain. `MUSIC-CREDITS.md` names the title, the author, the source, the license and the changes of each file. Settings shows a short credits line with a link to that file.
+
+`src/audio/music.ts` maps the menu and each game to a loop by its mood: menu, calm, upbeat, dance, sports, final round, space and underwater. After a good round, a short win jingle plays and then the win loop. Dance Party, Freeze Dance and Beat Blocks keep the music that `src/audio/AudioManager.ts` makes in code, because their moves follow its beat.
+
+The files load only when they are needed. The menu loop loads after the first tap, because browsers play sound only after a tap. The loop of a game, the win loop and the win jingles load when the game starts. Until a file is ready, and when it cannot load, the music made in code plays. The service worker keeps each file after it played once (the `music` runtime cache), so it also plays offline. The music is not in the precache, so an update does not download it again. The music volume and the mute of Settings apply to the files, and the music plays quieter while the voice speaks.
+
+Each loop is an MP3 file, mono, 44.1 kHz, 64 kbit/s, at -16 LUFS. MP3 plays in every browser that the game supports, also in old iOS Safari. Mono keeps the files small and halves the memory of a decoded loop. A file holds a quarter second of the loop end before the loop and a quarter second of the loop start after it. The game loops between these two points with Web Audio, so the loop has no gap, also in a browser that keeps the silence that an MP3 encoder adds at the start.
+
+### Change the Music
+
+1. Download the source files into one folder. Do not add them to the repo.
+2. Add or change an entry in `scripts/music/tracks.mjs`: the source file and its SHA-256, the title, the author, the license, the source link, and the loop points. The comments at the top of the file say how to find loop points that have no click.
+3. Run `MUSIC_SOURCES=/path/to/the/folder npm run music`. The script needs ffmpeg. It writes the files to `public/music/` with a hash in each name, and it writes `src/audio/musicFiles.generated.ts` and `MUSIC-CREDITS.md`. It prints a table with the length, the size, the bitrate and the loudness of each file.
+4. To give a game another loop, change its line in `src/audio/music.ts`.
+5. Run `npm run music:check`. It fails when a file in `public/music/` has no row in `MUSIC-CREDITS.md`, when a license is not CC0, public domain or CC BY 4.0, when a game has no line in `src/audio/music.ts`, when a file is over 700 KB, or when all music together is over 5 MB. `npm run build` runs it first, so a file without a credit stops the deploy.
+6. Commit `scripts/music/tracks.mjs`, `public/music/`, `src/audio/musicFiles.generated.ts` and `MUSIC-CREDITS.md`.
+
 ## On-screen Text
 
 All text on the screen is in English and in Serbian (Latin script). The player picks the language in Settings, under "Language / Jezik". The first time, the game uses Serbian when the first language of the browser is `sr`, `hr`, `bs` or `sh`, and English for any other. The browser saves the choice in the key `camera-game-lang`. A new choice changes the text at once, without a reload. The voice coach always speaks English, because its lines are recordings.
@@ -533,11 +552,13 @@ The service worker keeps the code file of each game too, so all games start offl
 
 The big MediaPipe files (the WASM and the models) stay in their own caches, so an update does not download them again. Their URLs hold a version number. To use a new model, change its URL. Do not use a URL that ends in `latest`, because the cache keeps the first file that it gets for that URL.
 
-`netlify.toml` tells browsers to check `index.html`, `sw.js` and the web manifest on each load. Files in `/assets/` have a hash in the name, so browsers keep them for a year.
+`netlify.toml` tells browsers to check `index.html`, `sw.js` and the web manifest on each load. Files in `/assets/`, `/voice/` and `/music/` have a hash in the name, so browsers keep them for a year.
 
 ## License
 
 MIT License, see [LICENSE](LICENSE). Feel free to use, modify, and share!
+
+The MIT license covers the code only. Each music file in `public/music/` keeps its own license, see [MUSIC-CREDITS.md](MUSIC-CREDITS.md).
 
 ## Related Projects
 

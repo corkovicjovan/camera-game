@@ -262,6 +262,8 @@ export const sr: Translation<typeof en> = {
   'settings.players': 'Igrači',
   'settings.player': 'Igrač: {name}',
   'settings.changePlayer': 'Promeni igrača',
+  'settings.musicBy': 'Muzika: Komiku, cynicmusic, Cleyton Kauffman, Trex0n, Wolfgang_, Kenney i Grig (Musopen).',
+  'settings.musicCredits': 'Ko je napravio muziku',
   'level.0': 'Lako',
   'level.0.hint': 'Sporije, veće mete',
   'level.1': 'Normalno',
