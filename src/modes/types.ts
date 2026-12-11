@@ -17,6 +17,8 @@ export interface ModeDefinition {
   art: SpriteName       // picture on the menu card
   card: { color: string; deep: string; ink?: string } // card fill, its 3D edge, text color (default white)
   players: 1 | 2        // the round starts only when the camera sees this many players
+  /** The score is a race time in seconds: the lowest is the best, and it shows as "38.4 s". */
+  scoreIsTime?: boolean
   /** Look for up to this many people, for games that friends can join; default `players`. */
   maxPeople?: number
   order: number         // menu position, low first
@@ -104,5 +106,5 @@ export interface RoundResult {
   headline?: string        // default "Game over"
   headlineColor?: string   // outline color of the headline, e.g. the winner's color; default dark ink
   cheer?: string           // default "New high score!" or "Great try!"
-  record?: boolean         // false: do not save as best score, e.g. for 2-player rounds
+  record?: boolean         // false: do not save as best score, e.g. a race nobody finished
 }

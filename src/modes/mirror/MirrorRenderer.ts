@@ -3,9 +3,10 @@ import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
-  BEAT_MS, FREEZE_MS, GOOD, GREAT, RESULT_MS, TURNS, type Grade, type MirrorState
+  BEAT_MS, FREEZE_MS, GOOD, GREAT, RESULT_MS, type Grade, type MirrorState
 } from './MirrorState'
 import { LIMB_JOINTS, PART_COUNT } from '../../pose/poseMatch'
+import { drawDancer, JOINT_COUNT as FIGURE_JOINTS, layoutFigure } from '../dance/figure'
 import { MID_HIP, MID_SHOULDER } from './pose'
 
 export const BLUE = '#4FA3FF'
@@ -13,6 +14,9 @@ export const PINK = '#FF7EB6'
 export const COLORS = [BLUE, PINK] as const
 const DEEP = ['#2569C9', '#D9407F'] as const
 export const NAMES = ['Blue', 'Pink'] as const
+/** Copy the Coach: the coach's color. */
+const COACH = '#8E7CFF'
+const COACH_DEEP = '#5B47D6'
 const GREEN = '#3DDC97'
 const YELLOW = '#FFD23F'
 const ORANGE = '#FF9F1C'
@@ -96,11 +100,15 @@ export class MirrorRenderer {
   /** Eased green of each ghost part. */
   private readonly partGreen = new Float32Array(PART_COUNT + EXTRA_BONES.length)
   private flashStart = -Infinity
+  /** Copy the Coach: the coach figure's joints, laid out each frame. */
+  private readonly coachJoints = new Float32Array(FIGURE_JOINTS * 2)
 
+  /** `solo`: Copy the Coach, with Blue on the whole screen and the coach figure as the leader. */
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
     private readonly body: BodyLayers,
-    private readonly cameraAspect: () => number
+    private readonly cameraAspect: () => number,
+    private readonly solo = false
   ) {
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, color: '', life: 0, max: 1 })
@@ -108,6 +116,11 @@ export class MirrorRenderer {
     for (let i = 0; i < MAX_POPUPS; i++) {
       this.popups.push({ active: false, x: 0, y: 0, toX: 0, toY: 0, text: '', color: '', start: 0 })
     }
+  }
+
+  /** Middle of a side on screen: of its half, or of the whole screen in solo. */
+  private sideCenter(side: number): number {
+    return this.solo ? this.width / 2 : side * (this.width / 2) + this.width / 4
   }
 
   resize(view: Viewport): void {
@@ -131,6 +144,7 @@ export class MirrorRenderer {
         ctx.fillRect(x - s / 2, y - 1.5, s, 3)
         ctx.fillRect(x - 1.5, y - s / 2, 3, s)
       }
+      if (this.solo) return
       // Each side gets a band of its color along the outer edge
       const band = Math.min(width * 0.1, 110)
       const sides = ['rgba(79, 163, 255, ', 'rgba(255, 126, 182, ']
@@ -181,8 +195,7 @@ export class MirrorRenderer {
 
   /** Confetti from the middle of one side. */
   confetti(side: 0 | 1, count: number): void {
-    const half = this.width / 2
-    const x = side * half + half / 2
+    const x = this.sideCenter(side)
     const y = this.height * 0.36
     for (let i = 0; i < count; i++) {
       const p = this.particles.find((p) => !p.active)
@@ -206,9 +219,8 @@ export class MirrorRenderer {
   popup(side: 0 | 1, text: string, color: string, y: number): void {
     const p = this.popups.find((p) => !p.active)
     if (!p) return
-    const half = this.width / 2
     p.active = true
-    p.x = side * half + half / 2
+    p.x = this.sideCenter(side)
     p.y = y
     p.toX = side === 0 ? 54 : this.width - 54
     p.toY = 54
@@ -245,7 +257,9 @@ export class MirrorRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
     if (this.background) drawLayer(ctx, this.background, -20, -20)
-    if (this.spotlight) {
+    if (this.spotlight && this.solo) {
+      drawLayer(ctx, this.spotlight, (width - half) / 2, 0)
+    } else if (this.spotlight) {
       for (let i = 0; i < 2; i++) {
         if (this.light[i] < 0.02) continue
         ctx.globalAlpha = this.light[i]
@@ -256,34 +270,33 @@ export class MirrorRenderer {
 
     // Each kid glows in their color on their own side
     const rect = coverRect(width, height, this.cameraAspect())
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (this.solo ? 1 : 2); i++) {
       ctx.save()
       ctx.beginPath()
-      ctx.rect(i * half - (i === 0 ? 40 : 0), -40, half + 40, height + 80)
+      ctx.rect(i * half - (i === 0 ? 40 : 0), -40, this.solo ? width + 80 : half + 40, height + 80)
       ctx.clip()
       drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
       ctx.restore()
     }
 
-    // The waiting side is dimmed a little, the active side gets a thick frame in its color
-    for (let i = 0; i < 2; i++) {
-      const dim = (1 - this.light[i]) * (state.running ? 1 : 0)
-      if (dim > 0.02) {
-        ctx.fillStyle = `rgba(43, 45, 91, ${0.22 * dim})`
-        ctx.fillRect(i * half, 0, half, height)
-      }
-      if (this.light[i] > 0.02 && state.running) {
-        const pulse = 0.75 + Math.sin(now / 180) * 0.25
-        ctx.globalAlpha = this.light[i] * pulse
-        ctx.strokeStyle = COLORS[i]
-        ctx.lineWidth = 16
-        ctx.strokeRect(i * half + 8, 8, half - 16, height - 16)
-        ctx.globalAlpha = 1
+    if (this.solo) {
+      // Copy the Coach: the coach dances in front of a veil, then Blue's frame lights up
+      if (playing && leaderMoves) this.drawCoach(state, now)
+      else if (state.running) this.drawFrame(0, 0, width, now)
+    } else {
+      // The waiting side is dimmed a little, the active side gets a thick frame in its color
+      for (let i = 0; i < 2; i++) {
+        const dim = (1 - this.light[i]) * (state.running ? 1 : 0)
+        if (dim > 0.02) {
+          ctx.fillStyle = `rgba(43, 45, 91, ${0.22 * dim})`
+          ctx.fillRect(i * half, 0, half, height)
+        }
+        if (state.running) this.drawFrame(i, i * half, half, now)
       }
     }
 
     if (playing) {
-      if (phase === 'show' || phase === 'pose') this.drawLeaderStar(state, now)
+      if ((phase === 'show' || phase === 'pose') && !this.solo) this.drawLeaderStar(state, now)
       if (phase === 'copy' || phase === 'result') this.drawGhost(state, f)
       if (phase !== 'show' && phase !== 'pose') this.drawCard(state, now)
       if (phase === 'pose') this.drawCount(state)
@@ -298,6 +311,31 @@ export class MirrorRenderer {
     this.drawHud(state, now)
     this.drawPopups(now)
     if (state.running && state.presence < 0.99) this.drawAway(state.presence, state.active)
+  }
+
+  /** A thick pulsing frame in the player's color while it is their move. */
+  private drawFrame(i: number, x: number, w: number, now: number): void {
+    if (this.light[i] <= 0.02) return
+    const ctx = this.ctx
+    const pulse = 0.75 + Math.sin(now / 180) * 0.25
+    ctx.globalAlpha = this.light[i] * pulse
+    ctx.strokeStyle = COLORS[i]
+    ctx.lineWidth = 16
+    ctx.strokeRect(x + 8, 8, w - 16, this.height - 16)
+    ctx.globalAlpha = 1
+  }
+
+  /** Copy the Coach: the coach figure in the middle, in front of a light veil over the camera picture. */
+  private drawCoach(state: MirrorState, now: number): void {
+    const ctx = this.ctx
+    const { width, height } = this
+    ctx.fillStyle = 'rgba(243, 236, 255, 0.6)'
+    ctx.fillRect(0, 0, width, height)
+    const size = Math.min(height * 0.6, width * 0.75)
+    // A little bounce on the beat while the coach waits
+    const bounce = state.phase === 'show' ? Math.abs(Math.sin(now / 250)) * size * 0.015 : 0
+    layoutFigure(this.coachJoints, state.coach, size, width / 2, height * 0.95 - bounce)
+    drawDancer(ctx, this.coachJoints, size, state.phase === 'show' ? COACH : state.coachPose.color)
   }
 
   /** A bobbing star over the leader's head while they get ready. */
@@ -387,7 +425,7 @@ export class MirrorRenderer {
     const leader = state.leader
     const frozen = state.frozen
     const seen = state.frozenSeen
-    const w = Math.min(half * 0.42, this.height * 0.27, 230)
+    const w = Math.min(half * (this.solo ? 0.6 : 0.42), this.height * 0.27, 230)
     const h = w * 1.18
     const x = leader === 0 ? 22 + w / 2 : this.width - 22 - w / 2
     const y = 112 + h / 2
@@ -409,8 +447,16 @@ export class MirrorRenderer {
     const pad = w * 0.08
     const pic = w - pad * 2
     roundRect(ctx, -w / 2 + pad, -h / 2 + pad, pic, pic, 6)
-    ctx.fillStyle = COLORS[leader] === BLUE ? '#DCEBFF' : '#FFE1EE'
+    ctx.fillStyle = this.solo ? '#ECE6FF' : COLORS[leader] === BLUE ? '#DCEBFF' : '#FFE1EE'
     ctx.fill()
+
+    if (this.solo) {
+      // The coach in the pose to copy
+      const size = pic * 0.68
+      const cx = -w / 2 + pad + pic / 2
+      layoutFigure(this.coachJoints, state.coachPose.angles, size, cx, -h / 2 + pad + pic * 0.94)
+      drawDancer(ctx, this.coachJoints, size, state.coachPose.color)
+    }
 
     // Fit the frozen joints into the picture
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -421,7 +467,7 @@ export class MirrorRenderer {
       minY = Math.min(minY, frozen[j * 2 + 1])
       maxY = Math.max(maxY, frozen[j * 2 + 1])
     }
-    if (minX < maxX) {
+    if (minX < maxX && !this.solo) {
       const torso = this.torso(frozen)
       minY -= torso * 0.3 // room for the head
       const s = (pic * 0.82) / Math.max(maxX - minX, maxY - minY)
@@ -470,8 +516,10 @@ export class MirrorRenderer {
     const ctx = this.ctx
     const grow = k < 0.25 ? 0.5 + easeOutBack(k / 0.25) * 0.5 : 1
     ctx.save()
-    ctx.translate(state.leader * half + half / 2, this.height * 0.42)
-    ctx.scale(grow, grow)
+    // Solo: in the corner, out of the coach's way
+    if (this.solo) ctx.translate(this.width - Math.min(this.width * 0.16, 130), this.height * 0.32)
+    else ctx.translate(state.leader * half + half / 2, this.height * 0.42)
+    ctx.scale(grow * (this.solo ? 0.6 : 1), grow * (this.solo ? 0.6 : 1))
     ctx.globalAlpha = k < 0.8 ? 1 : (1 - k) / 0.2
     ctx.font = COUNT_FONT
     ctx.textAlign = 'center'
@@ -486,11 +534,11 @@ export class MirrorRenderer {
     const ctx = this.ctx
     const half = this.width / 2
     const side = state.copier
-    const barW = Math.min(half * 0.72, 420)
+    const barW = Math.min((this.solo ? this.width : half) * 0.72, 420)
     const barH = 38
     const ringR = 34
     const total = barW + ringR * 2 + 16
-    const x0 = side * half + (half - total) / 2
+    const x0 = this.sideCenter(side) - total / 2
     const cy = this.height - 96 - ringR
     const barX = x0 + ringR * 2 + 16
 
@@ -537,11 +585,10 @@ export class MirrorRenderer {
 
   private drawGrade(state: MirrorState): void {
     const ctx = this.ctx
-    const half = this.width / 2
     const k = state.phaseTime / RESULT_MS
     const grow = k < 0.15 ? 0.4 + easeOutBack(k / 0.15) * 0.6 : 1
     ctx.save()
-    ctx.translate(state.copier * half + half / 2, this.height * 0.36)
+    ctx.translate(this.sideCenter(state.copier), this.height * 0.36)
     ctx.scale(grow, grow)
     ctx.rotate(Math.sin(k * 20) * 0.04 * (1 - k))
     ctx.globalAlpha = k < 0.85 ? 1 : (1 - k) / 0.15
@@ -636,7 +683,7 @@ export class MirrorRenderer {
     // Score badges
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (this.solo ? 1 : 2); i++) {
       const x = i === 0 ? 16 + badgeR : width - 16 - badgeR
       const leading = state.players[i].score > state.players[1 - i].score
       const r = badgeR * (leading ? 1 + Math.sin(now / 200) * 0.04 : 1)
@@ -661,7 +708,11 @@ export class MirrorRenderer {
     // Whose turn: a big ribbon in the color of the player who moves now
     const leaderMoves = state.phase === 'show' || state.phase === 'pose' || state.phase === 'freeze'
     const who = leaderMoves ? state.leader : state.copier
-    const text = leaderMoves ? `${NAMES[who]}: strike a pose!` : `${NAMES[who]}: copy ${NAMES[state.leader]}!`
+    const text = !this.solo
+      ? leaderMoves ? `${NAMES[who]}: strike a pose!` : `${NAMES[who]}: copy ${NAMES[state.leader]}!`
+      : state.phase === 'show' ? 'Watch the coach!' : leaderMoves ? state.coachPose.label : 'Your turn: copy!'
+    const color = this.solo && leaderMoves ? COACH : COLORS[who]
+    const deep = this.solo && leaderMoves ? COACH_DEEP : DEEP[who]
     ctx.font = BANNER_FONT
     const w = Math.min(width - 2 * (16 + badgeR * 2 + 16), ctx.measureText(text).width + 130)
     const h = 64
@@ -669,42 +720,50 @@ export class MirrorRenderer {
     const bounce = state.phase === 'show' ? Math.max(0, 1 - state.phaseTime / 300) : 0
     const y = 14 - bounce * 90
     roundRect(ctx, x, y, w, h, h / 2)
-    ctx.fillStyle = COLORS[who]
+    ctx.fillStyle = color
     ctx.fill()
     ctx.lineWidth = 5
     ctx.strokeStyle = 'white'
     ctx.stroke()
     ctx.lineWidth = 3
-    ctx.strokeStyle = DEEP[who]
+    ctx.strokeStyle = deep
     roundRect(ctx, x - 4, y - 4, w + 8, h + 8, h / 2 + 4)
     ctx.stroke()
     // Arrow toward the side whose move it is
-    const ax = who === 0 ? x + 30 : x + w - 30
-    const dir = who === 0 ? -1 : 1
-    ctx.beginPath()
-    ctx.moveTo(ax + dir * 14, y + h / 2)
-    ctx.lineTo(ax - dir * 6, y + h / 2 - 14)
-    ctx.lineTo(ax - dir * 6, y + h / 2 + 14)
-    ctx.closePath()
-    ctx.fillStyle = 'white'
-    ctx.fill()
+    if (!this.solo) {
+      const ax = who === 0 ? x + 30 : x + w - 30
+      const dir = who === 0 ? -1 : 1
+      ctx.beginPath()
+      ctx.moveTo(ax + dir * 14, y + h / 2)
+      ctx.lineTo(ax - dir * 6, y + h / 2 - 14)
+      ctx.lineTo(ax - dir * 6, y + h / 2 + 14)
+      ctx.closePath()
+      ctx.fillStyle = 'white'
+      ctx.fill()
+    }
+    // The text shrinks to fit a narrow ribbon on a phone; solo has no arrow to make room for
+    const inset = this.solo ? 24 : 50
+    const fit = Math.min(1, (w - inset * 2) / ctx.measureText(text).width)
     ctx.save()
     ctx.beginPath()
-    ctx.rect(x + 50, y, w - 100, h)
+    ctx.rect(x + inset, y, w - inset * 2, h)
     ctx.clip()
-    drawOutlinedText(ctx, text, width / 2, y + h / 2 + 2, 'white', 7)
+    ctx.translate(width / 2, y + h / 2 + 2)
+    ctx.scale(fit, fit)
+    drawOutlinedText(ctx, text, 0, 0, 'white', 7)
     ctx.restore()
 
     // One dot per turn, in the color of that turn's leader
     const dotR = 8
     const gap = 26
-    const dotsX = width / 2 - ((TURNS - 1) * gap) / 2
+    const turns = state.turns
+    const dotsX = width / 2 - ((turns - 1) * gap) / 2
     const dotsY = y + h + 22
-    for (let t = 0; t < TURNS; t++) {
+    for (let t = 0; t < turns; t++) {
       const current = t === state.turn
       ctx.beginPath()
       ctx.arc(dotsX + t * gap, dotsY, current ? dotR * 1.5 : dotR, 0, Math.PI * 2)
-      ctx.fillStyle = t < state.turn || current ? COLORS[t % 2] : 'rgba(255, 255, 255, 0.7)'
+      ctx.fillStyle = t < state.turn || current ? (this.solo ? COACH : COLORS[t % 2]) : 'rgba(255, 255, 255, 0.7)'
       ctx.fill()
       ctx.lineWidth = 3
       ctx.strokeStyle = INK
@@ -721,7 +780,8 @@ export class MirrorRenderer {
     ctx.font = AWAY_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, `${NAMES[waiting]}, it’s your turn!`, this.width / 2, this.height * 0.55, 'white', 8)
+    const text = this.solo ? 'Come back!' : `${NAMES[waiting]}, it’s your turn!`
+    drawOutlinedText(ctx, text, this.width / 2, this.height * 0.55, 'white', 8)
     ctx.globalAlpha = 1
   }
 

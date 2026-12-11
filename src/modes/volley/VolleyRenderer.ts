@@ -1,7 +1,7 @@
 import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
 import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
-import { FINAL_MS, ROUND_MS, WIN_POINTS, type Ball, type VolleyState } from './VolleyState'
+import { FINAL_MS, WIN_POINTS, type Ball, type VolleyState } from './VolleyState'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
@@ -10,6 +10,8 @@ const DEEP = ['#2569C9', '#D9407F'] as const
 export const NAMES = ['Blue', 'Pink'] as const
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF', '#FF7EB6']
 const SAND = ['#F4D58D', '#EBC676', '#FFE7B0']
+const GOLD = '#FFD23F'
+const GOLD_DEEP = '#E0A100'
 
 /** Ball sprites fill their square edge to edge: the sprite is 2.04 ball radii wide. */
 const BALL_SPRITE = 2.04
@@ -298,30 +300,32 @@ export class VolleyRenderer {
 
     if (this.background) ctx.drawImage(this.background, -20, -20, width + 40, height + 40)
 
-    // Each kid glows in their color on their own side
+    // Each kid glows in their color on their own side; keep-up has one kid on the whole screen
     const rect = coverRect(width, height, this.cameraAspect())
-    for (let i = 0; i < 2; i++) {
+    const count = state.solo ? 1 : 2
+    const side = state.solo ? width + 40 : half + 40
+    for (let i = 0; i < count; i++) {
       ctx.save()
       ctx.beginPath()
-      ctx.rect(i * half - (i === 0 ? 40 : 0), -40, half + 40, height + 80)
+      ctx.rect(i * half - (i === 0 ? 40 : 0), -40, side, height + 80)
       ctx.clip()
       drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
       ctx.restore()
     }
 
-    this.drawNet(state)
+    if (!state.solo) this.drawNet(state)
     this.drawShadows(state)
     this.drawServeArrow(state, now)
     this.drawBalls(state, now, debug)
     this.drawRings(now)
     this.drawParticles(f)
     if (state.inFinal) this.drawFinalGlow(now)
-    for (let i = 0; i < 2; i++) this.drawHands(state, i as 0 | 1, now, debug)
+    for (let i = 0; i < count; i++) this.drawHands(state, i as 0 | 1, now, debug)
     this.drawPopups(now)
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < count; i++) {
       const presence = state.players[i].presence
-      if (state.running && presence < 0.99) this.drawAway(i as 0 | 1, presence)
+      if (state.running && presence < 0.99) this.drawAway(i as 0 | 1, presence, state.solo)
     }
 
     ctx.restore()
@@ -459,7 +463,7 @@ export class VolleyRenderer {
     }
     if (debug) {
       ctx.strokeStyle = 'red'
-      ctx.strokeRect(this.width / 2 - state.netHalf, state.netTop, state.netHalf * 2, state.groundY - state.netTop)
+      if (!state.solo) ctx.strokeRect(this.width / 2 - state.netHalf, state.netTop, state.netHalf * 2, state.groundY - state.netTop)
       ctx.beginPath()
       ctx.moveTo(0, state.groundY)
       ctx.lineTo(this.width, state.groundY)
@@ -565,9 +569,9 @@ export class VolleyRenderer {
     ctx.strokeRect(0, 0, this.width, this.height)
   }
 
-  private drawAway(i: 0 | 1, presence: number): void {
+  private drawAway(i: 0 | 1, presence: number, solo: boolean): void {
     const ctx = this.ctx
-    const half = this.width / 2
+    const half = solo ? this.width : this.width / 2
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
     ctx.fillRect(i * half, 0, half, this.height)
@@ -612,22 +616,30 @@ export class VolleyRenderer {
     for (let i = 0; i < 2; i++) {
       const p = state.players[i]
       const x = i === 0 ? 20 + badgeR : width - 20 - badgeR
-      const leading = p.score > state.players[1 - i].score
+      // Keep-up: hits in a row on the left, the most in a row this round (gold) on the right
+      const value = !state.solo ? p.score : i === 0 ? state.rally : state.bestRally
+      const leading = state.solo ? i === 0 && state.rally > 0 : p.score > state.players[1 - i].score
+      const gold = state.solo && i === 1
       const r = badgeR * (leading ? 1 + Math.sin(now / 200) * 0.04 : 1)
       ctx.beginPath()
       ctx.arc(x, top, r, 0, Math.PI * 2)
-      ctx.fillStyle = COLORS[i]
+      ctx.fillStyle = gold ? GOLD : COLORS[i]
       ctx.fill()
       ctx.lineWidth = 5
       ctx.strokeStyle = 'white'
       ctx.stroke()
       ctx.lineWidth = 3
-      ctx.strokeStyle = DEEP[i]
+      ctx.strokeStyle = gold ? GOLD_DEEP : DEEP[i]
       ctx.beginPath()
       ctx.arc(x, top, r + 4, 0, Math.PI * 2)
       ctx.stroke()
       ctx.font = SCORE_FONT
-      drawOutlinedText(ctx, String(p.score), x, top + 2, 'white', 6)
+      drawOutlinedText(ctx, String(value), x, top + 2, 'white', 6)
+      if (state.solo) {
+        ctx.font = RALLY_FONT
+        drawOutlinedText(ctx, gold ? 'Best' : 'Hits', x, top + badgeR + 26, gold ? GOLD : BLUE, 5)
+        continue
+      }
 
       // One dot per point to win, filled as the player scores
       const dot = 10
@@ -645,7 +657,7 @@ export class VolleyRenderer {
     }
 
     // Timer bubble in the middle
-    const remaining = state.running ? state.remaining : ROUND_MS
+    const remaining = state.running ? state.remaining : state.roundMs
     const final = state.inFinal
     const tx = width / 2
     const tr = 40
@@ -662,7 +674,7 @@ export class VolleyRenderer {
     ctx.strokeStyle = INK
     ctx.stroke()
     ctx.beginPath()
-    ctx.arc(0, 0, tr - 8, -Math.PI / 2, -Math.PI / 2 + (remaining / ROUND_MS) * Math.PI * 2)
+    ctx.arc(0, 0, tr - 8, -Math.PI / 2, -Math.PI / 2 + (remaining / state.roundMs) * Math.PI * 2)
     ctx.lineWidth = 6
     ctx.lineCap = 'round'
     ctx.strokeStyle = final ? 'white' : remaining <= FINAL_MS * 2 ? '#FF9F1C' : '#3DDC97'
@@ -673,7 +685,7 @@ export class VolleyRenderer {
     ctx.restore()
 
     // Rally counter next to the timer: a ball and the number of times it went over
-    if (state.rally >= 2) {
+    if (state.rally >= 2 && !state.solo) {
       const ry = ty
       const rx = tx + tr + 82
       ctx.beginPath()

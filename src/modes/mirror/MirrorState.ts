@@ -1,7 +1,10 @@
-import { LANDMARK_COUNT, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
+import { LANDMARK_COUNT, LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { PART_COUNT, PoseAngles } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
+import { angleDiff } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
+import * as figure from '../dance/figure'
+import { POSES, REST, type DancePose } from '../dance/poses'
 import { boldness, JOINT_COUNT, match, MID_HIP, MID_SHOULDER } from './pose'
 
 export type Phase = 'show' | 'pose' | 'freeze' | 'copy' | 'result'
@@ -9,6 +12,8 @@ export type Phase = 'show' | 'pose' | 'freeze' | 'copy' | 'result'
 /** Turns in a round: each player leads this many times. */
 export const TURNS_EACH = 5
 export const TURNS = TURNS_EACH * 2
+/** Copy the Coach (solo): the coach leads every turn. */
+export const SOLO_TURNS = 8
 
 /** Phase lengths in ms. */
 export const SHOW_MS = 1100
@@ -39,6 +44,19 @@ const POSE_SMOOTHING = 0.6
 /** Time constants for the drawn joints and the match meter. */
 const DRAW_SMOOTHING_MS = 50
 const METER_SMOOTHING_MS = 180
+/** The coach moves into the pose during this share of the pose time, then holds it. */
+const COACH_MOVE = 0.6
+
+/** Coach figure joints (dance/figure) and the same joints in Copy Cat's joint list (./pose). */
+const COACH_JOINTS: readonly (readonly [number, number])[] = [
+  [figure.HEAD, LM.nose], [figure.NECK, MID_SHOULDER], [figure.HIP, MID_HIP],
+  [figure.L_SH, LM.leftShoulder], [figure.R_SH, LM.rightShoulder],
+  [figure.L_EL, LM.leftElbow], [figure.R_EL, LM.rightElbow],
+  [figure.L_WR, LM.leftWrist], [figure.R_WR, LM.rightWrist],
+  [figure.L_HIP, LM.leftHip], [figure.R_HIP, LM.rightHip],
+  [figure.L_KN, LM.leftKnee], [figure.R_KN, LM.rightKnee],
+  [figure.L_AN, LM.leftAnkle], [figure.R_AN, LM.rightAnkle]
+]
 
 export interface Player {
   score: number
@@ -107,30 +125,50 @@ export class MirrorState {
   grade: Grade = 'try'
   points = 0
 
+  /**
+   * Copy the Coach: the coach's poses for this round (from Dance Party), and the coach's part
+   * angles now, eased from standing into the pose.
+   */
+  private coachPoses: DancePose[] = []
+  readonly coach = new Float32Array(PART_COUNT)
+  private readonly figureJoints = new Float32Array(figure.JOINT_COUNT * 2)
+
   private greatFor = 0
   private lastBeat = -1
   private matchedOnce = false
   private lastDraw = performance.now()
 
-  constructor(private readonly events: MirrorEvents) {
+  /** `solo`: Copy the Coach. The coach is the leader (1) every turn, Blue (0) copies. */
+  constructor(private readonly events: MirrorEvents, readonly solo = false) {
     this.partScores.fill(-1)
+    this.coach.set(REST.angles)
+  }
+
+  get turns(): number {
+    return this.solo ? SOLO_TURNS : TURNS
   }
 
   get leader(): 0 | 1 {
-    return (this.turn % 2) as 0 | 1
+    return this.solo ? 1 : (this.turn % 2) as 0 | 1
   }
 
   get copier(): 0 | 1 {
     return (1 - this.leader) as 0 | 1
   }
 
-  /** The player the round waits for: the leader until the pose freezes, then the copier. */
+  /** The player the round waits for: the leader until the pose freezes, then the copier. Solo: Blue. */
   get active(): 0 | 1 {
+    if (this.solo) return this.copier
     return this.phase === 'show' || this.phase === 'pose' ? this.leader : this.copier
   }
 
   get finished(): boolean {
-    return this.turn >= TURNS
+    return this.turn >= this.turns
+  }
+
+  /** The coach's pose of this turn. */
+  get coachPose(): DancePose {
+    return this.coachPoses[this.turn] ?? REST
   }
 
   resize(width: number, height: number): void {
@@ -157,6 +195,16 @@ export class MirrorState {
     this.rawMatch = this.meter = this.best = 0
     this.partScores.fill(-1)
     for (const p of this.players) p.score = 0
+    if (this.solo) {
+      // A new mix of Dance Party moves every round
+      const all = Object.values(POSES)
+      for (let i = all.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[all[i], all[j]] = [all[j], all[i]]
+      }
+      this.coachPoses = all.slice(0, SOLO_TURNS)
+      this.coach.set(REST.angles)
+    }
   }
 
   isPresent(now: number): boolean {
@@ -166,7 +214,7 @@ export class MirrorState {
   /** New joints from the camera, by player: 0 Blue, 1 Pink; null while out of view. */
   setPeople(people: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (this.solo ? 1 : 2); i++) {
       const person = people[i]
       if (!person) continue
       const lm = person.landmarks
@@ -222,6 +270,7 @@ export class MirrorState {
     const dt = deltaTime * this.presence
     if (this.finished) return
     this.phaseTime += dt
+    if (this.solo) this.moveCoach()
 
     switch (this.phase) {
       case 'show':
@@ -280,19 +329,55 @@ export class MirrorState {
     this.lastBeat = -1
   }
 
+  /** The coach stands while the turn starts, moves into the pose on the beats, then holds it. */
+  private moveCoach(): void {
+    const target = this.coachPose.angles
+    if (this.phase !== 'show' && this.phase !== 'pose') {
+      this.coach.set(target)
+      return
+    }
+    const k = this.phase === 'pose' ? Math.min(1, this.phaseTime / (POSE_MS * COACH_MOVE)) : 0
+    const e = k * k * (3 - 2 * k)
+    for (let i = 0; i < PART_COUNT; i++) this.coach[i] = REST.angles[i] + angleDiff(target[i], REST.angles[i]) * e
+  }
+
   private freeze(): void {
-    const leader = this.players[this.leader]
-    this.frozen.set(leader.target)
-    this.frozenSeen.set(leader.seen)
-    this.frozenAngles.copy(leader.angles)
-    this.frozenBold = boldness(this.frozenAngles) >= BOLD
-    if (this.frozenBold) leader.score += BOLD_POINTS
+    if (this.solo) {
+      this.freezeCoach()
+    } else {
+      const leader = this.players[this.leader]
+      this.frozen.set(leader.target)
+      this.frozenSeen.set(leader.seen)
+      this.frozenAngles.copy(leader.angles)
+      this.frozenBold = boldness(this.frozenAngles) >= BOLD
+      if (this.frozenBold) leader.score += BOLD_POINTS
+    }
     this.rawMatch = this.meter = this.best = 0
     this.greatFor = 0
     this.matchedOnce = false
     this.partScores.fill(-1)
     this.enter('freeze')
     this.events.freeze(this.leader, this.frozenBold)
+  }
+
+  /**
+   * The coach's pose becomes the pose to copy: the figure's joints for the photo card and the
+   * ghost, and the pose angles for the match. Parts that a move leaves free (the legs of an
+   * arm move) do not count.
+   */
+  private freezeCoach(): void {
+    const pose = this.coachPose
+    const joints = this.figureJoints
+    figure.layoutFigure(joints, pose.angles, this.height * 0.5, this.width / 2, this.height * 0.9)
+    this.frozenSeen.fill(0)
+    for (const [f, j] of COACH_JOINTS) {
+      this.frozen[j * 2] = joints[f * 2]
+      this.frozen[j * 2 + 1] = joints[f * 2 + 1]
+      this.frozenSeen[j] = 1
+    }
+    this.frozenAngles.angle.set(pose.angles)
+    for (let i = 0; i < PART_COUNT; i++) this.frozenAngles.ok[i] = pose.weights[i] > 0 ? 1 : 0
+    this.frozenBold = false
   }
 
   private score(): void {

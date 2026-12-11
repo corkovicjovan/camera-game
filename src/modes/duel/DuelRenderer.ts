@@ -125,16 +125,30 @@ export class DuelRenderer {
   private winner: 0 | 1 | 2 | undefined
   private winnerStart = 0
 
+  /** Sides on screen: 2, or 1 in solo, where Blue has the whole screen. */
+  private readonly count: number
+
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
     private readonly body: BodyLayers,
-    private readonly cameraAspect: () => number
+    private readonly cameraAspect: () => number,
+    private readonly solo = false
   ) {
+    this.count = solo ? 1 : 2
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.particles.push({ active: false, shape: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, color: '', life: 0, max: 1 })
     }
     for (let i = 0; i < MAX_RINGS; i++) this.rings.push({ active: false, x: 0, y: 0, r: 0, color: '', start: 0 })
     for (let i = 0; i < MAX_POPUPS; i++) this.popups.push({ active: false, x: 0, y: 0, text: '', color: '', size: 1, start: 0 })
+  }
+
+  /** Left edge of a side: half the screen, or the whole screen in solo. */
+  private sideX(side: number): number {
+    return this.solo ? 0 : side * (this.width / 2)
+  }
+
+  private get sideW(): number {
+    return this.solo ? this.width : this.width / 2
   }
 
   resize(view: Viewport): void {
@@ -151,7 +165,7 @@ export class DuelRenderer {
       ctx.fillRect(0, 0, width, height)
       // Each side gets a soft band of its color along the outer edge
       const band = Math.min(width * 0.12, 120)
-      const sides = ['rgba(79, 163, 255, ', 'rgba(255, 126, 182, ']
+      const sides = this.solo ? ['rgba(79, 163, 255, ', 'rgba(79, 163, 255, '] : ['rgba(79, 163, 255, ', 'rgba(255, 126, 182, ']
       for (let i = 0; i < 2; i++) {
         const edge = i === 0 ? 0 : width
         const g = ctx.createLinearGradient(edge, 0, i === 0 ? band : width - band, 0)
@@ -179,6 +193,7 @@ export class DuelRenderer {
         ctx.fill()
       }
       drawHills(ctx, width, height, Math.min(height * 0.16, width * 0.3))
+      if (this.solo) return
 
       // Middle line between the two sides
       ctx.save()
@@ -320,9 +335,9 @@ export class DuelRenderer {
     const rect = coverRect(width, height, this.cameraAspect())
     const [blue, pink] = state.players
     const tracked = !Number.isNaN(blue.centerX) && !Number.isNaN(pink.centerX)
-    const split = tracked ? (blue.centerX + pink.centerX) / 2 : half
+    const split = this.solo ? width : tracked ? (blue.centerX + pink.centerX) / 2 : half
     const leftPlayer = tracked && blue.centerX > pink.centerX ? 1 : 0
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       ctx.save()
       ctx.beginPath()
       if (i === 0) ctx.rect(-40, -40, split + 40, height + 80)
@@ -341,11 +356,11 @@ export class DuelRenderer {
       if (state.isFrozen(side)) this.drawFrozen(side, state, now)
     }
     if (state.inFinal && !state.finished) this.drawFinalGlow(now)
-    for (let i = 0; i < 2; i++) this.drawHands(state, i as 0 | 1, now, debug)
+    for (let i = 0; i < this.count; i++) this.drawHands(state, i as 0 | 1, now, debug)
     this.drawPopups(now)
     if (this.winner !== undefined) this.drawWinner(state, now)
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const side = i as 0 | 1
       const presence = state.players[i].presence
       if (state.running && !state.finished && presence < 0.99) this.drawAway(side, presence, state.isCrossed(side, now))
@@ -562,10 +577,11 @@ export class DuelRenderer {
 
   private drawAway(i: 0 | 1, presence: number, crossed: boolean): void {
     const ctx = this.ctx
-    const half = this.width / 2
+    const half = this.sideW
+    const x0 = this.sideX(i)
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
-    ctx.fillRect(i * half, 0, half, this.height)
+    ctx.fillRect(x0, 0, half, this.height)
     ctx.font = SMALL_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -573,7 +589,7 @@ export class DuelRenderer {
     const text = crossed ? `${NAMES[i]}, stand here!` : 'Come back!'
     const scale = Math.min(1, (half * 0.9) / ctx.measureText(text).width)
     ctx.save()
-    ctx.translate(i * half + half / 2, this.height * 0.62)
+    ctx.translate(x0 + half / 2, this.height * 0.62)
     ctx.scale(scale, scale)
     drawOutlinedText(ctx, text, 0, 0, COLORS[i], 7)
     ctx.restore()
@@ -583,16 +599,16 @@ export class DuelRenderer {
   /** Slowly turning golden rays behind the winner. */
   private drawRays(now: number): void {
     const ctx = this.ctx
-    const half = this.width / 2
+    const half = this.sideW
     const fade = Math.min(1, (now - this.winnerStart) / 500)
     const reach = Math.hypot(half, this.height)
-    for (let s = 0; s < 2; s++) {
+    for (let s = 0; s < this.count; s++) {
       if (this.winner !== 2 && this.winner !== s) continue
-      const cx = s * half + half / 2
+      const cx = this.sideX(s) + half / 2
       const cy = this.height * 0.3
       ctx.save()
       ctx.beginPath()
-      ctx.rect(s * half, 0, half, this.height)
+      ctx.rect(this.sideX(s), 0, half, this.height)
       ctx.clip()
       ctx.globalAlpha = 0.28 * fade
       ctx.fillStyle = '#FFD23F'
@@ -612,12 +628,12 @@ export class DuelRenderer {
   /** "Winner!" over the winning side, a star over the winner's head and confetti rain. */
   private drawWinner(state: DuelState, now: number): void {
     const ctx = this.ctx
-    const half = this.width / 2
+    const half = this.sideW
     const elapsed = now - this.winnerStart
-    for (let s = 0; s < 2; s++) {
+    for (let s = 0; s < this.count; s++) {
       const side = s as 0 | 1
       const won = this.winner === 2 || this.winner === side
-      const x0 = s * half
+      const x0 = this.sideX(s)
       if (won && elapsed < 7000 && Math.random() < 0.7) {
         const colors = [COLORS[side], GOLD, 'white', DEEP[side]]
         this.emit(CONFETTI, x0 + Math.random() * half, -12, (Math.random() - 0.5) * 2, 1 + Math.random() * 2,
@@ -633,7 +649,7 @@ export class DuelRenderer {
       }
 
       const grow = elapsed < 350 ? 0.4 + (elapsed / 350) * 0.6 : 1 + Math.sin(now / 260 + s) * 0.05
-      const text = won ? 'Winner!' : 'Great try!'
+      const text = this.solo ? 'Time’s up!' : won ? 'Winner!' : 'Great try!'
       ctx.font = won ? BANNER_FONT : SMALL_BANNER_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -678,35 +694,13 @@ export class DuelRenderer {
     const barW = Math.min(width - 2 * (16 + badgeR * 2 + 14), 760)
     const barX = (width - barW) / 2
 
-    // Tug-of-war bar
-    const split = barX + barW * state.share
-    roundRect(ctx, barX - 4, top - barH / 2 - 4, barW + 8, barH + 8, barH / 2 + 4)
-    ctx.fillStyle = INK
-    ctx.fill()
-    ctx.save()
-    roundRect(ctx, barX, top - barH / 2, barW, barH, barH / 2)
-    ctx.clip()
-    ctx.fillStyle = BLUE
-    ctx.fillRect(barX, top - barH / 2, split - barX, barH)
-    ctx.fillStyle = PINK
-    ctx.fillRect(split, top - barH / 2, barX + barW - split, barH)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
-    ctx.fillRect(barX, top - barH / 2 + 4, barW, barH * 0.28)
-    ctx.restore()
-    // The knot of the rope
-    ctx.beginPath()
-    ctx.arc(split, top, barH * 0.62, 0, Math.PI * 2)
-    ctx.fillStyle = 'white'
-    ctx.fill()
-    ctx.lineWidth = 4
-    ctx.strokeStyle = INK
-    ctx.stroke()
-    drawSprite(ctx, 'star', split, top, barH * 1.05)
+    // Tug-of-war bar, only with two players
+    if (!this.solo) this.drawTug(state, barX, barW, top, barH)
 
     // Score badges
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const x = i === 0 ? 16 + badgeR : width - 16 - badgeR
       const leading = state.players[i].score > state.players[1 - i].score
       const r = badgeR * (leading ? 1 + Math.sin(now / 200) * 0.04 : 1)
@@ -731,7 +725,7 @@ export class DuelRenderer {
     if (labelAlpha > 0) {
       ctx.globalAlpha = labelAlpha
       ctx.font = LABEL_FONT
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < this.count; i++) {
         const text = i === 0 ? 'Pop blue ones!' : 'Pop pink ones!'
         const w = ctx.measureText(text).width + 64
         const x = i === 0 ? 16 : width - 16 - w
@@ -749,12 +743,12 @@ export class DuelRenderer {
       ctx.globalAlpha = 1
     }
 
-    // Timer bubble under the bar
+    // Timer bubble under the bar; at the top in solo
     const remaining = state.running ? state.remaining : ROUND_MS
     const final = state.inFinal
     const tx = width / 2
     const tr = 42
-    const ty = top + barH / 2 + 12 + tr
+    const ty = this.solo ? 16 + tr : top + barH / 2 + 12 + tr
     const pop = final ? 1 + Math.max(0, Math.sin(now / 1000 * Math.PI * 2)) * 0.12 : 1
     ctx.save()
     ctx.translate(tx, ty)
@@ -780,16 +774,43 @@ export class DuelRenderer {
     ctx.restore()
   }
 
+  private drawTug(state: DuelState, barX: number, barW: number, top: number, barH: number): void {
+    const ctx = this.ctx
+    const split = barX + barW * state.share
+    roundRect(ctx, barX - 4, top - barH / 2 - 4, barW + 8, barH + 8, barH / 2 + 4)
+    ctx.fillStyle = INK
+    ctx.fill()
+    ctx.save()
+    roundRect(ctx, barX, top - barH / 2, barW, barH, barH / 2)
+    ctx.clip()
+    ctx.fillStyle = BLUE
+    ctx.fillRect(barX, top - barH / 2, split - barX, barH)
+    ctx.fillStyle = PINK
+    ctx.fillRect(split, top - barH / 2, barX + barW - split, barH)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
+    ctx.fillRect(barX, top - barH / 2 + 4, barW, barH * 0.28)
+    ctx.restore()
+    // The knot of the rope
+    ctx.beginPath()
+    ctx.arc(split, top, barH * 0.62, 0, Math.PI * 2)
+    ctx.fillStyle = 'white'
+    ctx.fill()
+    ctx.lineWidth = 4
+    ctx.strokeStyle = INK
+    ctx.stroke()
+    drawSprite(ctx, 'star', split, top, barH * 1.05)
+  }
+
   private drawBanners(now: number): void {
     const ctx = this.ctx
-    const half = this.width / 2
+    const half = this.sideW
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (let slot = 0; slot < 3; slot++) {
       const b = this.banners[slot]
       const k = (now - b.start) / b.duration
       if (!(k >= 0 && k < 1)) continue
-      const x = slot === 2 ? this.width / 2 : slot * half + half / 2
+      const x = slot === 2 ? this.width / 2 : this.sideX(slot) + half / 2
       const y = slot === 2 ? this.height * 0.42 : this.height * 0.4
       const grow = k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1
       ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25

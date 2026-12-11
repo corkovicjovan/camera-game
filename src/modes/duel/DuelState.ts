@@ -25,6 +25,8 @@ const MAX_BALLOONS = 48
 const LOST_MS = 500
 /** Where the head point sits for popping: on the nose, a bit bigger than a hand. */
 const HEAD = { lift: 0, size: 1.4 }
+/** Solo: share of the 2-player spawn gap; one balloon at a time instead of a pair. */
+const SOLO_INTERVAL = 0.65
 
 export interface Balloon {
   active: boolean
@@ -89,8 +91,11 @@ export class DuelState {
   private lastSecond = 0
   private final = false
   private lastTick = performance.now()
+  /** Players in this game: 2, or 1 for Balloon Battle solo, where Blue has the whole screen. */
+  private readonly count: number
 
-  constructor(private readonly events: DuelEvents) {
+  constructor(private readonly events: DuelEvents, readonly solo = false) {
+    this.count = solo ? 1 : 2
     for (let i = 0; i < MAX_BALLOONS; i++) {
       this.balloons.push({
         active: false, side: 0, kind: 'own', variant: 0, x: 0, y: 0, baseX: 0, r: 0,
@@ -180,9 +185,10 @@ export class DuelState {
   setPeople(players: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
     const bySide = this.bySide
-    this.sides.assign(players, rect, this.width, now, bySide)
+    if (this.solo) bySide[0] = players[0] ?? null
+    else this.sides.assign(players, rect, this.width, now, bySide)
     const r = this.handRadius
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const person = bySide[i]
       if (!person) continue
       const p = this.players[i]
@@ -195,7 +201,7 @@ export class DuelState {
   trackHands(now: number): void {
     const dt = Math.min(now - this.lastTick, 50)
     this.lastTick = now
-    for (let i = 0; i < 2; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
+    for (let i = 0; i < this.count; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
   update(deltaTime: number, now: number): void {
@@ -203,7 +209,7 @@ export class DuelState {
 
     // A missing player pauses the round gently; the shell asks them to come back
     let pace = 1
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const p = this.players[i]
       const side = i as 0 | 1
       const target = this.isPresent(side, now) && !this.isCrossed(side, now) ? 1 : 0
@@ -224,9 +230,10 @@ export class DuelState {
       if (second <= 10 && second > 0) this.events.tick(second)
     }
 
-    // Balloons come in mirrored pairs, so both sides get the same chances
+    // Balloons come in mirrored pairs, so both sides get the same chances. Solo: one at a
+    // time over the whole screen, a bit more often.
     const progress = Math.min(1, this.clock / ROUND_MS)
-    const interval = this.final ? 520 : 900 - progress * 220
+    const interval = (this.final ? 520 : 900 - progress * 220) * (this.solo ? SOLO_INTERVAL : 1)
     this.spawnTimer += deltaTime * pace
     if (this.spawnTimer >= interval) {
       this.spawnTimer -= interval
@@ -244,7 +251,7 @@ export class DuelState {
       if (b.y < -b.r * 3) b.active = false
     }
 
-    for (let i = 0; i < 2; i++) this.checkHits(i as 0 | 1)
+    for (let i = 0; i < this.count; i++) this.checkHits(i as 0 | 1)
 
     const blue = this.players[0].score
     const pink = this.players[1].score
@@ -308,20 +315,22 @@ export class DuelState {
       roll -= odds
       if (roll < 0) break
     }
-    // No specials in the first seconds: everybody learns the basics first
+    // No specials in the first seconds: everybody learns the basics first. Solo has nobody to freeze.
     if (this.clock < 5000 && kind !== 'own' && kind !== 'neutral') kind = 'own'
+    if (this.solo && kind === 'ice') kind = 'own'
 
-    const half = this.width / 2
+    // Width of a side: half the screen, or all of it in solo
+    const span = this.solo ? this.width : this.width / 2
     const big = kind === 'gold' ? 1.1 : kind === 'spiky' ? 0.95 : 0.8 + Math.random() * 0.4
-    const r = Math.min(this.height * 0.068, half * 0.2) * big
+    const r = Math.min(this.height * 0.068, span * 0.2) * big
     const wobble = r * (0.25 + Math.random() * 0.5)
     const margin = r + wobble + 8
-    const x = margin + Math.random() * Math.max(0, half - margin * 2)
+    const x = margin + Math.random() * Math.max(0, span - margin * 2)
     const speed = (kind === 'gold' ? 0.0058 : 0.0034 + Math.random() * 0.0022) * (1.15 - big * 0.2)
     const variant = Math.floor(Math.random() * 2)
     const phase = Math.random() * Math.PI * 2
     this.spawn(0, kind, variant, x, r, speed, phase, wobble)
-    this.spawn(1, kind, variant, this.width - x, r, speed, phase + Math.PI, wobble)
+    if (!this.solo) this.spawn(1, kind, variant, this.width - x, r, speed, phase + Math.PI, wobble)
   }
 
   private spawn(side: 0 | 1, kind: BalloonKind, variant: number, x: number, r: number,
