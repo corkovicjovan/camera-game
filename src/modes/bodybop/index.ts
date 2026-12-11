@@ -30,7 +30,8 @@ export const mode: ModeDefinition = {
   order: 32,
   findHint: 'Step back so the camera sees all of you, from head to feet',
 
-  create({ ctx, audio, voice, body, cameraAspect, best }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect, best } = context
     const renderer = new BodyBopRenderer(ctx, body, cameraAspect)
 
     const events: BodyBopEvents = {
@@ -72,7 +73,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         renderer.clearEffects()
       },
 

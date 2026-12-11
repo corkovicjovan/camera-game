@@ -2,32 +2,22 @@ import { LANDMARK_COUNT, LM, MIN_VISIBILITY, type TrackedPerson } from '../../po
 import { PART_COUNT, PoseAngles } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
 import { angleDiff } from '../../game/math'
+import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import * as figure from '../dance/figure'
 import { POSES, REST, type DancePose } from '../dance/poses'
+import { LEVELS, type Tuning } from './levels'
 import { boldness, JOINT_COUNT, match, MID_HIP, MID_SHOULDER } from './pose'
 
 export type Phase = 'show' | 'pose' | 'freeze' | 'copy' | 'result'
 
-/** Turns in a round: each player leads this many times. */
-export const TURNS_EACH = 5
-export const TURNS = TURNS_EACH * 2
-/** Copy the Coach (solo): the coach leads every turn. */
-export const SOLO_TURNS = 8
-
-/** Phase lengths in ms. */
+/** Phase lengths in ms; the copy time is copyMs in levels.ts. */
 export const SHOW_MS = 1100
 export const BEAT_MS = 800
 export const POSE_MS = BEAT_MS * 3
 export const FREEZE_MS = 800
-export const COPY_MS = 4000
 export const RESULT_MS = 1400
 
-/** Match levels. */
-export const GOOD = 0.6
-export const GREAT = 0.8
-/** Holding a great match this long ends the copy early. */
-const GREAT_HOLD_MS = 700
 /** A leader pose this far from just standing earns a bonus point. */
 const BOLD = 0.2
 
@@ -106,6 +96,8 @@ export class MirrorState {
   phase: Phase = 'show'
   /** Time in the current phase, ms; stops while the players are gone. */
   phaseTime = 0
+  /** The numbers of the age preset (turns, copy time, match levels), see levels.ts; set in reset(). */
+  tuning: Tuning = atLevel(LEVELS, 1)
   /** True once the round runs (after the shell's countdown). */
   running = false
   /** 1 while the player whose turn it is (see `active`) is in view, eases to 0 while they are gone. */
@@ -144,8 +136,9 @@ export class MirrorState {
     this.coach.set(REST.angles)
   }
 
+  /** Copy Cat: each player leads turnsEach times. Copy the Coach: the coach leads every turn. */
   get turns(): number {
-    return this.solo ? SOLO_TURNS : TURNS
+    return this.solo ? this.tuning.soloTurns : this.tuning.turnsEach * 2
   }
 
   get leader(): 0 | 1 {
@@ -186,7 +179,9 @@ export class MirrorState {
     this.height = height
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.turn = 0
     this.phase = 'show'
     this.phaseTime = 0
@@ -202,7 +197,7 @@ export class MirrorState {
         const j = Math.floor(Math.random() * (i + 1))
         ;[all[i], all[j]] = [all[j], all[i]]
       }
-      this.coachPoses = all.slice(0, SOLO_TURNS)
+      this.coachPoses = all.slice(0, this.tuning.soloTurns)
       this.coach.set(REST.angles)
     }
   }
@@ -295,7 +290,7 @@ export class MirrorState {
         const k = 1 - Math.exp(-dt / METER_SMOOTHING_MS)
         this.meter += (this.rawMatch - this.meter) * k
         if (this.meter > this.best) this.best = this.meter
-        if (this.meter >= GREAT) {
+        if (this.meter >= this.tuning.great) {
           this.greatFor += dt
           if (!this.matchedOnce) {
             this.matchedOnce = true
@@ -304,7 +299,7 @@ export class MirrorState {
         } else {
           this.greatFor = 0
         }
-        if (this.phaseTime >= COPY_MS || this.greatFor >= GREAT_HOLD_MS) this.score()
+        if (this.phaseTime >= this.tuning.copyMs || this.greatFor >= this.tuning.greatHoldMs) this.score()
         break
       }
       case 'result':
@@ -320,7 +315,7 @@ export class MirrorState {
 
   /** Time left in the copy phase, 0-1. */
   get copyLeft(): number {
-    return this.phase === 'copy' ? Math.max(0, 1 - this.phaseTime / COPY_MS) : 1
+    return this.phase === 'copy' ? Math.max(0, 1 - this.phaseTime / this.tuning.copyMs) : 1
   }
 
   private enter(phase: Phase): void {
@@ -381,7 +376,8 @@ export class MirrorState {
   }
 
   private score(): void {
-    this.grade = this.best >= GREAT ? 'great' : this.best >= GOOD ? 'good' : 'try'
+    const { great, good } = this.tuning
+    this.grade = this.best >= great ? 'great' : this.best >= good ? 'good' : 'try'
     this.points = this.grade === 'great' ? GREAT_POINTS : this.grade === 'good' ? GOOD_POINTS : 0
     this.players[this.copier].score += this.points
     this.enter('result')

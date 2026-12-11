@@ -1,13 +1,14 @@
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoints } from '../../game/hitPoints'
+import { atLevel, type Level } from '../../game/level'
 import { segmentDistanceSq } from '../../game/math'
 import type { TrackedPerson } from '../../pose/PoseDetector'
 import { bodyCenter } from '../../pose/players'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
+import { LEVELS, type Tuning } from './levels'
 
 export type BalloonKind = 'own' | 'neutral' | 'gold' | 'ice' | 'spiky'
 
-export const ROUND_MS = 60_000
 /** The last seconds: more and faster balloons. */
 export const FINAL_MS = 10_000
 export const FREEZE_MS = 3000
@@ -93,6 +94,8 @@ export class DuelState {
   private lastTick = performance.now()
   /** Players in this game: 2, or 1 for Balloon Battle solo, where Blue has the whole screen. */
   private readonly count: number
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   constructor(private readonly events: DuelEvents, readonly solo = false) {
     this.count = solo ? 1 : 2
@@ -105,11 +108,16 @@ export class DuelState {
   }
 
   get handRadius(): number {
-    return Math.max(22, this.height * 0.045)
+    return Math.max(this.tuning.minHandPx, this.height * this.tuning.handSize)
+  }
+
+  /** Length of a round in ms. */
+  get roundMs(): number {
+    return this.tuning.roundMs
   }
 
   get remaining(): number {
-    return Math.max(0, ROUND_MS - this.clock)
+    return Math.max(0, this.roundMs - this.clock)
   }
 
   get inFinal(): boolean {
@@ -139,10 +147,12 @@ export class DuelState {
     }
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.clock = 0
     this.spawnTimer = 0
-    this.lastSecond = Math.ceil(ROUND_MS / 1000)
+    this.lastSecond = Math.ceil(this.roundMs / 1000)
     this.final = false
     this.share = 0.5
     for (const b of this.balloons) b.active = false
@@ -175,7 +185,7 @@ export class DuelState {
   }
 
   get finished(): boolean {
-    return this.clock >= ROUND_MS
+    return this.clock >= this.roundMs
   }
 
   /**
@@ -232,8 +242,9 @@ export class DuelState {
 
     // Balloons come in mirrored pairs, so both sides get the same chances. Solo: one at a
     // time over the whole screen, a bit more often.
-    const progress = Math.min(1, this.clock / ROUND_MS)
-    const interval = (this.final ? 520 : 900 - progress * 220) * (this.solo ? SOLO_INTERVAL : 1)
+    const progress = Math.min(1, this.clock / this.roundMs)
+    const { spawnMs, spawnMsDrop, finalSpawnMs } = this.tuning
+    const interval = (this.final ? finalSpawnMs : spawnMs - progress * spawnMsDrop) * (this.solo ? SOLO_INTERVAL : 1)
     this.spawnTimer += deltaTime * pace
     if (this.spawnTimer >= interval) {
       this.spawnTimer -= interval
@@ -318,6 +329,7 @@ export class DuelState {
     // No specials in the first seconds: everybody learns the basics first. Solo has nobody to freeze.
     if (this.clock < 5000 && kind !== 'own' && kind !== 'neutral') kind = 'own'
     if (this.solo && kind === 'ice') kind = 'own'
+    if (!this.tuning.spiky && kind === 'spiky') kind = 'own'
 
     // Width of a side: half the screen, or all of it in solo
     const span = this.solo ? this.width : this.width / 2
@@ -326,7 +338,8 @@ export class DuelState {
     const wobble = r * (0.25 + Math.random() * 0.5)
     const margin = r + wobble + 8
     const x = margin + Math.random() * Math.max(0, span - margin * 2)
-    const speed = (kind === 'gold' ? 0.0058 : 0.0034 + Math.random() * 0.0022) * (1.15 - big * 0.2)
+    const speed = (kind === 'gold' ? 0.0058 : 0.0034 + Math.random() * 0.0022) * (1.15 - big * 0.2) *
+      this.tuning.riseSpeed
     const variant = Math.floor(Math.random() * 2)
     const phase = Math.random() * Math.PI * 2
     this.spawn(0, kind, variant, x, r, speed, phase, wobble)

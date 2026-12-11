@@ -5,7 +5,7 @@ import { preloadArt, Scene } from '../../game/art'
 import { createLayer, drawLayer, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { PICTURES } from './pictures'
-import { GOAL, MAX_PEOPLE, PICTURES_PER_ROUND, type WipeState } from './WipeState'
+import { MAX_PEOPLE, PICTURES_PER_ROUND, type WipeState } from './WipeState'
 
 const CONFETTI = ['#FF5D8F', '#FFC93C', '#3DDC97', '#5EC8F2', '#B57BFF', '#FF7A59']
 const MAX_PARTICLES = 220
@@ -235,7 +235,7 @@ export class WipeRenderer {
     ctx.fill()
     ctx.fillStyle = '#3DDC97'
     ctx.beginPath()
-    ctx.roundRect(bx, by, Math.max(12, barW * Math.min(1, state.share / GOAL)), 12, 6)
+    ctx.roundRect(bx, by, Math.max(12, barW * Math.min(1, state.share / state.goal)), 12, 6)
     ctx.fill()
   }
 }

@@ -1,7 +1,9 @@
 import type { GameFrame } from '../types'
 import { LM, MIN_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
+import { atLevel, type Level } from '../../game/level'
+import { LEVELS, type Tuning } from './levels'
 
-/** Hearts per player; moving during a freeze costs one. */
+/** Hearts per player; moving during a freeze costs one (not at Little, see levels.ts). */
 export const LIVES = 3
 /** The game ends after this many freezes, or when every player is out of hearts. */
 export const ROUNDS = 10
@@ -33,11 +35,6 @@ const MOTION_MS = 120
 const MAX_FRAME_GAP_MS = 250
 /** Motion at or above this counts as dancing. */
 export const DANCE_MOTION = 1.2
-/** Motion below this is standing still: model jitter and breathing. */
-export const STILL_MOTION = 0.6
-/** How fast the wobble meter rises per unit of motion above STILL_MOTION, per second; grows each round. */
-const WOBBLE_RATE = 1.6
-const WOBBLE_RATE_STEP = 0.12
 /** How fast the wobble meter falls while the player is still, per second. */
 const WOBBLE_RECOVER = 0.6
 /** Show "Dance!" over a player who has not danced for this long. */
@@ -111,11 +108,15 @@ export class FreezeState {
   /** Caught and held players of the last freeze, for the round-end banner. */
   lastCaught: Player[] = []
   lastHeld: Player[] = []
+  /** The numbers of the age preset, see levels.ts; set in reset(). Still motion is its stillMotion. */
+  tuning: Tuning = atLevel(LEVELS, 1)
   private readonly speeds = new Float32Array(TOP_POINTS)
 
   constructor(private readonly events: FreezeEvents) {}
 
-  reset(): void {
+  /** A new game at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.players.length = 0
     this.phase = 'wait'
     this.round = 0
@@ -298,8 +299,9 @@ export class FreezeState {
   private startFreeze(now: number): void {
     const r = this.round
     // Later rounds: less time to react, and a longer freeze to hold
-    const grace = Math.max(350, 800 - r * 50)
-    const hold = Math.min(4000, 2500 + r * 150)
+    const { graceMs, minGraceMs, holdMs, maxHoldMs } = this.tuning
+    const grace = Math.max(minGraceMs, graceMs - r * 50)
+    const hold = Math.min(maxHoldMs, holdMs + r * 150)
     this.phase = 'freeze'
     this.phaseStart = now
     this.judgeFrom = now + grace
@@ -310,17 +312,18 @@ export class FreezeState {
 
   /** The wobble meter rises while a player moves and falls while they hold still. */
   private judge(deltaTime: number, now: number): void {
-    const rate = WOBBLE_RATE + this.round * WOBBLE_RATE_STEP
+    const { wobbleRate, wobbleStep, stillMotion, loseHearts } = this.tuning
+    const rate = wobbleRate + this.round * wobbleStep
     const seconds = deltaTime / 1000
     for (const p of this.players) {
       if (p.caught || !this.active(p, now)) continue
-      const over = p.motion - STILL_MOTION
+      const over = p.motion - stillMotion
       p.wobble = over > 0 ? p.wobble + over * rate * seconds : Math.max(0, p.wobble - WOBBLE_RECOVER * seconds)
       if (p.wobble < 1) continue
       p.wobble = 1
       p.caught = true
       p.caughtAt = now
-      p.lives--
+      if (loseHearts) p.lives--
       p.danceMs = 0
       this.events.caught(p)
     }

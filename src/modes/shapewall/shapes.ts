@@ -97,14 +97,14 @@ function build(spec: ShapeSpec, mirror: boolean): Shape {
   return { spec, angles, weights }
 }
 
-/** Walls in a round, and the tier of each: easy first, harder at the end. */
-export const ROUND_TIERS: readonly (1 | 2 | 3)[] = [1, 1, 1, 2, 2, 2, 3, 3]
-export const WALLS = ROUND_TIERS.length
-
-/** The shapes of one round: no shape twice, and the first wall is always Rocket or Airplane (the first two specs). */
-export function planRound(random: () => number = Math.random): Shape[] {
+/**
+ * The shapes of one round, with `counts` walls of tier 1, 2 and 3: easy first, harder at the end.
+ * No shape twice, and the first wall is always Rocket or Airplane (the first two specs).
+ */
+export function planRound(counts: readonly [number, number, number], random: () => number = Math.random): Shape[] {
+  const tiers = counts.flatMap((n, t) => Array<number>(n).fill(t + 1))
   const left = SPECS.slice()
-  return ROUND_TIERS.map((tier, i) => {
+  return tiers.map((tier, i) => {
     const pool = left.filter((s) => s.tier === tier)
     const spec = pool[Math.floor(random() * (i === 0 ? 2 : pool.length))]
     left.splice(left.indexOf(spec), 1)

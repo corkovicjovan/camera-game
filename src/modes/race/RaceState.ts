@@ -1,12 +1,13 @@
+import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
 import type { Ghost } from './ghost'
+import { LEVELS, type Tuning } from './levels'
 
 /** Length of the race in meters. One step moves a racer about one meter. */
 export const TRACK_M = 100
 /** Most steps per second that still make the racer faster. */
 const MAX_CADENCE = 4.4
-const STRIDE_M = 1.0
 /** A racer who steps at all moves at least this fast. */
 const MIN_RUN_SPEED = 0.8
 /** Speed after the finish line, while the racer slows down and waves. */
@@ -45,10 +46,7 @@ const LOST_MS = 600
 const JUMP_MS = 650
 const MIN_JUMP_MS = 480
 const MAX_JUMP_MS = 1300
-/** A hurdle is cleared while the jump is at least this high (0-1). */
-const CLEAR_HEIGHT = 0.2
-/** Tripping on a hurdle keeps this share of the speed and slows the racer for TRIP_MS. */
-const TRIP_KEEP = 0.5
+/** Tripping on a hurdle slows the racer for TRIP_MS (the share of speed kept is in levels.ts). */
 export const TRIP_MS = 700
 
 /** Slow motion when both racers are this close (m) near the finish. */
@@ -154,6 +152,8 @@ export class RaceState {
   readonly trace: number[] = []
   /** Time trial: the best run so far, or null before the first finished run. */
   ghost: Ghost | null = null
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  tuning: Tuning = atLevel(LEVELS, 1)
 
   /** `solo`: the time trial, Blue alone against the clock and the ghost of the best run. */
   constructor(private readonly events: RaceEvents, readonly solo = false) {
@@ -170,7 +170,9 @@ export class RaceState {
     return g[k] + (g[k + 1] - g[k]) * (at - k)
   }
 
-  reset(): void {
+  /** A new race at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.clock = 0
     this.started = false
     this.timeScale = 1
@@ -182,7 +184,8 @@ export class RaceState {
     this.hurdles.length = 0
     this.trace.length = 0
     // Fair: both lanes get the same hurdles, a little different every race
-    for (let d = 14 + Math.random() * 3; d < TRACK_M - 9; d += 11 + Math.random() * 4) this.hurdles.push(d)
+    const { firstHurdleM, hurdleGapM } = this.tuning
+    for (let d = firstHurdleM + Math.random() * 3; d < TRACK_M - 9; d += hurdleGapM + Math.random() * 4) this.hurdles.push(d)
     for (const r of this.runners) {
       r.calibrated = false
       r.baseKnee[0] = r.baseKnee[1] = NaN
@@ -398,10 +401,10 @@ export class RaceState {
     const done = !Number.isNaN(r.finishTime)
 
     r.cadence = this.cadence(r, now)
-    let target = r.cadence * STRIDE_M
+    let target = r.cadence * this.tuning.strideM
     if (target > 0) target = Math.max(target, MIN_RUN_SPEED)
     if (done) target = COAST_SPEED
-    if (this.isTripped(r)) target *= TRIP_KEEP
+    if (this.isTripped(r)) target *= this.tuning.tripKeep
     // Speed up quickly, slow down a bit more gently
     const tau = target > r.speed ? 350 : 650
     r.speed += (target - r.speed) * (1 - Math.exp(-dt / tau))
@@ -435,11 +438,11 @@ export class RaceState {
     // Hurdles: over them in the air, or a small trip
     while (r.nextHurdle < this.hurdles.length && r.distance >= this.hurdles[r.nextHurdle]) {
       const h = r.nextHurdle++
-      if (this.jumpHeight(r) >= CLEAR_HEIGHT) {
+      if (this.jumpHeight(r) >= this.tuning.clearHeight) {
         this.events.clear(i, h)
       } else {
         r.knocked[h] = this.clock
-        r.speed *= TRIP_KEEP
+        r.speed *= this.tuning.tripKeep
         r.trippedUntil = this.clock + TRIP_MS
         this.events.trip(i, h)
       }

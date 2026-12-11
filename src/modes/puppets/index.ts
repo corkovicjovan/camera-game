@@ -16,7 +16,8 @@ export const mode: ModeDefinition = {
   hands: 4,
   needs: 'hands',
 
-  create({ ctx, audio, body, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, body, cameraAspect } = context
     const renderer = new PuppetRenderer(ctx)
     renderer.setBody(body)
     const state = new PuppetState(new PuppetSounds(audio))
@@ -30,7 +31,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
       },
 
       onPose(frame) {

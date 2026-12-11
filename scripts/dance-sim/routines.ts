@@ -13,7 +13,7 @@ function check(ok: boolean, what: string): void {
 }
 
 const rounds: Routine[] = []
-for (let i = 0; i < 2000; i++) rounds.push(buildRoutine(rounds[i - 1]))
+for (let i = 0; i < 2000; i++) rounds.push(buildRoutine(rounds[i - 1], 1))
 
 const broken = rounds.filter(({ notes }) => notes.some((n, i) => !n.pose ||
   (i > 0 && (n.beat <= notes[i - 1].beat + notes[i - 1].hold || n.pose.id === notes[i - 1].pose.id))))

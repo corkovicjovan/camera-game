@@ -1,17 +1,15 @@
+import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import { HAND, type TrackedHand } from '../../pose/HandDetector'
 import type { Landmark } from '../../pose/PoseDetector'
 import { coverRect, type Rect } from '../../renderer/body'
+import { LEVELS, type Tuning } from './levels'
 import type { PuppetSounds } from './sounds'
 import { CHARACTERS, SNACKS, type Particle, type Popup, type Puppet, type Snack, type SnackKind } from './types'
 
 export const ROUND_MS = 70000
 /** Yucky socks come only after this much play. */
 const YUCKY_FROM_MS = 8000
-/** Time between snacks, at the start and at the end of the round. */
-const SPAWN_START_MS = 1250
-const SPAWN_END_MS = 720
-const MAX_SNACKS = 7
 /** Combo breaks after this long without a snack. */
 const COMBO_MS = 4000
 
@@ -31,8 +29,6 @@ const CALIBRATION_RELAX = 0.08
 /** Most hand roll the puppet shows; the rest is taken as the way the hand is held. */
 const MAX_LEAN = 0.4
 const NEUTRAL_MS = 700
-/** A snack counts as bitten when it was in the open mouth this recently. */
-const BITE_GRACE_MS = 250
 const FADE_MS = 280
 const HAPPY_MS = 700
 export const YUCK_MS = 1800
@@ -71,6 +67,8 @@ export class PuppetState {
   private lastStep = 0
   /** The character each hand side had last, so a hand found again gets its puppet back. */
   private readonly lastCharacter: Record<'Left' | 'Right', number> = { Right: 0, Left: 1 }
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
 
   constructor(private readonly sounds: PuppetSounds) {}
 
@@ -87,7 +85,9 @@ export class PuppetState {
     this.hands = hands ?? []
   }
 
-  reset(): void {
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
     this.score = this.eatenCount = this.combo = this.bestCombo = 0
     this.time = 0
     this.over = false
@@ -121,11 +121,12 @@ export class PuppetState {
     this.nextSpawn -= deltaTime
     if (this.nextSpawn <= 0 && this.time < ROUND_MS - 1500) {
       const progress = this.time / ROUND_MS
-      this.nextSpawn = SPAWN_START_MS + (SPAWN_END_MS - SPAWN_START_MS) * progress
-      if (this.snacks.filter(s => s.active).length < MAX_SNACKS) this.spawn()
+      const { spawnStartMs, spawnEndMs } = this.tuning
+      this.nextSpawn = spawnStartMs + (spawnEndMs - spawnStartMs) * progress
+      if (this.snacks.filter(s => s.active).length < this.tuning.maxSnacks) this.spawn()
     }
 
-    const gravity = this.height * 0.0000011
+    const gravity = this.height * this.tuning.gravity
     for (const s of this.snacks) {
       if (!s.active) continue
       s.x += s.vx * deltaTime
@@ -160,7 +161,7 @@ export class PuppetState {
       ? this.puppets[Math.floor(Math.random() * this.puppets.length)]
       : null
     const y = Math.min(h * 0.72, Math.max(h * 0.22, target ? target.y + (Math.random() - 0.5) * h * 0.12 : h * (0.25 + Math.random() * 0.45)))
-    const speed = (0.1 + Math.random() * 0.05) * (1 + 0.45 * (this.time / ROUND_MS)) * this.width / 1000
+    const speed = (0.1 + Math.random() * 0.05) * this.tuning.speed * (1 + 0.45 * (this.time / ROUND_MS)) * this.width / 1000
     const floating = Math.random() < 0.7
     const snack: Snack = {
       kind, active: true, x: 0, y, vx: 0, vy: 0, baseY: y, floating, r,
@@ -173,7 +174,7 @@ export class PuppetState {
       snack.vx = fromLeft ? speed : -speed
     } else {
       // Tossed up from behind the stage, peaking at the target height
-      const gravity = h * 0.0000011
+      const gravity = h * this.tuning.gravity
       snack.x = target ? target.x + (Math.random() - 0.5) * this.width * 0.15 : this.width * (0.2 + Math.random() * 0.6)
       snack.x = Math.min(this.width * 0.85, Math.max(this.width * 0.15, snack.x))
       snack.y = h + r
@@ -187,7 +188,7 @@ export class PuppetState {
   private pickKind(): SnackKind {
     const cat = this.puppets.some(p => p.character.feature === 'cat')
     const weightOf = (k: SnackKind): number =>
-      k.yucky && this.time < YUCKY_FROM_MS ? 0 : k.favorite && cat ? k.weight * 2 : k.weight
+      k.yucky && (!this.tuning.socks || this.time < YUCKY_FROM_MS) ? 0 : k.favorite && cat ? k.weight * 2 : k.weight
     let roll = Math.random() * SNACKS.reduce((sum, k) => sum + weightOf(k), 0)
     for (const kind of SNACKS) {
       roll -= weightOf(kind)
@@ -327,7 +328,7 @@ export class PuppetState {
     return {
       x: p.x + p.ax * r * 0.6 - p.ux * r * 0.1,
       y: p.y + p.ay * r * 0.6 - p.uy * r * 0.1,
-      radius: r * 0.85
+      radius: r * this.tuning.mouthReach
     }
   }
 
@@ -361,7 +362,7 @@ export class PuppetState {
     for (const s of this.snacks) {
       if (!s.active) continue
       const inside = Math.hypot(s.x - zone.x, s.y - zone.y) < zone.radius + s.r * 0.5
-      if (!inside && !(s.mouthOf === p && now - s.mouthAt < BITE_GRACE_MS)) continue
+      if (!inside && !(s.mouthOf === p && now - s.mouthAt < this.tuning.biteGraceMs)) continue
       s.active = false
       ate = true
       this.eat(p, s, zone, now)

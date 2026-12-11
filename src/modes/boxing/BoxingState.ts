@@ -1,4 +1,6 @@
+import { atLevel, type Level as Age } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
+import { LEVELS as AGES, type Tuning } from './levels'
 import { DODGE_LEAN, type PunchInput } from './PunchInput'
 import type { BoxingSounds } from './sounds'
 
@@ -56,8 +58,6 @@ const BLOCK_DAZE_MS = 1300
 const GLOAT_MS = 900
 export const KO_MS = 2800
 const DONE_MS = 1600
-/** A dodge or block counts when it was there this long before the swing lands. */
-const DEFENSE_WINDOW_MS = 450
 /** Combo breaks after this long without a hit. */
 const COMBO_MS = 2500
 /** Every this many hits in a row charge a power punch. */
@@ -153,6 +153,8 @@ export class BoxingState {
   private lastZone = -1
   /** Player was hit: screen flash and stars. */
   ouchAt = -Infinity
+  /** The numbers of the age preset, see levels.ts; set in reset(). */
+  private tuning: Tuning = atLevel(AGES, 1)
 
   /** Robot center on screen and its size; set every frame by layout(). */
   ox = 0
@@ -174,7 +176,9 @@ export class BoxingState {
     this.height = height
   }
 
-  reset(): void {
+  /** A new round at the age preset `age`. */
+  reset(age: Age): void {
+    this.tuning = atLevel(AGES, age)
     this.elapsed = 0
     this.playing = false
     this.score = 0
@@ -200,6 +204,11 @@ export class BoxingState {
     return LEVELS[this.level]
   }
 
+  /** How long this robot winds up before a swing. */
+  get windupMs(): number {
+    return LEVELS[this.level].windupMs * this.tuning.windup
+  }
+
   get remainingMs(): number {
     return Math.max(0, ROUND_MS - this.elapsed)
   }
@@ -221,7 +230,7 @@ export class BoxingState {
     this.tiltSpeed = 0
     this.guard = 'high'
     this.lastZone = -1
-    this.nextGuardAt = this.clock + LEVELS[level].guardMs
+    this.nextGuardAt = this.clock + LEVELS[level].guardMs * this.tuning.guardGap
     this.nextAttackAt = this.clock + 3500
   }
 
@@ -246,7 +255,7 @@ export class BoxingState {
       // The countdown is over: give the player a moment before the first swing
       this.playing = true
       this.nextAttackAt = this.clock + 3500
-      this.nextGuardAt = this.clock + LEVELS[this.level].guardMs
+      this.nextGuardAt = this.clock + LEVELS[this.level].guardMs * this.tuning.guardGap
     }
     this.input.step(now)
     this.layout()
@@ -297,8 +306,8 @@ export class BoxingState {
       // Forgiving: near a border, take the open zone next to it
       const other = zone ^ 2
       const across = zone ^ 1
-      if (Math.abs(ly - SPLIT_Y) < 0.13 && !(mask & (1 << other))) zone = other
-      else if (Math.abs(lx) < 0.1 && !(mask & (1 << across))) zone = across
+      if (Math.abs(ly - SPLIT_Y) < this.tuning.zoneReachY && !(mask & (1 << other))) zone = other
+      else if (Math.abs(lx) < this.tuning.zoneReachX && !(mask & (1 << across))) zone = across
     }
 
     const zx = this.ox + ZONE_X[zone] * s
@@ -320,7 +329,7 @@ export class BoxingState {
     const damage = this.combo >= 6 ? 7 : this.combo >= 3 ? 6 : 5
     const points = 10 + Math.min(this.combo - 1, 10) * 2
     this.score += points
-    this.damage(damage)
+    this.damage(damage * this.tuning.damage)
     this.knock(zone, 0.02)
     this.fx.sounds.hit(this.combo)
     this.fx.shake(4, 120)
@@ -339,7 +348,7 @@ export class BoxingState {
       }
       // The robot moves its guard to where it was just hit
       if (zone === this.lastZone || this.level > 0) {
-        this.nextGuardAt = Math.min(this.nextGuardAt, this.clock + LEVELS[this.level].reactMs)
+        this.nextGuardAt = Math.min(this.nextGuardAt, this.clock + LEVELS[this.level].reactMs * this.tuning.reactGap)
       }
       this.lastZone = zone
     }
@@ -352,7 +361,7 @@ export class BoxingState {
     this.lastHitAt = this.clock
     this.bestCombo = Math.max(this.bestCombo, this.combo)
     this.score += 60
-    this.damage(16)
+    this.damage(16 * this.tuning.damage)
     this.knock(zone, 0.055)
     this.squash = 1
     this.fx.sounds.power()
@@ -406,7 +415,6 @@ export class BoxingState {
 
   private think(): void {
     const t = this.clock - this.phaseAt
-    const level = LEVELS[this.level]
     switch (this.phase) {
       case 'enter':
         if (t > ENTER_MS) {
@@ -421,13 +429,13 @@ export class BoxingState {
           this.attackSide = Math.random() < 0.5 ? -1 : 1
           this.lastBlockAt = this.lastDodgeAt = -Infinity
           this.setPhase('windup')
-          this.fx.sounds.windup(level.windupMs / 1000)
+          this.fx.sounds.windup(this.windupMs / 1000)
         }
         break
       case 'windup':
       case 'swing':
         this.watchDefense()
-        if (this.phase === 'windup' && t > level.windupMs) {
+        if (this.phase === 'windup' && t > this.windupMs) {
           this.setPhase('swing')
           this.fx.sounds.swing()
         } else if (this.phase === 'swing' && t > SWING_MS) {
@@ -468,8 +476,8 @@ export class BoxingState {
   private backToIdle(): void {
     this.setPhase('idle')
     const level = LEVELS[this.level]
-    this.nextAttackAt = this.clock + level.attackMs * (0.75 + Math.random() * 0.5)
-    this.nextGuardAt = this.clock + level.guardMs * 0.5
+    this.nextAttackAt = this.clock + level.attackMs * this.tuning.attackGap * (0.75 + Math.random() * 0.5)
+    this.nextGuardAt = this.clock + level.guardMs * this.tuning.guardGap * 0.5
   }
 
   private changeGuard(): void {
@@ -487,7 +495,7 @@ export class BoxingState {
     this.lastZone = -1
     this.guard = next
     this.guardAt = this.clock
-    this.nextGuardAt = this.clock + level.guardMs * (0.8 + Math.random() * 0.4)
+    this.nextGuardAt = this.clock + level.guardMs * this.tuning.guardGap * (0.8 + Math.random() * 0.4)
   }
 
   private watchDefense(): void {
@@ -500,7 +508,7 @@ export class BoxingState {
 
   private landSwing(): void {
     this.swingEndAt = this.clock
-    if (this.clock - this.lastDodgeAt < DEFENSE_WINDOW_MS) {
+    if (this.clock - this.lastDodgeAt < this.tuning.defenseMs) {
       this.swingResult = 'dodge'
       this.defended++
       this.score += 40
@@ -509,7 +517,7 @@ export class BoxingState {
       this.showBanner('Dodge!', '#4FD8FF')
       this.popup('+40', this.width / 2, this.height * 0.3, '#4FD8FF', 1.2)
       this.tiltSpeed += this.attackSide * 0.04
-    } else if (this.clock - this.lastBlockAt < DEFENSE_WINDOW_MS) {
+    } else if (this.clock - this.lastBlockAt < this.tuning.defenseMs) {
       this.swingResult = 'block'
       this.defended++
       this.score += 25
@@ -523,7 +531,7 @@ export class BoxingState {
     } else {
       this.swingResult = 'hit'
       this.hitsTaken++
-      this.combo = 0
+      if (this.tuning.swingBreaksCombo) this.combo = 0
       this.ouchAt = this.clock
       this.happyAt = this.clock
       this.setPhase('gloat')

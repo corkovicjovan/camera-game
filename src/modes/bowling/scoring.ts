@@ -1,5 +1,4 @@
-/** A short game: 5 frames. The last frame works like the 10th frame of a real game. */
-export const FRAMES = 5
+// A game has `frames` frames (see levels.ts); the last frame works like the 10th frame of a real game.
 
 export interface FrameView {
   marks: string[]        // what each roll box shows: 'X', '/', '-', or a number
@@ -7,14 +6,14 @@ export interface FrameView {
 }
 
 /** The player's frames and running totals, with strike and spare bonuses. */
-export function scoreSheet(rolls: readonly number[]): FrameView[] {
-  const frames: FrameView[] = []
+export function scoreSheet(rolls: readonly number[], frames: number): FrameView[] {
+  const sheet: FrameView[] = []
   let i = 0
   let total = 0
   let known = true
-  for (let f = 0; f < FRAMES; f++) {
+  for (let f = 0; f < frames; f++) {
     const marks: string[] = []
-    const last = f === FRAMES - 1
+    const last = f === frames - 1
     let score: number | null = null
     if (i < rolls.length) {
       const a = rolls[i]
@@ -49,9 +48,9 @@ export function scoreSheet(rolls: readonly number[]): FrameView[] {
     }
     if (score === null) known = false
     if (known && score !== null) total += score
-    frames.push({ marks, total: known && score !== null ? total : null })
+    sheet.push({ marks, total: known && score !== null ? total : null })
   }
-  return frames
+  return sheet
 }
 
 /** Sum of the next n rolls after a strike or spare, or null when they are not rolled yet. */
@@ -73,23 +72,23 @@ function lastFrameRolls(rolls: readonly number[]): boolean {
   return true
 }
 
-/** Which frame (0-based) and roll in it the player is at; frame === FRAMES when done. */
-export function position(rolls: readonly number[]): { frame: number; roll: number } {
+/** Which frame (0-based) and roll in it the player is at; frame === frames when done. */
+export function position(rolls: readonly number[], frames: number): { frame: number; roll: number } {
   let i = 0
-  for (let f = 0; f < FRAMES - 1; f++) {
+  for (let f = 0; f < frames - 1; f++) {
     if (i >= rolls.length) return { frame: f, roll: 0 }
     if (rolls[i] === 10) { i += 1; continue }
     if (i + 1 >= rolls.length) return { frame: f, roll: 1 }
     i += 2
   }
   const rest = rolls.slice(i)
-  if (lastFrameRolls(rest)) return { frame: FRAMES, roll: 0 }
-  return { frame: FRAMES - 1, roll: rest.length }
+  if (lastFrameRolls(rest)) return { frame: frames, roll: 0 }
+  return { frame: frames - 1, roll: rest.length }
 }
 
 /** Final total. */
-export function total(rolls: readonly number[]): number {
-  const sheet = scoreSheet(rolls)
+export function total(rolls: readonly number[], frames: number): number {
+  const sheet = scoreSheet(rolls, frames)
   for (let f = sheet.length - 1; f >= 0; f--) if (sheet[f].total !== null) return sheet[f].total!
   return 0
 }

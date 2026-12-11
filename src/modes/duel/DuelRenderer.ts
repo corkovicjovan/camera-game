@@ -3,7 +3,7 @@ import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
 import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
-import { FINAL_MS, ROUND_MS, type Balloon, type DuelState } from './DuelState'
+import { FINAL_MS, type Balloon, type DuelState } from './DuelState'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
@@ -753,7 +753,7 @@ export class DuelRenderer {
     }
 
     // Timer bubble under the bar; at the top in solo
-    const remaining = state.running ? state.remaining : ROUND_MS
+    const remaining = state.running ? state.remaining : state.roundMs
     const final = state.inFinal
     const tx = width / 2
     const tr = 42
@@ -770,7 +770,7 @@ export class DuelRenderer {
     ctx.strokeStyle = INK
     ctx.stroke()
     ctx.beginPath()
-    ctx.arc(0, 0, tr - 8, -Math.PI / 2, -Math.PI / 2 + (remaining / ROUND_MS) * Math.PI * 2)
+    ctx.arc(0, 0, tr - 8, -Math.PI / 2, -Math.PI / 2 + (remaining / state.roundMs) * Math.PI * 2)
     ctx.lineWidth = 6
     ctx.lineCap = 'round'
     ctx.strokeStyle = final ? 'white' : remaining <= FINAL_MS * 2 ? '#FF9F1C' : '#3DDC97'

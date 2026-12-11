@@ -1,5 +1,4 @@
 import type { ModeDefinition } from '../types'
-import { WALLS } from './shapes'
 import { COLORS, NAMES, ShapeWallRenderer } from './ShapeWallRenderer'
 import { MAX_PLAYERS, POINTS, ShapeWallState, TIPS, type ShapeWallEvents } from './ShapeWallState'
 import { playBonk, playClose, playCount, playFitting, playPass, playWall } from './sounds'
@@ -12,7 +11,6 @@ declare global {
 }
 
 /** Stars on the game-over panel, by the best player's points out of the most possible. */
-const BEST_POSSIBLE = WALLS * POINTS.perfect
 const RATING_SHARES = [0.3, 0.55, 0.8]
 
 export const mode: ModeDefinition = {
@@ -26,14 +24,16 @@ export const mode: ModeDefinition = {
   order: 44,
   findHint: 'Step back so the camera sees you. A friend can join!',
 
-  create({ ctx, audio, voice, body, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect } = context
     const renderer = new ShapeWallRenderer(ctx, body, cameraAspect)
 
     const events: ShapeWallEvents = {
       wallStart(shape, wall) {
         playWall(audio)
-        if (wall === WALLS - 1) void voice.say('Last wall!', { interrupt: true })
-        void voice.say(shape.spec.say, { interrupt: wall < WALLS - 1 })
+        const last = state.walls - 1
+        if (wall === last) void voice.say('Last wall!', { interrupt: true })
+        void voice.say(shape.spec.say, { interrupt: wall < last })
       },
       count(n) {
         playCount(audio, n)
@@ -86,7 +86,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         renderer.clearEffects()
       },
 
@@ -101,15 +101,16 @@ export const mode: ModeDefinition = {
         const ranked = state.players.filter((p) => p.played).sort((a, b) => b.score - a.score)
         const top = ranked[0]
         const score = top?.score ?? 0
-        const rating = RATING_SHARES.filter((s) => score >= s * BEST_POSSIBLE).length as 0 | 1 | 2 | 3
+        const walls = state.walls
+        const rating = RATING_SHARES.filter((s) => score >= s * walls * POINTS.perfect).length as 0 | 1 | 2 | 3
         if (state.solo) {
           const fits = top?.fits ?? 0
           return {
             score,
-            detail: `${fits} of ${WALLS} walls fit`,
+            detail: `${fits} of ${walls} walls fit`,
             rating,
-            headline: fits === WALLS ? 'Wall master!' : 'All walls done!',
-            cheer: fits === WALLS ? 'You fit through every wall!' : undefined
+            headline: fits === walls ? 'Wall master!' : 'All walls done!',
+            cheer: fits === walls ? 'You fit through every wall!' : undefined
           }
         }
         const tie = ranked[1].score === score

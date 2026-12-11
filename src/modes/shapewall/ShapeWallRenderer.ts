@@ -9,7 +9,6 @@ import {
   R_HIP, R_KN, R_SH, R_WR
 } from '../dance/figure'
 import type { Shape } from './shapes'
-import { WALLS } from './shapes'
 import { CLOSE, FIT, RESULT_MS, TIPS, type Grade, type Player, type ShapeWallState } from './ShapeWallState'
 
 export const COLORS = ['#4FA3FF', '#FF7EB6'] as const
@@ -805,7 +804,7 @@ export class ShapeWallRenderer {
     const gap = dotR * 3
     const x0 = 14 + dotR
     const y = top + badgeR + 24
-    for (let w = 0; w < WALLS; w++) {
+    for (let w = 0; w < state.walls; w++) {
       const current = w === state.wall
       ctx.beginPath()
       ctx.arc(x0 + w * gap, y, current ? dotR * 1.4 : dotR, 0, Math.PI * 2)

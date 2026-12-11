@@ -6,9 +6,9 @@ import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type
 import { getSprite } from '../../renderer/sprites'
 import { RESULT_MS, type BowlingGame, type Outcome } from './BowlingGame'
 import {
-  BALL_R, DECK_END, GUTTER_WIDTH, KICKBACK, LANE_HALF, LANE_LENGTH, PIN_HEIGHT, PIN_R, PIT_END, type Pin
+  DECK_END, GUTTER_WIDTH, KICKBACK, LANE_HALF, LANE_LENGTH, PIN_HEIGHT, PIN_R, PIT_END, type Pin
 } from './physics'
-import { FRAMES, scoreSheet, type FrameView } from './scoring'
+import { scoreSheet, type FrameView } from './scoring'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
@@ -467,7 +467,8 @@ export class BowlingRenderer {
     const ball = game.lane.ball
     const color = COLORS[game.active]
     const z0 = 0.25
-    const z1 = LANE_LENGTH - BALL_R - PIN_R
+    const ballR = game.lane.ballR
+    const z1 = LANE_LENGTH - ballR - PIN_R
     if (!this.project(ball.x + ((ball.target - ball.x) * z0) / LANE_LENGTH, 0.005, z0)) return
     const x0 = this.px
     const y0 = this.py
@@ -507,7 +508,7 @@ export class BowlingRenderer {
     ctx.globalAlpha = 0.35
     ctx.fillStyle = color
     ctx.beginPath()
-    ctx.ellipse(x0, y0, BALL_R * 1.6 * s0, BALL_R * 0.6 * s0, 0, 0, Math.PI * 2)
+    ctx.ellipse(x0, y0, ballR * 1.6 * s0, ballR * 0.6 * s0, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.globalAlpha = 1
   }
@@ -591,7 +592,8 @@ export class BowlingRenderer {
   private drawBall(game: BowlingGame): void {
     const ctx = this.ctx
     const ball = game.lane.ball
-    const y = ball.gutter ? BALL_R - 0.06 : BALL_R
+    const ballR = game.lane.ballR
+    const y = ball.gutter ? ballR - 0.06 : ballR
     if (!this.project(ball.x, 0, ball.z)) return
     const sx = this.px
     const sy = this.py
@@ -599,11 +601,11 @@ export class BowlingRenderer {
     ctx.globalAlpha = 0.3
     ctx.fillStyle = '#2A1A08'
     ctx.beginPath()
-    ctx.ellipse(sx, sy, BALL_R * 1.2 * s, BALL_R * 0.4 * s, 0, 0, Math.PI * 2)
+    ctx.ellipse(sx, sy, ballR * 1.2 * s, ballR * 0.4 * s, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.globalAlpha = 1
     this.project(ball.x, y, ball.z)
-    this.drawBallSprite(game.active, this.px, this.py, BALL_R * 2 * this.ps, ball.roll)
+    this.drawBallSprite(game.active, this.px, this.py, ballR * 2 * this.ps, ball.roll)
   }
 
   /** The ball with finger holes that turn as it rolls away (roll in radians). */
@@ -809,7 +811,8 @@ export class BowlingRenderer {
     const x0 = (this.width - width) / 2
     const nameW = 92
     const totalW = 86
-    const cellW = (width - nameW - totalW) / FRAMES
+    const { frames } = game.tuning
+    const cellW = (width - nameW - totalW) / frames
     const rowH = 46
     const top = 8
     const scores = game.scores()
@@ -836,7 +839,7 @@ export class BowlingRenderer {
       ctx.fillStyle = 'white'
       ctx.fillText(game.players.length === 1 ? 'You' : NAMES[i], x0 + nameW / 2, y + rowH / 2 + 1)
 
-      for (let fIdx = 0; fIdx < FRAMES; fIdx++) {
+      for (let fIdx = 0; fIdx < frames; fIdx++) {
         const cx = x0 + nameW + fIdx * cellW
         const current = active && fIdx === game.frame
         if (current) {
@@ -850,7 +853,7 @@ export class BowlingRenderer {
         ctx.lineTo(cx, y + rowH - 6)
         ctx.stroke()
         const frame = sheet[fIdx]
-        const boxes = fIdx === FRAMES - 1 ? 3 : 2
+        const boxes = fIdx === frames - 1 ? 3 : 2
         const bw = 20
         for (let k = 0; k < boxes; k++) {
           const bx = cx + cellW - 4 - (boxes - k) * bw
@@ -870,7 +873,7 @@ export class BowlingRenderer {
           ctx.fillText(String(frame.total), cx + cellW * 0.32, y + rowH - 14)
         }
       }
-      const tx = x0 + nameW + FRAMES * cellW
+      const tx = x0 + nameW + frames * cellW
       ctx.fillStyle = DEEP[i]
       ctx.beginPath()
       ctx.roundRect(tx + 4, y + 4, totalW - 8, rowH - 8, 10)
@@ -886,9 +889,10 @@ export class BowlingRenderer {
   private sheet(game: BowlingGame, i: number): FrameView[] {
     const rolls = game.players[i].rolls
     const cache = this.sheets[i]
-    if (cache.count !== rolls.length) {
+    const { frames } = game.tuning
+    if (cache.count !== rolls.length || cache.frames.length !== frames) {
       cache.count = rolls.length
-      cache.frames = scoreSheet(rolls)
+      cache.frames = scoreSheet(rolls, frames)
     }
     return cache.frames
   }
@@ -905,7 +909,7 @@ export class BowlingRenderer {
     ctx.font = SMALL_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const last = game.frame === FRAMES - 1
+    const last = game.frame === game.tuning.frames - 1
     const text = game.roll === 0 ? (last ? 'Last frame!' : `Frame ${game.frame + 1}`) : 'Again!'
     drawOutlinedText(ctx, text, 0, 0, COLORS[game.active], 10)
     ctx.restore()

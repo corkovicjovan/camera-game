@@ -1,6 +1,6 @@
 import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { balloonColor, COLORS, DuelRenderer, NAMES } from './DuelRenderer'
-import { DuelState, ROUND_MS, type DuelEvents } from './DuelState'
+import { DuelState, type DuelEvents } from './DuelState'
 import { playFreeze, playGold, playHurry, playPop, playSpiky, playTick, playVictory } from './sounds'
 
 /** Stars on the game-over panel, by the winner's score. Real kids pop fewer than the simulator. */
@@ -32,7 +32,8 @@ export const soloMode: ModeDefinition = {
   create: (context) => createDuel(context, true)
 }
 
-function createDuel({ ctx, audio, body, cameraAspect, best }: ModeContext, solo: boolean): ModeInstance {
+function createDuel(context: ModeContext, solo: boolean): ModeInstance {
+  const { ctx, audio, body, cameraAspect, best } = context
   const renderer = new DuelRenderer(ctx, body, cameraAspect, solo)
 
   const events: DuelEvents = {
@@ -76,7 +77,7 @@ function createDuel({ ctx, audio, body, cameraAspect, best }: ModeContext, solo:
     },
 
     reset() {
-      state.reset()
+      state.reset(context.level)
       renderer.clearEffects()
     },
 
@@ -86,7 +87,7 @@ function createDuel({ ctx, audio, body, cameraAspect, best }: ModeContext, solo:
 
     update(deltaTime, now) {
       state.update(deltaTime, now)
-      if (state.clock < ROUND_MS) return null
+      if (!state.finished) return null
 
       const blue = state.players[0].score
       const pink = state.players[1].score

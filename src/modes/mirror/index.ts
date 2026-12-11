@@ -1,15 +1,15 @@
 import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { COLORS, MirrorRenderer } from './MirrorRenderer'
-import { BOLD_POINTS, GREAT_POINTS, MirrorState, SOLO_TURNS, TURNS_EACH, type MirrorEvents } from './MirrorState'
+import { BOLD_POINTS, GREAT_POINTS, MirrorState, type MirrorEvents } from './MirrorState'
 import {
   playBeat, playBold, playCopyStart, playFreeze, playGood, playGreat, playMatched, playTry, playTurn
 } from './sounds'
 
-/** Stars on the game-over panel, by the winner's score out of the most possible. */
-const BEST_POSSIBLE = TURNS_EACH * (GREAT_POINTS + BOLD_POINTS)
+/**
+ * Stars on the game-over panel, by the winner's score out of the most possible: a great copy
+ * and a bold pose in each of the player's turns. Copy the Coach: a great copy of every pose.
+ */
 const RATING_SHARES = [0.3, 0.55, 0.8]
-/** Copy the Coach: the most possible is a great copy of every pose. */
-const SOLO_BEST_POSSIBLE = SOLO_TURNS * GREAT_POINTS
 
 export const mode: ModeDefinition = {
   id: 'mirror',
@@ -35,7 +35,8 @@ export const soloMode: ModeDefinition = {
   create: (context) => createMirror(context, true)
 }
 
-function createMirror({ ctx, audio, body, cameraAspect }: ModeContext, solo: boolean): ModeInstance {
+function createMirror(context: ModeContext, solo: boolean): ModeInstance {
+  const { ctx, audio, body, cameraAspect } = context
   const renderer = new MirrorRenderer(ctx, body, cameraAspect, solo)
   /** Copy the Coach: great copies this round, for the game-over line. */
   let greats = 0
@@ -89,7 +90,7 @@ function createMirror({ ctx, audio, body, cameraAspect }: ModeContext, solo: boo
     },
 
     reset() {
-      state.reset()
+      state.reset(context.level)
       renderer.clearEffects()
       greats = 0
     },
@@ -109,10 +110,11 @@ function createMirror({ ctx, audio, body, cameraAspect }: ModeContext, solo: boo
 
       const blue = state.players[0].score
       if (solo) {
+        const bestPossible = state.turns * GREAT_POINTS
         return {
           score: blue,
           detail: greats === 1 ? '1 great copy' : `${greats} great copies`,
-          rating: RATING_SHARES.filter((s) => blue >= s * SOLO_BEST_POSSIBLE).length as 0 | 1 | 2 | 3,
+          rating: RATING_SHARES.filter((s) => blue >= s * bestPossible).length as 0 | 1 | 2 | 3,
           headline: 'Well done!'
         }
       }
@@ -121,10 +123,11 @@ function createMirror({ ctx, audio, body, cameraAspect }: ModeContext, solo: boo
       const pink = state.players[1].score
       const top = Math.max(blue, pink)
       const tie = blue === pink
+      const bestPossible = state.tuning.turnsEach * (GREAT_POINTS + BOLD_POINTS)
       return {
         score: top,
         detail: `Blue ${blue} – Pink ${pink}`,
-        rating: RATING_SHARES.filter((s) => top >= s * BEST_POSSIBLE).length as 0 | 1 | 2 | 3,
+        rating: RATING_SHARES.filter((s) => top >= s * bestPossible).length as 0 | 1 | 2 | 3,
         headline: tie ? 'It’s a tie!' : blue > pink ? 'Blue wins!' : 'Pink wins!',
         headlineColor: tie ? undefined : COLORS[blue > pink ? 0 : 1],
         cheer: tie ? 'Perfect copy cats!' : 'Great posing, both of you!'

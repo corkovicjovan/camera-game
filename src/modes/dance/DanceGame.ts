@@ -1,4 +1,5 @@
 import type { AudioManager } from '../../audio/AudioManager'
+import { atLevel, type Level } from '../../game/level'
 import { angleDiff } from '../../game/math'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 import { L_THIGH, LIMB_JOINTS, matchPose, PART_COUNT, PoseAngles, R_THIGH, TORSO, type Tolerance } from '../../pose/poseMatch'
@@ -12,6 +13,7 @@ import {
   drawDancer, drawStickFigure, layoutFigure
 } from './figure'
 import { buildRoutine, OUTRO_BEATS, POSES, REST, type DancePose, type Note, type Routine } from './poses'
+import { LEVELS, type Tuning } from './levels'
 import { DanceSounds } from './sounds'
 
 // ---------------------------------------------------------------- tuning
@@ -25,9 +27,8 @@ const SEGMENT_OK = 0.7
 /** Average match during a hold that earns the hold bonus. */
 const HOLD_OK = 0.55
 
-/** Beats before and after the hit in which the best match counts. Later is looser: kids react late. */
+/** Beats before the hit in which the best match counts; the beats after are windowAfter in levels.ts (later is looser: kids react late). */
 const WINDOW_BEFORE = 0.45
-const WINDOW_AFTER = 0.7
 /** From this many beats before the hit, a perfect match is judged at once. */
 const EARLY_PERFECT = 0.2
 /** Beats a card takes to slide from the right edge to the hit ring. */
@@ -39,10 +40,17 @@ const LEAD_BEATS = 4
 const COACH_LEAD = 1
 /** Without visible legs, a leg move can score at most Good. */
 const LEGS_UNSEEN_MAX = 0.75
-/** Angle error that still scores full, and the error that scores nothing: arms, then legs and torso. */
-const ARM_TOLERANCE: Tolerance = { full: 22 * Math.PI / 180, zero: 70 * Math.PI / 180 }
-const LEG_TOLERANCE: Tolerance = { full: 28 * Math.PI / 180, zero: 85 * Math.PI / 180 }
-const TOLERANCE: readonly Tolerance[] = Array.from({ length: PART_COUNT }, (_, i) => (i < 4 ? ARM_TOLERANCE : LEG_TOLERANCE))
+/** Angle error in degrees that still scores full, and the error that scores nothing: arms, then legs and torso. */
+const ARM_TOLERANCE: Tolerance = { full: 22, zero: 70 }
+const LEG_TOLERANCE: Tolerance = { full: 28, zero: 85 }
+
+/** The tolerance of each part in radians, times `scale` (tolerance in levels.ts). */
+function tolerances(scale: number): Tolerance[] {
+  return Array.from({ length: PART_COUNT }, (_, i) => {
+    const t = i < 4 ? ARM_TOLERANCE : LEG_TOLERANCE
+    return { full: t.full * Math.PI / 180 * scale, zero: t.zero * Math.PI / 180 * scale }
+  })
+}
 
 const COMBO_BONUS = 5
 const COMBO_BONUS_MAX = 20
@@ -157,6 +165,9 @@ export class DanceGame {
   private endBeat = 0
 
   // Round
+  /** The numbers of the age preset, see levels.ts, and the match tolerance they give; set in reset(). */
+  private tuning: Tuning = atLevel(LEVELS, 1)
+  private tolerance: readonly Tolerance[] = tolerances(1)
   /** The routine of this round: a new one each round, see buildRoutine. */
   routine: Routine | undefined
   private notes: NoteState[] = []
@@ -267,8 +278,11 @@ export class DanceGame {
     return r
   }
 
-  reset(): void {
-    this.routine = buildRoutine(this.routine)
+  /** A new round at the age preset `level`. */
+  reset(level: Level): void {
+    this.tuning = atLevel(LEVELS, level)
+    this.tolerance = tolerances(this.tuning.tolerance)
+    this.routine = buildRoutine(this.routine, level)
     this.notes = this.routine.notes.map((note) => ({
       note, best: 0, judgement: -1, judgedAt: 0, holdSum: 0, holdCount: 0, holdDone: note.hold === 0, doneAt: Infinity
     }))
@@ -337,7 +351,7 @@ export class DanceGame {
     while (this.cursor < this.notes.length) {
       const ns = this.notes[this.cursor]
       if (ns.judgement < 0) {
-        if (beat < ns.note.beat + WINDOW_AFTER) break
+        if (beat < ns.note.beat + this.tuning.windowAfter) break
         this.judge(ns)
       }
       if (!ns.holdDone) {
@@ -393,7 +407,7 @@ export class DanceGame {
   private matchPose(pose: DancePose): number {
     const seen = this.angles.ok
     this.legsSeen = seen[L_THIGH] === 1 || seen[R_THIGH] === 1
-    const match = matchPose(pose.angles, null, this.angles, pose.weights, TOLERANCE, this.partScores)
+    const match = matchPose(pose.angles, null, this.angles, pose.weights, this.tolerance, this.partScores)
     return pose.legs && !this.legsSeen ? Math.min(match, LEGS_UNSEEN_MAX) : match
   }
 
@@ -618,7 +632,7 @@ export class DanceGame {
     ctx.stroke()
 
     // Colored core: green when that limb matches, else the move's color, dashed
-    matchPose(pose.angles, null, this.angles, pose.weights, TOLERANCE, this.partScores)
+    matchPose(pose.angles, null, this.angles, pose.weights, this.tolerance, this.partScores)
     const scores = this.partScores
     this.dash[0] = width * 1.4
     this.dash[1] = width * 1.1

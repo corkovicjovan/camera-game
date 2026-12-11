@@ -3,7 +3,7 @@ import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
-import { LAZY_MS, LIVES, ROUNDS, STILL_MOTION, type FreezeState, type Player } from './FreezeState'
+import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
 
 export const COLORS = ['#4FA3FF', '#FF7EB6', '#3DDC97', '#FF9F1C'] as const
 export const NAMES = ['Blue', 'Pink', 'Green', 'Orange'] as const
@@ -548,7 +548,7 @@ export class FreezeRenderer {
       if (!state.present(p, now)) continue
       const a = this.screen(p.box.left, p.box.top)
       const b = this.screen(p.box.right, p.box.bottom)
-      ctx.strokeStyle = p.motion > STILL_MOTION ? RED : '#3DDC97'
+      ctx.strokeStyle = p.motion > state.tuning.stillMotion ? RED : '#3DDC97'
       ctx.lineWidth = 2
       ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y)
       ctx.fillStyle = 'white'

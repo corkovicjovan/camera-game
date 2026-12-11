@@ -26,7 +26,8 @@ export const mode: ModeDefinition = {
   order: 12,
   findHint: 'Step back so the camera sees you. A grown-up can help wipe!',
 
-  create({ ctx, audio, voice, body, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect } = context
     const renderer = new WipeRenderer(ctx, body, cameraAspect)
     let lastSqueak = 0
 
@@ -68,7 +69,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         renderer.clearEffects()
       },
 

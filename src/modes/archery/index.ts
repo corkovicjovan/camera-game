@@ -24,7 +24,8 @@ export const mode: ModeDefinition = {
   findHint: 'Step back so the camera can see both your arms',
   calibration: ['tpose', 'reach'],
 
-  create({ ctx, audio, body, cameraAspect }) {
+  create(context) {
+    const { ctx, audio, body, cameraAspect } = context
     const renderer = new ArcheryRenderer(ctx, body, cameraAspect)
     const state = new ArcheryState({
       sounds: new ArcherySounds(audio),
@@ -39,7 +40,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
       },
 
       calibrated([profile]) {
