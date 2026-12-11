@@ -41,10 +41,10 @@ intro.shapewall	Shape Wall. A wall with a hole is coming! Make the same shape to
 intro.duel_solo	Balloon Pop. Pop the blue balloons with your hands or head!	Balloon Pop! Pop the blue balloons with your hands or head!
 intro.volley_solo	Keep It Up. Bump the beach ball up. Don’t let it land!	Keep It Up! Bump the beach ball up. Don’t let it land!
 intro.mirror_solo	Copy the Coach. Watch the coach strike a pose, then copy it!	Copy the Coach! Watch the coach strike a pose, then copy it!
-intro.race_solo	Time Trial. Run on the spot. Beat your best time!	Time Trial! Run on the spot. Beat your best time!
-intro.beatblocks	Beat Blocks. Swipe each block the way its arrow points: blue with your left hand, pink with your right!	Beat Blocks! Swipe each block the way its arrow points. Blue with your left hand, pink with your right!
+intro.race_solo	Race the Clock. Run on the spot. Beat your best time!	Race the Clock! Run on the spot. Beat your best time!
+intro.beatblocks	Beat Blocks. Swipe each block the way its arrow points. Left hand blue, right hand pink!	Beat Blocks! Swipe each block the way its arrow points. Left hand blue, right hand pink!
 intro.playroom	Magic Playroom. Snow, leaves and bubbles play with you. Move, wiggle and shake!	Magic Playroom! Snow, leaves and bubbles play with you. Move, wiggle and shake!
-intro.sportsday	Sports Day. Long jump and javelin: run on the spot, then jump or throw. Win medals!	Sports Day! Long jump and javelin. Run on the spot, then jump or throw. Win medals!
+intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win medals!	Sports Day! Run on the spot, then jump far or throw far. Win medals!
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
 start.rotate	Turn your phone sideways, so you both fit!

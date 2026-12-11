@@ -8,12 +8,12 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu is a toy theater stage. The games hang as posters in rows, one row for each kind of game: Move and catch, Dance and music, Sports, Run, jump and fly, Play together (the 2-player games) and Little ones. With the 🐣 Little preset, the Little ones row comes first. The rows are in `src/game/menuGroups.ts`. A new game that is in no row shows in a last row, "More games". On a touch screen, a row that is wider than the screen scrolls sideways. With a mouse, the row wraps. Each poster shows a picture, the name, a short how-to (on screens with room for it) and your best score. A 2-player game has a "2 players" badge. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
+1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
-Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Time Trial (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
+Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
 
-Every game saves a best score in the browser, one for each player and each age preset (see [Players](#players) and [Age Presets](#age-presets)). For Sprint Race and Time Trial, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
+Every game saves a best score in the browser, one for each player and each age preset (see [Players](#players) and [Age Presets](#age-presets)). For Sprint Race and Race the Clock, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
 ### Catch the Stars
 Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
@@ -88,7 +88,7 @@ The solo version of Beach Volley, with no net. Bump the beach ball up with your 
 ### Copy the Coach
 The solo version of Copy Cat. A cartoon coach from Dance Party shows a pose on the beat. Then you have 4 seconds to copy it. A close copy gives more points: 3 for great and 2 for good. The coach shows 8 poses, a new mix each round.
 
-### Time Trial
+### Race the Clock
 The solo version of Sprint Race: 100 m alone against the clock. Run on the spot and jump over the hurdles, as in Sprint Race. After your first finished run, a see-through runner shows your best run so far. Beat it for a new best time. The best time and its runner are saved in the browser.
 
 ### Balloon Battle (2 players)
@@ -166,7 +166,7 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 | Copy (Copy the Coach) | Copy the pose of the coach |
 | Pop (Balloon Pop) | Touch a balloon with a hand or your head |
 | Keep up (Keep It Up) | Bump the ball up with a hand or your head |
-| Run (Sprint Race, Time Trial) | Run on the spot with high knees, or pump your arms; jump over hurdles |
+| Run (Sprint Race, Race the Clock) | Run on the spot with high knees, or pump your arms; jump over hurdles |
 | Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
 | Go back | Press the Back button in the top-left corner, the browser Back button or the Android back gesture, or press `Escape`. Each screen but the menu has the Back button |
 | Leave a game | Press Back. During a round, the game stands still and asks "Leave the game?". Yes goes to the menu. No, or Back again, goes on with the game after 3-2-1. On the game-over panel, Back goes to the menu at once |
@@ -401,7 +401,7 @@ src/
 │   ├── duel/       # Balloon Battle (2 players) and Balloon Pop
 │   ├── volley/     # Beach Volley (2 players) and Keep It Up
 │   ├── mirror/     # Copy Cat (2 players) and Copy the Coach
-│   ├── race/       # Sprint Race (2 players) and Time Trial
+│   ├── race/       # Sprint Race (2 players) and Race the Clock
 │   ├── bowling/    # Bowling Party (2 players) and Solo Bowling
 │   └── *-solo/     # Solo versions: a menu card, and the solo mode of its game
 ├── pose/           # MediaPipe pose detection (up to 2 people) and hand detection

@@ -3,7 +3,7 @@ import type { ModeInfo } from '../types'
 export const meta: ModeInfo = {
   id: 'sportsday',
   title: 'Sports Day',
-  description: 'Long jump and javelin: run on the spot, then jump or throw. Win medals!',
+  description: 'Run on the spot, then jump far or throw far. Win medals!',
   art: 'race-trophy',
   card: { color: '#FFB547', deep: '#D9661F', ink: '#2B2D5B' },
   players: 1,
