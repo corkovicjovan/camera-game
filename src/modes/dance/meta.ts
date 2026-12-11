@@ -10,6 +10,8 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 1,
   body: 'body',
+  customView: true,
+  wideArms: true,
   order: 40,
   findHint: 'Step back until the camera sees you from head to knees',
   sprites: ['star']

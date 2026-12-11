@@ -24,7 +24,7 @@ Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Ba
 Every game saves a best score in the browser, one for each player and each difficulty (see [Players](#players) and [Difficulty](#difficulty)). For Sprint Race and Race the Clock, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
 ### Catch the Stars
-Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
+Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. The game draws your body where the catch zone is, also at the edges of the screen. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
 
 ### Star Rush
 Catch the Stars with a clock: catch as many stars as you can in 90 seconds. The clock in the top-left corner turns red in the last 10 seconds, and it ticks in the last 5. Star Rush saves its own best score. Your stars depend on your score: 10, 25 and 45 points.
@@ -198,7 +198,7 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 
 ## Playing on a Phone
 
-Put the phone upright on a table or a shelf, at about waist height, and step two big steps back. Turn the phone sideways for 2-player games: a phone in portrait shows only a narrow strip of the room. Before a 2-player game, a phone in portrait shows a "Turn your phone sideways" card. The game starts when you turn the phone, or when you tap "Play upright".
+Put the phone upright on a table or a shelf, at about waist height, and step two big steps back. Turn the phone sideways for games with more than one person and for games with wide arm moves: a phone in portrait shows only about 60 % of the width of the camera view. Before such a game, a phone in portrait shows a "Turn your phone sideways" card. The card asks for 2-player games, for games that friends can join (`maxPeople`), and for games whose `meta.ts` sets `wideArms` (Bow Hero, Beat Blocks, Body Bop, Dance Party, Balloon Pop, Copy the Coach, Super Slice, Space Flap and Keep It Up). The game starts when you turn the phone, or when you tap "Play upright". The rule is in `src/game/rotate.ts`.
 
 - The screen stays on while a game runs (Screen Wake Lock API). On the menu, the phone can lock as usual.
 - If the game goes to the background (a call, another app), it pauses. When you come back, it counts 3-2-1 again before play goes on.
@@ -208,7 +208,7 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 - The buttons stay out of the notch and the home bar. The game does not vibrate, because the phone stands on a table or a stand.
 - The first start on a phone shows a short "Set up your phone" guide. The menu button "📱 How to set up the phone" shows it again.
 - The menu works while the models download (about 8 MB on the first start). The menu shows the progress. If you start a game before the download ends, the start screen shows a progress bar.
-- On Android, a tap on a game opens the game in fullscreen, and a 2-player game also turns the screen sideways. iPhone Safari has no fullscreen for web pages. Add the game to the home screen (Share, then Add to Home Screen) to play without the browser bars.
+- On Android, a tap on a game opens the game in fullscreen, and a game that asks to turn the phone also turns the screen sideways. iPhone Safari has no fullscreen for web pages. Add the game to the home screen (Share, then Add to Home Screen) to play without the browser bars.
 - If you turn the phone while the game looks for the players, the camera starts again with the new shape. During play, the camera does not change.
 
 ## Settings
@@ -245,7 +245,7 @@ While the game looks for the players, it shows the game scene and a dashed body 
 
 ## Voice Coach
 
-A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints, counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
+A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints and the edge hints of [Edge Hints](#edge-hints), counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
 
 Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. If a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line.
 
@@ -404,9 +404,31 @@ To play every game from the menu to the game-over panel with `?sim=auto`, start 
 
 ## Room Setup and Zoom
 
-In a big room, kids stand far from the camera and look small. The **Room setup** button in the Camera section of Settings opens the room setup: a live camera picture where the bright frame is what the games see. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
+In a big room, kids stand far from the camera and look small. The **Room setup** button in the Camera section of Settings opens the room setup: a live camera picture where the bright frame is what the game shows on this screen. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
+
+The games fill the screen with the view (a cover fit). When the screen has another shape than the camera picture, the screen cuts off a part of the view: on a phone held upright, about 20 % on each side. So the bright frame of the room setup has the shape of the screen, and auto fit makes the players fit in the part that the screen shows, not only in the view (in games with `customView`, in the whole view). Auto fit frames only the players: in a 1-player game the person nearest to the camera, not a grown-up on the sofa. The find guide turns the head, the hands and the feet green only when the screen shows them. The code is in `src/vision/screenRect.ts` and `src/vision/Framing.ts`.
+
+In a 1-player game, the game draws only the player during a round (the calibration, the countdown and play), in every display mode. Other people show before the round starts, so a kid can see who the camera found.
 
 The zoom happens before the pose model runs, so far players look bigger to the model. Games need no changes: the view always has the shape of the camera picture. A camera that can zoom by itself does part of the zoom. Software cannot show more than the camera's widest view: if you do not fit at 1x, step back. In `?sim`, set `sim.people[0].size = 0.5` to make a player stand farther away.
+
+## Edge Hints
+
+During play, the shell tells a kid when the screen is about to lose them. The rules look at the part of the view that the screen shows:
+
+| Hint | When |
+|------|------|
+| Step left, Step right | The body middle is in the outer 12 % of the screen width. The direction is the kid's own: with the mirror on, a kid at the left screen edge steps right. |
+| Step back | The nose is above the top 3 % of the screen, or the torso (shoulders to hips) is taller than 38 % of the screen height (55 % in arms games, 34 % in running and jumping games). |
+| Come closer | The torso is shorter than 9 % of the screen height (12 % in arms games). |
+| Hands in the picture | A wrist is more than 2 % past a screen edge. |
+| Move apart | Two players stand nearer than 1.4 shoulder widths. |
+
+A hint shows when its condition holds for 1.2 s. It shows for 3 s at most, and it goes away when the kid fixes it. The shell shows at most one new hint every 6 s, never during the countdown or "Go!", and the "Come back" hint goes first. The voice says each hint once, in English. The screen shows it in the language of the screen.
+
+A colored half circle at the screen edge marks a head, a hand or a foot of a player that is out of the screen (feet only in games for the whole body). Games that draw the player in a place of their own, not over the whole screen, set `customView` in `meta.ts` (Bow Hero, Robot Boxing, the bowling games, Dance Party, the race games, Metro Dash, Sports Day and the star games). For them the hints use the whole view, and the edge markers do not show. In Avatar mode, an arm or a leg that reaches out of the camera picture points to that edge, instead of dropping to the idle pose.
+
+All thresholds are named constants in `src/game/edgeTuning.ts`. They come from the code and `?sim`, not from a test with a real phone. Tune them there after a test with kids and a phone. The rules are in `src/game/edgeHints.ts`, and `npm test` runs `scripts/edges.test.mjs`.
 
 ## Tracking Performance
 
@@ -474,7 +496,7 @@ public/voice/en/    # Recorded voice lines (MP3)
 ## Add a Game
 
 1. Make a folder `src/modes/<name>/`.
-2. In `src/modes/<name>/meta.ts`, export `meta`, a `ModeInfo` (see `src/modes/types.ts`). It holds the menu card and what the shell needs before the game runs. The `id` is the folder name. The menu finds the folder by itself. Set the three badge values: `age` (3, 5 or 7), `playerCount` (1, 2 or `'1-2'`) and `body` (`'hands'`, `'arms'`, `'body'` or `'jump'`). `npm test` makes sure that `playerCount` agrees with `players`, `maxPeople` and `hands`.
+2. In `src/modes/<name>/meta.ts`, export `meta`, a `ModeInfo` (see `src/modes/types.ts`). It holds the menu card and what the shell needs before the game runs. The `id` is the folder name. The menu finds the folder by itself. Set the three badge values: `age` (3, 5 or 7), `playerCount` (1, 2 or `'1-2'`) and `body` (`'hands'`, `'arms'`, `'body'` or `'jump'`). `npm test` makes sure that `playerCount` agrees with `players`, `maxPeople` and `hands`. Set `wideArms: true` when the arms reach far out to the sides: a phone held upright then asks to turn sideways (see [Playing on a Phone](#playing-on-a-phone)). Set `customView: true` when the game does not draw the players over the whole screen with `coverRect` (see [Edge Hints](#edge-hints)).
 3. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` with the `create` function of the game.
 4. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name. List each sprite that the game draws in `sprites` in `meta.ts`. In development, the console shows an error for a sprite that is not in the list.
 5. Use `audio.tone()` and `audio.noise()` for new sounds.

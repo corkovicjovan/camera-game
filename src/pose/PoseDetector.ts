@@ -192,6 +192,11 @@ export class PoseFrameBuilder {
     this.tracker = new Tracker(options.smooth ?? false, options.holdMs ?? 0)
   }
 
+  /** Tracker id of the person that these raw points (an entry of the last `build`) belong to; -1 for none. */
+  idOf(raw: readonly Landmark[]): number {
+    return this.tracker.tracks.find((track) => track.raw === raw)?.id ?? -1
+  }
+
   build(people: Landmark[][], timestamp: number): PoseFrame {
     const { tracks, seen } = this.tracker
     this.tracker.update(people, timestamp)
@@ -335,8 +340,11 @@ export class PoseDetector {
   /**
    * Runs pose detection on the current video frame (or the view cut out of it). `onMasks`
    * gets the people's silhouettes, none while masks are off; they are only valid during the call.
+   * `only` set: only the silhouette of the person with this tracker id (TrackedPerson.id).
    */
-  detect(image: HTMLVideoElement | HTMLCanvasElement, timestamp: number, onMasks?: (masks: MPMask[]) => void): PoseFrame {
+  detect(
+    image: HTMLVideoElement | HTMLCanvasElement, timestamp: number, onMasks?: (masks: MPMask[]) => void, only: number | null = null
+  ): PoseFrame {
     let people: Landmark[][] = []
     // MediaPipe needs every timestamp to be larger than the one before
     this.lastTimestamp = Math.max(timestamp, this.lastTimestamp + 1)
@@ -346,10 +354,15 @@ export class PoseDetector {
     if (result) {
       people = result.landmarks.map((points: NormalizedLandmark[]) =>
         points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })))
-      onMasks?.(result.segmentationMasks ?? [])
+    }
+    // The frame first: it gives each mask (in the order of the people) its tracker id
+    const frame = this.frames.build(people, this.lastTimestamp)
+    if (result) {
+      const masks = result.segmentationMasks ?? []
+      onMasks?.(only === null ? masks : masks.filter((_, i) => this.frames.idOf(people[i]) === only))
       result.close()
     }
-    return this.frames.build(people, this.lastTimestamp)
+    return frame
   }
 
   destroy(): void {

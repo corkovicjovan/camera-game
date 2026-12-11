@@ -98,6 +98,9 @@ export class SimVision implements VisionSource {
   }
   readonly aspect = ASPECT
   readonly framing = new Framing()
+  showOnly: number | null = null
+  /** Tracker id of each stick figure in the last frame, so `showOnly` can leave the others out of the layers. */
+  private readonly ids: number[] = []
 
   /** The whole simulated camera picture; the view is cut out of it like from a camera. */
   private readonly wideCanvas = document.createElement('canvas')
@@ -168,6 +171,7 @@ export class SimVision implements VisionSource {
   async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
     this.needs = needs
+    this.showOnly = null
     this.framing.need = needs.people
     // A hands-only game still shows a stick figure behind the hands
     const count = Math.max(1, needs.people)
@@ -257,10 +261,11 @@ export class SimVision implements VisionSource {
       }
     }
     const frame = this.frames.build(skeletons, now)
+    this.ids.length = 0
+    for (const lm of skeletons) this.ids.push(this.frames.idOf(lm))
     // Like the camera: no pose model, no people
     if (this.needs.people === 0) frame.people = []
     if (this.needs.hands > 0) frame.hands = this.handFrames.build(hands, now)
-    this.framing.observe(frame, now)
     this.onFrame(frame)
   }
 
@@ -371,6 +376,8 @@ export class SimVision implements VisionSource {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
     skeletons.forEach((lm, i) => {
+      // The id of the last frame: the stick figures keep their order, so it is the same person
+      if (this.showOnly !== null && this.ids[i] !== this.showOnly) return
       const px = (p: Landmark) => (1 - p.x) * WIDTH
       const py = (p: Landmark) => p.y * HEIGHT
       ctx.fillStyle = ctx.strokeStyle = COLORS[i % COLORS.length]

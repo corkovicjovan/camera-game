@@ -48,6 +48,8 @@ intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win med
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
 start.rotate	Turn your phone sideways, so you both fit!
+start.rotate_friends	Turn your phone sideways, so your friends fit too!
+start.rotate_arms	Turn your phone sideways, so your arms fit!
 start.camera	Ask a grown-up to tap the green button.
 start.blocked	The camera is blocked. Ask a grown-up for help.
 start.nobody	I can’t see you yet. Stand in front of the camera.	I can't see you yet! Stand in front of the camera.
@@ -116,6 +118,14 @@ turn.player1	Player 1, it’s your turn!	Player one, it’s your turn!
 turn.player1.2	Player 1, it’s your turn!	Player one, get ready!
 turn.player2	Player 2, it’s your turn!	Player two, it’s your turn!
 turn.player2.2	Player 2, it’s your turn!	Player two, get ready!
+
+# Edge and distance hints during play (at most one every 6 s): src/game/Game.ts HINT_SAY
+edge.step_left	Step left	Take a step to the left!
+edge.step_right	Step right	Take a step to the right!
+edge.step_back	Step back	Take a step back!
+edge.come_closer	Come closer	Come a little closer!
+edge.hands_in	Hands in the picture	Keep your hands in the picture!
+edge.move_apart	Move apart	Make some room! Move apart a little.
 
 # Game over: "<headline>. <cheer>", from src/game/Game.ts endRound and headline / cheer in src/modes
 over.game_over	Game over	Game over!

@@ -18,10 +18,12 @@ function create(roundMs: number | null) {
     const { ctx, audio, body, best } = context
     // The endless game plays in the morning sky, Star Rush in the evening sky
     const renderer = new StarsRenderer(ctx, roundMs === null ? new Scene('stars-day', 'stars-day-portrait') : new Scene('stars-sky'))
-    renderer.setBody(body)
+    renderer.setBody(body, () => context.cameraAspect())
     const state = new GameState(0, 0, roundMs)
-    const target: PlayerView = { x: 0.5, headY: 0.4 }
-    const view: PlayerView = { x: 0.5, headY: 0.4 }
+    const target: PlayerView = { x: 0.5 }
+    const view: PlayerView = { x: 0.5 }
+    /** Screen height / width. */
+    let screenShape = 1
     let lastRender = performance.now()
     let lastTick = Infinity
 
@@ -39,6 +41,7 @@ function create(roundMs: number | null) {
       resize(viewport) {
         renderer.resize(viewport)
         state.updateDimensions(viewport.width, viewport.height)
+        screenShape = viewport.height / viewport.width
       },
 
       reset() {
@@ -49,11 +52,17 @@ function create(roundMs: number | null) {
       onPose({ players: [person] }) {
         if (!person) return
         const { bounds, landmarks: lm } = person
-        target.x = bounds.centerX
-        target.headY = bounds.headY
+        const x = bounds.centerX
+        target.x = x
         // Shoulder to hip height: the body size for the catch zone
         const torso = (lm[LM.leftHip].y + lm[LM.rightHip].y - lm[LM.leftShoulder].y - lm[LM.rightShoulder].y) / 2
-        state.setPlayerPosition(bounds.centerX, bounds.leftEdge, bounds.rightEdge, bounds.headY, torso)
+        // The body middle sits at x of the screen width, but the body has its drawn width: the
+        // edges keep their distance to the middle in drawn view widths (the renderer draws the
+        // view at screen height), not in screen widths
+        const viewWidth = context.cameraAspect() * screenShape
+        const left = x - (x - bounds.leftEdge) * viewWidth
+        const right = x + (bounds.rightEdge - x) * viewWidth
+        state.setPlayerPosition(x, left, right, bounds.headY, torso)
       },
 
       update(deltaTime, now) {
@@ -104,7 +113,6 @@ function create(roundMs: number | null) {
         const k = 1 - Math.exp(-Math.min(now - lastRender, 50) / VIEW_SMOOTHING_MS)
         lastRender = now
         view.x += (target.x - view.x) * k
-        view.headY += (target.headY - view.headY) * k
         renderer.render(state, view, best())
       },
 

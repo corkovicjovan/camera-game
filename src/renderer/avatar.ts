@@ -1,4 +1,5 @@
 import { artUrl, loadArt } from '../game/art'
+import { GUESS_MIN_VISIBILITY } from '../game/edgeTuning'
 import { angleDiff, clamp } from '../game/math'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, MIN_VISIBILITY, type Landmark, type PoseFrame } from '../pose/PoseDetector'
@@ -166,13 +167,15 @@ export function loadAvatar(): void {
 }
 
 /**
- * The people of a new pose frame. `viewAspect` is the view width / height. Call on every
- * pose frame while Avatar mode can show; it is cheap.
+ * The people of a new pose frame. `viewAspect` is the view width / height. `only` set: only
+ * the person with this tracker id gets a robot (VisionSource.showOnly); the others fade out.
+ * Call on every pose frame while Avatar mode can show; it is cheap.
  */
-export function updateAvatars(frame: PoseFrame, viewAspect: number): void {
+export function updateAvatars(frame: PoseFrame, viewAspect: number, only: number | null = null): void {
   aspect = viewAspect
   const now = performance.now()
   frame.people.forEach((person, i) => {
+    if (only !== null && person.id !== only) return
     const id = person.id ?? -1 - i
     let avatar = avatars.get(id)
     if (!avatar) avatars.set(id, avatar = newAvatar(person.landmarks))
@@ -271,6 +274,12 @@ function stepAvatar(r: Robot, av: Avatar, k: number, kSize: number, kRest: numbe
   const X = (i: number) => lm[i].x * aspect
   const Y = (i: number) => lm[i].y
   const seen = (i: number, cut = MIN_VISIBILITY) => lm[i].visibility >= cut
+  // A point past the edge of the picture has a low visibility, but its guessed place still
+  // shows the way: a limb that reaches out of the picture points to that edge instead of dropping
+  const reach = (i: number, cut = MIN_VISIBILITY) => {
+    const p = lm[i]
+    return p.visibility >= cut || (p.visibility >= GUESS_MIN_VISIBILITY && (p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1))
+  }
 
   // Torso: on the shoulders, down to the hips when the camera sees them
   const ls = LM.leftShoulder, rs = LM.rightShoulder, lh = LM.leftHip, rh = LM.rightHip
@@ -324,13 +333,13 @@ function stepAvatar(r: Robot, av: Avatar, k: number, kSize: number, kRest: numbe
     const [sx, sy] = r.shoulders[s]
     const shoulderX = av.x + sx * kx * cos - sy * ky * sin
     const shoulderY = av.y + sx * kx * sin + sy * ky * cos
-    const armSeen = seen(p.shoulder, MIN_HAND_VISIBILITY) && seen(p.elbow, MIN_HAND_VISIBILITY)
+    const armSeen = seen(p.shoulder, MIN_HAND_VISIBILITY) && reach(p.elbow, MIN_HAND_VISIBILITY)
     const upperRest = r.upperArm.length * ky
     ease(side.upper, armSeen, shoulderX, shoulderY, X(p.elbow), Y(p.elbow), -av.rot + out * (0.16 + sway * 0.03), upperRest, now, k, kRest)
-    const foreSeen = seen(p.elbow, MIN_HAND_VISIBILITY) && seen(p.wrist, MIN_HAND_VISIBILITY)
+    const foreSeen = reach(p.elbow, MIN_HAND_VISIBILITY) && reach(p.wrist, MIN_HAND_VISIBILITY)
     ease(side.fore, foreSeen, X(p.elbow), Y(p.elbow), X(p.wrist), Y(p.wrist), side.upper.a - out * 0.08, r.forearm.length * ky, now, k, kRest)
     side.fore.a = side.upper.a + clamp(angleDiff(side.fore.a, side.upper.a), -MAX_ELBOW, MAX_ELBOW)
-    const handSeen = foreSeen && seen(p.index, MIN_HAND_VISIBILITY) && seen(p.pinky, MIN_HAND_VISIBILITY)
+    const handSeen = foreSeen && reach(p.index, MIN_HAND_VISIBILITY) && reach(p.pinky, MIN_HAND_VISIBILITY)
     const tipX = (X(p.index) + X(p.pinky)) / 2
     const tipY = (Y(p.index) + Y(p.pinky)) / 2
     ease(side.hand, handSeen, X(p.wrist), Y(p.wrist), tipX, tipY, side.fore.a, 0, now, k, kRest)
@@ -339,8 +348,8 @@ function stepAvatar(r: Robot, av: Avatar, k: number, kSize: number, kRest: numbe
     const [hx, hy] = r.hips[s]
     const hipX = av.x + hx * kx * cos - hy * ky * sin
     const hipY = av.y + hx * kx * sin + hy * ky * cos
-    ease(side.thigh, seen(p.hip) && seen(p.knee), hipX, hipY, X(p.knee), Y(p.knee), -av.rot + out * (0.05 + sway * 0.02), r.thigh.length * ky, now, k, kRest)
-    ease(side.shin, seen(p.knee) && seen(p.ankle), X(p.knee), Y(p.knee), X(p.ankle), Y(p.ankle), side.thigh.a - out * 0.03, r.shin.length * ky, now, k, kRest)
+    ease(side.thigh, seen(p.hip) && reach(p.knee), hipX, hipY, X(p.knee), Y(p.knee), -av.rot + out * (0.05 + sway * 0.02), r.thigh.length * ky, now, k, kRest)
+    ease(side.shin, reach(p.knee) && reach(p.ankle), X(p.knee), Y(p.knee), X(p.ankle), Y(p.ankle), side.thigh.a - out * 0.03, r.shin.length * ky, now, k, kRest)
     side.shin.a = side.thigh.a + clamp(angleDiff(side.shin.a, side.thigh.a), -MAX_KNEE, MAX_KNEE)
   }
 }

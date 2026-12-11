@@ -10,6 +10,8 @@ export const meta: ModeInfo = {
   age: 7,
   playerCount: 1,
   body: 'arms',
+  customView: true,
+  wideArms: true,
   order: 26,
   findHint: 'Step back so the camera can see both your arms',
   calibration: ['tpose', 'reach'],
