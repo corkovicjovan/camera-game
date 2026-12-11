@@ -13,7 +13,7 @@ The menu shows the 1-player games and the 2-player games in two groups. Each car
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Time Trial (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
 
-Every game saves a best score in the browser, one for each age preset (see [Age Presets](#age-presets)). For Sprint Race and Time Trial, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
+Every game saves a best score in the browser, one for each player and each age preset (see [Players](#players) and [Age Presets](#age-presets)). For Sprint Race and Time Trial, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
 ### Catch the Stars
 Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
@@ -113,6 +113,7 @@ Players take turns, 5 frames each. Step left or right to aim, then swing your ar
 - **Kid-Friendly** - Large collision zones, forgiving jump timing, fun celebrations
 - **Offline Support** - Works as a PWA, install it on your device
 - **No Data Collection** - Everything runs locally, camera feed never leaves your device
+- **Players, Stickers and a Daily Challenge** - Each player has a name, a color, best scores and a sticker book, saved only on the device
 
 ## Quick Start
 
@@ -174,6 +175,9 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 | Voice coach on/off | Use the Voice button on the menu |
 | Camera, Shadow or Avatar look | Use the 🎥 Camera / 👤 Shadow / 🤖 Avatar button on the menu |
 | Robot costume (Avatar) | Use the costume button next to it on the menu |
+| Change the player | Tap the player button (a colored dot and a name) on the menu |
+| Sticker book | Tap ⭐ Stickers on the menu, or hold the hand cursor on ⭐ Stickers on the game-over panel or in the game list |
+| Daily challenge | Tap the challenge card on the menu to start its game |
 
 ## Playing on a Phone
 
@@ -197,6 +201,7 @@ The player stands 2 to 3 m from the screen, so the game-over panel and the pause
 - Hands up: put both hands above your head on the game-over panel. The Play again button fills, and after 1.5 s the next round starts. On the pause panel, hands up goes on with the game.
 - Hand cursor: raise one hand above your shoulder. A cursor with a hand shows on the screen. Move the hand in the space above your shoulders: a hand at shoulder height points at the bottom of the screen, a hand high up points at the top. Hold the cursor on a big button for 1.2 s. The ring on the cursor fills, a soft tick sounds, and the button is pressed.
 - More games: on the game-over panel and the pause panel, "More games" opens a short list of the 4 games played last. Hold the cursor on a game to start it. "All games" opens the full menu. On the full menu, the camera is off.
+- Sticker book: on the game-over panel and in the short game list, hold the cursor on "⭐ Stickers". To close the book, hold the cursor on "Close", or put both hands up for 1.5 s. The panel from before comes back.
 - Display mode: while the game looks for the players, and on the pause and game-over panels, big buttons at the top of the screen switch between Camera, Shadow and Avatar. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
 
 While the game looks for the players, it shows the camera picture faded (not in Shadow mode) and a dashed body outline for each player. The head, the hands and the feet of an outline turn green when the camera sees them. When the camera sees nobody for 2.5 s, the hint says "I can’t see you yet. Stand in front of the camera."
@@ -256,13 +261,33 @@ Bow Hero, Solo Bowling and Bowling Party read the body sizes of each player. Bef
 2. Reach up high (Bow Hero): a second arm length, with no arm turned toward the camera.
 3. Swing one arm forward and back (bowling): the widest swing and the hanging arm.
 
-The game keeps the sizes for this browser session. When the same player starts a game again, the game knows the player by body shape (torso and head size against the shoulder width). It shows "Welcome back!" and runs only the steps that the new game needs. "New player" on that card measures again. "Skip" uses average sizes. A step that nobody does in 20 seconds keeps the average sizes. "Play again" uses the same sizes and does not calibrate.
+The game keeps the sizes for this browser session. When the same player starts a game again, the game knows the player by body shape (torso and head size against the shoulder width). It shows "Welcome back!" and runs only the steps that the new game needs. "New player" on that card measures again. "Skip" uses average sizes. A step that nobody does in 20 seconds keeps the average sizes. "Play again" uses the same sizes and does not calibrate. The player profiles use the same body shape to pick the player (see [Players](#players)).
 
 Bow Hero uses the arm length and the level arm for the aim and the full draw. The bowling games use the swing size: a small swing of a small kid rolls as hard as a big swing of an adult. The code is in `src/pose/calibration.ts` (the measures) and `src/game/CalibrationWizard.ts` (the card). A game asks for steps with `calibration` in its `ModeInfo` (`meta.ts`) and gets the result in `calibrated(bodies)`.
 
 ## Age Presets
 
 Three pictures at the top of the menu set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every preset. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
+
+## Players
+
+The player button on the menu shows who plays: a colored dot and a name. Tap it to open "Who is playing?". Tap a player to change to that player. A grown-up adds a player with "+ New player", types a name and picks a color. The ✏️ button changes the name or the color, or removes the player and the scores of that player. The first player has no name until someone types one, and the screen calls it "Player". Each player has their own best scores, stickers and daily challenges. The 2-player games save the scores and the stickers for the player who is chosen on the menu.
+
+The camera knows a player again by body shape. A 1-player game looks at the player for about one second before the countdown. It measures the torso length and the head width against the shoulder width (`bodyShape` in `src/pose/calibration.ts`). The first time a player plays, the chosen player learns this shape. Later, the game compares the shape with the shapes of all players (`matchProfile`). If the shape fits another player, that player plays now. Then a banner says "Welcome back, Mia!", and the voice welcomes the player before the countdown. If the shape fits two players, the chosen player wins. Kids with a similar build can get mixed up. Then change the player on the menu, or use "Learn the body shape again" in the ✏️ form.
+
+The voice can say only recorded names: Mia, Emma, Olivia, Ava, Sofia, Lily, Ella, Zoe, Anna, Lena, Sara, Nina, Mila, Luna, Eva, Noah, Liam, Leo, Luka, Max, Sam, Ben, Tom, Jack, Oliver, Lucas, Adam, Alex, David, Marko, Mom, Mum, Mama, Dad, Papa, Grandma and Grandpa. The name field suggests these names. For any other name, the voice says "Welcome back!" and the banner shows the name. The game never sends a typed name to the speech synthesis of the browser. To add a name, add it to `WELCOME_LINES` in `src/game/profiles.ts` and a `profile.welcome.<name>` row to `scripts/voice/lines.tsv`, then run `npm run voice`.
+
+The game saves no picture and no camera image. A player profile holds the name, the color and two numbers for the body shape. All of it stays in `localStorage` on the device. The best scores of the first player stay under the old key `camera-game-stats`, so the scores from before the profiles stay. The code is in `src/game/profiles.ts` and `src/game/ProfilePanel.ts`.
+
+### Sticker Book
+
+Each game gives a sticker for its stars: bronze for 1 star, silver for 2 and gold for 3. The stars come from the thresholds of each game, the same stars as on the game-over panel. The sticker book keeps the best sticker of each game, one for each player and each age preset. Catch the Stars has no end, so it gives its stars from the score when you press Back: 10, 25 and 45 points for Big kid, 8, 20 and 35 for Little, and 15, 35 and 60 for Grown-up. Magic Playroom has no score, and the book shows it as free play. A new or better sticker shows on the game-over panel, and the voice says "New sticker!".
+
+The book shows all games with the best sticker at the current age preset, and the number of stars of the player. Open it with ⭐ Stickers on the menu, on the game-over panel or in the short game list. The code is in `src/game/stickers.ts`.
+
+### Daily Challenge
+
+A card on the menu shows one game and one target for the day, for example "Catch 40 stars" or "Get a strike in bowling". The game picks the challenge from the date on the device, so it needs no server. The days go through the list of challenges in a fixed order, and two days in a row never have the same game. The target depends on the age preset. Tap the card to start the game. When a round meets the target, the game-over panel shows "Daily challenge done!", the voice says so, and the player gets a gold sticker in the book. Each player can do the challenge once a day. The list is in `src/game/daily.ts`.
 
 ## Play Without a Camera
 
@@ -334,7 +359,7 @@ src/
 ├── assets/sprites/ # Game art, rendered in Blender
 ├── audio/          # Sound effects, music and the voice coach
 ├── camera/         # Camera access and video handling
-├── game/           # Menu, countdown, game over, saved scores
+├── game/           # Menu, countdown, game over, saved scores, players, stickers, daily challenge
 ├── modes/          # One folder per game: meta.ts (menu card) and index.ts (game code)
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars

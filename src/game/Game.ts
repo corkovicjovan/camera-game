@@ -19,6 +19,10 @@ import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
 import type { VisionNeeds, VisionSource } from '../vision/VisionSource'
 import { CalibrationWizard } from './CalibrationWizard'
+import { challengeFor, challengeMet, challengeText, dayKey } from './daily'
+import { ProfilePanel } from './ProfilePanel'
+import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
+import { MEDALS, quitStars, stickerBookHtml } from './stickers'
 import { bestKey, LEVEL_INFO, loadLevel, saveLevel, type Level } from './level'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
@@ -83,6 +87,12 @@ const SAY_PAUSED = 'Paused. Hold your hand on a button.'
 const SAY_PICK = 'Pick a game. Hold your hand on it.'
 const SAY_DISPLAY = 'Do you want to see yourself, a shadow, or a robot?'
 const SAY_MODE: Record<DisplayMode, string> = { camera: 'Camera mode!', shadow: 'Shadow mode!', avatar: 'Avatar mode!' }
+const SAY_DAILY = 'You did today’s challenge!'
+const SAY_STICKER = 'New sticker!'
+const SAY_BOOK = 'Your sticker book!'
+const SAY_WHO = 'Who is playing?'
+/** The "Welcome back" banner shows this long. */
+const TOAST_MS = 3000
 /** The display mode key of renderer/player; unset until the player picked a mode once. */
 const DISPLAY_KEY = 'camera-game-display'
 const NOBODY_HINT = 'I can’t see you yet. Stand in front of the camera.'
@@ -138,9 +148,6 @@ const SCREEN_ART = {
   /** A phone upright at waist height and footprints two steps away: the phone setup guide. */
   onboarding: 'screens/onboarding-phone.webp'
 }
-/** The medal on the game-over panel for 1, 2 and 3 stars (public/art/objects). */
-const MEDALS = ['', 'objects/medal-bronze.webp', 'objects/medal-silver.webp', 'objects/medal-gold.webp']
-
 /** Joins short texts into sentences for the voice: "Game over" + "Great try!" -> "Game over. Great try!" */
 function sentences(...parts: string[]): string {
   return parts.map((s) => (/[.!?]$/.test(s) ? s : `${s}.`)).join(' ')
@@ -152,7 +159,17 @@ export class Game {
   private sim = false
   private audio = new AudioManager()
   private voice = new Voice(this.audio)
-  private persistence = new PersistenceManager()
+  private readonly profiles = new Profiles()
+  /** Best scores and stickers of the profile who plays. */
+  private readonly persistence = new PersistenceManager(this.profiles.statsKey())
+  /** Learns the body shape of a single player while a game waits for the start, see profiles.ts. */
+  private look: ShapeLook | null = null
+  /** Profiles that the voice welcomed in this visit: once each. */
+  private readonly welcomed = new Set<string>()
+  /** The lines before the first countdown (how to play, welcome back); see speakFirst. */
+  private introDone: Promise<void> = Promise.resolve()
+  private toast!: HTMLDivElement
+  private toastTimer = 0
   /** Age preset, see level.ts. */
   private level: Level = loadLevel()
   private readonly wake = new ScreenWake()
@@ -344,6 +361,11 @@ export class Game {
 
   /** M mutes, Escape goes back, Enter plays again; D shows the debug boxes in development. */
   private handleKey(e: KeyboardEvent): void {
+    // A grown-up types a player name: its letters are no shortcuts
+    if (e.target instanceof HTMLInputElement) {
+      if (e.key === 'Enter') this.overlay.querySelector<HTMLButtonElement>('.play-again-button')?.click()
+      return
+    }
     if (DEBUG_KEY && (e.key === 'd' || e.key === 'D')) this.showDebug = !this.showDebug
     if (e.key === 'm' || e.key === 'M') this.toggleSound()
     if (e.key === 'Escape' && (this.bar.dataset.screen === 'game' || this.bar.dataset.screen === 'play')) this.goToModeSelect()
@@ -364,6 +386,12 @@ export class Game {
     this.overlay = document.createElement('div')
     this.overlay.className = 'overlay'
     app.appendChild(this.overlay)
+
+    // "Welcome back, Mia!" when the camera knows the player again
+    this.toast = document.createElement('div')
+    this.toast.className = 'toast'
+    this.toast.setAttribute('role', 'status')
+    app.appendChild(this.toast)
 
     // One bar at the bottom for the small buttons, inside the safe area of the screen
     this.bar = document.createElement('div')
@@ -524,9 +552,17 @@ export class Game {
         aria-label="${name}, ages ${ages}" title="${name} (${ages})">
         <span class="level-icon">${icon}</span><span class="level-name">${name}</span>
       </button>`).join('')
+    const profile = this.profiles.active
     this.setOverlay(`
       <h1 class="title">Choose a game</h1>
       <div class="level-picker" role="group" aria-label="Who is playing?">${levels}</div>
+      <div class="menu-extras">
+        <button class="menu-pill profile-pill" style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
+          <span class="profile-dot"></span>${escapeHtml(displayName(profile))}
+        </button>
+        <button class="menu-pill stickers-button">⭐ Stickers</button>
+        ${this.dailyCard()}
+      </div>
       <p class="ready-pill hidden" role="status"></p>
       <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
@@ -544,7 +580,9 @@ export class Game {
       })
     }
     this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.showSetupGuide())
-    for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
+    this.overlay.querySelector('.profile-pill')!.addEventListener('click', () => this.showProfiles())
+    this.overlay.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
+    for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card, .daily-card')) {
       button.addEventListener('click', () => {
         // Sound, the screen lock and fullscreen may only start in a user gesture (iOS,
         // Android): ask for them in the tap, before any await
@@ -558,6 +596,127 @@ export class Game {
     // The error, update and win pictures go into the art cache now, so they also show offline later
     preloadArt(...Object.values(SCREEN_ART), ...MEDALS.filter(Boolean))
     swapIfIdle()
+  }
+
+  /** Today's challenge on the menu: a tap starts its game; a gold sticker once it is done. */
+  private dailyCard(): string {
+    const day = dayKey()
+    const challenge = challengeFor(day, MODES.map((m) => m.id))
+    const mode = challenge && MODES.find((m) => m.id === challenge.game)
+    if (!challenge || !mode) return ''
+    const done = this.persistence.dailyDone(day)
+    return `
+      <button class="daily-card${done ? ' done' : ''}" data-mode="${mode.id}"
+        style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
+        ${this.modeArt(mode, 'daily-art')}
+        <span class="daily-text">
+          <span class="daily-label">${done ? 'Challenge done!' : 'Today’s challenge'}</span>
+          <span class="daily-goal">${challengeText(challenge, this.level)}</span>
+        </span>
+        ${done ? `<img class="daily-medal" src="${artUrl(MEDALS[3])}" alt="Done">` : '<span class="daily-go" aria-hidden="true">▶</span>'}
+      </button>
+    `
+  }
+
+  /**
+   * Today's challenge is for this game and the round meets it: it is marked done for the
+   * profile who plays. True only the first time on a day.
+   */
+  private checkDaily(score: number, stars: number, detail: string): boolean {
+    const day = dayKey()
+    const challenge = challengeFor(day, MODES.map((m) => m.id))
+    if (!challenge || challenge.game !== this.mode.id || this.persistence.dailyDone(day)) return false
+    if (!challengeMet(challenge, this.level, score, stars, detail)) return false
+    this.persistence.markDaily(day)
+    return true
+  }
+
+  /** "Who is playing?" on the menu: pick a player, or a grown-up adds one. */
+  private showProfiles(): void {
+    if (this.phase !== 'READY') return
+    this.voice.unlock()
+    void this.voice.say(SAY_WHO, { interrupt: true })
+    this.setOverlay('')
+    new ProfilePanel(this.overlay, this.profiles, () => this.persistence.use(this.profiles.statsKey()), () => this.showModeSelect()).showList()
+  }
+
+  /**
+   * The sticker book of the player who plays, for the current level. In a game (game-over
+   * panel, game picker) a held hand or both hands up close it, and the panel from before
+   * comes back as it was.
+   */
+  private openStickerBook(): void {
+    const inGame = this.phase === 'PLAYING'
+    if (!inGame && this.phase !== 'READY') return
+    const saved = [...this.overlay.childNodes]
+    const savedClass = this.overlay.className
+    const savedBar = this.bar.dataset.screen as BarScreen
+    const upButton = this.handsFree.handsUp
+    const targets = !this.modeTargets.classList.contains('hidden')
+    this.voice.unlock()
+    void this.voice.say(SAY_BOOK, { interrupt: true })
+    const modes = new Map(MODES.map((m) => [m.id, m]))
+    this.setOverlay(stickerBookHtml({
+      games: MODES,
+      profile: this.profiles.active,
+      level: this.level,
+      medal: (id) => this.persistence.getMedal(bestKey(id, this.level)),
+      art: (id) => this.modeArt(modes.get(id)!, 'book-art'),
+      dailyCount: this.persistence.dailyCount
+    }), 'book')
+    this.overlay.classList.toggle('scrim', inGame)
+    this.setBar(inGame ? 'game' : 'plain')
+    this.showModeTargets(false)
+    const close = this.overlay.querySelector<HTMLButtonElement>('.book-close')!
+    close.addEventListener('click', () => {
+      if (!inGame) {
+        this.showModeSelect()
+        return
+      }
+      this.overlay.replaceChildren(...saved)
+      this.overlay.className = savedClass
+      this.overlay.scrollTop = 0
+      this.setBar(savedBar)
+      this.handsFree.handsUp = upButton
+      this.showModeTargets(targets)
+    })
+    if (inGame) this.handsFree.handsUp = close
+  }
+
+  /**
+   * The camera knows the player by body shape: that profile plays now, and the first time in
+   * this visit the voice welcomes them, by name when the name has a recording.
+   */
+  private recognize(shape: [number, number]): void {
+    const before = this.profiles.active.id
+    const profile = this.profiles.recognize(shape)
+    if (!profile) return
+    this.persistence.use(this.profiles.statsKey())
+    if (profile.id === before && this.welcomed.has(profile.id)) return
+    this.welcomed.add(profile.id)
+    this.showToast(profile.name.trim() ? `Welcome back, ${profile.name.trim()}!` : 'Welcome back!', profile.color)
+    this.speakFirst(this.run, () => this.voice.say(welcomeLine(profile)))
+  }
+
+  private showToast(text: string, color: string): void {
+    this.toast.textContent = text
+    this.toast.style.setProperty('--profile', color)
+    this.toast.classList.add('visible')
+    clearTimeout(this.toastTimer)
+    this.toastTimer = window.setTimeout(() => this.toast.classList.remove('visible'), TOAST_MS)
+  }
+
+  /**
+   * Speaks a line before the first countdown, after the lines already waiting: the countdown
+   * starts only once all of them are said.
+   */
+  private speakFirst(run: number, line: () => Promise<void>): void {
+    this.introPending = true
+    const done = this.introDone.then(() => (run === this.run ? line() : undefined))
+    this.introDone = done
+    void done.then(() => {
+      if (run === this.run && this.introDone === done) this.introPending = false
+    })
   }
 
   /** The card picture of a game; the Blender sprite for a game without one, or when it cannot load. */
@@ -719,16 +878,20 @@ export class Game {
     this.overlay.querySelector('.error-button')!.addEventListener('click', again)
   }
 
-  /** `menu` lays out the game cards; `scrim` keeps the frozen game visible behind a veil. */
-  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' | 'setup' = 'plain'): void {
+  /**
+   * `menu` lays out the game cards; `scrim` keeps the frozen game visible behind a veil; `book`
+   * centers the tall sticker book.
+   */
+  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' | 'setup' | 'book' = 'plain'): void {
     this.overlay.innerHTML = html
     this.overlay.classList.toggle('menu', kind === 'menu')
     this.overlay.classList.toggle('setup-screen', kind === 'setup')
     this.overlay.classList.toggle('scrim', kind === 'scrim')
+    this.overlay.classList.toggle('book-screen', kind === 'book')
     this.overlay.classList.remove('hidden')
     this.overlay.scrollTop = 0
     // Art that cannot load (offline, not cached yet): the fallback sprite, or no picture
-    for (const img of this.overlay.querySelectorAll<HTMLImageElement>('img.card-art, img.state-art, img.win-burst, img.medal')) {
+    for (const img of this.overlay.querySelectorAll<HTMLImageElement>('img.card-art, img.state-art, img.win-burst, img.medal, img.book-medal, img.book-daily-medal, img.daily-medal, img.reward-medal')) {
       img.addEventListener('error', () => {
         const fallback = img.dataset.fallback
         if (fallback && img.src !== new URL(fallback, location.href).href) img.src = fallback
@@ -816,14 +979,14 @@ export class Game {
     `)
     this.setBar('game')
     // ...and say it, for kids who cannot read yet
-    this.introPending = true
-    void this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }).then(() => {
-      if (run === this.run) this.introPending = false
-    })
+    this.introDone = Promise.resolve()
+    this.speakFirst(run, () => this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }))
     this.rememberGame(id)
 
     const people = this.mode.needs === 'hands' ? 0 : this.mode.maxPeople ?? this.mode.players
     this.slots.reset(people)
+    // A game for one body: the camera may know the player and pick the profile
+    this.look = people > 0 && this.mode.players === 1 ? new ShapeLook() : null
     const again = (): void => {
       this.phase = 'READY'
       // A tap: sound and the screen lock may start here
@@ -940,7 +1103,15 @@ export class Game {
     if (seen) this.lastPoseAt = now
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
-      if (!seen || !this.vision.framing.settled || this.introPending) return
+      const look = this.look
+      if (look && players[0] && this.slots.filled === 1) {
+        look.add(players[0].landmarks, this.vision.aspect, now)
+        if (look.ready) {
+          this.look = null
+          this.recognize(look.shape)
+        }
+      }
+      if (!seen || !this.vision.framing.settled || this.introPending || this.look?.waiting(now)) return
       if (this.needCalibration) this.startCalibration()
       else this.startCountdown(now)
     }
@@ -1166,6 +1337,7 @@ export class Game {
         </div>
         <div class="game-over-buttons">
           <button class="game-over-button change-game-button all-games-button" data-dwell>All games</button>
+          <button class="game-over-button stickers-panel-button" data-dwell>⭐ Stickers</button>
         </div>
         <p class="hands-hint">✋ Hold a hand on a game</p>
       </div>
@@ -1175,6 +1347,7 @@ export class Game {
       card.addEventListener('click', () => this.switchGame(card.dataset.game!))
     }
     this.overlay.querySelector('.all-games-button')!.addEventListener('click', () => this.goToModeSelect())
+    this.overlay.querySelector('.stickers-panel-button')!.addEventListener('click', () => this.openStickerBook())
     this.handsFree.setEnabled(true)
     this.showModeTargets(false)
   }
@@ -1190,8 +1363,11 @@ export class Game {
     this.stage = 'over'
     this.audio.stopMusic()
     const record = result.record ?? true
-    const isBest = this.persistence.submit(this.bestKey(this.mode), result.score, record, this.mode.scoreIsTime)
-    const best = this.persistence.getBest(this.bestKey(this.mode))
+    const key = this.bestKey(this.mode)
+    const isBest = this.persistence.submit(key, result.score, record, this.mode.scoreIsTime)
+    const best = this.persistence.getBest(key)
+    const sticker = record && this.persistence.addMedal(key, result.rating)
+    const daily = record && this.checkDaily(result.score, result.rating, result.detail)
     // A fanfare and a confetti burst for a winner, a new best or a good round; a soft "aww" otherwise
     const celebrate = isBest || this.mode.players === 2 || result.rating >= 2
     if (celebrate) {
@@ -1211,7 +1387,8 @@ export class Game {
     const cheer = result.cheer ?? (isBest ? 'New high score!' : 'Great try!')
     void this.voice.say(sentences(headline, cheer), { interrupt: true })
     // Waits for the line above, so the kid hears it right after the cheer
-    void this.voice.say(SAY_HANDS_UP)
+    void this.voice.say(daily ? sentences(SAY_DAILY, SAY_HANDS_UP) : sticker ? sentences(SAY_STICKER, SAY_HANDS_UP) : SAY_HANDS_UP)
+    const reward = daily ? { medal: 3, text: 'Daily challenge done!' } : sticker ? { medal: result.rating, text: 'New sticker!' } : null
     this.setOverlay(`
       <div class="panel${isBest ? ' new-best' : ''}">
         ${celebrate ? `<img class="win-burst" src="${artUrl(SCREEN_ART.winBurst)}" alt="">` : ''}
@@ -1222,9 +1399,11 @@ export class Game {
         <div class="rating" role="img" aria-label="${result.rating} of 3 stars">${stars}</div>
         <p class="cheer">${cheer}</p>
         ${record && !isBest && best > 0 ? `<p class="final-best">Best ${showScore(this.mode, best)}</p>` : ''}
+        ${reward ? `<p class="reward"><img class="reward-medal" src="${artUrl(MEDALS[reward.medal])}" alt="">${reward.text}</p>` : ''}
         <div class="game-over-buttons">
           <button class="game-over-button play-again-button" data-dwell>Play again</button>
           <button class="game-over-button change-game-button" data-dwell>More games</button>
+          <button class="game-over-button stickers-panel-button" data-dwell>⭐ Stickers</button>
         </div>
         <p class="hands-hint">🙌 Hands up to play again</p>
       </div>
@@ -1233,6 +1412,7 @@ export class Game {
     const playAgain = this.overlay.querySelector<HTMLButtonElement>('.play-again-button')!
     playAgain.addEventListener('click', () => this.restartGame())
     this.overlay.querySelector('.change-game-button')!.addEventListener('click', () => this.showPicker())
+    this.overlay.querySelector('.stickers-panel-button')!.addEventListener('click', () => this.openStickerBook())
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = playAgain
     this.showModeTargets(true)
@@ -1246,8 +1426,15 @@ export class Game {
   }
 
   private goToModeSelect(): void {
+    let daily = false
     if (this.phase === 'PLAYING' && this.stage === 'play' && this.game?.quitScore) {
-      this.persistence.submit(this.bestKey(this.mode), this.game.quitScore())
+      // A game without an end gives its stars from the score at Back
+      const score = this.game.quitScore()
+      const key = this.bestKey(this.mode)
+      const stars = quitStars(this.mode.id, this.level, score)
+      this.persistence.submit(key, score)
+      this.persistence.addMedal(key, stars)
+      daily = this.checkDaily(score, stars, '')
     }
 
     this.phase = 'READY'
@@ -1272,7 +1459,9 @@ export class Game {
     this.vision.framing.unlock()
     this.hintText = ''
     this.hint.classList.remove('visible')
+    this.look = null
     this.showModeSelect()
+    if (daily) void this.voice.say(SAY_DAILY)
     checkForUpdate()
   }
 

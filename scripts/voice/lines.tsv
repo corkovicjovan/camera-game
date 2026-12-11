@@ -399,3 +399,51 @@ runner.land_beach	Welcome to the beach!
 runner.land_snow	Snow land! Brr!	Snow land! Brrr!
 runner.new_costume	New costume!	Ooh! A new costume!
 runner.more_coins	You need more coins!	You need more coins! Run and collect them!
+
+# Player profiles: src/game/Game.ts recognize, names from src/game/profiles.ts WELCOME_LINES.
+# A typed name that is not here gets "Welcome back!" (cal.welcome) without the name.
+profile.welcome.mia	Welcome back, Mia!
+profile.welcome.emma	Welcome back, Emma!
+profile.welcome.olivia	Welcome back, Olivia!
+profile.welcome.ava	Welcome back, Ava!
+profile.welcome.sofia	Welcome back, Sofia!
+profile.welcome.lily	Welcome back, Lily!
+profile.welcome.ella	Welcome back, Ella!
+profile.welcome.zoe	Welcome back, Zoe!
+profile.welcome.anna	Welcome back, Anna!
+profile.welcome.lena	Welcome back, Lena!
+profile.welcome.sara	Welcome back, Sara!
+profile.welcome.nina	Welcome back, Nina!
+profile.welcome.mila	Welcome back, Mila!
+profile.welcome.luna	Welcome back, Luna!
+profile.welcome.eva	Welcome back, Eva!
+profile.welcome.noah	Welcome back, Noah!
+profile.welcome.liam	Welcome back, Liam!
+profile.welcome.leo	Welcome back, Leo!
+profile.welcome.luka	Welcome back, Luka!
+profile.welcome.max	Welcome back, Max!
+profile.welcome.sam	Welcome back, Sam!
+profile.welcome.ben	Welcome back, Ben!
+profile.welcome.tom	Welcome back, Tom!
+profile.welcome.jack	Welcome back, Jack!
+profile.welcome.oliver	Welcome back, Oliver!
+profile.welcome.lucas	Welcome back, Lucas!
+profile.welcome.adam	Welcome back, Adam!
+profile.welcome.alex	Welcome back, Alex!
+profile.welcome.david	Welcome back, David!
+profile.welcome.marko	Welcome back, Marko!
+profile.welcome.mom	Welcome back, Mom!
+profile.welcome.mum	Welcome back, Mum!
+profile.welcome.mama	Welcome back, Mama!
+profile.welcome.dad	Welcome back, Dad!
+profile.welcome.papa	Welcome back, Papa!
+profile.welcome.grandma	Welcome back, Grandma!
+profile.welcome.grandpa	Welcome back, Grandpa!
+profile.who	Who is playing?
+
+# Sticker book and daily challenge: src/game/Game.ts
+sticker.book	Your sticker book!	Here is your sticker book!
+sticker.new	New sticker!	You got a new sticker!
+sticker.new.2	New sticker!	Wow, a new sticker!
+daily.done	You did today’s challenge!	You did today’s challenge! Here is a gold sticker!
+daily.done.2	You did today’s challenge!	Hooray! You did today’s challenge!
