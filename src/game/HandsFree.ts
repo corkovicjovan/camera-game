@@ -16,6 +16,11 @@ import type { Rect } from '../renderer/body'
  *
  * Hands-only games (Puppet Show) run no pose model: there the first hand is the cursor, and
  * two hands high in the picture count as hands up.
+ *
+ * - Guard: during play the hands play the game, so the cursor is off. Only the `guard`
+ *   button (the quick settings button in the corner) still takes a hold, with stricter
+ *   rules: exactly one hand above its shoulder, held on the button for DWELL_MS. The cursor
+ *   shows only while it is on the button. Hands-only games get no guard.
  */
 
 const DWELL_MS = 1200
@@ -53,6 +58,8 @@ export class HandsFree {
   private upSince = -1
   private cooldownUntil = 0
   private upButton: HTMLElement | null = null
+  /** The one button a hold can press while the cursor is off, see the guard in the header. */
+  guard: HTMLElement | null = null
   /**
    * Hands up counts only after the hands were down once while the button showed, so kids who
    * cheer with their arms up at the end of a round do not start the next one by accident.
@@ -76,9 +83,10 @@ export class HandsFree {
     root.appendChild(this.cursor)
   }
 
-  /** On while a panel with touch-free buttons shows; off hides the cursor. */
+  /** On while a panel with touch-free buttons shows; off hides the cursor. Both clear the guard. */
   setEnabled(on: boolean): void {
     this.enabled = on
+    this.guard = null
     if (!on) {
       this.handsUp = null
       this.reset()
@@ -87,11 +95,17 @@ export class HandsFree {
 
   /** One pose frame. `rect` maps the frame to the screen (coverRect of the game). */
   update(frame: PoseFrame, rect: Rect, now: number): void {
-    if (!this.enabled || now < this.cooldownUntil) {
+    const guard = this.enabled ? null : this.guard
+    if ((!this.enabled && !guard) || now < this.cooldownUntil) {
       this.reset()
       return
     }
-    const { point, bothUp } = frame.people.length > 0 ? readPeople(frame, rect) : readHands(frame, rect)
+    const reading = frame.people.length > 0 ? readPeople(frame, rect) : readHands(frame, rect)
+    if (guard) {
+      this.updateGuard(guard, reading, now)
+      return
+    }
+    const { point, bothUp } = reading
 
     if (!bothUp) this.upArmed = true
     // Hands up wins over the cursor: both hands are high, so no single hand points
@@ -113,6 +127,25 @@ export class HandsFree {
       return
     }
 
+    this.follow(point)
+    this.cursor.classList.add('visible')
+    this.dwell(this.hitTest(this.x, this.y), now)
+  }
+
+  /** During play: one raised hand only, and the cursor shows only on the guard button. */
+  private updateGuard(guard: HTMLElement, { point, raised }: Reading, now: number): void {
+    if (!point || raised !== 1 || !guard.isConnected) {
+      this.reset()
+      return
+    }
+    this.follow(point)
+    const hit = near(guard, this.x, this.y) ? guard : null
+    this.cursor.classList.toggle('visible', hit !== null)
+    this.dwell(hit, now)
+  }
+
+  /** Moves the cursor toward the point, smoothed. */
+  private follow(point: { x: number; y: number }): void {
     const sx = clamp(point.x, 0, innerWidth)
     const sy = clamp(point.y, 0, innerHeight)
     if (!this.shown) {
@@ -123,10 +156,11 @@ export class HandsFree {
       this.y += (sy - this.y) * FOLLOW
     }
     this.shown = true
-    this.cursor.classList.add('visible')
     this.cursor.style.transform = `translate(${this.x}px, ${this.y}px)`
+  }
 
-    const hit = this.hitTest(this.x, this.y)
+  /** The cursor is on `hit` (or on no button): fills it, and presses it after DWELL_MS. */
+  private dwell(hit: HTMLElement | null, now: number): void {
     if (hit !== this.target) {
       this.leaveTarget()
       this.target = hit
@@ -162,9 +196,7 @@ export class HandsFree {
 
   private hitTest(x: number, y: number): HTMLElement | null {
     for (const el of document.querySelectorAll<HTMLElement>('[data-dwell]')) {
-      const r = el.getBoundingClientRect()
-      if (r.width === 0) continue
-      if (x >= r.left - SLACK && x <= r.right + SLACK && y >= r.top - SLACK && y <= r.bottom + SLACK) return el
+      if (near(el, x, y)) return el
     }
     return null
   }
@@ -199,6 +231,15 @@ interface Reading {
   /** Where the raised hand points, in screen CSS pixels. */
   point: { x: number; y: number } | null
   bothUp: boolean
+  /** Wrists above their shoulders, of all people; 0 for hands-only games (no guard there). */
+  raised: number
+}
+
+/** The point is on the shown element, or less than SLACK outside it. */
+function near(el: HTMLElement, x: number, y: number): boolean {
+  const r = el.getBoundingClientRect()
+  if (r.width === 0) return false
+  return x >= r.left - SLACK && x <= r.right + SLACK && y >= r.top - SLACK && y <= r.bottom + SLACK
 }
 
 function seen(p: Landmark): boolean {
@@ -213,6 +254,7 @@ function readPeople(frame: PoseFrame, rect: Rect): Reading {
   let point: Reading['point'] = null
   let highest = -Infinity
   let bothUp = false
+  let raised = 0
   const px = (p: Landmark): number => rect.x + p.x * rect.width
   const py = (p: Landmark): number => rect.y + p.y * rect.height
   for (const person of frame.people) {
@@ -229,6 +271,7 @@ function readPeople(frame: PoseFrame, rect: Rect): Reading {
     const boxTop = sy - reach * BOX_HEIGHT
     for (const [wrist, shoulder] of [[left, leftShoulder], [right, rightShoulder]]) {
       if (!seen(wrist) || wrist.y > shoulder.y - RAISE) continue
+      raised++
       const lift = shoulder.y - wrist.y
       if (lift <= highest) continue
       highest = lift
@@ -238,7 +281,7 @@ function readPeople(frame: PoseFrame, rect: Rect): Reading {
       }
     }
   }
-  return { point, bothUp }
+  return { point, bothUp, raised }
 }
 
 /** Hands only: the first hand's index finger points; two hands high are hands up. */
@@ -251,7 +294,7 @@ function readHands(frame: PoseFrame, rect: Rect): Reading {
   const point = tip
     ? { x: cx + (rect.x + tip.x * rect.width - cx) * GAIN, y: cy + (rect.y + tip.y * rect.height - cy) * GAIN }
     : null
-  return { point, bothUp: high.length >= 2 }
+  return { point, bothUp: high.length >= 2, raised: 0 }
 }
 
 function clamp(value: number, min: number, max: number): number {

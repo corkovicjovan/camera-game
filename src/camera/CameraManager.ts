@@ -1,3 +1,5 @@
+import { settings } from '../game/settings'
+
 /** Zoom the camera can do itself; `min` is its widest view. */
 export interface CameraZoom {
   min: number
@@ -13,9 +15,31 @@ export class CameraError extends Error {
   }
 }
 
+/**
+ * Mirror off: the camera picture turned left to right before anything reads it. The whole
+ * game mirrors the camera picture (the screen works like a mirror), so a picture that is
+ * already turned shows the room as the camera sees it. The models then also see the turned
+ * picture, so the points of the body stay where the screen shows the body.
+ */
+interface Unmirror {
+  output: MediaStream
+  stop: () => void
+}
+
+/** True when the device has two or more cameras, for example a phone with a front and a back camera. */
+export async function hasTwoCameras(): Promise<boolean> {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices()
+    return devices.filter((d) => d.kind === 'videoinput').length >= 2
+  } catch {
+    return false
+  }
+}
+
 export class CameraManager {
   private video: HTMLVideoElement
   private stream: MediaStream | null = null
+  private unmirror: Unmirror | null = null
   /** Counts start() and stop() calls, so a start that ends after a stop turns its camera off again. */
   private generation = 0
   /** Set when the camera can zoom by itself (many phones, some webcams). */
@@ -25,9 +49,13 @@ export class CameraManager {
     this.video = videoElement
   }
 
-  /** `width`: the camera width to ask for; more pixels keep a zoomed-in view sharp. */
+  /**
+   * `width`: the camera width to ask for; more pixels keep a zoomed-in view sharp. The
+   * Settings screen picks the front or back camera and the mirror (game/settings).
+   */
   async start(width = 640): Promise<void> {
     const generation = ++this.generation
+    const { camera, mirror } = settings.get()
     let stream: MediaStream
     try {
       // On a landscape screen a 4:3 picture loses a quarter of its height to the cover
@@ -36,7 +64,8 @@ export class CameraManager {
       const wide = innerWidth > innerHeight
       stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          facingMode: 'user',
+          // `ideal`: a device with one camera uses it, whichever way it faces
+          facingMode: { ideal: camera === 'back' ? 'environment' : 'user' },
           width: { ideal: width },
           height: { ideal: Math.round(width * (wide ? 9 / 16 : 3 / 4)) },
           aspectRatio: { ideal: wide ? 16 / 9 : 4 / 3 },
@@ -63,7 +92,9 @@ export class CameraManager {
     }
     this.stream = stream
     try {
-      this.video.srcObject = this.stream
+      this.unmirror = mirror ? null : await unmirrored(stream)
+      if (generation !== this.generation) throw new CameraError('cancelled', 'The camera start was cancelled.')
+      this.video.srcObject = this.unmirror?.output ?? this.stream
       this.zoom = null
       const track = this.stream.getVideoTracks()[0]
       // Not in every browser's types yet: zoom is part of the Image Capture spec
@@ -75,8 +106,9 @@ export class CameraManager {
       }
       await this.video.play()
       this.video.classList.add('visible')
-    } catch {
+    } catch (error) {
       this.stop()
+      if (error instanceof CameraError) throw error
       throw new CameraError('busy', 'The camera could not start. Close other apps that use the camera, then try again.')
     }
   }
@@ -91,6 +123,8 @@ export class CameraManager {
 
   stop(): void {
     this.generation++
+    this.unmirror?.stop()
+    this.unmirror = null
     if (this.stream) {
       this.stream.getTracks().forEach(track => track.stop())
       this.stream = null
@@ -104,5 +138,47 @@ export class CameraManager {
 
   isReady(): boolean {
     return this.video.readyState >= 2
+  }
+}
+
+/**
+ * The camera stream turned left to right: a hidden video plays the camera, and each new
+ * camera frame is drawn turned into a canvas whose stream the game reads.
+ */
+async function unmirrored(stream: MediaStream): Promise<Unmirror> {
+  const source = document.createElement('video')
+  source.muted = true
+  source.playsInline = true
+  source.srcObject = stream
+  await source.play()
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')!
+  let running = true
+  let frame = 0
+  const withFrames = 'requestVideoFrameCallback' in source
+  const draw = (): void => {
+    if (!running) return
+    const w = source.videoWidth
+    const h = source.videoHeight
+    // A phone that turns gives the camera picture a new shape
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    ctx.setTransform(-1, 0, 0, 1, w, 0)
+    ctx.drawImage(source, 0, 0, w, h)
+    frame = withFrames ? source.requestVideoFrameCallback(draw) : requestAnimationFrame(draw)
+  }
+  draw()
+  const output = canvas.captureStream(30)
+  return {
+    output,
+    stop: () => {
+      running = false
+      if (withFrames) source.cancelVideoFrameCallback(frame)
+      else cancelAnimationFrame(frame)
+      output.getTracks().forEach((track) => track.stop())
+      source.srcObject = null
+    }
   }
 }

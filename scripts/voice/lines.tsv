@@ -15,6 +15,9 @@ id	key	text	speed
 # Menu
 menu.voice_on	Voice on!
 menu.voice_on.2	Voice on!	Hi there! Voice on!
+menu.sound_on	Sound on!
+settings.open	Here you can change how the game looks and sounds.
+settings.voice_volume	Is this loud enough?
 
 # Start of each game: "<title>. <how-to>", from title and description in src/modes/*/index.ts
 intro.stars	Catch the Stars. Catch stars and hearts. Dodge clouds and red Xs.	Catch the Stars! Catch stars and hearts. Dodge clouds and red X's.

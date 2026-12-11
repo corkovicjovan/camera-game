@@ -24,7 +24,8 @@
     "icon": "App icon artwork. Full-bleed square, the background fills the whole image edge to edge, no rounded tile corners, no border, no frame.",
     "scene": "Wide background scene for a camera game. A child stands in front of it in the lower middle, so keep the lower middle third calm, open and low in detail. Light, slightly soft background so game objects in front of it stand out. Nothing important near the edges. No characters unless the prompt asks for them.",
     "object": "One isolated subject, centered, filling about 80 percent of the frame, seen from the front and slightly from above in a three-quarter view. Transparent background. No ground plane, no backdrop, no outline, no outer glow.",
-    "parts": "Character part sheet for a 2D cut-out puppet rig. Transparent background. Every part is a separate piece with wide empty space around it, no piece touches or overlaps another piece. Front view, same light on every piece. Limbs are straight and point down. Each joint end is a round cap so the pieces overlap cleanly when they bend."
+    "parts": "Character part sheet for a 2D cut-out puppet rig. Transparent background. Every part is a separate piece with wide empty space around it, no piece touches or overlaps another piece. Front view, same light on every piece. Limbs are straight and point down. Each joint end is a round cap so the pieces overlap cleanly when they bend.",
+    "tile": "Square picture tile for a big settings button. One subject in the center, filling about 75 percent of the frame, on a smooth soft light background gradient that fills the whole image edge to edge. No border, no frame, no rounded tile corners."
   },
   "assets": [
     {
@@ -1519,6 +1520,147 @@
           "w": 1920,
           "h": 1080,
           "q": 74
+        }
+      ]
+    },
+    {
+      "id": "settings-look-camera",
+      "stage": "settings",
+      "priority": 200,
+      "kind": "tile",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "opaque",
+      "prompt": "Preview of the Camera look of a kids camera game: a small cheerful clay-toy kid figure (about 7 years old, chunky toy proportions, round head, short curly hair, striped t-shirt in sky blue and sunny yellow, mint shorts, rounded sneakers), standing in a front view with both arms raised up in a happy V, legs a little apart. A toy figure, not a real child, no photographic face. A soft glowing sky-blue halo outlines the whole figure, as if the figure is cut out of a camera picture. Background: a light sky gradient (#BFEAFB to #5EC8F2).",
+      "ship": [
+        {
+          "out": "public/art/settings/look-camera.webp",
+          "w": 384,
+          "h": 384,
+          "q": 80
+        }
+      ]
+    },
+    {
+      "id": "settings-look-shadow",
+      "stage": "settings",
+      "priority": 201,
+      "kind": "tile",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "opaque",
+      "prompt": "Preview of the Shadow look of a kids camera game: the exact same figure, pose and framing as the attached kid figure picture, but the whole figure is a smooth flat-filled silhouette with no face and no clothes details, a friendly blue-violet gradient (#7B7FE0 at the head to #3E4196 at the feet) with a soft glossy sheen, and a soft glowing sky-blue halo around the outline. Same light sky gradient background (#BFEAFB to #5EC8F2).",
+      "refs": [
+        "raw:settings-look-camera"
+      ],
+      "ship": [
+        {
+          "out": "public/art/settings/look-shadow.webp",
+          "w": 384,
+          "h": 384,
+          "q": 80
+        }
+      ]
+    },
+    {
+      "id": "settings-look-avatar",
+      "stage": "settings",
+      "priority": 202,
+      "kind": "tile",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "opaque",
+      "prompt": "Preview of the Avatar look of a kids camera game: the friendly mint-green robot from the attached robot reference picture, in the exact same pose and framing as the attached kid figure picture (both arms raised up in a happy V, legs a little apart, front view). Use the exact design of the robot reference. Same light sky gradient background (#BFEAFB to #5EC8F2).",
+      "refs": [
+        "raw:settings-look-camera",
+        "public/art/avatars/robot/reference.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/settings/look-avatar.webp",
+          "w": 384,
+          "h": 384,
+          "q": 80
+        }
+      ]
+    },
+    {
+      "id": "settings-section-look",
+      "stage": "settings",
+      "priority": 203,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Section picture for the Look settings: a chunky round toy hand mirror with a bubblegum-pink frame and a light sky-blue shiny glass, with a small golden crown leaning on it and two small sparkles.",
+      "ship": [
+        {
+          "out": "public/art/settings/section-look.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "settings-section-sound",
+      "stage": "settings",
+      "priority": 204,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Section picture for the Sound settings: a chunky rounded toy speaker box in coral with a big round mint speaker cone, and three bouncy music notes in sunny yellow, lavender and sky blue floating out of it.",
+      "ship": [
+        {
+          "out": "public/art/settings/section-sound.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "settings-section-camera",
+      "stage": "settings",
+      "priority": 205,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Section picture for the Camera settings: a chunky rounded toy camera in sky blue with a big round navy lens with a white shine, a sunny yellow button on top, standing on a short stubby mint tripod.",
+      "ship": [
+        {
+          "out": "public/art/settings/section-camera.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "settings-section-players",
+      "stage": "settings",
+      "priority": 206,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Section picture for the Players settings: three chunky rounded toy figures standing side by side in a row, small, medium and tall, like toy game pieces with round heads and simple happy faces (dot eyes, small smile): a small sunny yellow one, a medium bubblegum pink one and a tall sky blue one.",
+      "ship": [
+        {
+          "out": "public/art/settings/section-players.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "settings-quick-button",
+      "stage": "settings",
+      "priority": 207,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A button for the quick settings of a kids game: one chunky glossy toy gear wheel with eight big rounded teeth, sunny yellow with deep orange shading, seen straight from the front, with a round mint-green center that shows a small happy face (two oval navy eyes and a small smile). Bold simple silhouette that reads at 48 pixels.",
+      "ship": [
+        {
+          "out": "public/art/settings/quick-button.webp",
+          "size": 192
         }
       ]
     }

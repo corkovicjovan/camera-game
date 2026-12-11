@@ -3,6 +3,9 @@
 export type VoiceLineId =
   | 'menu.voice_on'
   | 'menu.voice_on.2'
+  | 'menu.sound_on'
+  | 'settings.open'
+  | 'settings.voice_volume'
   | 'intro.stars'
   | 'intro.stars_rush'
   | 'intro.runner'
@@ -410,6 +413,9 @@ export const VOICE_SETTINGS = {"model": "KittenML/kitten-tts-2-mini", "revision"
  */
 export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "voice on": [{"id": "menu.voice_on", "file": "voice/en/menu.voice_on.f1769f62.mp3", "ms": 592}, {"id": "menu.voice_on.2", "file": "voice/en/menu.voice_on.2.5b764928.mp3", "ms": 1013}],
+  "sound on": [{"id": "menu.sound_on", "file": "voice/en/menu.sound_on.ee5d84bf.mp3", "ms": 664}],
+  "here you can change how the game looks and sounds": [{"id": "settings.open", "file": "voice/en/settings.open.eafafefe.mp3", "ms": 2333}],
+  "is this loud enough": [{"id": "settings.voice_volume", "file": "voice/en/settings.voice_volume.61d4f1f2.mp3", "ms": 962}],
   "catch the stars. catch stars and hearts. dodge clouds and red xs": [{"id": "intro.stars", "file": "voice/en/intro.stars.29276902.mp3", "ms": 3362}],
   "star rush. catch as many stars as you can in 90 seconds": [{"id": "intro.stars_rush", "file": "voice/en/intro.stars_rush.dc17e050.mp3", "ms": 3521}],
   "rainbow runner. change lanes, jump and squat to dodge": [{"id": "intro.runner", "file": "voice/en/intro.runner.9c7fe3f4.mp3", "ms": 2855}],
@@ -680,22 +686,22 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "welcome back, emma": [{"id": "profile.welcome.emma", "file": "voice/en/profile.welcome.emma.1b36731a.mp3", "ms": 943}],
   "welcome back, olivia": [{"id": "profile.welcome.olivia", "file": "voice/en/profile.welcome.olivia.5e6ea153.mp3", "ms": 1115}],
   "welcome back, ava": [{"id": "profile.welcome.ava", "file": "voice/en/profile.welcome.ava.8009c792.mp3", "ms": 995}],
-  "welcome back, sofia": [{"id": "profile.welcome.sofia", "file": "voice/en/profile.welcome.sofia.3c50bc49.mp3", "ms": 1123}],
+  "welcome back, sofia": [{"id": "profile.welcome.sofia", "file": "voice/en/profile.welcome.sofia.3c50bc49.mp3", "ms": 1119}],
   "welcome back, lily": [{"id": "profile.welcome.lily", "file": "voice/en/profile.welcome.lily.c7605187.mp3", "ms": 997}],
   "welcome back, ella": [{"id": "profile.welcome.ella", "file": "voice/en/profile.welcome.ella.b908b242.mp3", "ms": 966}],
-  "welcome back, zoe": [{"id": "profile.welcome.zoe", "file": "voice/en/profile.welcome.zoe.fbe949f1.mp3", "ms": 939}],
+  "welcome back, zoe": [{"id": "profile.welcome.zoe", "file": "voice/en/profile.welcome.zoe.fbe949f1.mp3", "ms": 929}],
   "welcome back, anna": [{"id": "profile.welcome.anna", "file": "voice/en/profile.welcome.anna.30b45670.mp3", "ms": 981}],
   "welcome back, lena": [{"id": "profile.welcome.lena", "file": "voice/en/profile.welcome.lena.8209012d.mp3", "ms": 967}],
   "welcome back, sara": [{"id": "profile.welcome.sara", "file": "voice/en/profile.welcome.sara.cb5aa535.mp3", "ms": 991}],
   "welcome back, nina": [{"id": "profile.welcome.nina", "file": "voice/en/profile.welcome.nina.adc265af.mp3", "ms": 968}],
   "welcome back, mila": [{"id": "profile.welcome.mila", "file": "voice/en/profile.welcome.mila.3f9268c1.mp3", "ms": 1017}],
   "welcome back, luna": [{"id": "profile.welcome.luna", "file": "voice/en/profile.welcome.luna.140f0a10.mp3", "ms": 984}],
-  "welcome back, eva": [{"id": "profile.welcome.eva", "file": "voice/en/profile.welcome.eva.d463860c.mp3", "ms": 995}],
-  "welcome back, noah": [{"id": "profile.welcome.noah", "file": "voice/en/profile.welcome.noah.44111c3a.mp3", "ms": 953}],
+  "welcome back, eva": [{"id": "profile.welcome.eva", "file": "voice/en/profile.welcome.eva.d463860c.mp3", "ms": 1002}],
+  "welcome back, noah": [{"id": "profile.welcome.noah", "file": "voice/en/profile.welcome.noah.44111c3a.mp3", "ms": 954}],
   "welcome back, liam": [{"id": "profile.welcome.liam", "file": "voice/en/profile.welcome.liam.db0565eb.mp3", "ms": 1011}],
   "welcome back, leo": [{"id": "profile.welcome.leo", "file": "voice/en/profile.welcome.leo.e42a4863.mp3", "ms": 946}],
   "welcome back, luka": [{"id": "profile.welcome.luka", "file": "voice/en/profile.welcome.luka.317359dd.mp3", "ms": 1015}],
-  "welcome back, max": [{"id": "profile.welcome.max", "file": "voice/en/profile.welcome.max.0721f8f7.mp3", "ms": 1028}],
+  "welcome back, max": [{"id": "profile.welcome.max", "file": "voice/en/profile.welcome.max.0721f8f7.mp3", "ms": 1027}],
   "welcome back, sam": [{"id": "profile.welcome.sam", "file": "voice/en/profile.welcome.sam.b3b5ffbe.mp3", "ms": 962}],
   "welcome back, ben": [{"id": "profile.welcome.ben", "file": "voice/en/profile.welcome.ben.07cd9bd2.mp3", "ms": 990}],
   "welcome back, tom": [{"id": "profile.welcome.tom", "file": "voice/en/profile.welcome.tom.9d9ca327.mp3", "ms": 986}],
@@ -716,5 +722,5 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "who is playing": [{"id": "profile.who", "file": "voice/en/profile.who.d046e89a.mp3", "ms": 826}],
   "your sticker book": [{"id": "sticker.book", "file": "voice/en/sticker.book.a2f1184c.mp3", "ms": 1110}],
   "new sticker": [{"id": "sticker.new", "file": "voice/en/sticker.new.12545826.mp3", "ms": 980}, {"id": "sticker.new.2", "file": "voice/en/sticker.new.2.671cf0da.mp3", "ms": 896}],
-  "you did today's challenge": [{"id": "daily.done", "file": "voice/en/daily.done.ac46e6bc.mp3", "ms": 2484}, {"id": "daily.done.2", "file": "voice/en/daily.done.2.a518a76a.mp3", "ms": 1613}]
+  "you did today's challenge": [{"id": "daily.done", "file": "voice/en/daily.done.ac46e6bc.mp3", "ms": 2485}, {"id": "daily.done.2", "file": "voice/en/daily.done.2.a518a76a.mp3", "ms": 1613}]
 }

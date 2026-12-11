@@ -9,10 +9,7 @@ import { artUrl, cardArtUrl, preloadArt } from './art'
 import { coverRect } from '../renderer/body'
 import { fitCanvas, getGameContext, NO_INSETS, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
-import {
-  costumeInfo, DISPLAY_MODES, displayInfo, displayMode, displayShowsCamera, nextCostume, nextDisplayMode, setCostume, setDisplayMode,
-  type DisplayMode
-} from '../renderer/player'
+import { DISPLAY_MODES, displayInfo, displayShowsCamera, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
@@ -23,7 +20,7 @@ import { challengeFor, challengeMet, challengeText, dayKey } from './daily'
 import { ProfilePanel } from './ProfilePanel'
 import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
 import { MEDALS, quitStars, stickerBookHtml } from './stickers'
-import { bestKey, LEVEL_INFO, loadLevel, saveLevel, type Level } from './level'
+import { bestKey, loadLevel, saveLevel, type Level } from './level'
 import { menuRows } from './menuGroups'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
@@ -31,7 +28,10 @@ import {
 import { drawFindGuide } from './FindGuide'
 import { HandsFree } from './HandsFree'
 import { PersistenceManager } from './PersistenceManager'
+import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import { RoomSetup } from './RoomSetup'
+import { settings } from './settings'
+import { SAY_MODE, SettingsScreen } from './SettingsScreen'
 import type { GamePhase } from './types'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
@@ -39,9 +39,9 @@ import type { GamePhase } from './types'
 type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'paused' | 'over'
 
 /**
- * Which buttons the bottom bar shows: `menu` Room, Voice and sound on a solid bar; `game`
- * Back and sound; `play` Back, Pause and sound; `plain` sound only; `none` no bar (Room
- * setup has its own buttons).
+ * Which buttons the bottom bar shows: `menu` Settings on a solid bar; `game` Back and
+ * sound; `play` Back, the quick settings gear and sound; `plain` sound only; `none` no bar
+ * (Room setup and Settings have their own buttons).
  */
 type BarScreen = 'menu' | 'game' | 'play' | 'plain' | 'none'
 
@@ -87,7 +87,9 @@ const SAY_HANDS_UP = 'Hands up to play again!'
 const SAY_PAUSED = 'Paused. Hold your hand on a button.'
 const SAY_PICK = 'Pick a game. Hold your hand on it.'
 const SAY_DISPLAY = 'Do you want to see yourself, a shadow, or a robot?'
-const SAY_MODE: Record<DisplayMode, string> = { camera: 'Camera mode!', shadow: 'Shadow mode!', avatar: 'Avatar mode!' }
+const SAY_SOUND_ON = 'Sound on!'
+/** The toy gear of the quick settings (public/art/settings, see ART.md). */
+const GEAR_ART = 'settings/quick-button.webp'
 const SAY_DAILY = 'You did today’s challenge!'
 const SAY_STICKER = 'New sticker!'
 const SAY_BOOK = 'Your sticker book!'
@@ -230,9 +232,8 @@ export class Game {
   private bar!: HTMLDivElement
   private soundButton!: HTMLButtonElement
   private backButton!: HTMLButtonElement
-  private voiceButton: HTMLButtonElement | null = null
-  private displayButton!: HTMLButtonElement
-  private costumeButton!: HTMLButtonElement
+  /** The quick settings gear in the bar during play; a touch or a held hand opens the panel. */
+  private quickButton!: HTMLButtonElement
   /** Big buttons in the top corners that switch the display mode, by hand or by touch. */
   private modeTargets!: HTMLDivElement
 
@@ -399,42 +400,34 @@ export class Game {
     this.bar.className = 'bar'
     this.bar.innerHTML = `
       <button class="corner-button back-button">← Back</button>
-      <button class="corner-button pause-button" aria-label="Pause">⏸</button>
-      <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷<span class="tool-label"> Room</span></button>
-      <button class="corner-button display-button"></button>
-      <button class="corner-button costume-button"></button>
+      <button class="corner-button quick-button" aria-label="Quick settings and pause">
+        <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span>
+      </button>
+      <button class="corner-button settings-button">
+        <img class="quick-art" src="${artUrl(GEAR_ART)}" alt=""><span class="quick-fallback" aria-hidden="true">⚙️</span> Settings
+      </button>
       <span class="bar-gap"></span>
-      ${this.voice.available ? '<button class="corner-button voice-button"></button>' : ''}
       <button class="corner-button sound-toggle"></button>
     `
     app.appendChild(this.bar)
+    // Offline before the first visit: the gear emoji instead of the picture
+    for (const img of this.bar.querySelectorAll<HTMLImageElement>('.quick-art')) {
+      img.addEventListener('error', () => img.remove(), { once: true })
+    }
     this.backButton = this.bar.querySelector('.back-button')!
     this.backButton.addEventListener('click', () => this.goToModeSelect())
-    this.bar.querySelector('.pause-button')!.addEventListener('click', () => this.pauseGame())
-    this.bar.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
-    this.displayButton = this.bar.querySelector('.display-button')!
-    this.displayButton.addEventListener('click', () => {
-      setDisplayMode(nextDisplayMode())
-      this.updateDisplayButton()
-    })
-    this.costumeButton = this.bar.querySelector('.costume-button')!
-    this.costumeButton.addEventListener('click', () => {
-      setCostume(nextCostume())
-      this.updateDisplayButton()
-    })
-    this.updateDisplayButton()
+    this.quickButton = this.bar.querySelector('.quick-button')!
+    this.quickButton.addEventListener('click', () => this.pauseGame())
+    this.bar.querySelector('.settings-button')!.addEventListener('click', () => this.showSettings())
     this.soundButton = this.bar.querySelector('.sound-toggle')!
     this.soundButton.addEventListener('click', () => this.toggleSound())
     this.updateSoundButton(this.audio.muted)
-    this.voiceButton = this.bar.querySelector('.voice-button')
-    this.voiceButton?.addEventListener('click', () => {
-      this.voice.unlock()
-      this.voice.setEnabled(!this.voice.enabled)
-      this.updateVoiceButton()
-      void this.voice.say('Voice on!', { interrupt: true })
-    })
-    this.updateVoiceButton()
     this.setBar('plain')
+    // The Settings screen saves music and voice volume; they apply at once
+    settings.subscribe(({ music, voice }) => {
+      this.audio.setMusicVolume(music)
+      this.voice.setVolume(voice)
+    })
     // One target per display mode: the first in the top left corner, the next in the top right
     this.modeTargets = document.createElement('div')
     this.modeTargets.className = 'mode-targets hidden'
@@ -461,12 +454,15 @@ export class Game {
     return bestKey(mode.id, this.level)
   }
 
-  private toggleSound(): void {
+  /** Mutes or unmutes, saves it, and says "Sound on!" when it comes back. True when muted. */
+  private toggleSound(): boolean {
     this.voice.unlock()
     const muted = this.audio.toggleMute()
     if (muted) this.voice.stop()
+    else void this.voice.say(SAY_SOUND_ON, { interrupt: true })
     saveSetting(MUTE_KEY, muted ? 'on' : 'off')
     this.updateSoundButton(muted)
+    return muted
   }
 
   private updateSoundButton(muted: boolean): void {
@@ -475,26 +471,28 @@ export class Game {
   }
 
   /**
-   * Shows the current display mode; a press switches to the next one. The costume button
-   * shows only in Avatar mode, the costume the robot wears; a press puts on the next one.
+   * The Settings screen (SettingsScreen.ts): Look, Sound, Camera and Players. It holds the
+   * choices that were loose buttons on the menu; the menu keeps one Settings button.
    */
-  private updateDisplayButton(): void {
-    const { icon, label } = displayInfo()
-    this.displayButton.innerHTML = `${icon}<span class="tool-label"> ${label}</span>`
-    this.displayButton.setAttribute('aria-label', `Players show as: ${label}. Switch to ${displayInfo(nextDisplayMode()).label}`)
-    const costume = costumeInfo()
-    this.costumeButton.hidden = displayMode() !== 'avatar'
-    this.costumeButton.innerHTML = `${costume.icon}<span class="tool-label"> ${costume.label}</span>`
-    this.costumeButton.setAttribute('aria-label', `Robot costume: ${costume.label}. Switch to ${costumeInfo(nextCostume()).label}`)
-  }
-
-  private updateVoiceButton(): void {
-    const button = this.voiceButton
-    if (!button) return
-    const on = this.voice.enabled
-    button.innerHTML = on ? '🗣️<span class="tool-label"> Voice on</span>' : '🤫<span class="tool-label"> Voice off</span>'
-    button.setAttribute('aria-pressed', String(on))
-    button.setAttribute('aria-label', on ? 'Voice coach is on. Turn it off' : 'Voice coach is off. Turn it on')
+  private showSettings(): void {
+    if (this.phase !== 'READY') return
+    this.voice.unlock()
+    this.setOverlay('<div class="settings-host"></div>', 'settings')
+    this.setBar('none')
+    new SettingsScreen(this.overlay.querySelector<HTMLElement>('.settings-host')!, {
+      audio: this.audio,
+      voice: this.voice,
+      level: () => this.level,
+      setLevel: (level) => {
+        this.level = level
+        saveLevel(level)
+      },
+      player: () => ({ name: escapeHtml(displayName(this.profiles.active)), color: this.profiles.active.color }),
+      players: () => this.showProfiles(() => this.showSettings()),
+      toggleSound: () => this.toggleSound(),
+      roomSetup: () => void this.showRoomSetup(),
+      close: () => this.showModeSelect()
+    })
   }
 
   private showLoading(): void {
@@ -541,17 +539,10 @@ export class Game {
         <div class="shelf-row">${games.map(card).join('')}</div>
       </section>
     `).join('')
-    // Age preset: three pictures, so it needs no reading
-    const levels = LEVEL_INFO.map(({ icon, name, ages }, i) => `
-      <button class="level-button" data-level="${i}" data-dwell aria-pressed="${i === this.level}"
-        aria-label="${name}, ages ${ages}" title="${name} (${ages})">
-        <span class="level-icon">${icon}</span><span class="level-name">${name}</span>
-      </button>`).join('')
     const profile = this.profiles.active
     this.setOverlay(`
       <div class="spotlights" aria-hidden="true"></div>
       <header class="marquee"><h1 class="title">Choose a game</h1></header>
-      <div class="level-picker" role="group" aria-label="Who is playing?">${levels}</div>
       <div class="menu-extras">
         <button class="menu-pill profile-pill" data-dwell style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
           <span class="profile-dot"></span>${escapeHtml(displayName(profile))}
@@ -567,14 +558,6 @@ export class Game {
     this.setBar('menu')
     this.showProgress(this.loaded)
 
-    for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.level-button')) {
-      button.addEventListener('click', () => {
-        this.level = Number(button.dataset.level) as Level
-        saveLevel(this.level)
-        // The cards show the best of the new level
-        this.showModeSelect()
-      })
-    }
     this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.showSetupGuide())
     this.overlay.querySelector('.profile-pill')!.addEventListener('click', () => this.showProfiles())
     this.overlay.querySelector('.stickers-button')!.addEventListener('click', () => this.openStickerBook())
@@ -627,13 +610,13 @@ export class Game {
     return true
   }
 
-  /** "Who is playing?" on the menu: pick a player, or a grown-up adds one. */
-  private showProfiles(): void {
+  /** "Who is playing?" on the menu and in Settings: pick a player, or a grown-up adds one. `back` shows the screen before. */
+  private showProfiles(back: () => void = () => this.showModeSelect()): void {
     if (this.phase !== 'READY') return
     this.voice.unlock()
     void this.voice.say(SAY_WHO, { interrupt: true })
     this.setOverlay('')
-    new ProfilePanel(this.overlay, this.profiles, () => this.persistence.use(this.profiles.statsKey()), () => this.showModeSelect()).showList()
+    new ProfilePanel(this.overlay, this.profiles, () => this.persistence.use(this.profiles.statsKey()), back).showList()
   }
 
   /**
@@ -878,9 +861,10 @@ export class Game {
    * `menu` lays out the game cards; `scrim` keeps the frozen game visible behind a veil; `book`
    * centers the tall sticker book.
    */
-  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' | 'setup' | 'book' = 'plain'): void {
+  private setOverlay(html: string, kind: 'plain' | 'menu' | 'scrim' | 'setup' | 'book' | 'settings' = 'plain'): void {
     this.overlay.innerHTML = html
     this.overlay.classList.toggle('menu', kind === 'menu')
+    this.overlay.classList.toggle('settings-screen', kind === 'settings')
     this.overlay.classList.toggle('setup-screen', kind === 'setup')
     this.overlay.classList.toggle('scrim', kind === 'scrim')
     this.overlay.classList.toggle('book-screen', kind === 'book')
@@ -1036,12 +1020,11 @@ export class Game {
             <span class="display-choice-icon">${icon}</span>${mode === 'camera' ? 'See me' : label}</button>`
         }).join('')}
       </div>
-      <p class="card-note">The camera still watches your moves. In Shadow and Avatar mode, the camera picture never shows on the screen. You can change it later on the menu.</p>
+      <p class="card-note">The camera still watches your moves. In Shadow and Avatar mode, the camera picture never shows on the screen. You can change it later in Settings.</p>
     `, (done) => {
       for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.display-choice')) {
         button.addEventListener('click', () => {
           setDisplayMode(button.dataset.display as DisplayMode)
-          this.updateDisplayButton()
           done()
         })
       }
@@ -1053,7 +1036,6 @@ export class Game {
     setDisplayMode(mode)
     // Avatar mode needs no silhouettes; the other modes need them at once
     void this.vision.applyDisplayMode()
-    this.updateDisplayButton()
     this.showModeTargets(!this.modeTargets.classList.contains('hidden'))
     this.audio.playCatch()
     void this.voice.say(SAY_MODE[mode], { interrupt: true })
@@ -1162,6 +1144,9 @@ export class Game {
     this.stage = 'countdown'
     this.setBar('play')
     this.handsFree.setEnabled(false)
+    // During play one hand held on the gear opens the quick settings; the hands of a
+    // hands-only game are its puppets, so there only a touch opens it
+    this.handsFree.guard = this.mode.needs === 'hands' ? null : this.quickButton
     this.showModeTargets(false)
     this.slots.lock()
     this.vision.framing.lock()
@@ -1276,29 +1261,26 @@ export class Game {
     drawFindGuide(ctx, width, height, rect, this.mode.players, this.lastFrame?.people ?? [])
   }
 
-  /** The pause panel: the game stands still, and the hands can press its buttons. */
+  /**
+   * The quick settings panel (QuickPanel.ts), from the gear, P or a held hand: the game
+   * stands still, and the hands can press its buttons.
+   */
   private pauseGame(): void {
     if (this.phase !== 'PLAYING' || (this.stage !== 'play' && this.stage !== 'countdown')) return
     this.stage = 'paused'
     this.audio.stopMusic(true)
     void this.voice.say(SAY_PAUSED, { interrupt: true })
-    this.setOverlay(`
-      <div class="panel">
-        <h1 class="title">Paused</h1>
-        <div class="game-over-buttons">
-          <button class="game-over-button play-again-button go-on-button" data-dwell>▶ Go on</button>
-          <button class="game-over-button change-game-button more-games-button" data-dwell>More games</button>
-        </div>
-        <p class="hands-hint">✋ Hold a hand on a button, or 🙌 both hands up to go on</p>
-      </div>
-    `, 'scrim')
+    this.setOverlay(quickPanelHtml(this.audio.muted), 'scrim')
     this.setBar('game')
-    const goOn = this.overlay.querySelector<HTMLButtonElement>('.go-on-button')!
-    goOn.addEventListener('click', () => this.resumeGame())
-    this.overlay.querySelector('.more-games-button')!.addEventListener('click', () => this.showPicker())
+    const goOn = wireQuickPanel(this.overlay, {
+      look: (mode) => this.chooseDisplay(mode),
+      toggleSound: () => this.toggleSound(),
+      goOn: () => this.resumeGame(),
+      moreGames: () => this.showPicker(),
+      menu: () => this.goToModeSelect()
+    })
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = goOn
-    this.showModeTargets(true)
   }
 
   /** Back from the pause panel: 3-2-1, then play goes on. */

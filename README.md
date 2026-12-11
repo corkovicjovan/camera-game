@@ -133,6 +133,8 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 ### Start Test
 
+Run `node --test scripts/settings.test.mjs` for the unit tests of the settings store. They take less than a second and need no browser.
+
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
 ## Controls
@@ -167,14 +169,15 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 | Run (Sprint Race, Time Trial) | Run on the spot with high knees, or pump your arms; jump over hurdles |
 | Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
 | Leave a game | Press the Back button in the bottom-left corner, or press `Escape` |
-| Pause | Press the ⏸ button next to Back, or press `P` |
+| Pause and quick settings | Tap the toy gear next to Back, or press `P`. Without touch: raise one hand above your shoulder and hold it on the gear for 1.2 s |
 | Play again | Put both hands above your head for 1.5 s, or press `Enter` on the game-over panel |
 | Press a button without touch | Raise one hand above your shoulder: a hand cursor shows. Hold it on a big button for 1.2 s |
 | Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
 | Sound on/off | Press `M`, or use the speaker button. The browser saves the choice |
-| Voice coach on/off | Use the Voice button on the menu |
-| Camera, Shadow or Avatar look | Use the 🎥 Camera / 👤 Shadow / 🤖 Avatar button on the menu |
-| Robot costume (Avatar) | Use the costume button next to it on the menu |
+| Settings | Tap the ⚙️ Settings button on the menu (see [Settings](#settings)) |
+| Voice coach on/off, volume | Use the Sound section of Settings |
+| Camera, Shadow or Avatar look | Use the Look section of Settings, or the quick settings during a game |
+| Robot costume (Avatar) | Use the Look section of Settings, with Avatar chosen |
 | Change the player | Tap the player button (a colored dot and a name) on the menu |
 | Sticker book | Tap ⭐ Stickers on the menu, or hold the hand cursor on ⭐ Stickers on the game-over panel or in the game list |
 | Daily challenge | Tap the challenge card on the menu to start its game |
@@ -194,6 +197,21 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 - On Android, a tap on a game opens the game in fullscreen, and a 2-player game also turns the screen sideways. iPhone Safari has no fullscreen for web pages. Add the game to the home screen (Share, then Add to Home Screen) to play without the browser bars.
 - If you turn the phone while the game looks for the players, the camera starts again with the new shape. During play, the camera does not change.
 
+## Settings
+
+The menu has one ⚙️ Settings button. The Settings screen has four sections, each with a picture. Each choice applies at once, and the browser saves it.
+
+- Look: Camera, Shadow or Avatar, each with a preview picture. With Avatar chosen, the robot costumes show below.
+- Sound: sound on or off, the music volume, the voice coach on or off, and the voice volume. A press on a volume button plays a short bit of music or a voice line at the new volume.
+- Camera: the front or the back camera, the mirror, Lite and Room setup. The camera choice shows only on a device with two cameras. Some browsers list one camera only until the camera started once.
+- Players: the age preset (Little, Big kid, Grown-up) and the player switch.
+
+Mirror on (the default) shows the picture like a mirror: you step right, and you move right on the screen. Mirror off shows the room as the camera sees it, for example with the back camera. With mirror off, the camera picture is turned before the models read it, so the game still hits the body where the screen shows it.
+
+The camera choices apply from the next camera start. The camera is off on the menu, so they apply to the next game or Room setup. The choices of the Settings screen without their own store are in `src/game/settings.ts`, in the browser key `camera-game-settings`.
+
+During a game, the toy gear in the bottom bar opens the quick settings: the look (Camera, Shadow, Avatar), sound on or off, Go on, More games and Menu. The game stands still while the panel shows. A tap opens it. Without touch, raise one hand above your shoulder, with the other hand down, and hold it on the gear for 1.2 s. The gear fills while you hold. Two raised hands never open it, and the gear sits in the bottom bar, away from the play area. In Puppet Show the hands are the puppets, so there only a tap opens it.
+
 ## Hands-Free Play
 
 The player stands 2 to 3 m from the screen, so the game-over panel and the pause panel work without touch.
@@ -202,7 +220,7 @@ The player stands 2 to 3 m from the screen, so the game-over panel and the pause
 - Hand cursor: raise one hand above your shoulder. A cursor with a hand shows on the screen. Move the hand in the space above your shoulders: a hand at shoulder height points at the bottom of the screen, a hand high up points at the top. Hold the cursor on a big button for 1.2 s. The ring on the cursor fills, a soft tick sounds, and the button is pressed.
 - More games: on the game-over panel and the pause panel, "More games" opens a short list of the 4 games played last. Hold the cursor on a game to start it. "All games" opens the full menu. On the full menu, the camera is off.
 - Sticker book: on the game-over panel and in the short game list, hold the cursor on "⭐ Stickers". To close the book, hold the cursor on "Close", or put both hands up for 1.5 s. The panel from before comes back.
-- Display mode: while the game looks for the players, and on the pause and game-over panels, big buttons at the top of the screen switch between Camera, Shadow and Avatar. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
+- Display mode: while the game looks for the players, and on the game-over panel, big buttons at the top of the screen switch between Camera, Shadow and Avatar. On the pause panel (the quick settings), the same three looks are big picture buttons. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
 
 While the game looks for the players, it shows the camera picture faded (not in Shadow mode) and a dashed body outline for each player. The head, the hands and the feet of an outline turn green when the camera sees them. When the camera sees nobody for 2.5 s, the hint says "I can’t see you yet. Stand in front of the camera."
 
@@ -212,7 +230,7 @@ A voice reads the how-to line of a game when it starts, says the "step back" and
 
 Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. If a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line.
 
-The voice says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The music plays quieter while the voice speaks. The voice is silent while the sound is muted. The Voice button on the menu turns it off, and the browser saves that choice. When the voice is on, the first countdown of a game waits until the how-to line ends.
+The voice says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The music plays quieter while the voice speaks. The voice is silent while the sound is muted. The Sound section of Settings turns it off and sets its volume, and the browser saves these choices. When the voice is on, the first countdown of a game waits until the how-to line ends.
 
 The first tap on a game card turns on the sound. iPhones and iPads play sound only after a tap. On an iPhone, the game sound also plays when the ringer switch is on silent (Safari 16.4 and newer).
 
@@ -249,9 +267,9 @@ The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/Kitt
 
 ## Display Modes
 
-The first time a game starts, a card asks "How do you want to look?" with a big button per mode: "See me" (Camera), Shadow and Avatar. The button next to 📷 Room on the menu sets how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in all modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
+The first time a game starts, a card asks "How do you want to look?" with a big button per mode: "See me" (Camera), Shadow and Avatar. The Look section of Settings, and the quick settings during a game, set how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in all modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
 
-**Avatar** shows each player as a robot that copies the moves. No camera picture shows anywhere, as in Shadow mode. The robot is a 2D rig: the robot parts in `public/art/avatars/robot/` turn at the shoulders, elbows, wrists, hips, knees and ankles of the player, and the head follows the nose and the ears. The joints sit on the pose points of the player, so the robot has the size and the place of the player, and the games hit the robot where they hit the player. The motion is smoothed. A part that the camera does not see goes to a calm idle pose after 0.3 s, for example the legs in close play. In 2-player games, each robot has a halo in the player color (Blue, Pink). Avatar mode does not need the silhouettes of the players, so the pose model does not make them. This saves the mask work on every camera frame, which helps most on phones. In Avatar mode, a second menu button puts a costume on the robot: a cape, cat ears, a crown or a space helmet. The browser saves the costume with the display mode in `camera-game-display`, and `?costume=crown` picks one for one page load. The rig is in `src/renderer/avatar.ts`.
+**Avatar** shows each player as a robot that copies the moves. No camera picture shows anywhere, as in Shadow mode. The robot is a 2D rig: the robot parts in `public/art/avatars/robot/` turn at the shoulders, elbows, wrists, hips, knees and ankles of the player, and the head follows the nose and the ears. The joints sit on the pose points of the player, so the robot has the size and the place of the player, and the games hit the robot where they hit the player. The motion is smoothed. A part that the camera does not see goes to a calm idle pose after 0.3 s, for example the legs in close play. In 2-player games, each robot has a halo in the player color (Blue, Pink). Avatar mode does not need the silhouettes of the players, so the pose model does not make them. This saves the mask work on every camera frame, which helps most on phones. In Avatar mode, the Look section of Settings puts a costume on the robot: a cape, cat ears, a crown or a space helmet. The browser saves the costume with the display mode in `camera-game-display`, and `?costume=crown` picks one for one page load. The rig is in `src/renderer/avatar.ts`.
 
 ## Calibration
 
@@ -267,7 +285,7 @@ Bow Hero uses the arm length and the level arm for the aim and the full draw. Th
 
 ## Age Presets
 
-Three pictures at the top of the menu set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every preset. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
+Three buttons in the Players section of Settings set who plays: 🐣 **Little** (ages 3 to 5), 🧒 **Big kid** (ages 6 to 10) and 🧑 **Grown-up**. Big kid is the default, and it plays the games as they were before the presets. Little makes the games slower and the targets bigger. It gives more time, and it removes the ways to fail where the game allows. Grown-up makes the games faster and harder. Each game reads the preset from `ModeContext.level` (`0`, `1` or `2`) at the start of each round. The numbers of each game are in one table, `src/modes/<game>/levels.ts`. Magic Playroom has no score and nothing to fail, so it plays the same at every preset. The browser saves the choice, and `?level=0` picks a preset for one page load. Each preset keeps its own best score, so a small kid does not play against the best score of a parent.
 
 ## Players
 
@@ -328,7 +346,7 @@ To play every game from the menu to the game-over panel with `?sim=auto`, start 
 
 ## Room Setup and Zoom
 
-In a big room, kids stand far from the camera and look small. The **📷 Room** button on the menu opens the room setup: a live camera picture where the bright frame is what the games see. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
+In a big room, kids stand far from the camera and look small. The **Room setup** button in the Camera section of Settings opens the room setup: a live camera picture where the bright frame is what the games see. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
 
 The zoom happens before the pose model runs, so far players look bigger to the model. Games need no changes: the view always has the shape of the camera picture. A camera that can zoom by itself does part of the zoom. Software cannot show more than the camera's widest view: if you do not fit at 1x, step back. In `?sim`, set `sim.people[0].size = 0.5` to make a player stand farther away.
 
@@ -342,7 +360,7 @@ Add `?stats` to the address to see pose rate, time per frame and delay on screen
 
 The Lite profile makes each frame cheaper. The pose model looks only for the players, not for one spare person. It makes no silhouettes (the cut-out of the players), and the camera sends a picture 480 pixels wide. The display modes then work without silhouettes. Shadow mode draws a figure from the 33 body points. Camera mode shows the whole camera picture, not a cut-out. Avatar mode needs no silhouette.
 
-Lite turns on by itself when the device is slow. That is the case when the pose model runs on the CPU (the GPU could not start), or when the pose rate stays under 15 Hz for 8 seconds while the loop skips camera frames. The change applies at the next game start, so a running round does not change. The browser saves the finding, so the next visit starts in Lite. Room setup has a "Lite" switch, and a choice by hand stays. The `?stats` line "Lite profile" shows the state and the reason, and `numPoses` shows how many people the model looks for. Add `?lite=1` or `?lite=0` to the address to force it for one page load. The code is in `src/vision/lite.ts`.
+Lite turns on by itself when the device is slow. That is the case when the pose model runs on the CPU (the GPU could not start), or when the pose rate stays under 15 Hz for 8 seconds while the loop skips camera frames. The change applies at the next game start, so a running round does not change. The browser saves the finding, so the next visit starts in Lite. Room setup and the Camera section of Settings have a "Lite" switch, and a choice by hand stays. The `?stats` line "Lite profile" shows the state and the reason, and `numPoses` shows how many people the model looks for. Add `?lite=1` or `?lite=0` to the address to force it for one page load. The code is in `src/vision/lite.ts`.
 
 Games that use hands (Puppet Show) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model, and the faded camera picture behind the puppets is the whole view, not a cut-out. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz.
 

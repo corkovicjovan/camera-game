@@ -34,6 +34,8 @@ export class AudioManager {
   private nextNoteTime = 0
   private tempo = MUSIC_TEMPO
   private ducked = false
+  /** Music volume of the Settings screen, 0-1; 1 plays the music at MUSIC_VOLUME. */
+  private musicVolume = 1
 
   /**
    * Call in a tap handler, before any `await`. iOS Safari starts an AudioContext made outside a
@@ -64,7 +66,14 @@ export class AudioManager {
   }
 
   private musicLevel(): number {
-    return this.isMuted ? 0 : this.ducked ? MUSIC_VOLUME * DUCKED : MUSIC_VOLUME
+    return this.isMuted ? 0 : MUSIC_VOLUME * this.musicVolume * (this.ducked ? DUCKED : 1)
+  }
+
+  /** Sets the music volume, 0-1; it applies at once, also to music that plays. */
+  setMusicVolume(volume: number): void {
+    this.musicVolume = volume
+    const gain = this.musicGain
+    if (gain && this.context) gain.gain.setTargetAtTime(this.musicLevel(), this.context.currentTime, 0.05)
   }
 
   private ensureContext(): AudioContext {
