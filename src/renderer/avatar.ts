@@ -1,3 +1,4 @@
+import { artUrl, loadArt } from '../game/art'
 import { angleDiff, clamp } from '../game/math'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, MIN_VISIBILITY, type Landmark, type PoseFrame } from '../pose/PoseDetector'
@@ -47,7 +48,6 @@ const FIST_RATIO = 1.35
 /** A hand of the hand model belongs to a body wrist this near, in view heights. */
 const HAND_MATCH = 0.12
 
-const ART = `${import.meta.env.BASE_URL}art/`
 const PINKY = [17, 18] as const
 
 /** The points of each side: 0 is the player's left (the left of the mirrored screen), 1 the right. */
@@ -509,9 +509,9 @@ function silhouette(img: HTMLImageElement, pad: number): HTMLCanvasElement {
   return canvas
 }
 
-async function loadPart(url: string, pivotX: number, pivotY: number, length = 0): Promise<Part> {
-  const img = new Image()
-  img.src = url
+/** A picture of public/art (see game/art), with its halo; `path` as for `loadArt`. */
+async function loadPart(path: string, pivotX: number, pivotY: number, length = 0): Promise<Part> {
+  const img = loadArt(path)
   await img.decode()
   const w = img.naturalWidth
   const h = img.naturalHeight
@@ -520,8 +520,8 @@ async function loadPart(url: string, pivotX: number, pivotY: number, length = 0)
 }
 
 async function loadRobot(): Promise<Robot> {
-  const base = `${ART}avatars/robot/`
-  const rig = (await (await fetch(`${base}rig.json`)).json()) as { parts: Record<string, RigPart> }
+  const base = 'avatars/robot/'
+  const rig = (await (await fetch(artUrl(`${base}rig.json`))).json()) as { parts: Record<string, RigPart> }
   const load = (name: string) => {
     const p = rig.parts[name]
     return loadPart(base + p.file, p.pivot[0], p.pivot[1], p.attach ? p.attach[1] - p.pivot[1] : 0)
@@ -548,7 +548,7 @@ function costumePart(costume: Exclude<Costume, 'none'>): Part | null {
   if (!costumes.has(costume)) {
     costumes.set(costume, null)
     const { pivot } = COSTUME_FIT[costume]
-    loadPart(`${ART}costumes/${costume}.webp`, pivot[0] / 512, pivot[1] / 512).then(
+    loadPart(`costumes/${costume}.webp`, pivot[0] / 512, pivot[1] / 512).then(
       (p) => { costumes.set(costume, p) },
       (error) => { console.warn(`Costume ${costume} could not load`, error) })
   }
