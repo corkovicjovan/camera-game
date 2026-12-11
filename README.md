@@ -8,11 +8,14 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Dance Party.
+1 player: Catch the Stars, Star Rush, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Solo Bowling, Dance Party, Freeze Dance.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 ### Catch the Stars
-Move left and right so your head catches the falling stars and hearts. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Things fall faster at each level. The game has no end; press Back when you are done.
+Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
+
+### Star Rush
+Catch the Stars with a clock: catch as many stars as you can in 90 seconds. The clock in the top-left corner turns red in the last 10 seconds, and it ticks in the last 5. Star Rush saves its own best score. Your stars depend on your score: 10, 25 and 45 points.
 
 ### Rainbow Runner
 A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
@@ -31,6 +34,8 @@ Swipe your hands through the air to slice the flying fruit. A hand cuts only whe
 
 ### Dance Party
 A dancer shows a move, and a card with the move slides toward a ring. Copy the pose with your arms and legs when the card reaches the ring, on the beat. The game says Perfect, Good or OK, and colors your body parts green when they match. Some moves are holds: keep the pose for extra points. The moves come faster as the song goes on, and the round ends with the song. Your stars depend on how well you matched the moves.
+
+Each round plays a different routine. Most rounds get a new mix of the 20 moves, in the same four parts: arm moves every 4 beats, balance holds, arm moves every 2 beats, and a mixed finale. About one round in four plays the classic routine, but never two rounds in a row.
 
 ### Freeze Dance
 Dance while the music plays. When the music stops, freeze! The game measures how fast your body points move. If you move during the freeze, you lose a heart, the game shows "MOVED!" on you, and your body glows red. Each freeze you hold gives 25 points, and dancing to the music gives points too. If you stand still while the music plays, the game tells you to dance. Each round, the music gets faster, the dance gets shorter, and the freeze gets longer. Friends can join: the camera follows up to 4 dancers, each with a color, a name and 3 hearts. The game ends after 10 freezes, or when everybody is out of hearts. Your stars depend on how many freezes you held.
@@ -138,6 +143,20 @@ In `?sim`, the calibration steps work with the stick figure: set `sim.people[0].
 
 In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`, `'result'` or `'over'`) and `freeze.players` (lives, points, motion and wobble of each player). For example, `freeze.players[0].lives = 1` ends the game at the next move.
 
+In Dance Party, `dance` holds the game. `dance.routine.name` is `'classic'` or `'mix'`, and `dance.routine.key` lists the moves of the round. To check 2000 routines in a row without a browser, run:
+
+```bash
+npx esbuild --bundle --platform=node scripts/dance-sim/routines.ts --outfile=/tmp/dance.mjs && node /tmp/dance.mjs
+```
+
+To check the Catch the Stars score, popup, milestone, catch zone and Star Rush clock without a browser, run:
+
+```bash
+npx esbuild --bundle --platform=node scripts/stars-sim/score.ts --outfile=/tmp/stars.mjs && node /tmp/stars.mjs
+```
+
+To play every game from the menu to the game-over panel with `?sim=auto`, start `npx vite preview` and run `node scripts/games-sim.mjs <address> <screenshot folder>`. The script plays Star Rush to its end, and it plays Dance Party twice and makes sure that the two routines are different.
+
 ## Room Setup and Zoom
 
 In a big room, kids stand far from the camera and look small. The **📷 Room** button on the menu opens the room setup: a live camera picture where the bright frame is what the games see. Zoom up to 2.5x, move the frame with the arrows or by dragging, or leave **Auto fit** on. Auto fit frames the players (head to feet, both players in 2-player games) while the game waits for them, then keeps the view still for the round. The setting is saved in the browser.
@@ -146,7 +165,7 @@ The zoom happens before the pose model runs, so far players look bigger to the m
 
 ## Tracking Performance
 
-One pose model runs on every camera frame (about 30 times a second). It also makes the players' silhouettes, so no second model runs. The points are matched to the same person from frame to frame and lightly smoothed. On slow devices the loop skips camera frames so the game still draws smoothly.
+One pose model runs on every camera frame (about 30 times a second). It also makes the players' silhouettes, so no second model runs. The points are matched to the same person from frame to frame and lightly smoothed. On slow devices the loop skips camera frames so the game still draws smoothly. The models may use at most 60% of each camera frame, and the loop never skips more than 3 frames in a row. The loop is in `src/vision/VisionLoop.ts`.
 
 Add `?stats` to the address to see pose rate, time per frame and delay on screen. `?model=full` tries the bigger pose model, and `?people=2` looks for two people in any game.
 
@@ -168,6 +187,7 @@ src/
 ├── game/           # Menu, countdown, game over, saved scores
 ├── modes/          # One folder per game
 │   ├── stars/      # Catch the Stars
+│   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── runner/     # Rainbow Runner
 │   ├── boxing/     # Robot Boxing
 │   ├── archery/    # Bow Hero

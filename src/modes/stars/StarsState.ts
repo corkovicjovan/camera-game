@@ -1,17 +1,49 @@
 import type { FallingObject, GameConfig, ObjectType, Particle, PlayerState, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import { FRAME_MS } from '../../game/types'
 
+/** Length of a Star Rush round. */
+export const RUSH_MS = 90_000
+/** Fall speed (px per 60 Hz frame) at level 1, the step per level, and the top speed. */
+const BASE_FALL_SPEED = 3
+const FALL_SPEED_STEP = 0.3
+export const MAX_FALL_SPEED = 6
+/**
+ * The catch zone, in torso lengths (shoulder to hip) below the top of the head: from the
+ * forehead down to the hips. A body size, not pixels, so it is the same share of the body
+ * on a phone and on a TV, and for a small kid and a grown-up.
+ */
+export const CATCH_ZONE_TOP = 0.08
+export const CATCH_ZONE_BOTTOM = 1.5
+/** Torso length when the pose does not give a usable one (0-1 of the view height). */
+const DEFAULT_TORSO = 0.25
+const MIN_TORSO = 0.08
+const MAX_TORSO = 0.5
+
+export interface UpdateResult {
+  caught: FallingObject[]
+  missed: FallingObject[]
+  /** The multiple of 10 the score just reached or passed (a milestone and a level up); 0 when none. */
+  milestone: number
+  powerUpCollected: PowerUpType | null
+  shieldBlocked: boolean
+  /** True when a timed round has run out. */
+  ended: boolean
+}
+
 export class GameState {
   score: number = 0
   combo: number = 0
   maxCombo: number = 0
   level: number = 1
+  /** Game time of this round, ms. */
+  elapsed: number = 0
   player: PlayerState = {
     x: 0.5,
     leftEdge: 0.4,
     rightEdge: 0.6,
     width: 0.2,
-    headY: 0.4
+    headY: 0.4,
+    torso: DEFAULT_TORSO
   }
   objects: FallingObject[] = []
   powerUpObjects: PowerUpObject[] = []
@@ -23,8 +55,9 @@ export class GameState {
   private nextObjectId: number = 0
   private lastSpawnTime: number = 0
   private lastPowerUpSpawnTime: number = 0
-  private lastLevelScore: number = 0
-  private readonly LEVEL_UP_SCORE = 10 // Level up every 10 points
+  /** Multiples of LEVEL_UP_SCORE the score has reached. */
+  private tensReached: number = 0
+  private readonly LEVEL_UP_SCORE = 10 // Level up and milestone every 10 points
 
   // Object pooling constants
   private readonly MAX_PARTICLES = 50
@@ -43,42 +76,50 @@ export class GameState {
     double: 10000
   }
 
-  constructor(canvasWidth: number, canvasHeight: number) {
+  /**
+   * `roundMs`: length of a timed round; null for the endless game, which the player leaves
+   * with the back button.
+   */
+  constructor(canvasWidth: number, canvasHeight: number, readonly roundMs: number | null = null) {
     this.config = {
       spawnInterval: 1200,
-      fallSpeed: 3,
+      fallSpeed: BASE_FALL_SPEED,
       objectSize: 70,
       goodObjectChance: 0.8,
-      catchZoneY: canvasHeight - 200,
-      catchZoneHeight: 150,
       canvasWidth,
       canvasHeight
     }
   }
 
+  /** Ms left in a timed round; Infinity for the endless game. */
+  get timeLeft(): number {
+    return this.roundMs === null ? Infinity : Math.max(0, this.roundMs - this.elapsed)
+  }
+
   updateDimensions(width: number, height: number): void {
     this.config.canvasWidth = width
     this.config.canvasHeight = height
-    this.config.catchZoneY = height - 200
     this.config.objectSize = Math.min(70, width / 6)
   }
 
-  setPlayerPosition(x: number, leftEdge: number, rightEdge: number, headY: number): void {
+  /** All values 0-1 of the view; `torso` is the shoulder to hip height, the body size. */
+  setPlayerPosition(x: number, leftEdge: number, rightEdge: number, headY: number, torso: number): void {
     this.player.x = x
     this.player.leftEdge = leftEdge
     this.player.rightEdge = rightEdge
     this.player.width = rightEdge - leftEdge
     this.player.headY = headY
+    this.player.torso = Number.isFinite(torso) ? Math.max(MIN_TORSO, Math.min(MAX_TORSO, torso)) : DEFAULT_TORSO
   }
 
-  update(deltaTime: number, currentTime: number): { caught: FallingObject[], missed: FallingObject[], leveledUp: boolean, powerUpCollected: PowerUpType | null, shieldBlocked: boolean } {
+  update(deltaTime: number, currentTime: number): UpdateResult {
     // Tuning values below are "per 60 Hz frame"; f scales them to the real frame time
     const f = deltaTime / FRAME_MS
     const caught: FallingObject[] = []
     const missed: FallingObject[] = []
-    let leveledUp = false
     let powerUpCollected: PowerUpType | null = null
     let shieldBlocked = false
+    this.elapsed += deltaTime
 
     // Spawn new objects
     if (currentTime - this.lastSpawnTime > this.config.spawnInterval) {
@@ -107,11 +148,10 @@ export class GameState {
     const playerLeft = this.player.leftEdge
     const playerRight = this.player.rightEdge
 
-    // Body collision: detect from forehead down through torso
-    // headY is at top of head, so collision starts there and goes down to cover body
-    const headYPixels = this.player.headY * canvasHeight
-    const collisionZoneTop = headYPixels + 20 // Start at forehead level (slightly below top of head)
-    const collisionZoneBottom = headYPixels + 300 // Down through chest/torso
+    // Body collision: from the forehead down to the hips (headY is the top of the head)
+    const { headY, torso } = this.player
+    const collisionZoneTop = (headY + torso * CATCH_ZONE_TOP) * canvasHeight
+    const collisionZoneBottom = (headY + torso * CATCH_ZONE_BOTTOM) * canvasHeight
 
     // Apply slow-mo effect
     const speedMultiplier = this.activePowerUp.type === 'slowmo' ? 0.5 : 1
@@ -193,20 +233,23 @@ export class GameState {
     this.updateParticles(speedMultiplier * f)
     this.updateScorePopups(f)
 
-    // Check for level up
-    if (this.score - this.lastLevelScore >= this.LEVEL_UP_SCORE) {
+    // Level up and milestone at every multiple of 10. A 2x catch can jump over one (9 to 11),
+    // so compare the tens, not the score itself.
+    const tens = Math.floor(this.score / this.LEVEL_UP_SCORE)
+    const milestone = tens > this.tensReached ? tens * this.LEVEL_UP_SCORE : 0
+    while (this.tensReached < tens) {
+      this.tensReached++
       this.levelUp()
-      this.lastLevelScore = this.score
-      leveledUp = true
     }
 
-    return { caught, missed, leveledUp, powerUpCollected, shieldBlocked }
+    const ended = this.elapsed >= (this.roundMs ?? Infinity)
+    return { caught, missed, milestone, powerUpCollected, shieldBlocked, ended }
   }
 
   private levelUp(): void {
     this.level++
-    // Increase difficulty: faster fall, shorter spawn interval
-    this.config.fallSpeed += 0.3
+    // Increase difficulty: faster fall up to a top speed, shorter spawn interval
+    this.config.fallSpeed = Math.min(MAX_FALL_SPEED, this.config.fallSpeed + FALL_SPEED_STEP)
     this.config.spawnInterval = Math.max(700, this.config.spawnInterval - 100)
   }
 
@@ -298,13 +341,13 @@ export class GameState {
     }
   }
 
-  private spawnScorePopup(obj: FallingObject, points: number = 1): void {
-    // Show combo bonus for high combos, or points value for power-up multiplier
-    const value = this.combo >= 5 ? this.combo * points : points
+  private spawnScorePopup(obj: FallingObject, points: number): void {
+    // The popup shows the points the score just got; a high combo makes it rainbow colored
     this.scorePopups.push({
       x: obj.x,
       y: obj.y,
-      value,
+      value: points,
+      rainbow: this.combo >= 5,
       life: 1,
       scale: 1
     })
@@ -482,7 +525,8 @@ export class GameState {
     this.combo = 0
     this.maxCombo = 0
     this.level = 1
-    this.lastLevelScore = 0
+    this.elapsed = 0
+    this.tensReached = 0
     this.objects = []
     this.powerUpObjects = []
     this.particles = []
@@ -492,7 +536,7 @@ export class GameState {
     this.activePowerUp = { type: null, endTime: 0, active: false }
 
     // Reset difficulty
-    this.config.fallSpeed = 3
+    this.config.fallSpeed = BASE_FALL_SPEED
     this.config.spawnInterval = 1200
 
     this.player = {
@@ -500,7 +544,8 @@ export class GameState {
       leftEdge: 0.4,
       rightEdge: 0.6,
       width: 0.2,
-      headY: 0.4
+      headY: 0.4,
+      torso: DEFAULT_TORSO
     }
   }
 }

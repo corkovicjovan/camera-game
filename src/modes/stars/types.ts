@@ -28,7 +28,8 @@ export interface Particle {
 export interface ScorePopup {
   x: number
   y: number
-  value: number
+  value: number      // the points this catch added to the score
+  rainbow: boolean   // drawn in party colors, for a combo of 5 or more
   life: number
   scale: number
 }
@@ -48,6 +49,7 @@ export interface PlayerState {
   rightEdge: number   // Right edge of body (0-1)
   width: number       // Body width (0-1)
   headY: number       // Head Y position (0-1 normalized, 0=top)
+  torso: number       // Shoulder to hip height (0-1 of the view height): the body size
 }
 
 export interface GameConfig {
@@ -55,8 +57,6 @@ export interface GameConfig {
   fallSpeed: number          // base pixels per frame
   objectSize: number         // base size in pixels
   goodObjectChance: number   // 0-1 probability of good objects
-  catchZoneY: number         // Y position where objects are caught
-  catchZoneHeight: number    // Height of catch zone
   canvasWidth: number
   canvasHeight: number
 }

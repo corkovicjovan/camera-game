@@ -1,5 +1,5 @@
 /**
- * The dance moves and the song routine.
+ * The dance moves and the song routines.
  *
  * A pose is a direction for each body part (see pose/poseMatch). Directions are screen angles
  * in radians: 0 points down, +PI/2 points to the right of the screen, PI points up. The view is
@@ -93,7 +93,7 @@ const FIRST_BEAT = 8
 export const OUTRO_BEATS = 4
 
 /** Gets faster: one move every 4 beats, then holds, then every 2 beats, then a mixed finale. */
-const ROUTINE: Step[] = [
+const CLASSIC: Step[] = [
   // Warm up: arms only, every 4 beats
   ['hands-up', 0, 0], ['t-pose', 4, 0], ['reach-l', 4, 0], ['reach-r', 4, 0],
   ['muscles', 4, 0], ['hips', 4, 0], ['hands-up', 4, 0], ['star', 4, 0],
@@ -111,14 +111,74 @@ const ROUTINE: Step[] = [
   ['disco-l', 2, 0], ['star', 2, 4]
 ]
 
-/** The moves of one round, in order. */
-export function buildRoutine(): Note[] {
+/** Arm moves for the warm-up and the fast part: no legs, so a quick change is easy. */
+const ARM_MOVES = ['hands-up', 't-pose', 'reach-l', 'reach-r', 'muscles', 'hips', 'robot', 'head', 'hero',
+  'disco-l', 'disco-r', 'stretch-l', 'stretch-r']
+/** Balance and leg moves to hold. */
+const HOLD_MOVES = ['squat', 'airplane-l', 'airplane-r', 'flamingo-l', 'flamingo-r', 'rocket']
+/** Moves that are fast enough to hit every 2 beats. */
+const FAST_MOVES = [...ARM_MOVES, 'star']
+
+/**
+ * A new routine in the same four parts as the classic one, so the curve stays the same:
+ * a warm-up with arm moves every 4 beats, 2-beat holds of balance moves, arm moves every
+ * 2 beats, and a finale that mixes both. A left move is often followed by its right twin.
+ */
+function randomSteps(random: () => number): Step[] {
+  const steps: Step[] = []
+  const pick = (pool: readonly string[]): string => {
+    const last = steps[steps.length - 1]?.[0]
+    const before = steps[steps.length - 2]?.[0]
+    // Twin moves (reach-l, reach-r) make a nice pair on the beat, but only one pair, not a chain
+    if (last && /-[lr]$/.test(last) && random() < 0.5) {
+      const twin = last.slice(0, -1) + (last.endsWith('l') ? 'r' : 'l')
+      if (twin !== before && pool.includes(twin)) return twin
+    }
+    // Else none of the last two moves again
+    let id: string
+    do id = pool[Math.floor(random() * pool.length)]
+    while (id === last || id === before)
+    return id
+  }
+  const part = (count: number, pool: readonly string[], firstGap: number, gap: number, hold: (id: string) => number) => {
+    for (let i = 0; i < count; i++) {
+      const id = pick(pool)
+      steps.push([id, i === 0 ? firstGap : gap, hold(id)])
+    }
+  }
+  part(8, ARM_MOVES, 0, 4, () => 0)
+  part(6, HOLD_MOVES, 4, 2, () => 2)
+  part(16, FAST_MOVES, 2, 2, () => 0)
+  part(10, [...FAST_MOVES, ...HOLD_MOVES], 2, 2, (id) => (HOLD_MOVES.includes(id) ? 1 : 0))
+  // End on a long hold, as the classic routine does
+  steps[steps.length - 1][2] = 4
+  return steps
+}
+
+/** The moves of one round, and a key that tells two routines apart. */
+export interface Routine {
+  /** 'classic' for the fixed routine; 'mix' for a new random one. */
+  name: 'classic' | 'mix'
+  notes: Note[]
+  /** The move ids in order. */
+  key: string
+}
+
+/** How often a round plays the classic routine instead of a new mix. */
+const CLASSIC_CHANCE = 0.25
+
+/**
+ * The moves of one round, in order: the classic routine now and then, else a new mix.
+ * The classic one never plays twice in a row, so each round is different from the one before.
+ */
+export function buildRoutine(previous?: Routine, random: () => number = Math.random): Routine {
+  const classic = previous?.name !== 'classic' && random() < CLASSIC_CHANCE
   const notes: Note[] = []
   let beat = FIRST_BEAT
-  for (const [id, gap, hold] of ROUTINE) {
+  for (const [id, gap, hold] of classic ? CLASSIC : randomSteps(random)) {
     if (notes.length > 0) beat += gap
     notes.push({ pose: POSES[id], beat, hold })
     beat += hold
   }
-  return notes
+  return { name: classic ? 'classic' : 'mix', notes, key: notes.map((n) => n.pose.id).join(' ') }
 }

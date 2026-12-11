@@ -80,7 +80,8 @@ export class HandFrameBuilder {
   }
 }
 
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task'
+/** Pinned to version 1, like the pose models, so a new model release cannot change the games. */
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
 
 /**
  * MediaPipe HandLandmarker. It loads only when a game that needs hands starts, so the
