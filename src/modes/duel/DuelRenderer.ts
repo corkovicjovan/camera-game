@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { beginHud, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 import { FINAL_MS, type Balloon, type DuelState } from './DuelState'
 
@@ -112,6 +112,7 @@ export class DuelRenderer {
   private height = 0
   /** The fair picture, a little lighter so the blue and pink balloons stand out on it. */
   private readonly scene = new Scene('duel-fair', null, { wash: 'rgba(255, 248, 234, 0.25)' })
+  private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly handGlows = [createGlow('rgba(79, 163, 255, 0.85)'), createGlow('rgba(255, 126, 182, 0.85)')]
@@ -155,6 +156,7 @@ export class DuelRenderer {
   }
 
   resize(view: Viewport): void {
+    this.view = view
     this.width = view.width
     this.height = view.height
     this.scene.setLayer(view, (ctx, width, height) => {
@@ -696,7 +698,7 @@ export class DuelRenderer {
 
   private drawHud(state: DuelState, now: number): void {
     const ctx = this.ctx
-    const { width } = this
+    const { width } = beginHud(ctx, this.view)
     const badgeR = 34
     const top = 16 + badgeR
     const barH = 30
@@ -729,7 +731,12 @@ export class DuelRenderer {
       drawOutlinedText(ctx, String(state.players[i].score), x, top + 2, 'white', 6)
     }
 
-    // "Pop blue!" labels while the kids learn the game
+    // Timer bubble under the bar; at the top in solo
+    const tr = 42
+    const ty = this.solo ? 16 + tr : top + barH / 2 + 12 + tr
+
+    // "Pop blue!" labels while the kids learn the game. On a narrow screen they go below the
+    // timer, and one below the other when they do not fit side by side.
     const labelAlpha = state.clock < 6000 ? 1 : Math.max(0, 1 - (state.clock - 6000) / 800)
     if (labelAlpha > 0) {
       ctx.globalAlpha = labelAlpha
@@ -738,7 +745,9 @@ export class DuelRenderer {
         const text = i === 0 ? 'Pop blue ones!' : 'Pop pink ones!'
         const w = ctx.measureText(text).width + 64
         const x = i === 0 ? 16 : width - 16 - w
-        const y = top + badgeR + 14
+        const besideTimer = 16 + w < width / 2 - tr - 8
+        const sideBySide = 16 + w < width - 16 - w - 8
+        const y = besideTimer ? top + badgeR + 14 : ty + tr + 14 + (sideBySide ? 0 : i * 48)
         roundRect(ctx, x, y, w, 40, 20)
         ctx.fillStyle = COLORS[i]
         ctx.fill()
@@ -752,12 +761,9 @@ export class DuelRenderer {
       ctx.globalAlpha = 1
     }
 
-    // Timer bubble under the bar; at the top in solo
     const remaining = state.running ? state.remaining : state.roundMs
     const final = state.inFinal
     const tx = width / 2
-    const tr = 42
-    const ty = this.solo ? 16 + tr : top + barH / 2 + 12 + tr
     const pop = final ? 1 + Math.max(0, Math.sin(now / 1000 * Math.PI * 2)) * 0.12 : 1
     ctx.save()
     ctx.translate(tx, ty)
@@ -780,6 +786,7 @@ export class DuelRenderer {
     ctx.textBaseline = 'middle'
     ctx.fillStyle = final ? 'white' : INK
     ctx.fillText(String(Math.ceil(remaining / 1000)), 0, 2)
+    ctx.restore()
     ctx.restore()
   }
 

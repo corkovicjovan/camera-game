@@ -1,7 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { beginHud, createGlow, drawOutlinedText, FONT_FAMILY, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
 import {
@@ -72,6 +72,7 @@ export class ArcheryRenderer {
   private height = 0
   /** The meadow picture above the horizon; the range itself is drawn in perspective below it. */
   private readonly scene = new Scene('archery-field')
+  private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
   private readonly shake = new Shake()
   private readonly sparkle = createGlow('rgba(255, 230, 120, 0.9)', 128)
   private readonly items: Item[] = Array.from({ length: 64 }, () => ({ z: 0, kind: 0, index: 0 }))
@@ -98,6 +99,7 @@ export class ArcheryRenderer {
   }
 
   resize(view: Viewport, state: ArcheryState): void {
+    this.view = view
     this.width = view.width
     this.height = view.height
     const horizon = state.horizonY
@@ -737,7 +739,7 @@ export class ArcheryRenderer {
 
   private drawHud(state: ArcheryState): void {
     const ctx = this.ctx
-    const W = this.width
+    const { width: W, compact } = beginHud(ctx, this.view)
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     ctx.font = SCORE_FONT
@@ -758,10 +760,11 @@ export class ArcheryRenderer {
     ctx.font = SMALL_FONT
     drawOutlinedText(ctx, `${Math.ceil(left / 1000)}`, 24 + bw + 10, 98, 'white', 5)
 
-    // Round and arrows left
+    // Round and arrows left. A narrow screen shows "3/10": the full words would run into the score
+    const round = Math.min(state.round + 1, state.tuning.rounds)
     ctx.textAlign = 'center'
     const { rounds, arrows } = state.tuning
-    drawOutlinedText(ctx, `Round ${Math.min(state.round + 1, rounds)} of ${rounds}`, W / 2, 34, 'white', 5)
+    drawOutlinedText(ctx, compact ? `${round}/${rounds}` : `Round ${round} of ${rounds}`, W / 2, 34, 'white', 5)
     for (let i = 0; i < arrows; i++) {
       const ax = W / 2 + (i - (arrows - 1) / 2) * 34
       const on = i < state.arrowsLeft
@@ -794,6 +797,7 @@ export class ArcheryRenderer {
     }
     ctx.globalAlpha = 1
     this.drawWind(state, 24 + bw / 2, 132)
+    ctx.restore()
   }
 
   /** Little flag and an arrow showing which way and how hard the wind pushes. */
@@ -912,7 +916,13 @@ export class ArcheryRenderer {
       ctx.font = HINT_FONT
       // Above the round banner while it shows
       const y = state.turn === 'banner' ? H * 0.32 - 76 : H * 0.24
-      drawOutlinedText(ctx, hint, W / 2, y + bob, '#FFD23F', 8)
+      // A narrow screen (phone in portrait) shrinks the line until it fits
+      const fit = Math.min(1, (W - 32) / ctx.measureText(hint).width)
+      ctx.save()
+      ctx.translate(W / 2, y + bob)
+      ctx.scale(fit, fit)
+      drawOutlinedText(ctx, hint, 0, 0, '#FFD23F', 8)
+      ctx.restore()
     }
 
     const bigAge = state.clock - state.bigHitAt

@@ -43,6 +43,11 @@ intro.beatblocks	Beat Blocks. Swipe each block the way its arrow points: blue wi
 intro.playroom	Magic Playroom. Snow, leaves and bubbles play with you. Move, wiggle and shake!	Magic Playroom! Snow, leaves and bubbles play with you. Move, wiggle and shake!
 intro.sportsday	Sports Day. Long jump and javelin: run on the spot, then jump or throw. Win medals!	Sports Day! Long jump and javelin. Run on the spot, then jump or throw. Win medals!
 
+# Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
+start.rotate	Turn your phone sideways, so you both fit!
+start.camera	Ask a grown-up to tap the green button.
+start.blocked	The camera is blocked. Ask a grown-up for help.
+
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
 find.one	Step back until the camera can see you	Step back until the camera can see you.
 find.one.2	Step back until the camera can see you	Take a few big steps back, so I can see you!

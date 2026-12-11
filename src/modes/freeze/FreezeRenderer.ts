@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
 
@@ -61,6 +61,7 @@ export class FreezeRenderer {
   private height = 0
   /** The ice palace, a little darker so the icy glow of a frozen player shows on it. */
   private readonly scene = new Scene('freeze-palace', 'freeze-palace-portrait', { wash: 'rgba(30, 40, 100, 0.22)' })
+  private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
   private frost: HTMLCanvasElement | null = null
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
@@ -90,6 +91,7 @@ export class FreezeRenderer {
   }
 
   resize(view: Viewport): void {
+    this.view = view
     this.width = view.width
     this.height = view.height
     this.scene.setLayer(view, (ctx, width, height) => {
@@ -330,10 +332,11 @@ export class FreezeRenderer {
       widths.push(w)
       total += w + gap
     }
-    const scale = Math.min(1, (this.width - 24) / total)
+    const hud = beginHud(ctx, this.view)
+    const scale = Math.min(1, (hud.width - 24) / total)
     const judging = state.phase === 'freeze' && now >= state.judgeFrom
     ctx.save()
-    ctx.translate(this.width / 2 - (total * scale) / 2, top)
+    ctx.translate(hud.width / 2 - (total * scale) / 2, top)
     ctx.scale(scale, scale)
     let x = 0
     players.forEach((p, i) => {
@@ -379,8 +382,9 @@ export class FreezeRenderer {
       x += w + gap
     })
     ctx.restore()
+    ctx.restore()
     ctx.textBaseline = 'alphabetic'
-    return top + (h + 16) * scale
+    return this.view.safe.top + (top + (h + 16) * scale) * hud.scale
   }
 
   /**
@@ -516,7 +520,7 @@ export class FreezeRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const round = Math.min(ROUNDS, state.round + (state.phase === 'dance' || state.phase === 'freeze' ? 1 : 0))
-    drawOutlinedText(ctx, `Round ${Math.max(1, round)} of ${ROUNDS}`, this.width / 2, this.height - 42, 'white', 6)
+    drawOutlinedText(ctx, `Round ${Math.max(1, round)} of ${ROUNDS}`, this.width / 2, this.height - 42 - this.view.safe.bottom, 'white', 6)
     ctx.textBaseline = 'alphabetic'
   }
 

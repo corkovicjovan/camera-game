@@ -79,7 +79,6 @@ export const mode: ModeDefinition = {
           sounds.bark()
           renderer.burst(events.poofs, POOF_COLORS, 18, 12)
           renderer.triggerShake(14, 320)
-          navigator.vibrate?.(200)
         }
         if (events.powerUp) sounds.powerUp()
         if (events.powerEnded) sounds.powerEnd()

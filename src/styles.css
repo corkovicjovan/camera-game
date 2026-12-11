@@ -9,6 +9,13 @@
   --mint: #3DBE7A;
   --mint-deep: #23874F;
   --font: "SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+  /* The notch, the round corners and the home bar of a phone (0 elsewhere) */
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  /* Height of the bottom bar with its buttons */
+  --bar-h: calc(76px + var(--sab));
 }
 
 * {
@@ -71,7 +78,7 @@ html, body {
   justify-content: safe center;
   overflow-y: auto;
   gap: 24px;
-  padding: 24px 24px 22vh;
+  padding: calc(24px + var(--sat)) calc(24px + var(--sar)) 22vh calc(24px + var(--sal));
   /* The painted candy landscape (public/art/menu, see ART.md). Until it loads, or offline
      before it is cached, the hills strip and the sky gradient under it show. */
   background:
@@ -97,14 +104,14 @@ html, body {
 /* Game over: a light veil, so the game's own celebration still shows behind the panel */
 .overlay.scrim {
   background: rgba(43, 45, 91, 0.3);
-  padding-bottom: 24px;
+  padding-bottom: calc(24px + var(--sab));
 }
 
 /* Portrait: a smaller panel that sits low, so the middle of the game stays visible */
 @media (orientation: portrait) {
   .overlay.scrim {
     justify-content: flex-end;
-    padding-bottom: 84px;
+    padding-bottom: var(--bar-h);
   }
 
   .overlay.scrim .panel {
@@ -182,8 +189,10 @@ html, body {
    set by Game.ts). Portrait screens stack the groups and scroll when needed. */
 .overlay.menu {
   gap: clamp(10px, 2.5vh, 24px);
-  padding-top: 16px;
-  padding-bottom: 15vh;
+  padding-top: calc(16px + var(--sat));
+  /* The last cards scroll up above the bottom bar */
+  padding-bottom: calc(var(--bar-h) + 16px);
+  background-size: cover, auto max(20vh, calc(var(--bar-h) + 40px)), auto;
 }
 
 .overlay.menu .title {
@@ -412,8 +421,8 @@ html, body {
 /* Phone portrait: three small cards in a row, picture and name only */
 @media (orientation: portrait) and (max-width: 599px) {
   .overlay.menu {
-    padding: 16px 16px 12vh;
-    background-size: cover, auto 12vh, auto;
+    padding: calc(16px + var(--sat)) 16px calc(var(--bar-h) + 12px);
+    background-size: cover, auto calc(var(--bar-h) + 40px), auto;
   }
 
   .mode-groups {
@@ -453,8 +462,8 @@ html, body {
 @media (orientation: landscape) and (max-height: 500px) {
   .overlay.menu {
     gap: 8px;
-    padding: 10px 16px 13vh;
-    background-size: cover, auto 13vh, auto;
+    padding: calc(10px + var(--sat)) calc(16px + var(--sar)) calc(var(--bar-h) + 8px) calc(16px + var(--sal));
+    background-size: cover, auto calc(var(--bar-h) + 30px), auto;
   }
 
   .overlay.menu .title {
@@ -700,13 +709,17 @@ html, body {
   }
 }
 
-/* In-game hint: "step back", 3-2-1, "Go!" */
+/* In-game hint: "step back", 3-2-1, "Go!". A soft dark pill keeps the words readable on any scene. */
 .hint {
   position: absolute;
   left: 50%;
   top: 32%;
   transform: translate(-50%, -50%);
-  width: min(90vw, 640px);
+  width: fit-content;
+  max-width: min(90vw, 640px);
+  padding: 6px 22px 10px;
+  border-radius: 28px;
+  background: rgba(43, 45, 91, 0.35);
   font-size: clamp(26px, 5vw, 40px);
   -webkit-text-stroke: 8px var(--ink);
   pointer-events: none;
@@ -719,9 +732,27 @@ html, body {
 }
 
 .hint.big {
+  max-width: none;
+  padding: 0;
+  background: none;
   font-size: clamp(110px, 24vw, 200px);
   -webkit-text-stroke: 14px var(--ink);
   animation: pop 0.8s ease-out;
+}
+
+/* Short screens (phone landscape): the hint goes below the HUD at the top */
+@media (max-height: 500px) {
+  .hint {
+    top: 58%;
+    font-size: clamp(20px, 6vh, 30px);
+    -webkit-text-stroke-width: 6px;
+  }
+
+  .hint.big {
+    top: 50%;
+    font-size: clamp(90px, 34vh, 150px);
+    -webkit-text-stroke-width: 12px;
+  }
 }
 
 @keyframes pop {
@@ -730,34 +761,65 @@ html, body {
   100% { transform: translate(-50%, -50%) scale(1); }
 }
 
+/* The small round buttons: Back, Room, Voice, sound, Skip */
 .corner-button {
-  position: absolute;
-  bottom: 16px;
+  flex: none;
   height: 52px;
+  padding: 0 18px;
   border: none;
   border-radius: 26px;
   background: rgba(43, 45, 91, 0.55);
   color: white;
   font-family: inherit;
-  font-size: 24px;
+  font-size: 20px;
+  font-weight: 800;
   cursor: pointer;
+}
+
+/* One bar at the bottom for the small buttons, inside the safe area. On the menu it is solid,
+   so it never covers half a card; in a game it is see-through. Game.ts sets data-screen. */
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px calc(16px + var(--sar)) calc(12px + var(--sab)) calc(16px + var(--sal));
+  pointer-events: none;
   z-index: 30;
 }
 
-.sound-toggle {
-  right: 16px;
-  width: 52px;
+.bar > * {
+  pointer-events: auto;
 }
 
-.back-button {
-  left: 16px;
-  padding: 0 20px;
-  font-size: 20px;
-  font-weight: 800;
+.bar-gap {
+  flex: 1;
 }
 
-.back-button.hidden {
+.bar > button {
   display: none;
+}
+
+.bar[data-screen="menu"] :is(.camera-button, .display-button, .costume-button, .voice-button, .sound-toggle):not([hidden]),
+.bar[data-screen="game"] :is(.back-button, .sound-toggle),
+.bar[data-screen="plain"] .sound-toggle {
+  display: block;
+}
+
+.bar[data-screen="menu"] {
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 -3px 0 rgba(43, 45, 91, 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.sound-toggle {
+  width: 52px;
+  padding: 0;
+  font-size: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -771,60 +833,102 @@ html, body {
   }
 }
 
-/* Menu buttons in the bottom left: room setup, the display mode (Camera, Shadow, Avatar)
-   and, in Avatar mode, the robot costume */
-.menu-tools {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  display: flex;
-  gap: 8px;
-  z-index: 30;
-}
-
-.menu-tools .corner-button {
-  position: static;
-  padding: 0 18px;
-  font-size: 20px;
-  font-weight: 800;
-}
-
-/* Phone portrait: icons only, so the Voice button still fits */
+/* Phone portrait: the menu buttons show their icons only, so all of them fit in one row */
 @media (orientation: portrait) and (max-width: 599px) {
-  .menu-tools .corner-button {
+  .bar :is(.camera-button, .display-button, .costume-button, .voice-button) {
     width: 52px;
     padding: 0;
   }
 
-  /* Two buttons per row: the costume button goes above the display button */
-  .menu-tools {
-    width: 112px;
-    flex-wrap: wrap-reverse;
-    justify-content: flex-end;
-  }
-
-  .menu-tools .tool-label {
+  .bar .tool-label {
     display: none;
   }
 }
 
 /* Voice coach switch on the menu, next to the sound button */
-.voice-button {
-  position: fixed;
-  right: 80px;
-  padding: 0 18px;
-  font-size: 20px;
-  font-weight: 800;
-}
-
 .voice-button[aria-pressed='false'] {
   opacity: 0.75;
+}
+
+/* A card before the camera starts: turn the phone, or why the game needs the camera */
+.panel.card {
+  gap: 12px;
+  text-align: center;
+}
+
+.panel .card-title {
+  font-size: clamp(30px, 7vw, 44px);
+  -webkit-text-stroke-width: 7px;
+}
+
+.card-text {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.card-note {
+  font-size: 16px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.card .game-over-button {
+  width: 100%;
+}
+
+.overlay .card-art {
+  width: 84px;
+  height: 84px;
+}
+
+.rotate-art {
+  width: 110px;
+  height: 110px;
+  color: var(--ink);
+}
+
+.rotate-phone {
+  transform-origin: 60px 60px;
+  animation: turn 2.4s ease-in-out infinite;
+}
+
+@keyframes turn {
+  0%, 25% { transform: rotate(0); }
+  55%, 100% { transform: rotate(90deg); }
+}
+
+/* Phone on its side: no picture, so the card fits above the bottom bar */
+@media (max-height: 500px) {
+  .panel.card {
+    gap: 6px;
+    padding: 14px 22px 16px;
+  }
+
+  .overlay .card-art,
+  .rotate-art {
+    display: none;
+  }
+
+  .panel .card-title {
+    font-size: 28px;
+    -webkit-text-stroke-width: 6px;
+  }
+
+  .card-text {
+    font-size: 18px;
+  }
+}
+
+/* Blocked camera: the steps to allow it again */
+.error-message b {
+  white-space: nowrap;
 }
 
 .overlay.setup-screen {
   justify-content: flex-start;
   gap: 12px;
-  padding: 16px 16px 24px;
+  padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
 }
 
 .setup-title {
@@ -926,10 +1030,15 @@ html, body {
 .setup-arrow[data-dx="1"] { grid-area: right; }
 .setup-arrow[data-dy="1"] { grid-area: down; }
 
+/* Reset and Done stay in view at the bottom while the controls scroll */
 .setup-buttons {
+  position: sticky;
+  bottom: 0;
   display: flex;
   gap: 12px;
   margin-top: auto;
+  padding-top: 8px;
+  background: white;
 }
 
 .setup-buttons .game-over-button {
@@ -944,8 +1053,9 @@ html, body {
   box-shadow: 0 6px 0 #2E9BC6;
 }
 
-/* Portrait and small screens: the picture on top, the controls below */
-@media (orientation: portrait), (max-width: 760px) {
+/* Portrait and narrow screens: the picture on top, the controls below, and the page scrolls.
+   A phone on its side keeps them side by side, and only the controls scroll. */
+@media (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
   .setup {
     flex-direction: column;
     flex: none;
@@ -960,16 +1070,19 @@ html, body {
     width: 100%;
     gap: 10px;
     padding: 14px;
-    /* Room for the sound button in the corner */
-    margin-bottom: 56px;
+    /* The page scrolls, so Reset and Done stick to the bottom of the screen */
+    overflow: visible;
   }
+}
 
+/* Phone: arrows at least 44 pt, the touch size Apple and Google ask for */
+@media (pointer: coarse) {
   .setup-pan {
-    grid-template-columns: repeat(3, 46px);
+    grid-template-columns: repeat(3, 52px);
   }
 
   .setup-arrow {
-    height: 40px;
+    height: 48px;
   }
 }
 
@@ -988,6 +1101,25 @@ html, body {
   }
 }
 
+@media (orientation: landscape) and (max-height: 500px) {
+  .overlay.setup-screen {
+    overflow: hidden;
+  }
+
+  .setup-preview {
+    min-height: 0;
+  }
+
+  .setup-controls {
+    width: min(300px, 42vw);
+    padding-bottom: 0;
+  }
+
+  .setup-buttons {
+    padding-bottom: 12px;
+  }
+}
+
 /* Calibration before the first round: a card at the top, the player stays visible below */
 .calib {
   position: absolute;
@@ -998,7 +1130,7 @@ html, body {
 
 .calib-card {
   position: absolute;
-  top: 16px;
+  top: calc(16px + var(--sat));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1070,10 +1202,11 @@ html, body {
   display: none;
 }
 
+/* In the bottom bar row, left of the sound button */
 .calib-skip {
+  position: absolute;
+  bottom: calc(12px + var(--sab));
+  right: calc(80px + var(--sar));
   pointer-events: auto;
-  right: 80px;
-  padding: 0 20px;
-  font-size: 20px;
-  font-weight: 800;
+  z-index: 31;
 }

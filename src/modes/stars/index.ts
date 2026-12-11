@@ -72,7 +72,6 @@ function create(roundMs: number | null) {
           audio.playLevelUp()
           renderer.triggerMilestone(milestone)
           renderer.triggerShake(8, 200)
-          navigator.vibrate?.([100, 50, 100])
         }
 
         if (missed.length > 0) {

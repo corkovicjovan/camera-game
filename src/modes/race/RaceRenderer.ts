@@ -1,7 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
-import { createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
 import { drawStickFigure, HEAD, JOINT_COUNT, layoutFigure } from '../dance/figure'
@@ -67,6 +67,7 @@ interface Banner {
 export class RaceRenderer {
   private width = 0
   private height = 0
+  private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
   private hudH = 0
   private laneH = 0
   private ppm = 0
@@ -112,9 +113,10 @@ export class RaceRenderer {
   }
 
   resize(view: Viewport): void {
+    this.view = view
     this.width = view.width
     this.height = view.height
-    this.hudH = Math.max(64, Math.min(96, view.height * 0.11))
+    this.hudH = view.safe.top + Math.max(64, Math.min(96, view.height * 0.11)) * hudScale(view)
     this.laneH = (view.height - this.hudH) / this.lanes
     this.ppm = view.width / VIEW_M
     this.racerX = view.width * RACER_AT
@@ -734,8 +736,8 @@ export class RaceRenderer {
 
   private drawHud(state: RaceState, now: number): void {
     const ctx = this.ctx
-    const { width } = this
-    const mid = this.hudH / 2
+    const { width, scale } = beginHud(ctx, this.view)
+    const mid = (this.hudH - this.view.safe.top) / scale / 2
     const timeW = 130
     const x0 = 70
     const x1 = width - timeW - 60
@@ -814,6 +816,7 @@ export class RaceRenderer {
     const [a, b] = state.runners
     const end = (this.solo ? a.finishTime : Math.max(a.finishTime, b.finishTime)) * 1000
     ctx.fillText(((Number.isNaN(end) ? state.clock : end) / 1000).toFixed(1), tx, mid + 2)
+    ctx.restore()
   }
 
   private drawAway(i: number, presence: number): void {
