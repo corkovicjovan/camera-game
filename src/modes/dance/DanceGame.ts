@@ -2,7 +2,8 @@ import type { AudioManager } from '../../audio/AudioManager'
 import { angleDiff } from '../../game/math'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 import { L_THIGH, LIMB_JOINTS, matchPose, PART_COUNT, PoseAngles, R_THIGH, TORSO, type Tolerance } from '../../pose/poseMatch'
-import { drawBody, type BodyLayers, type Rect } from '../../renderer/body'
+import type { BodyLayers, Rect } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import type { RoundResult } from '../types'
 import {
@@ -365,7 +366,7 @@ export class DanceGame {
     // The ghost shows the move the dancer shows, so both change together
     const ghost = this.coachNote(beat)
     const matched = this.liveMatch >= PERFECT_AT && focus !== undefined
-    drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, matched ? MATCHED : 'white')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, matched ? MATCHED : 'white')
     if (ghost) this.drawGhost(rect, ghost, beat)
 
     this.drawCoach(now, beat)

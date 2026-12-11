@@ -1,4 +1,5 @@
-import { drawBody, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { TRACK_M, TRIP_MS, type RaceState, type Runner } from './RaceState'
@@ -529,7 +530,7 @@ export class RaceRenderer {
       ctx.rotate(Math.sin(k * Math.PI) * 0.35)
       ctx.translate(-this.racerX, -ground)
     }
-    drawBody(ctx, this.body, left + frameW / 2, top, scale, COLORS[i])
+    drawPlayer(ctx, this.body, left + frameW / 2, top, scale, COLORS[i])
     ctx.restore()
 
     if (state.isTripped(r)) {

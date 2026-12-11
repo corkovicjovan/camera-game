@@ -1,5 +1,6 @@
 import { LM } from '../../pose/PoseDetector'
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
@@ -261,7 +262,7 @@ export class MirrorRenderer {
       ctx.beginPath()
       ctx.rect(i * half - (i === 0 ? 40 : 0), -40, half + 40, height + 80)
       ctx.clip()
-      drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
+      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
       ctx.restore()
     }
 

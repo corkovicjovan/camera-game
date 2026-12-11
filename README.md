@@ -115,6 +115,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Debug mode | Press `D` to see collision boxes |
 | Sound on/off | Press `M`, or use the speaker button |
 | Voice coach on/off | Use the Voice button on the menu |
+| Camera or Shadow look | Use the 🎥 Camera / 👤 Shadow button on the menu |
 
 ## Voice Coach
 
@@ -156,6 +157,10 @@ You record the files once on your computer with [Kitten TTS](https://github.com/
 To change the voice for all lines, edit `VOICE`, `SPEED` or `PITCH` at the top of `scripts/voice/generate.py`, then run `npm run voice` again. To hear a voice before you change it, record a few lines to another folder: `npm run voice -- --voice Max --ids count.go,over.great_try --out /tmp/max`.
 
 The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/KittenML/kitten-tts-2-mini) by KittenML, at a fixed Hugging Face commit, made with the Python package `kittenml` 0.9.9. The model and the package use the Apache-2.0 license, so the recordings can be shared freely. Do not use the model `KittenML/kitten-tts-2` (1.7B). Its license is not open, and the script refuses it.
+
+## Display Modes
+
+The button next to 📷 Room on the menu sets how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in both modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
 
 ## Calibration
 

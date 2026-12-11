@@ -662,13 +662,33 @@ html, body {
   }
 }
 
-/* Room setup: opens from the camera button on the menu */
-.camera-button {
+/* Menu buttons in the bottom left: room setup and the display mode (Camera, Shadow) */
+.menu-tools {
   position: fixed;
   left: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 30;
+}
+
+.menu-tools .corner-button {
+  position: static;
   padding: 0 18px;
   font-size: 20px;
   font-weight: 800;
+}
+
+/* Phone portrait: icons only, so the Voice button still fits */
+@media (orientation: portrait) and (max-width: 599px) {
+  .menu-tools .corner-button {
+    width: 52px;
+    padding: 0;
+  }
+
+  .menu-tools .tool-label {
+    display: none;
+  }
 }
 
 /* Voice coach switch on the menu, next to the sound button */

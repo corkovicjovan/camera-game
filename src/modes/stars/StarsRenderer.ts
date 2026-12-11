@@ -1,6 +1,7 @@
 import type { GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
-import { drawBody, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
@@ -221,7 +222,7 @@ export class StarsRenderer {
     // The head is about 15% down from the top of the body image
     const top = headY - bodyHeight * 0.15
     const glow = power.type ? POWER_UP_COLORS[power.type] : 'rgba(255, 255, 255, 0.85)'
-    drawBody(this.ctx, this.body, view.x * this.width, top, bodyHeight, glow)
+    drawPlayer(this.ctx, this.body, view.x * this.width, top, bodyHeight, glow)
   }
 
   private drawObjects(objects: FallingObject[], now: number): void {

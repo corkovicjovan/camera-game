@@ -10,9 +10,25 @@ const tintCtx = tint.getContext('2d')!
 const composite = document.createElement('canvas')
 const compositeCtx = composite.getContext('2d')!
 
+/** The small silhouette in one color, for a halo. The canvas is shared: draw it before the next call. */
+export function tintGlow(glowCanvas: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  if (tint.width !== glowCanvas.width || tint.height !== glowCanvas.height) {
+    tint.width = glowCanvas.width
+    tint.height = glowCanvas.height
+  }
+  tintCtx.globalCompositeOperation = 'copy'
+  tintCtx.drawImage(glowCanvas, 0, 0)
+  tintCtx.globalCompositeOperation = 'source-in'
+  tintCtx.fillStyle = color
+  tintCtx.fillRect(0, 0, tint.width, tint.height)
+  return tint
+}
+
 /**
- * Draws the mirrored player with a soft colored halo. The halo is the 64 px silhouette
- * upscaled with smoothing, so it costs one tiny fill instead of a blur filter.
+ * Draws the mirrored player cut out of the camera picture, with a soft colored halo: the
+ * Camera display mode. Games call `drawPlayer` (renderer/player), which picks the mode.
+ * The halo is the 64 px silhouette upscaled with smoothing, so it costs one tiny fill
+ * instead of a blur filter.
  */
 export function drawBody(
   ctx: CanvasRenderingContext2D,
@@ -24,16 +40,7 @@ export function drawBody(
 ): void {
   const { bodyCanvas, glowCanvas } = layers
   if (bodyCanvas.width === 0 || glowCanvas.width === 0) return
-
-  if (tint.width !== glowCanvas.width || tint.height !== glowCanvas.height) {
-    tint.width = glowCanvas.width
-    tint.height = glowCanvas.height
-  }
-  tintCtx.globalCompositeOperation = 'copy'
-  tintCtx.drawImage(glowCanvas, 0, 0)
-  tintCtx.globalCompositeOperation = 'source-in'
-  tintCtx.fillStyle = glowColor
-  tintCtx.fillRect(0, 0, tint.width, tint.height)
+  tintGlow(glowCanvas, glowColor)
 
   const width = (bodyCanvas.width / bodyCanvas.height) * height
   const pad = height * 0.05
@@ -81,7 +88,7 @@ export interface Rect {
 /**
  * Screen rectangle of the whole camera frame when it covers a width x height view.
  * A landmark (x, y) is at (rect.x + x * rect.width, rect.y + y * rect.height), and
- * `drawBody(ctx, layers, rect.x + rect.width / 2, rect.y, rect.height, glow)` draws the
+ * `drawPlayer(ctx, layers, rect.x + rect.width / 2, rect.y, rect.height, glow)` draws the
  * players exactly there. Games that show the whole camera frame use this.
  */
 export function coverRect(width: number, height: number, aspect: number): Rect {

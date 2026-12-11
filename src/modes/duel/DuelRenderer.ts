@@ -1,4 +1,5 @@
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 import { FINAL_MS, ROUND_MS, type Balloon, type DuelState } from './DuelState'
@@ -328,7 +329,7 @@ export class DuelRenderer {
       if (i === 0) ctx.rect(-40, -40, split + 40, height + 80)
       else ctx.rect(split, -40, width - split + 40, height + 80)
       ctx.clip()
-      drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i === 0 ? leftPlayer : 1 - leftPlayer])
+      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i === 0 ? leftPlayer : 1 - leftPlayer])
       ctx.restore()
     }
 

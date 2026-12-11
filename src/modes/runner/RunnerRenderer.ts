@@ -4,7 +4,8 @@ import {
   BAR_HEIGHT, COIN_Y, DRAW_DISTANCE, FADE_DISTANCE, LANE_X, POWER_SECONDS, POWER_SPRITES, RAMP_LENGTH,
   RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH, type Particle, type PowerKind, type WorldObject
 } from './types'
-import { drawBody, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
@@ -793,7 +794,7 @@ export class RunnerRenderer {
       ctx.rect(-bodyH * 0.85, -bodyH * 1.7, bodyH * 1.7, bodyH * 1.84)
       ctx.clip()
       const feetInFrame = Math.min(input.baseFeetY, 1)
-      drawBody(ctx, this.body, -(input.bodyX - 0.5) * frameW, -feetInFrame * frameH, frameH, glow)
+      drawPlayer(ctx, this.body, -(input.bodyX - 0.5) * frameW, -feetInFrame * frameH, frameH, glow)
     }
 
     if (world.powers.shield > 0) {

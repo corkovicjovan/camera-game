@@ -1,5 +1,6 @@
 import { POINT_PARTS, type BodyPart } from '../../game/bodyPoints'
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { COMBO_BONUS_FROM, GROW_MS, ROUND_MS, WOBBLE_MS, type BodyBopState, type Bubble } from './BodyBopState'
 
@@ -158,7 +159,7 @@ export class BodyBopRenderer {
 
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     const glow = state.called ? PART_COLORS[state.called] : 'rgba(255, 255, 255, 0.9)'
-    drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow)
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow)
 
     this.drawPartRings(state, now)
     this.drawBubbles(state, now)
