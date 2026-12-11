@@ -184,44 +184,296 @@ html, body {
   100% { transform: rotate(360deg) scale(1); }
 }
 
-/* Menu: one group per player count. On wide screens the groups sit side by side and each
-   group is two rows high, so more games add columns (--cols per group, --columns in all;
-   set by Game.ts). Portrait screens stack the groups and scroll when needed. */
+/* Menu: the toy theater stage. The title hangs on a marquee sign under the curtain, two soft
+   spotlights sway over the back wall, and the games stand as posters in rows, one row per
+   kind of game (game/menuGroups.ts). On a touch screen a row scrolls sideways when it is
+   wider than the screen; with a mouse it wraps. The page scrolls up and down. */
 .overlay.menu {
-  gap: clamp(10px, 2.5vh, 24px);
-  padding-top: calc(16px + var(--sat));
-  /* The last cards scroll up above the bottom bar */
+  --poster-w: clamp(132px, 13vw, 176px);
+  gap: clamp(10px, 2.2vh, 22px);
+  /* Below the curtain valance of the background */
+  padding-top: calc(clamp(16px, 5vh, 56px) + var(--sat));
+  /* The last posters scroll up above the bottom bar */
   padding-bottom: calc(var(--bar-h) + 16px);
   background-size: cover, auto max(20vh, calc(var(--bar-h) + 40px)), auto;
 }
 
 .overlay.menu .title {
-  font-size: clamp(34px, min(7vw, 8vh), 64px);
+  font-size: clamp(30px, min(6vw, 7vh), 58px);
+  -webkit-text-stroke-width: 8px;
 }
 
-.mode-groups {
-  --card-w: clamp(100px, calc((100vw - 96px - (var(--columns) - 2) * 12px) / var(--columns)), 210px);
+/* Fixed to the screen, behind the menu content: the stage lights stay while the posters scroll */
+.spotlights {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 26% 80% at 24% 4%, rgba(255, 246, 214, 0.45), transparent 70%),
+    radial-gradient(ellipse 26% 80% at 76% 4%, rgba(255, 246, 214, 0.45), transparent 70%);
+  animation: sway 9s ease-in-out infinite alternate;
+}
+
+@keyframes sway {
+  from { transform: translateX(-3%); }
+  to { transform: translateX(3%); }
+}
+
+/* The title sign: a dotted border of bulbs that blink in turn */
+.marquee {
+  padding: 4px clamp(18px, 4vw, 36px) 8px;
+  border: 5px dotted #FFF3B0;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #FF7A59, #E8434F);
+  box-shadow: 0 0 0 4px #C94A2E, 0 9px 0 4px rgba(43, 45, 91, 0.25), 0 0 32px rgba(255, 201, 60, 0.6);
+  animation: bulbs 1.6s steps(1) infinite;
+}
+
+@keyframes bulbs {
+  50% { border-color: var(--sun); }
+}
+
+.shelves {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 16px 24px;
+  flex-direction: column;
+  gap: clamp(6px, 1.6vh, 16px);
+  width: 100%;
+  max-width: 1240px;
 }
 
-.mode-group {
+.shelf {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
 }
 
-.group-label {
-  padding: 4px 16px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
+/* Row name on a ticket: round notches at both ends, a dashed tear line after the icon */
+.shelf-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 20px 5px 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
   color: var(--ink);
-  font-size: 16px;
+  font-size: clamp(15px, 2.2vh, 19px);
   font-weight: 800;
+  -webkit-mask:
+    radial-gradient(circle 7px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 7px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 7px at 100% 50%, #0000 97%, #000) right / 51% 100% no-repeat;
+}
+
+.shelf-icon {
+  padding-right: 10px;
+  border-right: 2px dashed rgba(43, 45, 91, 0.3);
+  font-size: 1.2em;
+  line-height: 1.2;
+}
+
+/* The padding leaves room for the lift, the 3D edge and the focus ring of a poster */
+.shelf-row {
+  display: flex;
+  justify-content: safe center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 16px 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+
+.shelf-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* A mouse cannot scroll sideways easily: the row wraps instead */
+@media (hover: hover) and (pointer: fine) {
+  .shelf-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+/* A game poster, taped to the wall a bit crooked. It stands straight and lifts into the light
+   on hover, keyboard focus and while the hand cursor holds it (.dwelling, HandsFree.ts). */
+.overlay.menu .poster {
+  position: relative;
+  flex: none;
+  width: var(--poster-w);
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 10px 10px 14px;
+  border-radius: 20px;
+  background-image:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.55) calc(var(--dwell, 0) * 100%), transparent 0),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.35), transparent 45%);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.55), 0 7px 0 var(--card-deep), 0 12px 18px rgba(43, 45, 91, 0.18);
+  rotate: var(--tilt, -1.5deg);
+  scroll-snap-align: center;
+  transition: transform 0.08s, rotate 0.25s, translate 0.25s, scale 0.25s, box-shadow 0.25s;
+}
+
+.overlay.menu .poster:nth-child(even) {
+  --tilt: 1.2deg;
+}
+
+.overlay.menu .poster:nth-child(3n) {
+  --tilt: -0.6deg;
+}
+
+/* The tape */
+.overlay.menu .poster::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 46px;
+  height: 16px;
+  translate: -50% 0;
+  rotate: -4deg;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 1px 2px rgba(43, 45, 91, 0.18);
+}
+
+.overlay.menu .poster:is(:focus-visible, .dwelling) {
+  rotate: 0deg;
+  translate: 0 -6px;
+  scale: 1.05;
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.55), 0 7px 0 var(--card-deep), 0 0 30px 8px rgba(255, 236, 170, 0.9);
+}
+
+@media (hover: hover) {
+  .overlay.menu .poster:hover {
+    rotate: 0deg;
+    translate: 0 -6px;
+    scale: 1.05;
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.55), 0 7px 0 var(--card-deep), 0 0 30px 8px rgba(255, 236, 170, 0.9);
+  }
+
+  .overlay.menu .poster:hover .mode-art {
+    animation: bob 1.2s ease-in-out infinite;
+  }
+}
+
+/* A soft glow behind the game picture, like a light on the poster */
+.poster-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.12) 62%, transparent 72%);
+}
+
+/* The picture stands still; it bobs on the poster that the player points at */
+.overlay.menu .poster .mode-art {
+  width: 60cqi;
+  height: 60cqi;
+  animation: none;
+}
+
+.overlay.menu .poster:is(:focus-visible, .dwelling) .mode-art {
+  animation: bob 1.2s ease-in-out infinite;
+}
+
+.overlay.menu .poster .mode-name {
+  font-size: clamp(15px, 11.5cqi, 21px);
+}
+
+.overlay.menu .poster .mode-desc {
+  -webkit-line-clamp: 2;
+  opacity: 0.9;
+}
+
+.poster-badge {
+  position: absolute;
+  top: 6px;
+  right: -8px;
+  rotate: 8deg;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: white;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* Phone portrait: two and a half posters show, so the cut one says "swipe for more" */
+@media (orientation: portrait) and (max-width: 599px) {
+  .overlay.menu {
+    --poster-w: calc((100vw - 32px - var(--sal) - var(--sar)) / 2.5);
+  }
+
+  .shelf-row {
+    width: calc(100% + 32px);
+    margin-inline: -16px;
+    gap: 12px;
+  }
+
+  .overlay.menu .poster .mode-desc {
+    display: none;
+  }
+}
+
+/* Phone landscape: little height, so the ticket stands left of its row */
+@media (orientation: landscape) and (max-height: 500px) {
+  .overlay.menu {
+    --poster-w: 116px;
+  }
+
+  .marquee {
+    padding: 0 18px 4px;
+    border-width: 4px;
+  }
+
+  .shelf {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+  }
+
+  .shelf-label {
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 8px;
+    font-size: 12px;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .shelf-icon {
+    padding: 0 0 2px;
+    border-right: none;
+    border-bottom: 2px dashed rgba(43, 45, 91, 0.3);
+  }
+
+  .shelf-row {
+    justify-content: flex-start;
+    padding: 12px 12px 16px;
+  }
+
+  .overlay.menu .poster {
+    padding: 8px 8px 10px;
+    border-radius: 16px;
+  }
+
+  .overlay.menu .poster .mode-art {
+    width: 52cqi;
+    height: 52cqi;
+  }
+
+  .overlay.menu .poster .mode-desc {
+    display: none;
+  }
 }
 
 /* Age preset on the menu (Game.ts, game/level.ts): three pictures in a pill, the chosen one lit */
@@ -237,6 +489,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   padding: 4px 14px;
   border: none;
   border-radius: 999px;
@@ -264,13 +517,6 @@ html, body {
   .level-name {
     display: none;
   }
-}
-
-.mode-buttons {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), var(--card-w));
-  grid-auto-rows: 1fr;
-  gap: 12px;
 }
 
 /* Toy-like press buttons: a solid "base" shadow that the button sinks into */
@@ -405,38 +651,11 @@ html, body {
   }
 }
 
-/* Portrait: the groups stack, each four cards wide on tablets */
-@media (orientation: portrait) {
-  .mode-groups {
-    --card-w: min(190px, calc((100vw - 84px) / 4));
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .mode-buttons {
-    grid-template-columns: repeat(4, var(--card-w));
-  }
-}
-
-/* Phone portrait: three small cards in a row, picture and name only */
+/* Phone portrait: small cards, picture and name only (the menu posters set their own sizes) */
 @media (orientation: portrait) and (max-width: 599px) {
   .overlay.menu {
     padding: calc(16px + var(--sat)) 16px calc(var(--bar-h) + 12px);
     background-size: cover, auto calc(var(--bar-h) + 40px), auto;
-  }
-
-  .mode-groups {
-    --card-w: calc((100vw - 52px) / 3);
-    gap: 14px;
-  }
-
-  .mode-group {
-    gap: 8px;
-  }
-
-  .mode-buttons {
-    grid-template-columns: repeat(3, var(--card-w));
-    gap: 10px;
   }
 
   .mode-card {
@@ -467,26 +686,8 @@ html, body {
   }
 
   .overlay.menu .title {
-    font-size: 30px;
-    -webkit-text-stroke-width: 7px;
-  }
-
-  .mode-groups {
-    --card-w: clamp(70px, calc((100vw - 48px - (var(--columns) - 2) * 8px) / var(--columns)), 170px);
-    gap: 6px 16px;
-  }
-
-  .mode-group {
-    gap: 6px;
-  }
-
-  .group-label {
-    font-size: 13px;
-    padding: 2px 12px;
-  }
-
-  .mode-buttons {
-    gap: 8px;
+    font-size: 26px;
+    -webkit-text-stroke-width: 6px;
   }
 
   .mode-card {
