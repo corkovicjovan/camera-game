@@ -48,6 +48,8 @@ export default defineConfig({
         // The precache holds the app code and changes with each deploy. The big WASM and
         // model files stay out of it, so a code update does not download them again.
         globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
+        // One-time switch from the old autoUpdate workers, see the file
+        importScripts: ['sw-prompt-migrate.js'],
         // The model and WASM URLs hold their version, so the URL is the version key: a new
         // version is a new URL and a new cache entry, and maxEntries drops the oldest one.
         // No maxAgeSeconds: a versioned file never gets stale, and an offline phone keeps it.

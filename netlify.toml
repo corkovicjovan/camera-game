@@ -29,6 +29,11 @@
     Cache-Control = "no-cache"
 
 [[headers]]
+  for = "/sw-prompt-migrate.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
   for = "/registerSW.js"
   [headers.values]
     Cache-Control = "no-cache"
