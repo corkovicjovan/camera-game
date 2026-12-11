@@ -220,10 +220,11 @@
       "aspect": "1:1",
       "size": "1K",
       "background": "transparent",
-      "prompt": "Menu card art for a kids' camera game: a chunky pink running sneaker on a short curved rainbow road, with a gold coin bouncing in front. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "prompt": "Menu card art for a kids' camera game: a small cheerful clay-toy kid figure (round head, short curly hair, striped sky-blue and sunny-yellow t-shirt, mint shorts, rounded sneakers) runs fast toward the viewer along a short piece of chunky toy train track. On a second track right beside the kid, a chunky rounded toy metro train comes along: a teal front with a sunny-yellow stripe, a big navy window, two round headlights and a friendly smile, and a bubblegum-pink and lavender body behind it. A gold star coin bounces in front of the kid. A toy figure, not a real child, no photographic face. No cap, no hoodie, no backpack, no spray can, no graffiti, no skateboard or hoverboard, no guard or police figure, no signs. One clear tiny scene that reads at 100 pixels. Use the attached game sprites as the exact design of the train front and the coin, and the attached kid picture as the design of the kid.",
       "refs": [
-        "src/assets/sprites/coin.webp",
-        "src/assets/sprites/pu-sneakers.webp"
+        "public/art/settings/look-camera.webp",
+        "src/assets/sprites/rr-train-a.webp",
+        "src/assets/sprites/coin.webp"
       ],
       "ship": [
         {

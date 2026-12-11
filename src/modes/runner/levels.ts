@@ -1,7 +1,7 @@
 import type { Tuned } from '../../game/level'
 
 /**
- * Age presets for Rainbow Runner: [Little, Big kid, Grown-up].
+ * Age presets for Metro Dash: [Little, Big kid, Grown-up].
  * Big kid is the game as it was before the presets.
  */
 export const LEVELS = {

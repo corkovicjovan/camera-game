@@ -7,7 +7,7 @@
 
 ### Problem Statement
 
-The existing "Catch the Stars" game has one mode. Kids want variety - a different style of game that still uses the body tracking camera controls. Subway Surfers-style endless runners are hugely popular with kids: simple concept, satisfying progression, instant feedback.
+The existing "Catch the Stars" game has one mode. Kids want variety - a different style of game that still uses the body tracking camera controls. Lane-based endless runners with trains are hugely popular with kids: simple concept, satisfying progression, instant feedback.
 
 ### Solution
 

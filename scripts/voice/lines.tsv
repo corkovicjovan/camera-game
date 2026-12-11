@@ -22,7 +22,7 @@ settings.voice_volume	Is this loud enough?
 # Start of each game: "<title>. <how-to>", from title and description in src/modes/*/index.ts
 intro.stars	Catch the Stars. Catch stars and hearts. Dodge clouds and red Xs.	Catch the Stars! Catch stars and hearts. Dodge clouds and red X's.
 intro.stars_rush	Star Rush. Catch as many stars as you can in 90 seconds.	Star Rush! You have ninety seconds. Catch as many stars as you can!
-intro.runner	Rainbow Runner. Change lanes, jump and squat to dodge.	Rainbow Runner! Change lanes, jump and squat to dodge.
+intro.runner	Metro Dash. Change lanes, jump and squat to dodge.	Metro Dash! Change lanes, jump and squat to dodge.
 intro.boxing	Robot Boxing. Punch the glowing spots. Block or dodge!	Robot Boxing! Punch the glowing spots. Block or dodge!
 intro.archery	Bow Hero. Arm out, pull back, let go to shoot!	Bow Hero! Arm out, pull back, let go to shoot!
 intro.puppets	Puppet Show. Your hands are puppets. Open wide to chomp!	Puppet Show! Your hands are puppets. Open wide to chomp!
@@ -390,7 +390,7 @@ sports.good_throw	Good throw!
 sports.new_best	New best!	And a new best!
 sports.medal_time	Medal time!	It’s medal time!
 
-# Rainbow Runner: src/modes/runner (missions and arms only in index.ts, lands in themes.ts, shop in RunnerMenu.ts)
+# Metro Dash: src/modes/runner (missions and arms only in index.ts, lands in themes.ts, shop in RunnerMenu.ts)
 runner.mission_done	Mission done!
 runner.mission_done.2	Mission done!	Mission complete! Great job!
 runner.mission_done.3	Mission done!	You did it! Mission done!

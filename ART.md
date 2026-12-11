@@ -10,7 +10,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 - Date: 2026-12-11.
 - Price on that date (standard tier): 0.0336 USD for a 1K image and 0.0504 USD for a 2K image, plus 1.50 USD for each million input tokens and 7.50 USD for each million thinking tokens. Source: https://ai.google.dev/gemini-api/docs/pricing.
 - The model gives transparent PNG files when the request sets `background: "transparent"`. So no background removal step is necessary for the objects and the avatar parts.
-- Spend: 111 images for 6.41 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background"), the Settings pictures (8 images, 0.40 USD, stage `settings`) and the 11 new game cards (13 images with 2 second tries, 0.69 USD, ids `card-windowwipe` to `card-duel-solo`).
+- Spend: 112 images for 6.46 USD in total. This includes the second menu background (7 images, 0.46 USD, see "Menu background"), the Settings pictures (8 images, 0.40 USD, stage `settings`), the 11 new game cards (13 images with 2 second tries, 0.69 USD, ids `card-windowwipe` to `card-duel-solo`) and the new Metro Dash card (1 image, 0.05 USD, see "Metro Dash card").
 
 ## Files
 
@@ -63,6 +63,10 @@ Use `--stage <name>` or `--only <id,id>` to make a part of the set. The script s
 The first menu background showed green hills, a big sun, a rainbow and lollipops. It looked too much like a children's TV show, so the menu got a new background on 2026-12-11. The model made 6 landscape options: a starry night playground, a firefly forest at dusk, a bubble reef, a cozy toy room, sky islands at sunset and a toy theater stage. The user chose the toy theater stage. The landscape file is that option, unchanged. The portrait file is a new image that uses the landscape file as its reference.
 
 The middle of both files is a light sky blue wall with low detail. The title, the group labels and the cards stay easy to read on it, so the menu has no extra overlay. The raw files of the first version are in `~/.cache/camera-game-art/raw/` as `menu-bg-landscape-v1-hills.png` and `menu-bg-portrait-v1-hills.png`.
+
+## Metro Dash card
+
+The runner game had the name Rainbow Runner. Its first card showed a pink sneaker on a rainbow road. On 2026-12-11 the game got the name Metro Dash, and the card `public/art/cards/runner.webp` got a new picture: a toy kid runs along a train track next to a colorful metro train, with a gold coin. The prompt sends the kid of the Settings Camera look (`public/art/settings/look-camera.webp`), the train sprite `rr-train-a.webp` and the coin sprite as references. The prompt also excludes a cap, a hoodie, a spray can, graffiti, a hoverboard and a guard, so that the kid looks like no character of another game. The raw file of the first card is in `~/.cache/camera-game-art/raw/` as `card-runner-v1-rainbow.png`.
 
 ## Avatar parts
 
