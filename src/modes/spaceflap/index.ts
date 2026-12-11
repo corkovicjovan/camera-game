@@ -32,7 +32,8 @@ export const mode: ModeDefinition = {
   order: 34,
   findHint: 'Step back so the camera can see both your arms',
 
-  create({ ctx, audio, voice, body, cameraAspect, best }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect, best } = context
     const renderer = new FlapRenderer(ctx, body, cameraAspect)
 
     const events: FlapEvents = {
@@ -77,7 +78,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
         renderer.clearEffects()
       },
 
