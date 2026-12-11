@@ -146,6 +146,8 @@ Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mj
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
+Run `npm run check:game -- <game id>` after `npm run build` to check that a game draws its world, for example `npm run check:game -- runner` for Metro Dash. The game id is the `data-mode` of its menu card, and you can give more than one id. The check starts each game in headless Chrome with the sound off and simulated players (`?sim=auto`). It looks at the lower middle of the game picture after 3 s of play, and again after 3 s of slow frames (about 20 frames a second, as on a hot laptop). The check fails when that area is one flat color, or when the page has an uncaught error. One game takes about 15 s. Set `SHOT` to a folder to save a screenshot of each look (`<id>.png` and `<id>-slow.png`).
+
 ## Controls
 
 | Action | How to Do It |

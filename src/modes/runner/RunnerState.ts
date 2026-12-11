@@ -291,11 +291,20 @@ export class RunnerWorld {
     return events
   }
 
+  /**
+   * Moves the runner toward its lane on the critically damped spring, by the exact solution
+   * x = target + (a + c·t)·e^(-ω·t), which is stable at any step length. An Euler step of this
+   * stiff spring grows without end when steps are longer than 41 ms (under 24 frames a second,
+   * a hot laptop), and the camera that follows x then shows only the sky.
+   */
   private springLane(t: number): void {
     const target = LANE_X[this.lane]
     const w = LANE_OMEGA
-    this.vx += (w * w * (target - this.x) - 2 * w * this.vx) * t
-    this.x += this.vx * t
+    const a = this.x - target
+    const c = this.vx + w * a
+    const decay = Math.exp(-w * t)
+    this.x = target + (a + c * t) * decay
+    this.vx = (c - w * (a + c * t)) * decay
   }
 
   private updateVertical(t: number): void {
