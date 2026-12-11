@@ -553,10 +553,10 @@ export class Game {
       <header class="marquee"><h1 class="title">Choose a game</h1></header>
       <div class="level-picker" role="group" aria-label="Who is playing?">${levels}</div>
       <div class="menu-extras">
-        <button class="menu-pill profile-pill" style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
+        <button class="menu-pill profile-pill" data-dwell style="--profile: ${profile.color}" aria-label="Player: ${escapeHtml(displayName(profile))}. Change player">
           <span class="profile-dot"></span>${escapeHtml(displayName(profile))}
         </button>
-        <button class="menu-pill stickers-button">⭐ Stickers</button>
+        <button class="menu-pill stickers-button" data-dwell>⭐ Stickers</button>
         ${this.dailyCard()}
       </div>
       <p class="ready-pill hidden" role="status"></p>
@@ -602,7 +602,7 @@ export class Game {
     if (!challenge || !mode) return ''
     const done = this.persistence.dailyDone(day)
     return `
-      <button class="daily-card${done ? ' done' : ''}" data-mode="${mode.id}"
+      <button class="daily-card${done ? ' done' : ''}" data-mode="${mode.id}" data-dwell
         style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
         ${this.modeArt(mode, 'daily-art')}
         <span class="daily-text">

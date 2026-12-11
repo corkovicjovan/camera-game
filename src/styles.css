@@ -1668,6 +1668,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 8px 16px;
   border: none;
   border-radius: 999px;

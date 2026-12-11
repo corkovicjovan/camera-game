@@ -62,9 +62,20 @@ const CARDS: Record<string, true> = {
   mirror: true, puppets: true, race: true, runner: true, slice: true, stars: true, volley: true
 }
 
+/**
+ * Games whose card shows a game object from public/art/objects, because their sprite is the
+ * card picture of another game (Balloon Pop has the blue balloon, Time Trial the trophy).
+ */
+const OBJECT_CARDS: Record<string, string> = {
+  bodybop: 'objects/bop-hand.webp',
+  sportsday: 'objects/medal-gold.webp'
+}
+
 /** The card picture of a game, or undefined for a game without one. */
 export function cardArtUrl(modeId: string): string | undefined {
-  return CARDS[modeId] ? artUrl(`cards/${modeId}.webp`) : undefined
+  if (CARDS[modeId]) return artUrl(`cards/${modeId}.webp`)
+  const object = OBJECT_CARDS[modeId]
+  return object ? artUrl(object) : undefined
 }
 
 export interface SceneLook {
