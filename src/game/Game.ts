@@ -349,12 +349,12 @@ export class Game {
     this.displayButton = this.bar.querySelector('.display-button')!
     this.displayButton.addEventListener('click', () => {
       setDisplayMode(nextDisplayMode())
-      this.costumeButton = this.bar.querySelector('.costume-button')!
+      this.updateDisplayButton()
+    })
+    this.costumeButton = this.bar.querySelector('.costume-button')!
     this.costumeButton.addEventListener('click', () => {
       setCostume(nextCostume())
       this.updateDisplayButton()
-    })
-    this.updateDisplayButton()
     })
     this.updateDisplayButton()
     this.soundButton = this.bar.querySelector('.sound-toggle')!
