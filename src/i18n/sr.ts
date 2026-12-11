@@ -40,6 +40,7 @@ export const sr: Translation<typeof en> = {
   'bar.soundOn': 'Uključi zvuk',
   'bar.soundOff': 'Isključi zvuk',
   'bar.player': 'Igrač: {name}. Promeni igrača',
+  'bar.help': 'Pomoć',
 
   'look.camera': 'Kamera',
   'look.shadow': 'Senka',
@@ -270,5 +271,21 @@ export const sr: Translation<typeof en> = {
   'level.1.hint': 'Obična igra',
   'level.2': 'Teško',
   'level.2.hint': 'Brže i lukavije',
-  'level.note': 'Sve igre postaju sporije ili brže. Meni i dalje prikazuje sve igre.'
+  'level.note': 'Sve igre postaju sporije ili brže. Meni i dalje prikazuje sve igre.',
+
+  'tour.label': 'Kako se igra',
+  'tour.count': '{n} od {total}',
+  'tour.next': 'Dalje',
+  'tour.back': 'Nazad',
+  'tour.skip': 'Preskoči',
+  'tour.done': 'Gotovo',
+  'tour.app.place': 'Uspravi telefon ili laptop u visini struka, pa napravi dva velika koraka unazad.',
+  'tour.app.pick': 'Dodirni poster da izabereš igru.',
+  'tour.app.hands': 'U igri drži jednu ruku mirno na dugmetu da ga pritisneš, a podigni obe ruke da igraš ponovo.',
+  'tour.app.back': 'Dodirni Nazad, ili dugme Nazad u pregledaču, da se vratiš ili izađeš iz igre.',
+  'tour.app.gear': 'Tokom igre dodirni zupčanik ili drži ruku na njemu da pauziraš i promeniš brza podešavanja.',
+  'tour.app.settings': 'U Podešavanjima biraš Kameru, Senku ili Robota, i menjaš zvuk, kameru, težinu igara i koje igre se vide.',
+  'tour.app.player': 'Dodirni svoje ime da promeniš igrača, a zvezdu da vidiš svoje nalepnice.',
+  'tour.app.daily': 'Igraj današnji izazov i osvoji zlatnu nalepnicu.',
+  'tour.app.help': 'Dodirni upitnik kad god želiš da ovo vidiš ponovo.'
 }

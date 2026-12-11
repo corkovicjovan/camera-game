@@ -396,6 +396,15 @@ export type VoiceLineId =
   | 'sticker.new.2'
   | 'daily.done'
   | 'daily.done.2'
+  | 'tour.app.place'
+  | 'tour.app.pick'
+  | 'tour.app.hands'
+  | 'tour.app.back'
+  | 'tour.app.gear'
+  | 'tour.app.settings'
+  | 'tour.app.player'
+  | 'tour.app.daily'
+  | 'tour.app.help'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -722,5 +731,14 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "who is playing": [{"id": "profile.who", "file": "voice/en/profile.who.d046e89a.mp3", "ms": 826}],
   "your sticker book": [{"id": "sticker.book", "file": "voice/en/sticker.book.a2f1184c.mp3", "ms": 1110}],
   "new sticker": [{"id": "sticker.new", "file": "voice/en/sticker.new.12545826.mp3", "ms": 980}, {"id": "sticker.new.2", "file": "voice/en/sticker.new.2.671cf0da.mp3", "ms": 896}],
-  "you did today's challenge": [{"id": "daily.done", "file": "voice/en/daily.done.ac46e6bc.mp3", "ms": 2485}, {"id": "daily.done.2", "file": "voice/en/daily.done.2.a518a76a.mp3", "ms": 1613}]
+  "you did today's challenge": [{"id": "daily.done", "file": "voice/en/daily.done.ac46e6bc.mp3", "ms": 2485}, {"id": "daily.done.2", "file": "voice/en/daily.done.2.a518a76a.mp3", "ms": 1613}],
+  "stand the phone or laptop up at waist height, then take two big steps back": [{"id": "tour.app.place", "file": "voice/en/tour.app.place.1e759b71.mp3", "ms": 3922}],
+  "tap a poster to pick a game": [{"id": "tour.app.pick", "file": "voice/en/tour.app.pick.9b531962.mp3", "ms": 1563}],
+  "in a game, hold one hand still on a button to press it, and put both hands up to play again": [{"id": "tour.app.hands", "file": "voice/en/tour.app.hands.6a2013ce.mp3", "ms": 4771}],
+  "tap back, or the back button of the browser, to go back or to leave a game": [{"id": "tour.app.back", "file": "voice/en/tour.app.back.b1cc4b35.mp3", "ms": 3698}],
+  "during a game, tap the gear or hold your hand on it to pause and change quick settings": [{"id": "tour.app.gear", "file": "voice/en/tour.app.gear.1ee664d7.mp3", "ms": 4221}],
+  "in settings, pick camera, shadow or avatar, and change the sound, the camera, how hard the games are, and which games show": [{"id": "tour.app.settings", "file": "voice/en/tour.app.settings.794cc9c3.mp3", "ms": 5768}],
+  "tap your name to change the player, and the star to see your stickers": [{"id": "tour.app.player", "file": "voice/en/tour.app.player.0e03eb58.mp3", "ms": 3350}],
+  "play today's challenge to win a gold sticker": [{"id": "tour.app.daily", "file": "voice/en/tour.app.daily.6b974d90.mp3", "ms": 2151}],
+  "tap the question mark any time to see this again": [{"id": "tour.app.help", "file": "voice/en/tour.app.help.eec7aeeb.mp3", "ms": 2655}]
 }

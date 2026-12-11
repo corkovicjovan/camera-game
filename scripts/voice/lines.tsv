@@ -450,3 +450,14 @@ sticker.new	New sticker!	You got a new sticker!
 sticker.new.2	New sticker!	Wow, a new sticker!
 daily.done	You did today’s challenge!	You did today’s challenge! Here is a gold sticker!
 daily.done.2	You did today’s challenge!	Hooray! You did today’s challenge!
+
+# The app tour: src/game/appTour.ts. One line per step; the Help button in the bar of the menu opens it
+tour.app.place	Stand the phone or laptop up at waist height, then take two big steps back.
+tour.app.pick	Tap a poster to pick a game.
+tour.app.hands	In a game, hold one hand still on a button to press it, and put both hands up to play again.
+tour.app.back	Tap Back, or the Back button of the browser, to go back or to leave a game.
+tour.app.gear	During a game, tap the gear or hold your hand on it to pause and change quick settings.
+tour.app.settings	In Settings, pick Camera, Shadow or Avatar, and change the sound, the camera, how hard the games are, and which games show.
+tour.app.player	Tap your name to change the player, and the star to see your stickers.
+tour.app.daily	Play today’s challenge to win a gold sticker.
+tour.app.help	Tap the question mark any time to see this again.

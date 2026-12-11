@@ -21,7 +21,8 @@
 // The page never speaks: speechSynthesis.speak is stubbed, and each line it would say is printed
 // with a "[voice]" prefix.
 // Set FAKE_VIDEO to a .y4m or .mjpeg file to use it as the camera (it loops), and
-// WINDOW to set the window size (default 1280,800), and
+// WINDOW to set the window size (default 1280,800), or PHONE (e.g. 390,844) to emulate a phone
+// with a touch screen at that size (headless Chrome has no window narrower than 500 px), and
 // CHROME_FLAGS to add Chrome flags (space separated), for example --enable-unsafe-swiftshader.
 
 import { spawn } from 'node:child_process'
@@ -101,6 +102,12 @@ try {
 
   await send('Runtime.enable')
   await send('Page.enable')
+  if (process.env.PHONE) {
+    const [width, height] = process.env.PHONE.split(',').map(Number)
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }, { name: 'hover', value: 'none' }] })
+  }
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: `speechSynthesis.speak = (u) => { console.log('[voice] ' + u.text); setTimeout(() => u.onend?.(new Event('end')), 400) }
       speechSynthesis.cancel = () => {}`
