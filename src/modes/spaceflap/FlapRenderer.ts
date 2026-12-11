@@ -1,6 +1,7 @@
 import { artReady, loadArt } from '../../game/art'
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { drawPlayer } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
 import { GROUND, ROUND_MS, type Bird, type FlapState, type Thing } from './FlapState'
 
@@ -129,7 +130,7 @@ export class FlapRenderer {
     // The player, faint behind the stars, so the kid sees the flaps but the bird is the star
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     ctx.globalAlpha = 0.6
-    drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(181, 123, 255, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(181, 123, 255, 0.9)')
     ctx.globalAlpha = 1
 
     this.drawThings(state, now)

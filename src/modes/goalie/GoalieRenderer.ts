@@ -1,6 +1,7 @@
 import { artReady, loadArt } from '../../game/art'
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { drawPlayer } from '../../renderer/player'
 import { AFTER_MS, AIM_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
 
 /** Blue and Pink, as in the other games. One kid gets the gold ring. */
@@ -119,10 +120,7 @@ export class GoalieRenderer {
     this.drawKicker(state, now)
     if (ballBehind) this.drawBall(state, ball)
 
-    const rect = coverRect(this.width, this.height, this.cameraAspect())
-    const both = (state.joined & 3) === 3
-    drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, both ? 'rgba(255, 255, 255, 0.9)' : SOLO_COLOR)
-
+    this.drawPlayers(state, now)
     this.drawRing(state, now)
     if (!ballBehind) this.drawBall(state, ball)
     this.drawEffects(f)
@@ -131,6 +129,33 @@ export class GoalieRenderer {
     ctx.restore()
 
     this.drawHud(state)
+  }
+
+  /**
+   * The kids, each with a halo in the color of their ring. Two kids in view: the screen is cut
+   * between them, and each half gets the halo of the kid on it.
+   */
+  private drawPlayers(state: GoalieState, now: number): void {
+    const ctx = this.ctx
+    const rect = coverRect(this.width, this.height, this.cameraAspect())
+    const centerX = rect.x + rect.width / 2
+    const present = state.presentMask(now)
+    if (present !== 3) {
+      drawPlayer(ctx, this.body, centerX, rect.y, rect.height, this.colorOf(state, present === 2 ? 1 : 0))
+      return
+    }
+    const middle = state.keepers.map((k) => (k.anchors.shoulderX + k.anchors.hipX) / 2)
+    const left = middle[0] <= middle[1] ? 0 : 1
+    const split = (middle[0] + middle[1]) / 2
+    for (const player of [0, 1]) {
+      ctx.save()
+      ctx.beginPath()
+      if (player === left) ctx.rect(-40, -40, split + 40, this.height + 80)
+      else ctx.rect(split, -40, this.width - split + 40, this.height + 80)
+      ctx.clip()
+      drawPlayer(ctx, this.body, centerX, rect.y, rect.height, this.colorOf(state, player))
+      ctx.restore()
+    }
   }
 
   /** The color of the ring and of the saves of one kid. */
