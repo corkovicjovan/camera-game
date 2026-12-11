@@ -29,7 +29,6 @@ const LINE_MS_PER_CHAR = 100
 const LOAD_MS = 3000
 /** Silence between two recordings of one line ("Game over." + "Great try!"), in seconds. */
 const CLIP_GAP = 0.12
-const VOICE_VOLUME = 1
 /** Synthesis fallback: a little quicker and higher than the default voice, friendlier for kids. */
 const RATE = 1.05
 const PITCH = 1.15
@@ -69,6 +68,8 @@ export class Voice {
   /** The variant played last, by the first clip of its group. */
   private readonly lastVariant = new Map<VoiceClip, VoiceClip>()
   private output: GainNode | null = null
+  /** Volume of the Settings screen, 0-1, for the recordings and the speech fallback. */
+  private volume = 1
   private unlocked = false
 
   constructor(private readonly audio: AudioManager) {
@@ -85,6 +86,12 @@ export class Voice {
 
   get enabled(): boolean {
     return this.on
+  }
+
+  /** Sets the voice volume, 0-1; it applies at once, also to the line being spoken. */
+  setVolume(volume: number): void {
+    this.volume = volume
+    if (this.output) this.output.gain.value = volume
   }
 
   setEnabled(on: boolean): void {
@@ -117,7 +124,7 @@ export class Voice {
    * not spoken (voice off, muted, dropped, stopped), so a caller can wait for it.
    */
   say(text: string, options: SayOptions = {}): Promise<void> {
-    if (!this.available || !this.on || this.audio.muted) return Promise.resolve()
+    if (!this.available || !this.on || this.audio.muted || this.volume === 0) return Promise.resolve()
     const now = performance.now()
     if (options.repeatAfter !== undefined && now - (this.lastSaid.get(text) ?? -Infinity) < options.repeatAfter) {
       return Promise.resolve()
@@ -184,7 +191,7 @@ export class Voice {
       const ctx = this.audio.audioContext
       if (!this.output) {
         this.output = ctx.createGain()
-        this.output.gain.value = VOICE_VOLUME
+        this.output.gain.value = this.volume
         this.output.connect(ctx.destination)
       }
       let at = ctx.currentTime + 0.02
@@ -250,6 +257,7 @@ export class Voice {
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = this.voice?.lang ?? 'en-US'
     if (this.voice) utterance.voice = this.voice
+    utterance.volume = this.volume
     utterance.rate = RATE
     utterance.pitch = PITCH
     utterance.onend = finish
