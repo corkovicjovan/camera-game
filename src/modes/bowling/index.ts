@@ -21,28 +21,11 @@ declare global {
 
 /** Bowling Party: Blue and Pink take turns, 5 frames each. */
 export const mode: ModeDefinition = {
-  id: 'bowling',
-  title: 'Bowling Party',
-  description: 'Swing your arm low to roll. Knock all pins!',
-  art: 'bowling-card',
-  card: { color: '#FF9F4A', deep: '#D9661F' },
-  players: 2,
-  order: 54,
-  findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
-  calibration: ['tpose', 'swing'],
   create: (context) => createBowling(context, 2)
 }
 
 /** One kid bowls 5 frames alone, for a best score. Its menu entry is src/modes/bowling-solo. */
 export const soloMode: ModeDefinition = {
-  id: 'bowling-solo',
-  title: 'Solo Bowling',
-  description: 'Step to aim, swing your arm low to roll!',
-  art: 'bowling-card',
-  card: { color: '#FF9F4A', deep: '#D9661F' },
-  players: 1,
-  order: 35,
-  calibration: ['tpose', 'swing'],
   create: (context) => createBowling(context, 1)
 }
 

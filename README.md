@@ -258,7 +258,7 @@ Bow Hero, Solo Bowling and Bowling Party read the body sizes of each player. Bef
 
 The game keeps the sizes for this browser session. When the same player starts a game again, the game knows the player by body shape (torso and head size against the shoulder width). It shows "Welcome back!" and runs only the steps that the new game needs. "New player" on that card measures again. "Skip" uses average sizes. A step that nobody does in 20 seconds keeps the average sizes. "Play again" uses the same sizes and does not calibrate.
 
-Bow Hero uses the arm length and the level arm for the aim and the full draw. The bowling games use the swing size: a small swing of a small kid rolls as hard as a big swing of an adult. The code is in `src/pose/calibration.ts` (the measures) and `src/game/CalibrationWizard.ts` (the card). A game asks for steps with `calibration` in its `ModeDefinition` and gets the result in `calibrated(bodies)`.
+Bow Hero uses the arm length and the level arm for the aim and the full draw. The bowling games use the swing size: a small swing of a small kid rolls as hard as a big swing of an adult. The code is in `src/pose/calibration.ts` (the measures) and `src/game/CalibrationWizard.ts` (the card). A game asks for steps with `calibration` in its `ModeInfo` (`meta.ts`) and gets the result in `calibrated(bodies)`.
 
 ## Age Presets
 
@@ -313,6 +313,12 @@ One pose model runs on every camera frame (about 30 times a second). It also mak
 
 Add `?stats` to the address to see pose rate, time per frame and delay on screen. `?model=full` tries the bigger pose model, and `?people=2` looks for two people in any game.
 
+### Lite Profile for Slow Phones
+
+The Lite profile makes each frame cheaper. The pose model looks only for the players, not for one spare person. It makes no silhouettes (the cut-out of the players), and the camera sends a picture 480 pixels wide. The display modes then work without silhouettes. Shadow mode draws a figure from the 33 body points. Camera mode shows the whole camera picture, not a cut-out. Avatar mode needs no silhouette.
+
+Lite turns on by itself when the device is slow. That is the case when the pose model runs on the CPU (the GPU could not start), or when the pose rate stays under 15 Hz for 8 seconds while the loop skips camera frames. The change applies at the next game start, so a running round does not change. The browser saves the finding, so the next visit starts in Lite. Room setup has a "Lite" switch, and a choice by hand stays. The `?stats` line "Lite profile" shows the state and the reason, and `numPoses` shows how many people the model looks for. Add `?lite=1` or `?lite=0` to the address to force it for one page load. The code is in `src/vision/lite.ts`.
+
 Games that use hands (Puppet Show) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model, and the faded camera picture behind the puppets is the whole view, not a cut-out. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz.
 
 To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
@@ -329,7 +335,7 @@ src/
 ├── audio/          # Sound effects, music and the voice coach
 ├── camera/         # Camera access and video handling
 ├── game/           # Menu, countdown, game over, saved scores
-├── modes/          # One folder per game
+├── modes/          # One folder per game: meta.ts (menu card) and index.ts (game code)
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── windowwipe/ # Window Wipe
@@ -352,7 +358,7 @@ src/
 │   ├── mirror/     # Copy Cat (2 players) and Copy the Coach
 │   ├── race/       # Sprint Race (2 players) and Time Trial
 │   ├── bowling/    # Bowling Party (2 players) and Solo Bowling
-│   └── *-solo/     # Menu cards of the solo versions: each exports the solo mode of its game
+│   └── *-solo/     # Solo versions: a menu card, and the solo mode of its game
 ├── pose/           # MediaPipe pose detection (up to 2 people) and hand detection
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
@@ -367,15 +373,18 @@ public/voice/en/    # Recorded voice lines (MP3)
 ## Add a Game
 
 1. Make a folder `src/modes/<name>/`.
-2. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` (see `src/modes/types.ts`). The menu finds it by itself.
-3. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name.
-4. Use `audio.tone()` and `audio.noise()` for new sounds.
-5. Add `src/modes/<name>/levels.ts` with the numbers of the game for each age preset: one row per number, `[Little, Big kid, Grown-up]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
-6. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
+2. In `src/modes/<name>/meta.ts`, export `meta`, a `ModeInfo` (see `src/modes/types.ts`). It holds the menu card and what the shell needs before the game runs. The `id` is the folder name. The menu finds the folder by itself.
+3. In `src/modes/<name>/index.ts`, export `mode`, a `ModeDefinition` with the `create` function of the game.
+4. Put new art in `src/assets/sprites/<sprite>.webp`. The file name is the sprite name. List each sprite that the game draws in `sprites` in `meta.ts`. In development, the console shows an error for a sprite that is not in the list.
+5. Use `audio.tone()` and `audio.noise()` for new sounds.
+6. Add `src/modes/<name>/levels.ts` with the numbers of the game for each age preset: one row per number, `[Little, Big kid, Grown-up]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
+7. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
-The shell saves the `score` of each round as the best score of the game when it is higher. If the score is a time, set `scoreIsTime` in the `ModeDefinition`: the lowest time is then the best, and the menu shows it as "38.4 s". A round result with `record: false` is not saved as a best score. To add a solo version of a game, export a second `ModeDefinition` from the game folder and give it a menu card of its own in a folder such as `src/modes/race-solo/` (see `src/modes/bowling-solo/`).
+The menu loads only the `meta.ts` files. The build puts the code of each game in a file of its own. When a player starts a game, the shell loads that file and decodes the sprites of the game, while the start screen shows. Do not import game code from `meta.ts`, because the menu would then load it too.
+
+The shell saves the `score` of each round as the best score of the game when it is higher. If the score is a time, set `scoreIsTime` in the `ModeInfo`: the lowest time is then the best, and the menu shows it as "38.4 s". A round result with `record: false` is not saved as a best score. To add a solo version of a game, export a second `ModeDefinition` from the game folder. Then give it a folder of its own, such as `src/modes/race-solo/`, with its own `meta.ts` and an `index.ts` that exports the second `ModeDefinition` as `mode` (see `src/modes/bowling-solo/`).
 
 ## Game Art
 
@@ -426,6 +435,8 @@ npm run build
 ### Updates
 
 A push to `main` makes Netlify build and publish a new version. The service worker (the part of the app that keeps the files for offline play) finds the new version when the app opens, every 30 minutes, when the app comes back to the screen, and when a player goes back to the menu. It downloads the new code in the background. When the new code is ready and the player is on the menu, the app shows "New games!" for a second and reloads itself. During a game, the app waits until the player goes back to the menu. Players do not need a hard reload. The code is in `src/updates.ts`.
+
+The service worker keeps the code file of each game too, so all games start offline. A tab can still run the old version when another tab switched to the new one, or when there is no service worker. If such a tab cannot load the code of a game, it goes to the menu, shows "New games!" and reloads once. A second failure within a minute, or a failure offline without the service worker, shows the error panel instead (`src/game/Game.ts`, `gameLoadFailed`).
 
 The big MediaPipe files (the WASM and the models) stay in their own caches, so an update does not download them again. Their URLs hold a version number. To use a new model, change its URL. Do not use a URL that ends in `latest`, because the cache keeps the first file that it gets for that URL.
 

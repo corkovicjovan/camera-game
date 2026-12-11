@@ -3,9 +3,9 @@ import { easeHitPoints, newHitPoint, type HitPoint } from '../../game/hitPoints'
 import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { BodyMask } from './BodyMask'
+import { MAX_PEOPLE } from './meta'
 
-/** Kids that can play at once. */
-export const MAX_PEOPLE = 4
+export { MAX_PEOPLE }
 /** A scene plays this long, then the next one comes. */
 export const SCENE_MS = 60_000
 /** Both hands up over the head this long changes the scene. */

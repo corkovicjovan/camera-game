@@ -4,15 +4,6 @@ import { SliceState } from './SliceState'
 import { SliceSounds } from './sounds'
 
 export const mode: ModeDefinition = {
-  id: 'slice',
-  title: 'Super Slice',
-  description: 'Swipe to slice fruit. Miss the bombs!',
-  art: 'slice-watermelon',
-  card: { color: '#3DDC97', deep: '#1FA86C', ink: '#2B2D5B' },
-  players: 1,
-  order: 30,
-  findHint: 'Step back so the camera can see your hands',
-
   create(context) {
     const { ctx, audio, body, best, cameraAspect } = context
     const renderer = new SliceRenderer(ctx)

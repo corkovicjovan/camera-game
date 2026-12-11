@@ -9,26 +9,11 @@ const RATING_SCORES = [15, 35, 60]
 const SOLO_RATING_SCORES = [20, 45, 75]
 
 export const mode: ModeDefinition = {
-  id: 'duel',
-  title: 'Balloon Battle',
-  description: 'Pop balloons in your color. Beat your friend!',
-  art: 'balloon-duo',
-  card: { color: '#7FD1FF', deep: '#E0609A', ink: '#2B2D5B' },
-  players: 2,
-  order: 50,
-  findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   create: (context) => createDuel(context, false)
 }
 
 /** One kid pops balloons on the whole screen for 60 s. Its menu entry is src/modes/duel-solo. */
 export const soloMode: ModeDefinition = {
-  id: 'duel-solo',
-  title: 'Balloon Pop',
-  description: 'Pop the blue balloons with your hands or head!',
-  art: 'balloon-blue',
-  card: { color: '#7FD1FF', deep: '#2569C9', ink: '#2B2D5B' },
-  players: 1,
-  order: 45,
   create: (context) => createDuel(context, true)
 }
 

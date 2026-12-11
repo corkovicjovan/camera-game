@@ -6,13 +6,13 @@ import { LANDMARK_COUNT, LM, MIN_VISIBILITY } from '../../pose/PoseDetector'
 import { matchPose, PART_COUNT, PoseAngles, TORSO, type Tolerance } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
 import { LEVELS, type Tuning } from './levels'
+import { MAX_PLAYERS } from './meta'
 import { planRound, type Shape } from './shapes'
 
 export type Phase = 'preview' | 'approach' | 'result'
 export type Grade = 'perfect' | 'fit' | 'close' | 'bonk'
 
-/** Two kids side by side share one wall; each gets a hole of their own. */
-export const MAX_PLAYERS = 2
+export { MAX_PLAYERS }
 
 /** The best fit in this last part of the approach counts, so a wobble at the end does not. */
 export const GRACE_MS = 500

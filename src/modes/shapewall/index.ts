@@ -1,6 +1,6 @@
 import type { ModeDefinition } from '../types'
 import { COLORS, NAMES, ShapeWallRenderer } from './ShapeWallRenderer'
-import { MAX_PLAYERS, POINTS, ShapeWallState, TIPS, type ShapeWallEvents } from './ShapeWallState'
+import { POINTS, ShapeWallState, TIPS, type ShapeWallEvents } from './ShapeWallState'
 import { playBonk, playClose, playCount, playFitting, playPass, playWall } from './sounds'
 
 declare global {
@@ -14,16 +14,6 @@ declare global {
 const RATING_SHARES = [0.3, 0.55, 0.8]
 
 export const mode: ModeDefinition = {
-  id: 'shapewall',
-  title: 'Shape Wall',
-  description: 'A wall with a hole is coming! Make the same shape to fit through.',
-  art: 'shapewall-card',
-  card: { color: '#FF8A3D', deep: '#C9541A' },
-  players: 1,
-  maxPeople: MAX_PLAYERS,
-  order: 44,
-  findHint: 'Step back so the camera sees you. A friend can join!',
-
   create(context) {
     const { ctx, audio, voice, body, cameraAspect } = context
     const renderer = new ShapeWallRenderer(ctx, body, cameraAspect)

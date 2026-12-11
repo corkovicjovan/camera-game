@@ -14,16 +14,6 @@ declare global {
 const RATING_SCORES = [40, 100, 170]
 
 export const mode: ModeDefinition = {
-  id: 'archery',
-  title: 'Bow Hero',
-  description: 'Arm out, pull back, let go to shoot!',
-  art: 'archery-card',
-  card: { color: '#FFB547', deep: '#E0862A', ink: '#2B2D5B' },
-  players: 1,
-  order: 26,
-  findHint: 'Step back so the camera can see both your arms',
-  calibration: ['tpose', 'reach'],
-
   create(context) {
     const { ctx, audio, body, cameraAspect } = context
     const renderer = new ArcheryRenderer(ctx, body, cameraAspect)

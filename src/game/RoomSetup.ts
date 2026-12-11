@@ -1,5 +1,6 @@
 import { displayShowsCamera, drawPlayer } from '../renderer/player'
 import { MAX_ZOOM } from '../vision/Framing'
+import { liteAutoReason, liteOn, setLite } from '../vision/lite'
 import type { VisionSource } from '../vision/VisionSource'
 
 /** One press of an arrow button moves the view by this part of its own size. */
@@ -41,6 +42,10 @@ export class RoomSetup {
             <button class="setup-arrow" data-dx="0" data-dy="1" aria-label="Down">▼</button>
           </div>
           <p class="setup-note">Zoom brings players in a big room closer. The camera cannot show more than its widest view: if you do not fit at 1x, step back.</p>
+          <label class="setup-row setup-lite">
+            <input type="checkbox"> <span>Lite: faster on slow phones</span>
+          </label>
+          <p class="setup-note setup-lite-note"></p>
           <div class="setup-buttons">
             <button class="game-over-button setup-reset">Reset</button>
             <button class="game-over-button play-again-button setup-done">Done</button>
@@ -58,6 +63,20 @@ export class RoomSetup {
     this.zoom.value = String(framing.view.zoom)
 
     this.auto.addEventListener('change', () => framing.setAuto(this.auto.checked))
+    const lite = root.querySelector<HTMLInputElement>('.setup-lite input')!
+    const liteNote = root.querySelector('.setup-lite-note')!
+    const showLite = (changed: boolean): void => {
+      lite.checked = liteOn()
+      const reason = liteAutoReason()
+      liteNote.textContent = changed ? 'This applies from the next game.'
+        : reason ? `On by itself: this device is slow (${reason}).`
+          : 'Shadow mode then draws the body from its points, and Camera mode shows the whole picture.'
+    }
+    showLite(false)
+    lite.addEventListener('change', () => {
+      setLite(lite.checked)
+      showLite(true)
+    })
     this.zoom.addEventListener('input', () => this.setView(Number(this.zoom.value), framing.view.x, framing.view.y))
     for (const arrow of root.querySelectorAll<HTMLButtonElement>('.setup-arrow')) {
       arrow.addEventListener('click', () => {

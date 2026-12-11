@@ -6,6 +6,7 @@ import { FRAME_MS } from '../../game/types'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { LEVELS, type Tuning } from './levels'
+import { MAX_PLAYERS } from './meta'
 
 /*
  * Goalie rules. A kicker far away on the field shoots one ball at a time toward the player. A
@@ -15,8 +16,7 @@ import { LEVELS, type Tuning } from './levels'
  */
 
 export const ROUND_MS = 60_000
-/** A second kid can join; the shots then take turns between them. */
-export const MAX_PLAYERS = 2
+export { MAX_PLAYERS }
 /** The last seconds tick. */
 const TICK_FROM_S = 5
 /** How long a saved or missed ball stays on screen. */

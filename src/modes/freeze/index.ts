@@ -1,6 +1,6 @@
 import type { ModeDefinition } from '../types'
 import { COLORS, FreezeRenderer, NAMES } from './FreezeRenderer'
-import { FREEZE_POINTS, FreezeState, MAX_PLAYERS, ROUNDS, type FreezeEvents } from './FreezeState'
+import { FREEZE_POINTS, FreezeState, ROUNDS, type FreezeEvents } from './FreezeState'
 import { FreezeSounds } from './sounds'
 
 declare global {
@@ -18,16 +18,6 @@ const STAR_FREEZES = [3, 6, 9]
 const LAZY_REPEAT_MS = 6000
 
 export const mode: ModeDefinition = {
-  id: 'freeze',
-  title: 'Freeze Dance',
-  description: 'Dance to the music. When it stops, freeze!',
-  art: 'snowflake',
-  card: { color: '#4FB6F0', deep: '#2368B8' },
-  players: 1,
-  maxPeople: MAX_PLAYERS,
-  order: 42,
-  findHint: 'Step back so the camera sees you. Friends can dance too!',
-
   create(context) {
     const { ctx, audio, voice, body, cameraAspect } = context
     const renderer = new FreezeRenderer(ctx, body, cameraAspect)

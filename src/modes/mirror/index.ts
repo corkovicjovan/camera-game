@@ -12,26 +12,11 @@ import {
 const RATING_SHARES = [0.3, 0.55, 0.8]
 
 export const mode: ModeDefinition = {
-  id: 'mirror',
-  title: 'Copy Cat',
-  description: 'Strike a pose. Your friend has to copy it!',
-  art: 'mirror-cats',
-  card: { color: '#C9B5FF', deep: '#7F5FD9', ink: '#2B2D5B' },
-  players: 2,
-  order: 52,
-  findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   create: (context) => createMirror(context, false)
 }
 
 /** The coach figure from Dance Party strikes poses, one kid copies them. Its menu entry is src/modes/mirror-solo. */
 export const soloMode: ModeDefinition = {
-  id: 'mirror-solo',
-  title: 'Copy the Coach',
-  description: 'Watch the coach strike a pose, then copy it!',
-  art: 'mirror-camera',
-  card: { color: '#C9B5FF', deep: '#5B47D6', ink: '#2B2D5B' },
-  players: 1,
-  order: 47,
   create: (context) => createMirror(context, true)
 }
 

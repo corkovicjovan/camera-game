@@ -95,7 +95,11 @@ export interface VisionSummary {
   seconds: number
   delegate: string
   model: string
+  /** Lite profile (vision/lite): on or off, the setting, and why auto found the device slow. */
+  lite: string
   maxPeople: number
+  /** People the pose model looks for: maxPeople, at least 2 outside the Lite profile. */
+  numPoses: number
   cameraFps: number
   poseHz: number
   silhouetteHz: number
@@ -144,7 +148,9 @@ class Stats {
   readonly enabled = new URLSearchParams(location.search).has('stats')
   delegate = '-'
   model = '-'
+  lite = '-'
   maxPeople = 1
+  numPoses = 0
   handModel = 'off'
   maxHands = 0
   /** Camera size, and the zoom range when the camera can zoom itself. */
@@ -289,7 +295,9 @@ class Stats {
       seconds: round(seconds),
       delegate: this.delegate,
       model: this.model,
+      lite: this.lite,
       maxPeople: this.maxPeople,
+      numPoses: this.numPoses,
       cameraFps: round(this.cameraFrames / seconds),
       poseHz: round(this.poseFrames / seconds),
       silhouetteHz: round(this.silhouetteFrames / seconds),
@@ -329,6 +337,7 @@ class Stats {
     const s = this.summary()
     this.overlay.textContent =
       `pose ${s.model} on ${s.delegate} · camera ${s.camera} · zoom ${s.zoom.toFixed(2)}x\n` +
+      `Lite profile ${s.lite} · numPoses ${s.numPoses}\n` +
       `camera ${s.cameraFps.toFixed(1)} fps · pose ${s.poseHz.toFixed(1)} Hz · sil ${s.silhouetteHz.toFixed(1)} Hz\n` +
       `detect ${s.detectMs.toFixed(1)} ms (p95 ${s.detectP95.toFixed(1)}) · seg ${s.segmentMs.toFixed(1)} ms · crop ${s.cropMs.toFixed(2)} ms\n` +
       `work ${s.workMs.toFixed(1)} ms (p95 ${s.workP95.toFixed(1)}) · latency ${s.latencyMs.toFixed(1)} ms · age ${s.poseAgeMs.toFixed(0)} ms\n` +

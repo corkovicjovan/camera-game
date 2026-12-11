@@ -50,28 +50,11 @@ function liftKnees(person: TrackedPerson, steps: number, now: number): void {
 }
 
 export const mode: ModeDefinition = {
-  id: 'race',
-  title: 'Sprint Race',
-  description: 'Run on the spot. Jump over the hurdles!',
-  art: 'race-card',
-  card: { color: '#FFD23F', deep: '#E8693F', ink: '#2B2D5B' },
-  players: 2,
-  scoreIsTime: true,
-  order: 53,
-  findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   create: (context) => createRace(context, false)
 }
 
 /** One kid runs 100 m against the clock and the ghost of their best run. Its menu entry is src/modes/race-solo. */
 export const soloMode: ModeDefinition = {
-  id: 'race-solo',
-  title: 'Time Trial',
-  description: 'Run on the spot. Beat your best time!',
-  art: 'race-trophy',
-  card: { color: '#FFD23F', deep: '#E0A100', ink: '#2B2D5B' },
-  players: 1,
-  scoreIsTime: true,
-  order: 48,
   create: (context) => createRace(context, true)
 }
 

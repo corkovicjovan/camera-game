@@ -5,12 +5,12 @@ import type { TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { Fog, type Dirt } from './Fog'
 import { LEVELS, type Tuning } from './levels'
+import { MAX_PEOPLE } from './meta'
 import { PICTURES, type Picture } from './pictures'
 
 /** Pictures in one round. There is no fail: the round ends when all are found. */
 export const PICTURES_PER_ROUND = 5
-/** People who can wipe together: a kid and a parent, or two kids. */
-export const MAX_PEOPLE = 2
+export { MAX_PEOPLE }
 
 /** "I can see something!" at this clean share. */
 const HALFWAY = 0.35

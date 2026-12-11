@@ -12,15 +12,6 @@ declare global {
 }
 
 export const mode: ModeDefinition = {
-  id: 'boxing',
-  title: 'Robot Boxing',
-  description: 'Punch the glowing spots. Block or dodge!',
-  art: 'boxing-card',
-  card: { color: '#FF7A59', deep: '#C94A2E' },
-  players: 1,
-  order: 25,
-  findHint: 'Step back so the camera sees your hands and head',
-
   create(context) {
     const { ctx, audio, body, cameraAspect, best } = context
     const renderer = new BoxingRenderer(ctx, body, cameraAspect)
