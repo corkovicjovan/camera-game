@@ -46,9 +46,9 @@
       "aspect": "16:9",
       "size": "2K",
       "background": "opaque",
-      "prompt": "A wide sunny candy landscape for the game menu, seen from the front: rolling mint-green hills along the bottom fifth with a few round lollipop trees and small round bushes, a light sky (#BFEAFB near the hills to #5EC8F2 at the top) with three soft puffy clouds and a pale warm sun at the top right, a faint rainbow far away on the left. The middle 70 percent of the image is calm open sky with very low detail, because game cards cover it.",
+      "prompt": "A bright, cheerful toy theater stage in daylight, where a child is the star of the show. Plump rounded coral and bubblegum-pink velvet curtains frame the left and right edges and a scalloped curtain valance runs along the top edge. The back wall of the stage is a soft light sky blue (#BFEAFB) with a soft warm round spotlight glow in the middle. Two chunky round toy spotlights sit in the top corners. A row of small round marquee bulbs along the bottom edge of the stage. Light, glossy wooden stage floor along the bottom. A little soft confetti near the corners. This is the menu background of a kids camera game. A title and game cards cover the middle 70 percent of the image, so keep the middle calm, open and low in detail, and put the detail along the bottom edge, the side edges and the top corners. No faces on the sun, the moon, the stars, the planets or the clouds.",
       "refs": [
-        "src/assets/sprites/hills.webp"
+        "public/art/cards/runner.webp"
       ],
       "ship": [
         {
@@ -179,7 +179,7 @@
       "aspect": "9:16",
       "size": "2K",
       "background": "opaque",
-      "prompt": "The same candy landscape as the attached menu background, recomposed for a tall phone screen: mint-green hills with lollipop trees only in the bottom 15 percent, open light sky above with two soft clouds and the pale sun near the top right. Calm and low in detail in the middle.",
+      "prompt": "The same bright toy theater stage as the attached menu background, recomposed for a tall phone screen. Narrow plump coral and bubblegum-pink curtains frame only the outer tenth of the left and right edges, the scalloped curtain valance runs along the top edge with one chunky round toy spotlight in each top corner, and the glossy wooden stage floor with a row of small round marquee bulbs fills only the bottom 12 percent. The back wall of the stage is a soft light sky blue (#BFEAFB) with a soft warm round spotlight glow in the middle and a little soft confetti near the corners. A title and a column of game cards cover the middle 80 percent, so keep it calm, open and low in detail. No faces on the stars or the clouds.",
       "refs": [
         "raw:menu-bg-landscape"
       ],

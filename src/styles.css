@@ -79,7 +79,7 @@ html, body {
   overflow-y: auto;
   gap: 24px;
   padding: calc(24px + var(--sat)) calc(24px + var(--sar)) 22vh calc(24px + var(--sal));
-  /* The painted candy landscape (public/art/menu, see ART.md). Until it loads, or offline
+  /* The painted toy theater stage (public/art/menu, see ART.md). Until it loads, or offline
      before it is cached, the hills strip and the sky gradient under it show. */
   background:
     url("/art/menu/menu-bg-landscape.webp") center bottom / cover no-repeat,
