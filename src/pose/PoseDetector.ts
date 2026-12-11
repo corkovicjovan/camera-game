@@ -228,6 +228,33 @@ const MODEL_URL = {
   full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
 }
 
+/**
+ * Downloads a model file and reports the progress. The service worker caches the file by its
+ * URL, as it did when MediaPipe fetched it itself.
+ */
+async function downloadModel(url: string, onProgress?: (fraction: number) => void): Promise<Uint8Array> {
+  const response = await fetch(url)
+  if (!response.ok || !response.body) throw new Error(`${url}: HTTP ${response.status}`)
+  const total = Number(response.headers.get('content-length')) || 0
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let loaded = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    loaded += value.length
+    if (total > 0) onProgress?.(Math.min(1, loaded / total))
+  }
+  const model = new Uint8Array(loaded)
+  let at = 0
+  for (const chunk of chunks) {
+    model.set(chunk, at)
+    at += chunk.length
+  }
+  return model
+}
+
 export class PoseDetector {
   private poseLandmarker: PoseLandmarker | null = null
   private maxPeople = 1
@@ -240,10 +267,11 @@ export class PoseDetector {
 
   constructor(private readonly model: PoseModel = 'lite') {}
 
-  async init(): Promise<void> {
-    const fileset = await getVisionFileset()
+  /** `onProgress` gets the part of the model file downloaded so far, 0-1, when the size is known. */
+  async init(onProgress?: (fraction: number) => void): Promise<void> {
+    const [fileset, model] = await Promise.all([getVisionFileset(), downloadModel(MODEL_URL[this.model], onProgress)])
     const create = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL_URL[this.model], delegate },
+      baseOptions: { modelAssetBuffer: model, delegate },
       runningMode: 'VIDEO',
       numPoses: this.maxPeople,
       // The silhouette of each person, used instead of a second model

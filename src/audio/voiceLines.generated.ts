@@ -31,6 +31,14 @@ export type VoiceLineId =
   | 'start.rotate'
   | 'start.camera'
   | 'start.blocked'
+  | 'start.nobody'
+  | 'hands.up'
+  | 'hands.paused'
+  | 'hands.pick'
+  | 'display.ask'
+  | 'display.camera'
+  | 'display.shadow'
+  | 'display.avatar'
   | 'find.one'
   | 'find.one.2'
   | 'find.one.3'
@@ -376,6 +384,14 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "turn your phone sideways, so you both fit": [{"id": "start.rotate", "file": "voice/en/start.rotate.ebe47e07.mp3", "ms": 2087}],
   "ask a grown-up to tap the green button": [{"id": "start.camera", "file": "voice/en/start.camera.2bc75944.mp3", "ms": 1931}],
   "the camera is blocked. ask a grown-up for help": [{"id": "start.blocked", "file": "voice/en/start.blocked.490ce491.mp3", "ms": 2477}],
+  "i can't see you yet. stand in front of the camera": [{"id": "start.nobody", "file": "voice/en/start.nobody.6f767add.mp3", "ms": 2410}],
+  "hands up to play again": [{"id": "hands.up", "file": "voice/en/hands.up.f5c285f5.mp3", "ms": 1726}],
+  "paused. hold your hand on a button": [{"id": "hands.paused", "file": "voice/en/hands.paused.b178f150.mp3", "ms": 1706}],
+  "pick a game. hold your hand on it": [{"id": "hands.pick", "file": "voice/en/hands.pick.1cad4679.mp3", "ms": 1798}],
+  "do you want to see yourself, a shadow, or a robot": [{"id": "display.ask", "file": "voice/en/display.ask.2540e9c8.mp3", "ms": 2535}],
+  "camera mode": [{"id": "display.camera", "file": "voice/en/display.camera.4e46176e.mp3", "ms": 756}],
+  "shadow mode": [{"id": "display.shadow", "file": "voice/en/display.shadow.687d49c2.mp3", "ms": 727}],
+  "avatar mode": [{"id": "display.avatar", "file": "voice/en/display.avatar.a23e4eb1.mp3", "ms": 868}],
   "step back until the camera can see you": [{"id": "find.one", "file": "voice/en/find.one.76346af5.mp3", "ms": 2025}, {"id": "find.one.2", "file": "voice/en/find.one.2.edcda94a.mp3", "ms": 2373}, {"id": "find.one.3", "file": "voice/en/find.one.3.b12f4f83.mp3", "ms": 2354}],
   "two players: stand side by side so the camera sees you both": [{"id": "find.two", "file": "voice/en/find.two.7798342d.mp3", "ms": 3170}, {"id": "find.two.2", "file": "voice/en/find.two.2.97afe564.mp3", "ms": 2912}],
   "two players: stand side by side, blue on the left, pink on the right": [{"id": "find.two_colors", "file": "voice/en/find.two_colors.f53b88e4.mp3", "ms": 3364}, {"id": "find.two_colors.2", "file": "voice/en/find.two_colors.2.e3356f58.mp3", "ms": 2782}],

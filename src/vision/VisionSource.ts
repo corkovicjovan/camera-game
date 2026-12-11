@@ -26,8 +26,8 @@ export interface VisionSource {
   readonly framing: Framing
   /** Draws the camera's widest picture, mirrored, into this rectangle (setup screen). */
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void
-  /** Loads the models. */
-  init(): Promise<void>
+  /** Loads the models; `onProgress` gets the part downloaded so far, 0-1, when it is known. */
+  init(onProgress?: (fraction: number) => void): Promise<void>
   /** Starts the camera and looks for what the game needs; frames go to `onFrame`. */
   open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void>
   /** Stops the camera. */
@@ -35,5 +35,7 @@ export interface VisionSource {
   /** Stops and restarts detection while the camera stays on, e.g. while the tab is hidden. */
   pause(): void
   resume(): void
+  /** Turns the silhouettes on or off for the display mode, also while the camera runs. */
+  applyDisplayMode(): Promise<void>
   destroy(): void
 }

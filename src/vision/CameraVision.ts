@@ -47,10 +47,10 @@ export class CameraVision implements VisionSource {
     return this.video.videoWidth / this.video.videoHeight || 4 / 3
   }
 
-  async init(): Promise<void> {
+  async init(onProgress?: (fraction: number) => void): Promise<void> {
     const start = performance.now()
     await this.pose.setMasks(displayUsesMask())
-    await this.pose.init()
+    await this.pose.init(onProgress)
     visionStats.delegate = this.pose.delegate
     visionStats.model = MODEL
     visionStats.initMs = performance.now() - start
@@ -125,6 +125,10 @@ export class CameraVision implements VisionSource {
 
   pause(): void {
     this.loop.stop()
+  }
+
+  async applyDisplayMode(): Promise<void> {
+    await this.pose.setMasks(displayUsesMask())
   }
 
   resume(): void {

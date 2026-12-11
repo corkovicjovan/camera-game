@@ -47,6 +47,18 @@ intro.sportsday	Sports Day. Long jump and javelin: run on the spot, then jump or
 start.rotate	Turn your phone sideways, so you both fit!
 start.camera	Ask a grown-up to tap the green button.
 start.blocked	The camera is blocked. Ask a grown-up for help.
+start.nobody	I can’t see you yet. Stand in front of the camera.	I can't see you yet! Stand in front of the camera.
+
+# Hands-free buttons: src/game/Game.ts SAY_HANDS_UP, SAY_PAUSED, SAY_PICK
+hands.up	Hands up to play again!	Put both hands up to play again!
+hands.paused	Paused. Hold your hand on a button.	Paused! Hold your hand on a button.
+hands.pick	Pick a game. Hold your hand on it.	Pick a game! Hold your hand on it.
+
+# Display mode: src/game/Game.ts SAY_DISPLAY, SAY_MODE
+display.ask	Do you want to see yourself, a shadow, or a robot?
+display.camera	Camera mode!
+display.shadow	Shadow mode!
+display.avatar	Avatar mode!
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
 find.one	Step back until the camera can see you	Step back until the camera can see you.
