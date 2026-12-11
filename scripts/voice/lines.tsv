@@ -471,3 +471,78 @@ tour.app.settings	In Settings, pick Camera, Shadow or Avatar, and change the sou
 tour.app.player	Tap your name to change the player, and the star to see your stickers.
 tour.app.daily	Play today’s challenge to win a gold sticker.
 tour.app.help	Tap the question mark any time to see this again.
+
+# The game tutorials: src/modes/<id>/tutorial.ts. One line per step; a step that says the same as
+# another game reuses its line. The "?" button while a game looks for the players opens them
+tutorial.stars.goal	Catch the falling stars and hearts with your body.
+tutorial.stars.move	Step left and right to get under them.
+tutorial.stars.tip	Dodge the storm clouds and the red Xs.
+tutorial.stars_rush.goal	Catch as many stars as you can in 90 seconds.
+tutorial.stars_rush.tip	When the clock turns red, hurry up!
+tutorial.windowwipe.goal	A picture hides behind the foggy window.
+tutorial.windowwipe.move	Wipe with your hands in big circles.
+tutorial.windowwipe.tip	A grown-up or a friend can wipe too.
+tutorial.playroom.goal	Snow, leaves and bubbles play with you.
+tutorial.playroom.move	Wiggle, wave and shake your whole body!
+tutorial.playroom.tip	Put both hands up for a new place.
+tutorial.runner.goal	Run along the train tracks and collect coins.
+tutorial.runner.move	Step left or right to change lanes.
+tutorial.runner.tip	Jump over hurdles and squat under bars.
+tutorial.boxing.goal	Punch the glowing spots on the robot.
+tutorial.boxing.move	Punch with one hand, then the other.
+tutorial.boxing.tip	When the robot swings, block or lean away.
+tutorial.archery.goal	Shoot arrows at the targets and balloons.
+tutorial.archery.move	Hold one arm out, and pull the other hand back to your cheek.
+tutorial.archery.tip	Hold still, then let go to shoot!
+tutorial.puppets.goal	Your hands are puppets on a little stage.
+tutorial.puppets.move	Open and close your hand to eat the snacks.
+tutorial.puppets.tip	Do not eat the stinky sock!
+tutorial.slice.goal	Slice the flying fruit with your hands.
+tutorial.slice.move	Swipe fast, like a sword!
+tutorial.slice.tip	Do not touch the bombs!
+tutorial.beatblocks.goal	Cut the blocks on the beat of the music.
+tutorial.beatblocks.move	Blue blocks with your left hand, pink with your right.
+tutorial.bodybop.goal	Pop the bubbles with the body part they show.
+tutorial.bodybop.move	Listen: hand, head, elbow, knee or foot!
+tutorial.bodybop.tip	Pop many in a row for double points.
+tutorial.goalie.goal	Stop the balls before they reach the goal.
+tutorial.goalie.move	Put a hand, your head or your body on the ring.
+tutorial.goalie.tip	Some balls go far, so take a big step!
+tutorial.spaceflap.goal	Fly the space bird and catch the stars.
+tutorial.spaceflap.move	Flap your arms down to fly up.
+tutorial.bowling_solo.goal	Roll the ball and knock down all the pins.
+tutorial.bowling_solo.move	Step left or right to aim.
+tutorial.bowling_solo.tip	Swing your arm back and forward to roll.
+tutorial.sportsday.goal	Win a medal in the long jump and the javelin.
+tutorial.sportsday.move	Run on the spot as fast as you can.
+tutorial.sportsday.tip	In the yellow zone, jump up or throw your arm up high.
+tutorial.dance.goal	Copy each move when its card reaches the ring.
+tutorial.dance.move	Use your arms and legs, just like the dancer.
+tutorial.dance.tip	Some moves are holds, so keep still!
+tutorial.freeze.goal	Dance while the music plays.
+tutorial.freeze.move	When the music stops, freeze like a statue!
+tutorial.freeze.tip	If you move in the freeze, you lose a heart.
+tutorial.shapewall.goal	A wall with a hole comes toward you.
+tutorial.shapewall.move	Make the same shape with your body to fit through.
+tutorial.shapewall.tip	Parts that turn green fit, so fix the rest.
+tutorial.duel_solo.goal	Pop as many balloons as you can.
+tutorial.duel_solo.move	Reach out with your hands, or use your head.
+tutorial.duel_solo.tip	Stay away from the spiky balloon!
+tutorial.volley_solo.goal	Keep the beach ball up in the air.
+tutorial.volley_solo.move	Bump it up with your hands or your head.
+tutorial.volley_solo.tip	Do not let it land in the sand!
+tutorial.mirror_solo.goal	Watch the coach strike a pose.
+tutorial.mirror_solo.move	Then copy it before the time runs out.
+tutorial.mirror_solo.tip	A close copy gives more points.
+tutorial.race_solo.goal	Run 100 meters as fast as you can.
+tutorial.race_solo.move	Run on the spot, and lift your knees high.
+tutorial.race_solo.tip	Jump over the hurdles!
+tutorial.duel.goal	Blue on the left, Pink on the right: pop the balloons on your side.
+tutorial.duel.tip	Balloons in your own color give two points.
+tutorial.volley.goal	Bump the ball over the net to your friend’s side.
+tutorial.volley.tip	If it lands on your side, your friend gets a point.
+tutorial.mirror.goal	Take turns: the leader strikes a pose.
+tutorial.mirror.move	The other player copies it, fast!
+tutorial.mirror.tip	A bold pose gives the leader a bonus point.
+tutorial.race.goal	Race your friend to the finish line.
+tutorial.bowling.goal	Take turns, and knock down all the pins.

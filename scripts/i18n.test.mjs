@@ -10,14 +10,15 @@ import { defaultLang, format, serbianForm } from '../src/i18n/index.ts'
 import { en as shellEn } from '../src/i18n/en.ts'
 import { sr as shellSr } from '../src/i18n/sr.ts'
 import { MODE_TEXT_SR } from '../src/i18n/modes.ts'
+import { en as tutorialEn, sr as tutorialSr } from '../src/i18n/tutorials.ts'
 import { leftoverTexts } from './i18n-leftovers.mjs'
 
 const root = join(import.meta.dirname, '..')
 const modes = join(root, 'src', 'modes')
 const folders = readdirSync(modes).filter((folder) => existsSync(join(modes, folder, 'meta.ts')))
 
-/** Every pair of tables: the shell, and each game with a text.ts. */
-const tables = [{ name: 'src/i18n', en: shellEn, sr: shellSr }]
+/** Every pair of tables: the shell, the game tutorials, and each game with a text.ts. */
+const tables = [{ name: 'src/i18n', en: shellEn, sr: shellSr }, { name: 'src/i18n/tutorials.ts', en: tutorialEn, sr: tutorialSr }]
 for (const folder of folders) {
   if (!existsSync(join(modes, folder, 'text.ts'))) continue
   const { en, sr } = await import(join(modes, folder, 'text.ts'))

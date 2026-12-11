@@ -11,8 +11,11 @@
 //   npm run check:game -- runner                 (Metro Dash)
 //   npm run check:game -- runner stars boxing     (one after the other, in one browser)
 //
-// Set SHOT to a folder to save two screenshots of each game: <id>.png after 3 s of play, and
-// <id>-slow.png after the slow frames.
+// The first start of each game opens its tutorial by itself: the check fails when it does not
+// open, when the round starts under it, or when Skip does not close it.
+//
+// Set SHOT to a folder to save three screenshots of each game: <id>-tutorial.png of the
+// tutorial, <id>.png after 3 s of play, and <id>-slow.png after the slow frames.
 // Set CHROME to use another browser binary (default: Google Chrome in /Applications).
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -26,6 +29,8 @@ const SLOW_FRAME_MS = 48
 const SLOW_PLAY_MS = 3000
 /** The countdown before play: 3, 2, 1. */
 const COUNTDOWN_MS = 3000
+/** The game tutorial shows this long before Skip; the simulated players are in view meanwhile. */
+const TUTORIAL_WAIT_MS = 2500
 const START_TIMEOUT_MS = 30000
 /** The check looks this many times, this far apart; one frame with a full picture passes. */
 const LOOKS = 3
@@ -203,6 +208,15 @@ try {
         await until(`!document.querySelector('.tour')`, 5000, 'the app tour does not close')
       }
       await evaluate(`document.querySelector('[data-mode="${id}"]').click()`)
+      // The first start of a game opens its tutorial by itself, and the round waits for it
+      await until(`document.querySelector('.tour.auto')`, START_TIMEOUT_MS, 'the game tutorial does not open at the first start')
+      await sleep(TUTORIAL_WAIT_MS)
+      if (await evaluate(`!!document.querySelector('.calib-skip') || /^\\d$/.test(document.querySelector('.hint')?.textContent ?? '')`)) {
+        throw new Error('the round started while the game tutorial showed')
+      }
+      await shot(`${id}-tutorial.png`)
+      await evaluate(`document.querySelector('.tour-skip').click()`)
+      await until(`!document.querySelector('.tour')`, 5000, 'Skip does not close the game tutorial')
       // The countdown starts once the simulated players are found; the calibration is skipped
       await until(`document.querySelector('.calib-skip') || document.querySelector('.hint')?.textContent === '3'`, START_TIMEOUT_MS, 'no countdown')
       await evaluate(`document.querySelector('.calib-skip')?.click()`)

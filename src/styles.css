@@ -1010,13 +1010,15 @@ html, body {
 
 .bar[data-screen="menu"] :is(.settings-button, .help-button, .profile-button, .stickers-button),
 .bar[data-screen="play"] :is(.quick-button, .sound-toggle),
-.bar[data-screen="plain"] .sound-toggle {
+.bar[data-screen="plain"] .sound-toggle,
+.bar[data-screen="find"] :is(.help-button, .sound-toggle) {
   display: flex;
 }
 
-/* The menu buttons of the bar: solid on the see-through bar. A held hand fills them from the
-   left (data-dwell, HandsFree.ts). */
-.bar[data-screen="menu"] .corner-button {
+/* The menu buttons of the bar, and the "?" of the game tutorial: solid on the see-through bar.
+   A held hand fills them from the left (data-dwell, HandsFree.ts). */
+.bar[data-screen="menu"] .corner-button,
+.bar[data-screen="find"] .help-button {
   background-color: var(--ink);
   background-image: linear-gradient(90deg, rgba(255, 201, 60, 0.75) calc(var(--dwell, 0) * 100%), transparent 0);
   box-shadow: 0 4px 0 rgba(43, 45, 91, 0.35);
@@ -1291,6 +1293,23 @@ html, body {
 .tour-skip {
   background-color: rgba(43, 45, 91, 0.15);
   color: var(--ink);
+}
+
+/* A game tutorial goes on by itself: Skip is the big button, for small hands and the hand cursor */
+.tour.auto .tour-skip {
+  height: 64px;
+  padding: 0 30px;
+  border-radius: 32px;
+  background-color: var(--bubblegum);
+  color: white;
+  font-size: 24px;
+}
+
+@media (max-width: 419px) {
+  .tour.auto .tour-skip {
+    padding: 0 16px;
+    font-size: 20px;
+  }
 }
 
 .tour-back:disabled {
