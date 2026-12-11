@@ -13,7 +13,7 @@ import { FRAME_MS } from './types'
  * Hands and head count as seen from this visibility. Lower than MIN_VISIBILITY (pose/
  * PoseDetector) because fast hands blur; kept at the value both games were tuned with.
  */
-const HIT_VISIBILITY = 0.35
+export const HIT_VISIBILITY = 0.35
 /** Time constant for the drawn points between pose updates. */
 const SMOOTHING_MS = 45
 /** A body this far past the middle line (fraction of the screen width) is on the other side. */
@@ -51,19 +51,20 @@ export interface HeadSpot {
   size: number
 }
 
-function hitPoint(): HitPoint {
+export function newHitPoint(): HitPoint {
   return { visible: false, x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, targetX: 0, targetY: 0, targetVisible: false, radius: 1 }
 }
 
 export function newHitPoints(): HitPoints {
-  return [hitPoint(), hitPoint(), hitPoint()]
+  return [newHitPoint(), newHitPoint(), newHitPoint()]
 }
 
 /**
  * New camera positions for one player's points, in screen px (`rect` is the camera frame on
- * screen, see coverRect). True when the camera saw any of them.
+ * screen, see coverRect). Sets the first three points (see HitPoints) of `points`. True when
+ * the camera saw any of them.
  */
-export function aimHitPoints(points: HitPoints, person: TrackedPerson, rect: Rect, radius: number, head: HeadSpot): boolean {
+export function aimHitPoints(points: readonly HitPoint[], person: TrackedPerson, rect: Rect, radius: number, head: HeadSpot): boolean {
   const lm = person.landmarks
   let seen = false
   for (let k = 0; k < 3; k++) {
@@ -93,7 +94,7 @@ export function aimHitPoints(points: HitPoints, person: TrackedPerson, rect: Rec
 }
 
 /** Eases one player's points toward the camera positions over `dt` ms; `present` false hides them. */
-export function easeHitPoints(points: HitPoints, dt: number, present: boolean): void {
+export function easeHitPoints(points: readonly HitPoint[], dt: number, present: boolean): void {
   if (dt <= 0) return
   const k = 1 - Math.exp(-dt / SMOOTHING_MS)
   const frames = dt / FRAME_MS
