@@ -7,3 +7,7 @@ dist/
 _bmad/
 .claude/commands/bmad/
 __pycache__/
+
+# Python: the venv of scripts/voice/generate.py
+.venv/
+*.pyc

@@ -44,7 +44,7 @@ export class Game {
   private canvas!: HTMLCanvasElement
   private vision!: VisionSource
   private audio = new AudioManager()
-  private voice = new Voice(() => this.audio.muted)
+  private voice = new Voice(this.audio)
   private persistence = new PersistenceManager()
   /** The voice reads the how-to line before the first countdown; the countdown waits for it. */
   private introPending = false
@@ -164,6 +164,7 @@ export class Game {
   }
 
   private toggleSound(): void {
+    this.voice.unlock()
     const muted = this.audio.toggleMute()
     if (muted) this.voice.stop()
     this.updateSoundButton(muted)
@@ -237,13 +238,18 @@ export class Game {
     if (voiceButton) {
       this.updateVoiceButton(voiceButton)
       voiceButton.addEventListener('click', () => {
+        this.voice.unlock()
         this.voice.setEnabled(!this.voice.enabled)
         this.updateVoiceButton(voiceButton)
         void this.voice.say('Voice on!', { interrupt: true })
       })
     }
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
-      button.addEventListener('click', () => this.startGame(button.dataset.mode!))
+      button.addEventListener('click', () => {
+        // Sound may only start in a user gesture (iOS): open it in the tap, before any await
+        this.voice.unlock()
+        void this.startGame(button.dataset.mode!)
+      })
     }
     swapIfIdle()
   }
@@ -346,8 +352,6 @@ export class Game {
     // Look for everyone who joins, but auto fit and the start wait only for the players needed
     if (people > 0) this.vision.framing.need = this.mode.players
 
-    // Audio may only start after a user gesture; the mode button click counts
-    this.audio.init()
     this.overlay.classList.add('hidden')
     this.backButton.classList.remove('hidden')
 

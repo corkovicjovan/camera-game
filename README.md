@@ -108,9 +108,42 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints, counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
 
-The voice uses the speech synthesis of the browser. It needs no audio files and loads nothing. It prefers a voice that runs on the device. It says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The voice is silent while the sound is muted. The Voice button on the menu turns it off, and the browser saves that choice. When the voice is on, the first countdown of a game waits until the how-to line ends.
+Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. If a line has no recording, or a file does not load (for example offline), the game uses the speech synthesis of the browser for that line.
 
-A game speaks its own hints through `voice.say(text)` in its `ModeContext` (see `src/audio/Voice.ts`).
+The voice says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The music plays quieter while the voice speaks. The voice is silent while the sound is muted. The Voice button on the menu turns it off, and the browser saves that choice. When the voice is on, the first countdown of a game waits until the how-to line ends.
+
+The first tap on a game card turns on the sound. iPhones and iPads play sound only after a tap. On an iPhone, the game sound also plays when the ringer switch is on silent (Safari 16.4 and newer).
+
+A game speaks its own hints through `voice.say(text)` in its `ModeContext` (see `src/audio/Voice.ts`). The voice finds the recording by this text.
+
+### Add or Change a Voice Line
+
+All spoken lines are in `scripts/voice/lines.tsv`, one row per recording. The columns are separated by a tab:
+
+| Column | Meaning |
+|--------|---------|
+| `id` | Stable name of the recording, for example `over.great_try.2`. Do not reuse an old id. |
+| `key` | The text that the game passes to `voice.say()`. Case and an end `.`, `!` or `?` do not count. `{n}` matches any number. |
+| `text` | What the voice says. If this column is empty, the voice says the key. |
+| `speed` | Optional. A speed for this row only. |
+
+Rows with the same key are variants of one line. The game also plays a text of several sentences ("Game over. Great try!") as one recording per part.
+
+You record the files once on your computer with [Kitten TTS](https://github.com/KittenML/KittenTTS). The build and the browser never run the model. You need Python 3.12 and ffmpeg (`brew install ffmpeg`).
+
+1. Install the Python packages once:
+   ```bash
+   python3.12 -m venv scripts/voice/.venv
+   scripts/voice/.venv/bin/pip install -r scripts/voice/requirements.txt
+   ```
+2. Add or change a row in `scripts/voice/lines.tsv`.
+3. Run `npm run voice`. The script records only the new and changed rows. It deletes the files that no row uses, and it writes the manifest `src/audio/voiceLines.generated.ts`. The first run downloads the model (about 100 MB).
+4. Run `npm run voice:check`. It makes sure that every row has its file, made from the current text and settings.
+5. Commit `scripts/voice/lines.tsv`, `public/voice/en/` and `src/audio/voiceLines.generated.ts`.
+
+To change the voice for all lines, edit `VOICE`, `SPEED` or `PITCH` at the top of `scripts/voice/generate.py`, then run `npm run voice` again. To hear a voice before you change it, record a few lines to another folder: `npm run voice -- --voice Max --ids count.go,over.great_try --out /tmp/max`.
+
+The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/KittenML/kitten-tts-2-mini) by KittenML, at a fixed Hugging Face commit, made with the Python package `kittenml` 0.9.9. The model and the package use the Apache-2.0 license, so the recordings can be shared freely. Do not use the model `KittenML/kitten-tts-2` (1.7B). Its license is not open, and the script refuses it.
 
 ## Calibration
 
@@ -182,7 +215,7 @@ node scripts/bench/vision.mjs http://localhost:5173/ /tmp/two-people.y4m 2
 ```
 src/
 ├── assets/sprites/ # Game art, rendered in Blender
-├── audio/          # Sound effects and audio management
+├── audio/          # Sound effects, music and the voice coach
 ├── camera/         # Camera access and video handling
 ├── game/           # Menu, countdown, game over, saved scores
 ├── modes/          # One folder per game
@@ -206,6 +239,8 @@ src/
 ├── main.ts         # Entry point
 └── styles.css      # Styling
 scripts/blender/    # Script that builds and renders the game art
+scripts/voice/      # Spoken lines and the script that records them
+public/voice/en/    # Recorded voice lines (MP3)
 ```
 
 ## Add a Game
