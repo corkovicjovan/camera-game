@@ -1,5 +1,4 @@
 import type { ModeDefinition } from '../types'
-import { preloadArt } from '../../game/art'
 import { missionText, Missions } from './missions'
 import { PoseInput } from './PoseInput'
 import { RunnerMenu } from './RunnerMenu'
@@ -91,7 +90,7 @@ export const mode: ModeDefinition = {
         banked = false
         land = 0
         lastPose = performance.now()
-        preloadArt(...THEMES.map((theme) => `scenes/${theme.scene}.webp`))
+        renderer.preload()
       },
 
       onPose({ players: [person], timestamp }, now) {

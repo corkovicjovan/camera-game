@@ -38,7 +38,7 @@ Made for the youngest players, ages 3 to 6. The game has no score, no fail and n
 ### Metro Dash
 A train-track runner through a 3D candy land. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
 
-The land changes every 1000 m: the candy city, then the beach, then the snow, then the city again. Each land has its own painted sky and ground color.
+The land changes every 1000 m: the candy city, then the beach, then the snow, then the city again. Each land has its own painted sky, ground color and buildings along the street. The painted land sits on the horizon, and its colors run on into the ground. The buildings and the train fronts are pictures in `public/art/runner/` (see [ART.md](ART.md)). They grow as they come closer. The game draws only the ones on the screen, and it uses a smaller copy of a picture for a far building.
 
 Each run has three missions, for example "Collect 50 coins", "Jump 8 hurdles" or "Ride 2 trains". A card shows them before the run starts, and small counters show them during the run. A mission counts within one run. When you finish one, a chime plays, the voice says "Mission done!", and the mission pays coins. The next run brings a new mission in its place. The goals get bigger after every three missions. Each difficulty keeps its own missions, and Easy gets smaller goals and no bar missions.
 

@@ -4,7 +4,7 @@ import type { PoseInput } from './PoseInput'
 import type { TextKey } from './text'
 import {
   BAR_BOTTOM, BAR_DEPTH, COIN_Y, DRAW_DISTANCE, DUCK_HEIGHT, HURDLE_DEPTH, HURDLE_HEIGHT, LANE_X,
-  POWER_SECONDS, RAMP_LENGTH, RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH,
+  POWER_SECONDS, RAMP_LENGTH, RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_SKINS, TRAIN_WIDTH,
   type ObjectKind, type PowerKind, type WorldObject
 } from './types'
 
@@ -652,7 +652,7 @@ export class RunnerWorld {
     obj.length = length
     obj.y = 0
     obj.ramp = false
-    obj.skin = Math.floor(random() * 2)
+    obj.skin = Math.floor(random() * TRAIN_SKINS)
     obj.active = true
     obj.hinted = false
     obj.cleared = false

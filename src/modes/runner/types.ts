@@ -11,6 +11,8 @@ export const FADE_DISTANCE = 20
 
 export const TRAIN_WIDTH = 2.3
 export const TRAIN_HEIGHT = 3
+/** Paints of the trains (TRAINS in RunnerRenderer). */
+export const TRAIN_SKINS = 3
 export const RAMP_LENGTH = 9
 export const HURDLE_HEIGHT = 1
 export const HURDLE_DEPTH = 0.5

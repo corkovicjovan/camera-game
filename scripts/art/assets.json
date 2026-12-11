@@ -25,7 +25,8 @@
     "scene": "Wide background scene for a camera game. A child stands in front of it in the lower middle, so keep the lower middle third calm, open and low in detail. Light, slightly soft background so game objects in front of it stand out. Nothing important near the edges. No characters unless the prompt asks for them.",
     "object": "One isolated subject, centered, filling about 80 percent of the frame, seen from the front and slightly from above in a three-quarter view. Transparent background. No ground plane, no backdrop, no outline, no outer glow.",
     "parts": "Character part sheet for a 2D cut-out puppet rig. Transparent background. Every part is a separate piece with wide empty space around it, no piece touches or overlaps another piece. Front view, same light on every piece. Limbs are straight and point down. Each joint end is a round cap so the pieces overlap cleanly when they bend.",
-    "tile": "Square picture tile for a big settings button. One subject in the center, filling about 75 percent of the frame, on a smooth soft light background gradient that fills the whole image edge to edge. No border, no frame, no rounded tile corners."
+    "tile": "Square picture tile for a big settings button. One subject in the center, filling about 75 percent of the frame, on a smooth soft light background gradient that fills the whole image edge to edge. No border, no frame, no rounded tile corners.",
+    "billboard": "Game sprite for a pseudo-3D street. The game draws it as a flat cut-out that stands on the street. One isolated subject, centered, filling about 85 percent of the frame. Transparent background. No ground, no floor, no grass or sand or snow patch under it, no cast shadow, no backdrop, no outline, no outer glow. The bottom of the subject is a flat, level line."
   },
   "assets": [
     {
@@ -1883,6 +1884,204 @@
           "size": 192
         }
       ]
+    },
+    {
+      "id": "runner-city-a",
+      "stage": "runner",
+      "priority": 300,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-city.webp"],
+      "prompt": "A cheerful toy city apartment building for a kids running game. Four floors, bubblegum-pink walls, rows of big rounded windows with light sky-blue glass and white frames, small balconies with round flower pots, a rounded sunny-yellow roof edge, a big round-topped door at the bottom. Seen at eye level from the front and a little from the right, so the wide front wall and a narrow right side wall both show. The side wall is about a quarter of the width. It matches the candy-colored town of the attached scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/city-a.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-city-b",
+      "stage": "runner",
+      "priority": 301,
+      "kind": "billboard",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-city.webp"],
+      "prompt": "A cheerful two-floor toy corner shop for a kids running game. Sunny-yellow walls, a coral and white striped rounded awning over a big shop window that shows colorful round toys and cakes, round windows on the upper floor, a lavender roof with a little round dome. Seen at eye level from the front and a little from the right, so the wide front wall and a narrow right side wall both show. The side wall is about a quarter of the width. It matches the candy-colored town of the attached scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/city-b.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-city-c",
+      "stage": "runner",
+      "priority": 302,
+      "kind": "billboard",
+      "aspect": "2:3",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-city.webp"],
+      "prompt": "A tall slim toy city tower for a kids running game. Five floors, sky-blue walls, round windows with mint-green frames, a round door at the bottom, and a swirl-shaped roof like soft-serve ice cream in pink and yellow, like the towers in the attached scene picture. Seen at eye level from the front and a little from the right, so the front wall and a narrow right side wall both show. No signs.",
+      "ship": [{ "out": "public/art/runner/city-c.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-beach-a",
+      "stage": "runner",
+      "priority": 303,
+      "kind": "billboard",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-beach.webp"],
+      "prompt": "A small cheerful toy beach house for a kids running game. It stands on short chunky wooden stilts. Mint-green wooden walls, a coral roof, round porthole windows, a little porch with a striped towel over the rail and a beach ball. Seen at eye level from the front and a little from the right, so the wide front wall and a narrow right side wall both show. The side wall is about a quarter of the width. It matches the attached beach scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/beach-a.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-beach-b",
+      "stage": "runner",
+      "priority": 304,
+      "kind": "billboard",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-beach.webp"],
+      "prompt": "A cheerful round toy ice-cream kiosk on a beach walk, for a kids running game. Lavender and white walls, a big open serving window, a pink and white striped awning, and a giant ice-cream cone with a cherry on the roof. Seen at eye level from the front and a little from the right. It matches the attached beach scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/beach-b.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-beach-c",
+      "stage": "runner",
+      "priority": 305,
+      "kind": "billboard",
+      "aspect": "2:3",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-beach.webp"],
+      "prompt": "A chunky toy lighthouse for a kids running game. White with wide rounded coral stripes, a sunny-yellow lantern room with a round navy dome on top, a small round sky-blue door, on a low round pale stone base. Seen at eye level from the front. It matches the attached beach scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/beach-c.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-snow-a",
+      "stage": "runner",
+      "priority": 306,
+      "kind": "billboard",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-snow.webp"],
+      "prompt": "A cozy toy mountain chalet for a kids running game. Two floors, warm orange wooden walls, a steep roof under a thick rounded white snow cap with short round icicles, round windows with warm yellow light, a sky-blue door, a small chimney. Seen at eye level from the front and a little from the right, so the wide front wall and a narrow right side wall both show. The side wall is about a quarter of the width. It matches the attached snow scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/snow-a.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-snow-b",
+      "stage": "runner",
+      "priority": 307,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/scenes/runner-snow.webp"],
+      "prompt": "A tall toy snowy town house for a kids running game. Three floors, lavender walls, round windows with warm yellow light, thick white snow on the roof and on every window sill, a sky-blue onion dome with a snow cap on top, a round mint-green door. Seen at eye level from the front and a little from the right, so the front wall and a narrow right side wall both show. It matches the attached snow scene picture. No signs.",
+      "ship": [{ "out": "public/art/runner/snow-b.webp", "size": 512, "q": 80 }]
+    },
+    {
+      "id": "runner-train-a",
+      "stage": "runner",
+      "priority": 310,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/cards/runner.webp"],
+      "prompt": "The front of a chunky rounded toy metro train that drives straight at the viewer, for a kids running game. Seen exactly from the front at eye level, perfectly symmetric, a flat front view: no side wall and no roof show. The front is an upright rectangle with softly rounded corners, about 3 wide and 4 tall, and fills the frame. A teal body, a sunny-yellow stripe across the middle, a big navy windscreen across the upper part with a white shine streak, two big round white headlights, a small friendly smile between them, a navy rounded bumper at the bottom. Like the teal train in the attached card picture.",
+      "ship": [{ "out": "public/art/runner/train-a.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-train-b",
+      "stage": "runner",
+      "priority": 311,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/cards/runner.webp"],
+      "prompt": "The front of a chunky rounded toy metro train that drives straight at the viewer, for a kids running game. Seen exactly from the front at eye level, perfectly symmetric, a flat front view: no side wall and no roof show. The front is an upright rectangle with softly rounded corners, about 3 wide and 4 tall, and fills the frame. A coral body, a white stripe across the middle, a big navy windscreen across the upper part with a white shine streak, two big round sunny-yellow headlights, a small friendly smile between them, a navy rounded bumper at the bottom. Same toy style as the train in the attached card picture.",
+      "ship": [{ "out": "public/art/runner/train-b.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-train-c",
+      "stage": "runner",
+      "priority": 312,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "refs": ["public/art/cards/runner.webp"],
+      "prompt": "The front of a chunky rounded toy metro train that drives straight at the viewer, for a kids running game. Seen exactly from the front at eye level, perfectly symmetric, a flat front view: no side wall and no roof show. The front is an upright rectangle with softly rounded corners, about 3 wide and 4 tall, and fills the frame. A lavender body, a mint-green stripe across the middle, a big navy windscreen across the upper part with a white shine streak, two big round white headlights, a small friendly smile between them, a navy rounded bumper at the bottom. Same toy style as the train in the attached card picture.",
+      "ship": [{ "out": "public/art/runner/train-c.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-hurdle",
+      "stage": "runner",
+      "priority": 313,
+      "kind": "billboard",
+      "aspect": "3:2",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A low toy hurdle for a kids running game, the kind a child jumps over. One thick rounded horizontal bar with sunny-yellow and bubblegum-pink candy stripes, on two short sturdy lavender legs with round feet. Seen straight from the front at eye level, symmetric. A wide shape, about twice as wide as it is tall.",
+      "ship": [{ "out": "public/art/runner/hurdle.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-bar",
+      "stage": "runner",
+      "priority": 314,
+      "kind": "billboard",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A toy gate for a kids running game, the kind a child squats down to pass under. Two tall slim rounded mint-green posts with round feet, and between their tops one thick padded crossbar with sky-blue and white candy stripes. The crossbar fills the top 40 percent of the picture. Below the crossbar, between the posts, the space is open and empty. Seen straight from the front at eye level, symmetric, about as wide as it is tall. No arrows and no symbols.",
+      "ship": [{ "out": "public/art/runner/bar.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-lamp",
+      "stage": "runner",
+      "priority": 315,
+      "kind": "billboard",
+      "aspect": "9:16",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A cheerful toy street lamp for a kids running game. A slim rounded lavender pole on a small round base, topped by one big round glowing warm-yellow lamp globe under a small sunny-yellow cap. Seen straight from the front, symmetric, tall and slim.",
+      "ship": [{ "out": "public/art/runner/lamp.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-tree",
+      "stage": "runner",
+      "priority": 316,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A round toy tree for a kids running game. A short chunky brown trunk and a big round puffy mint-green crown made of a few soft round balls. Seen straight from the front at eye level.",
+      "ship": [{ "out": "public/art/runner/tree.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-palm",
+      "stage": "runner",
+      "priority": 317,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A toy palm tree for a kids running game. A gently curved chunky trunk with soft rings, six big rounded mint-green leaves and two round coconuts. Seen from the front at eye level.",
+      "ship": [{ "out": "public/art/runner/palm.webp", "size": 384, "q": 80 }]
+    },
+    {
+      "id": "runner-pine",
+      "stage": "runner",
+      "priority": 318,
+      "kind": "billboard",
+      "aspect": "3:4",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A snowy toy pine tree for a kids running game. Three stacked rounded mint-green cone layers with thick soft white snow caps, a short chunky brown trunk. Seen straight from the front at eye level, symmetric.",
+      "ship": [{ "out": "public/art/runner/pine.webp", "size": 384, "q": 80 }]
     }
   ]
 }
