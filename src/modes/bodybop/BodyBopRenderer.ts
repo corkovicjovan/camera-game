@@ -1,6 +1,7 @@
 import { POINT_PARTS, type BodyPart } from '../../game/bodyPoints'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { artImage, preloadArt } from '../../game/art'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { COMBO_BONUS_FROM, GROW_MS, ROUND_MS, WOBBLE_MS, type BodyBopState, type Bubble } from './BodyBopState'
 
@@ -66,6 +67,8 @@ export class BodyBopRenderer {
   private height = 0
   private background: HTMLCanvasElement | null = null
   private readonly bubbles = new Map<BodyPart, HTMLCanvasElement>()
+  /** Parts whose bubble sprite is made from the painted bubble (public/art/objects/bop-<part>.webp). */
+  private readonly paintedBubbles = new Set<BodyPart>()
   private readonly icons = new Map<BodyPart, HTMLCanvasElement>()
   private readonly glows = new Map<BodyPart, HTMLCanvasElement>()
   private readonly particles: Particle[] = []
@@ -94,6 +97,19 @@ export class BodyBopRenderer {
     this.width = view.width
     this.height = view.height
     this.background = createLayer(view, paintSky, { margin: MARGIN, opaque: true })
+    preloadArt(...PARTS.map(bubbleArt))
+  }
+
+  /** The bubble sprite of a part: made from the painted bubble once it has loaded, else drawn in code. */
+  private bubble(part: BodyPart): HTMLCanvasElement {
+    if (!this.paintedBubbles.has(part)) {
+      const art = artImage(bubbleArt(part))
+      if (art) {
+        this.bubbles.set(part, makePaintedBubble(part, art))
+        this.paintedBubbles.add(part)
+      }
+    }
+    return this.bubbles.get(part)!
   }
 
   clearEffects(): void {
@@ -213,7 +229,7 @@ export class BodyBopRenderer {
       sy *= 1 - breathe
       const bob = Math.sin(now / 520 + b.phase) * b.r * 0.06
       if (left < BLINK_MS) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.cos(left / 90))
-      const sprite = this.bubbles.get(b.part)!
+      const sprite = this.bubble(b.part)
       const w = b.r * 2 * sx
       const h = b.r * 2 * sy
       ctx.drawImage(sprite, b.x - w / 2, b.y + bob - h / 2, w, h)
@@ -378,6 +394,40 @@ function paintSky(ctx: CanvasRenderingContext2D, width: number, height: number):
   }
 }
 
+function bubbleArt(part: BodyPart): string {
+  return `objects/bop-${part}.webp`
+}
+
+/** The painted bubble with a rim in the part color (the color of the ring on the body) and the part word. */
+function makePaintedBubble(part: BodyPart, art: HTMLImageElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = SPRITE
+  const ctx = canvas.getContext('2d')!
+  const c = SPRITE / 2
+  const r = c - 6
+  ctx.drawImage(art, 0, 0, SPRITE, SPRITE)
+  ctx.lineWidth = 8
+  ctx.strokeStyle = PART_COLORS[part]
+  ctx.beginPath()
+  ctx.arc(c, c, r - 4, 0, Math.PI * 2)
+  ctx.stroke()
+  drawBubbleWord(ctx, part, c, r)
+  return canvas
+}
+
+/** The part word low in the bubble, ink with a white edge. */
+function drawBubbleWord(ctx: CanvasRenderingContext2D, part: BodyPart, c: number, r: number): void {
+  ctx.font = `800 ${Math.round(r * 0.3)}px ${FONT_FAMILY}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 8
+  ctx.strokeStyle = 'white'
+  ctx.strokeText(PART_NAMES[part], c, c + r * 0.6)
+  ctx.fillStyle = INK
+  ctx.fillText(PART_NAMES[part], c, c + r * 0.6)
+}
+
 /** A soap bubble tinted in the part color, with the part icon and its word inside. */
 function makeBubble(part: BodyPart, icon: HTMLCanvasElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
@@ -409,15 +459,7 @@ function makeBubble(part: BodyPart, icon: HTMLCanvasElement): HTMLCanvasElement 
   ctx.fill()
   const s = r * 1.15
   ctx.drawImage(icon, c - s / 2, c - s * 0.6, s, s)
-  ctx.font = `800 ${Math.round(r * 0.3)}px ${FONT_FAMILY}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = 8
-  ctx.strokeStyle = 'white'
-  ctx.strokeText(PART_NAMES[part], c, c + r * 0.6)
-  ctx.fillStyle = INK
-  ctx.fillText(PART_NAMES[part], c, c + r * 0.6)
+  drawBubbleWord(ctx, part, c, r)
   return canvas
 }
 

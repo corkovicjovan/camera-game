@@ -6,7 +6,8 @@ import {
 } from './types'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
 import { clamp } from '../../game/math'
@@ -17,6 +18,7 @@ const CAM_HEIGHT = 4.4
 const FOV_Y = (65 * Math.PI) / 180
 const HORIZON = 0.27          // horizon line, fraction of the screen height from the top
 const CENTER = 0.42           // optical center, fraction of the screen height
+const SKYLINE_BASE = 0.58     // height in the skyline picture (fraction from the top) that sits on the horizon
 const NEAR = 0.4              // m in front of the camera
 const GROUND_NEAR_Z = -CAM_BACK + NEAR + 0.05   // nearest ground row in front of the camera
 const TRAIN_CHUNK = 4         // m; trains are drawn in pieces this long so the depth order holds
@@ -105,7 +107,8 @@ export class RunnerRenderer {
   private cosP = 1
   private sinP = 0
   private horizonY = 0
-  private background: HTMLCanvasElement | null = null
+  /** The far candy city above the horizon. */
+  private readonly scene = new Scene('runner-city')
   private readonly fogStrip: HTMLCanvasElement
   private readonly shake = new Shake()
   private readonly items: DrawItem[] = []
@@ -172,7 +175,18 @@ export class RunnerRenderer {
     this.horizonY = view.height * (HORIZON + shift)
 
     const horizon = this.horizonY + 40   // the layer is drawn 40 px above its origin, for roll room
-    this.background = createLayer({ ...view, width: view.width + 80, height: view.height + 80 }, (ctx, width, height) => {
+    this.scene.setLayer({ ...view, width: view.width + 80, height: view.height + 80 }, (ctx, width, height) => {
+      // The picture's haze, 58 % down, meets the horizon; the town stands above it
+      if (this.scene.paint(ctx, 0, 0, width, horizon / SKYLINE_BASE, SKYLINE_BASE)) {
+        const haze = ctx.createLinearGradient(0, horizon - 24, 0, horizon + 24)
+        haze.addColorStop(0, 'rgba(255, 255, 255, 0)')
+        haze.addColorStop(1, FOG)
+        ctx.fillStyle = haze
+        ctx.fillRect(0, horizon - 24, width, 48)
+        ctx.fillStyle = FOG
+        ctx.fillRect(0, horizon + 24, width, height - horizon - 24)
+        return
+      }
       const sky = ctx.createLinearGradient(0, 0, 0, horizon)
       sky.addColorStop(0, SKY_TOP)
       sky.addColorStop(1, FOG)
@@ -283,7 +297,8 @@ export class RunnerRenderer {
     this.updateCamera(world, f)
 
     ctx.save()
-    if (this.background) drawLayer(ctx, this.background, -40, -40)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -40, -40)
 
     this.shake.update(now)
     // Roll around the runner's feet

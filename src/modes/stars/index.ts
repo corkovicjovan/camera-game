@@ -1,5 +1,6 @@
 import type { ModeContext, ModeDefinition, ModeInstance, RoundResult } from '../types'
 import { LM } from '../../pose/PoseDetector'
+import { Scene } from '../../game/art'
 import { StarsRenderer, type PlayerView } from './StarsRenderer'
 import { GameState, RUSH_MS } from './StarsState'
 
@@ -13,7 +14,8 @@ const TICK_SECONDS = 5
 /** The game; `roundMs` null is the endless game, else a timed round of that length. */
 function create(roundMs: number | null) {
   return ({ ctx, audio, body, best }: ModeContext): ModeInstance => {
-    const renderer = new StarsRenderer(ctx)
+    // The endless game plays in the morning sky, Star Rush in the evening sky
+    const renderer = new StarsRenderer(ctx, roundMs === null ? new Scene('stars-day', 'stars-day-portrait') : new Scene('stars-sky'))
     renderer.setBody(body)
     const state = new GameState(0, 0, roundMs)
     const target: PlayerView = { x: 0.5, headY: 0.4 }

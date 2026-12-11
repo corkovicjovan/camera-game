@@ -1,6 +1,7 @@
 import { LM } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { Scene } from '../../game/art'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
@@ -90,7 +91,7 @@ function easeOutBack(k: number): number {
 export class MirrorRenderer {
   private width = 0
   private height = 0
-  private background: HTMLCanvasElement | null = null
+  private readonly scene = new Scene('mirror-studio', null, { wash: 'rgba(255, 255, 255, 0.15)' })
   private spotlight: HTMLCanvasElement | null = null
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
@@ -127,23 +128,25 @@ export class MirrorRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.background = createLayer(view, (ctx, width, height) => {
-      // A soft photo studio: lilac wall, warm floor
-      const wall = ctx.createLinearGradient(0, 0, 0, height)
-      wall.addColorStop(0, '#D9CCFF')
-      wall.addColorStop(0.62, '#F3ECFF')
-      wall.addColorStop(0.63, '#FFE6C7')
-      wall.addColorStop(1, '#FFD7A8')
-      ctx.fillStyle = wall
-      ctx.fillRect(0, 0, width, height)
-      // Twinkles on the wall
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
-      for (let k = 0; k < 26; k++) {
-        const x = ((k * 0.618) % 1) * width
-        const y = ((k * 0.377) % 1) * height * 0.58
-        const s = 4 + (k % 3) * 3
-        ctx.fillRect(x - s / 2, y - 1.5, s, 3)
-        ctx.fillRect(x - 1.5, y - s / 2, 3, s)
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (!this.scene.paint(ctx, 0, 0, width, height, 0.4)) {
+        // A soft photo studio: lilac wall, warm floor
+        const wall = ctx.createLinearGradient(0, 0, 0, height)
+        wall.addColorStop(0, '#D9CCFF')
+        wall.addColorStop(0.62, '#F3ECFF')
+        wall.addColorStop(0.63, '#FFE6C7')
+        wall.addColorStop(1, '#FFD7A8')
+        ctx.fillStyle = wall
+        ctx.fillRect(0, 0, width, height)
+        // Twinkles on the wall
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
+        for (let k = 0; k < 26; k++) {
+          const x = ((k * 0.618) % 1) * width
+          const y = ((k * 0.377) % 1) * height * 0.58
+          const s = 4 + (k % 3) * 3
+          ctx.fillRect(x - s / 2, y - 1.5, s, 3)
+          ctx.fillRect(x - 1.5, y - s / 2, 3, s)
+        }
       }
       if (this.solo) return
       // Each side gets a band of its color along the outer edge
@@ -257,7 +260,8 @@ export class MirrorRenderer {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) drawLayer(ctx, this.background, -20, -20)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -20, -20)
     if (this.spotlight && this.solo) {
       drawLayer(ctx, this.spotlight, (width - half) / 2, 0)
     } else if (this.spotlight) {

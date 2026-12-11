@@ -1,7 +1,8 @@
 import { LM } from '../../pose/PoseDetector'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { getSprite } from '../../renderer/sprites'
 import { RESULT_MS, type BowlingGame, type Outcome } from './BowlingGame'
 import {
@@ -89,7 +90,7 @@ interface Banner {
 export class BowlingRenderer {
   private width = 0
   private height = 0
-  private background: HTMLCanvasElement | null = null
+  private readonly scene = new Scene('bowling-hall')
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly glows = [createGlow('rgba(79, 163, 255, 0.9)'), createGlow('rgba(255, 126, 182, 0.9)')]
@@ -136,7 +137,8 @@ export class BowlingRenderer {
     this.focal = Math.min(view.height * 1.4, view.width * 1.1)
     this.cx = view.width / 2
     this.cy = view.height * 0.52
-    this.background = createLayer(view, (ctx, width, height) => {
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (this.scene.paint(ctx, 0, 0, width, height, 0.3)) return
       const wall = ctx.createLinearGradient(0, 0, 0, height)
       wall.addColorStop(0, '#24195E')
       wall.addColorStop(0.45, '#5B47C4')
@@ -335,7 +337,8 @@ export class BowlingRenderer {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
+    const background = this.scene.layer
+    if (background) ctx.drawImage(background, -20, -20, this.width + 40, this.height + 40)
 
     this.drawAlley(game)
     this.drawBumpers()

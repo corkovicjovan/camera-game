@@ -1,6 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 import { FINAL_MS, ROUND_MS, type Balloon, type DuelState } from './DuelState'
 
@@ -109,7 +110,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 export class DuelRenderer {
   private width = 0
   private height = 0
-  private background: HTMLCanvasElement | null = null
+  /** The fair picture, a little lighter so the blue and pink balloons stand out on it. */
+  private readonly scene = new Scene('duel-fair', null, { wash: 'rgba(255, 248, 234, 0.25)' })
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly handGlows = [createGlow('rgba(79, 163, 255, 0.85)'), createGlow('rgba(255, 126, 182, 0.85)')]
@@ -155,15 +157,18 @@ export class DuelRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.background = createLayer(view, (ctx, width, height) => {
+    this.scene.setLayer(view, (ctx, width, height) => {
       const half = width / 2
-      // One warm sky for both sides, so blue and pink balloons stand out on it
-      const sky = ctx.createLinearGradient(0, 0, 0, height)
-      sky.addColorStop(0, '#FFE2A0')
-      sky.addColorStop(0.6, '#FFF1D2')
-      sky.addColorStop(1, '#FFF8EA')
-      ctx.fillStyle = sky
-      ctx.fillRect(0, 0, width, height)
+      const art = this.scene.paint(ctx, 0, 0, width, height, 0.6)
+      if (!art) {
+        // One warm sky for both sides, so blue and pink balloons stand out on it
+        const sky = ctx.createLinearGradient(0, 0, 0, height)
+        sky.addColorStop(0, '#FFE2A0')
+        sky.addColorStop(0.6, '#FFF1D2')
+        sky.addColorStop(1, '#FFF8EA')
+        ctx.fillStyle = sky
+        ctx.fillRect(0, 0, width, height)
+      }
       // Each side gets a soft band of its color along the outer edge
       const band = Math.min(width * 0.12, 120)
       const sides = this.solo ? ['rgba(79, 163, 255, ', 'rgba(79, 163, 255, '] : ['rgba(79, 163, 255, ', 'rgba(255, 126, 182, ']
@@ -180,20 +185,22 @@ export class DuelRenderer {
         ctx.fillStyle = t
         ctx.fillRect(i * half, 0, half, height * 0.3)
       }
-      // Soft clouds
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
-      const puffs = [[0.12, 0.3], [0.36, 0.48], [0.62, 0.26], [0.86, 0.44]]
-      for (const [px, py] of puffs) {
-        const cx = px * width
-        const cy = py * height
-        const s = Math.min(width, height) * 0.06
-        ctx.beginPath()
-        ctx.arc(cx - s, cy, s * 0.8, 0, Math.PI * 2)
-        ctx.arc(cx, cy - s * 0.4, s, 0, Math.PI * 2)
-        ctx.arc(cx + s, cy, s * 0.75, 0, Math.PI * 2)
-        ctx.fill()
+      if (!art) {
+        // Soft clouds
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
+        const puffs = [[0.12, 0.3], [0.36, 0.48], [0.62, 0.26], [0.86, 0.44]]
+        for (const [px, py] of puffs) {
+          const cx = px * width
+          const cy = py * height
+          const s = Math.min(width, height) * 0.06
+          ctx.beginPath()
+          ctx.arc(cx - s, cy, s * 0.8, 0, Math.PI * 2)
+          ctx.arc(cx, cy - s * 0.4, s, 0, Math.PI * 2)
+          ctx.arc(cx + s, cy, s * 0.75, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        drawHills(ctx, width, height, Math.min(height * 0.16, width * 0.3))
       }
-      drawHills(ctx, width, height, Math.min(height * 0.16, width * 0.3))
       if (this.solo) return
 
       // Middle line between the two sides
@@ -327,7 +334,8 @@ export class DuelRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.background) drawLayer(ctx, this.background, -20, -20)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -20, -20)
 
     if (this.winner !== undefined) this.drawRays(now)
 

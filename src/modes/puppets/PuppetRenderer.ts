@@ -1,4 +1,5 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
+import { Scene } from '../../game/art'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
 import { displayShowsCamera } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
@@ -36,7 +37,8 @@ export class PuppetRenderer {
   private width = 0
   private height = 0
   private body: BodyLayers | null = null
-  private backdrop: HTMLCanvasElement | null = null
+  /** The painted forest set, a little darker so the puppets and the snacks stand out. */
+  private readonly scene = new Scene('puppets-backdrop', null, { wash: 'rgba(36, 22, 74, 0.2)' })
   private frame: HTMLCanvasElement | null = null
   private readonly goldGlow = createGlow('rgba(255, 215, 80, 0.9)')
   private readonly mouthGlow = createGlow('rgba(255, 255, 255, 0.75)', 64)
@@ -51,13 +53,16 @@ export class PuppetRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
-    this.backdrop = createLayer(view, paintBackdrop, { opaque: true })
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (!this.scene.paint(ctx, 0, 0, width, height, 0.6)) paintBackdrop(ctx, width, height)
+    }, { opaque: true })
     this.frame = createLayer(view, paintFrame)
   }
 
   render(state: PuppetState, now: number, aspect: number, debug: boolean): void {
     const ctx = this.ctx
-    if (this.backdrop) drawLayer(ctx, this.backdrop, 0, 0)
+    const backdrop = this.scene.layer
+    if (backdrop) drawLayer(ctx, backdrop, 0, 0)
     this.drawCamera(aspect)
 
     // Puppets that face the audience most go in front: draw the smallest (farthest) first

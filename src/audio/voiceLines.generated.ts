@@ -219,6 +219,16 @@ export type VoiceLineId =
   | 'wipe.disco'
   | 'wipe.treats'
   | 'wipe.rainbow'
+  | 'wipe.farm'
+  | 'wipe.aquarium'
+  | 'wipe.space'
+  | 'wipe.jungle'
+  | 'wipe.castle'
+  | 'wipe.dinosaurs'
+  | 'wipe.toyshop'
+  | 'wipe.train'
+  | 'wipe.bakery'
+  | 'wipe.pirates'
   | 'shapewall.rocket'
   | 'shapewall.airplane'
   | 'shapewall.hooray'
@@ -487,6 +497,16 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "a disco ball! let's dance": [{"id": "wipe.disco", "file": "voice/en/wipe.disco.b6f088e4.mp3", "ms": 1446}],
   "yummy treats": [{"id": "wipe.treats", "file": "voice/en/wipe.treats.d2585c6b.mp3", "ms": 776}],
   "a rainbow and a star": [{"id": "wipe.rainbow", "file": "voice/en/wipe.rainbow.02304335.mp3", "ms": 1098}],
+  "a farm! moo! oink": [{"id": "wipe.farm", "file": "voice/en/wipe.farm.0aa61abe.mp3", "ms": 1051}],
+  "an aquarium! so many fish": [{"id": "wipe.aquarium", "file": "voice/en/wipe.aquarium.1eb5c0f8.mp3", "ms": 1592}],
+  "a space station! blast off": [{"id": "wipe.space", "file": "voice/en/wipe.space.e8831806.mp3", "ms": 1499}],
+  "a jungle! look at the monkeys": [{"id": "wipe.jungle", "file": "voice/en/wipe.jungle.3c74efeb.mp3", "ms": 1539}],
+  "a castle! wow": [{"id": "wipe.castle", "file": "voice/en/wipe.castle.e28d87be.mp3", "ms": 914}],
+  "dinosaurs! roar": [{"id": "wipe.dinosaurs", "file": "voice/en/wipe.dinosaurs.6e6b6992.mp3", "ms": 1068}],
+  "a toy shop! so many toys": [{"id": "wipe.toyshop", "file": "voice/en/wipe.toyshop.13948617.mp3", "ms": 1443}],
+  "a train station! choo choo": [{"id": "wipe.train", "file": "voice/en/wipe.train.9d05a33e.mp3", "ms": 1486}],
+  "a bakery! yummy treats": [{"id": "wipe.bakery", "file": "voice/en/wipe.bakery.95fec823.mp3", "ms": 1194}],
+  "a pirate island! ahoy": [{"id": "wipe.pirates", "file": "voice/en/wipe.pirates.7dcef5d4.mp3", "ms": 1253}],
   "rocket! arms up high": [{"id": "shapewall.rocket", "file": "voice/en/shapewall.rocket.174d5c0d.mp3", "ms": 1167}],
   "airplane! arms out wide": [{"id": "shapewall.airplane", "file": "voice/en/shapewall.airplane.55f75f0c.mp3", "ms": 1373}],
   "hooray! arms up in a v": [{"id": "shapewall.hooray", "file": "voice/en/shapewall.hooray.fe65c995.mp3", "ms": 1363}],

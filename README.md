@@ -343,6 +343,8 @@ To make only some images again, add their names after `--`, for example `-- star
 
 The app icon, the launch screens, the menu backgrounds, the scenes and the avatar robot in `public/art/` come from an AI image model. [ART.md](ART.md) has the style guide, the prompts, the steps to make them again and the license notes.
 
+The menu shows the painted background and card pictures, and each game with a scene picture shows it behind the game (`src/game/art.ts`). A picture loads when a screen first needs it; until then, and offline before it is in the cache, the game draws its own background.
+
 ## Tech Stack
 
 - **TypeScript** - Type-safe development

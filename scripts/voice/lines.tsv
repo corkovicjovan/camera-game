@@ -250,6 +250,16 @@ wipe.balloons	Balloons! Up, up, up!
 wipe.disco	A disco ball! Let’s dance!
 wipe.treats	Yummy treats!
 wipe.rainbow	A rainbow and a star!
+wipe.farm	A farm! Moo! Oink!
+wipe.aquarium	An aquarium! So many fish!
+wipe.space	A space station! Blast off!
+wipe.jungle	A jungle! Look at the monkeys!
+wipe.castle	A castle! Wow!
+wipe.dinosaurs	Dinosaurs! Roar!
+wipe.toyshop	A toy shop! So many toys!
+wipe.train	A train station! Choo choo!
+wipe.bakery	A bakery! Yummy treats!
+wipe.pirates	A pirate island! Ahoy!
 # Shape Wall: src/modes/shapewall (index.ts, the shapes in shapes.ts, the tips in ShapeWallState.ts)
 shapewall.rocket	Rocket! Arms up high!
 shapewall.airplane	Airplane! Arms out wide!

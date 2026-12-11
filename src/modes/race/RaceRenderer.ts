@@ -1,5 +1,6 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { artImage, preloadArt, Scene } from '../../game/art'
 import { createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
@@ -70,7 +71,8 @@ export class RaceRenderer {
   private laneH = 0
   private ppm = 0
   private racerX = 0
-  private background: HTMLCanvasElement | null = null
+  /** The stadium picture above the track of each lane. */
+  private readonly scene = new Scene('race-stadium', null, { wash: 'rgba(255, 255, 255, 0.12)' })
   private crowd: HTMLCanvasElement | null = null
   private crowdW = 0
   private crowdH = 0
@@ -116,31 +118,36 @@ export class RaceRenderer {
     this.laneH = (view.height - this.hudH) / this.lanes
     this.ppm = view.width / VIEW_M
     this.racerX = view.width * RACER_AT
+    // The finish medals, ready before the first runner gets there
+    preloadArt('objects/medal-gold.webp', 'objects/medal-silver.webp')
 
-    this.background = createLayer(view, (ctx, width, height) => {
+    this.scene.setLayer(view, (ctx, width, height) => {
       ctx.fillStyle = INK
       ctx.fillRect(0, 0, width, height)
       for (let i = 0; i < this.lanes; i++) {
         const top = this.laneTop(i)
-        const sky = ctx.createLinearGradient(0, top, 0, top + this.laneH)
-        sky.addColorStop(0, SKIES[i][0])
-        sky.addColorStop(0.8, SKIES[i][1])
-        ctx.fillStyle = sky
-        ctx.fillRect(0, top, width, this.laneH)
-        // Soft clouds
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
-        const s = this.laneH * 0.07
-        for (const [px, py] of [[0.18, 0.2], [0.55, 0.12], [0.84, 0.26]]) {
-          const cx = px * width + i * width * 0.1
-          const cy = top + py * this.laneH
-          ctx.beginPath()
-          ctx.arc(cx - s, cy, s * 0.8, 0, Math.PI * 2)
-          ctx.arc(cx, cy - s * 0.4, s, 0, Math.PI * 2)
-          ctx.arc(cx + s, cy, s * 0.75, 0, Math.PI * 2)
-          ctx.fill()
+        const trackTop = this.ground(i) - this.laneH * 0.1
+        // The foot of the stands, 74 % down the picture, sits on the track; the next lane paints over the rest
+        if (!this.scene.paint(ctx, 0, top, width, (trackTop - top) / 0.74, 0.74)) {
+          const sky = ctx.createLinearGradient(0, top, 0, top + this.laneH)
+          sky.addColorStop(0, SKIES[i][0])
+          sky.addColorStop(0.8, SKIES[i][1])
+          ctx.fillStyle = sky
+          ctx.fillRect(0, top, width, this.laneH)
+          // Soft clouds
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
+          const s = this.laneH * 0.07
+          for (const [px, py] of [[0.18, 0.2], [0.55, 0.12], [0.84, 0.26]]) {
+            const cx = px * width + i * width * 0.1
+            const cy = top + py * this.laneH
+            ctx.beginPath()
+            ctx.arc(cx - s, cy, s * 0.8, 0, Math.PI * 2)
+            ctx.arc(cx, cy - s * 0.4, s, 0, Math.PI * 2)
+            ctx.arc(cx + s, cy, s * 0.75, 0, Math.PI * 2)
+            ctx.fill()
+          }
         }
         // The running track
-        const trackTop = this.ground(i) - this.laneH * 0.1
         const bottom = top + this.laneH
         ctx.fillStyle = TRACK
         ctx.fillRect(0, trackTop, width, bottom - trackTop)
@@ -286,7 +293,8 @@ export class RaceRenderer {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
+    const background = this.scene.layer
+    if (background) ctx.drawImage(background, -20, -20, this.width + 40, this.height + 40)
 
     for (let i = 0; i < this.lanes; i++) {
       ctx.save()
@@ -606,13 +614,20 @@ export class RaceRenderer {
       drawSprite(ctx, 'race-trophy', x + this.laneH * 0.75, y + Math.sin(now / 200) * 6, t, Math.sin(now / 300) * 0.1)
     }
     const rad = this.laneH * 0.13 * pop
-    ctx.beginPath()
-    ctx.arc(x, y, rad, 0, Math.PI * 2)
-    ctx.fillStyle = winner ? GOLD : SILVER
-    ctx.fill()
-    ctx.lineWidth = 6
-    ctx.strokeStyle = 'white'
-    ctx.stroke()
+    const medal = artImage(winner ? 'objects/medal-gold.webp' : 'objects/medal-silver.webp')
+    if (medal) {
+      // The medal disc sits at about two thirds down the picture, under the ribbon
+      const size = rad * 3.6
+      ctx.drawImage(medal, x - size / 2, y - size * 0.65, size, size)
+    } else {
+      ctx.beginPath()
+      ctx.arc(x, y, rad, 0, Math.PI * 2)
+      ctx.fillStyle = winner ? GOLD : SILVER
+      ctx.fill()
+      ctx.lineWidth = 6
+      ctx.strokeStyle = 'white'
+      ctx.stroke()
+    }
     ctx.font = BADGE_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'

@@ -2,7 +2,8 @@ import type { GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import type { Scene } from '../../game/art'
+import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /** Where the player is drawn; smoothed every display frame by the game loop. */
@@ -62,7 +63,6 @@ export class StarsRenderer {
   private width = 0
   private height = 0
 
-  private background: HTMLCanvasElement | null = null
   private cloudSprite: HTMLCanvasElement | null = null
   private clouds: BackgroundCloud[] = []
   private readonly powerUpGlows = {
@@ -77,7 +77,8 @@ export class StarsRenderer {
   private catchFlashes: { x: number; y: number; startTime: number; color: string }[] = []
   private milestone = { score: 0, startTime: -Infinity }
 
-  constructor(ctx: CanvasRenderingContext2D) {
+  /** `scene`: the sky picture behind the game. */
+  constructor(ctx: CanvasRenderingContext2D, private readonly scene: Scene) {
     this.ctx = ctx
   }
 
@@ -89,7 +90,8 @@ export class StarsRenderer {
     this.width = view.width
     this.height = view.height
 
-    this.background = createLayer(view, (ctx, width, height) => {
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (this.scene.paint(ctx, 0, 0, width, height, 0.7)) return
       const sky = ctx.createLinearGradient(0, 0, 0, height)
       sky.addColorStop(0, '#5EC8F2')
       sky.addColorStop(0.65, '#A9E2F8')
@@ -139,7 +141,8 @@ export class StarsRenderer {
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
 
-    if (this.background) drawLayer(ctx, this.background, -20, -20)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -20, -20)
     this.drawClouds(f)
 
     if (power.type === 'slowmo') {

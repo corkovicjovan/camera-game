@@ -4,7 +4,8 @@ import { LM, type Landmark } from '../../pose/PoseDetector'
 import { L_THIGH, LIMB_JOINTS, matchPose, PART_COUNT, PoseAngles, R_THIGH, TORSO, type Tolerance } from '../../pose/poseMatch'
 import type { BodyLayers, Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { Scene } from '../../game/art'
+import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import type { RoundResult } from '../types'
 import {
   HEAD, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, R_AN, R_EL, R_HIP, R_KN, R_SH, R_WR,
@@ -127,7 +128,8 @@ export class DanceGame {
   private width = 0
   private height = 0
   private s = 1
-  private background: HTMLCanvasElement | null = null
+  /** The disco stage, a little darker so the cards, the dancer and the player stand out. */
+  private readonly scene = new Scene('dance-stage', 'dance-stage-portrait', { wash: 'rgba(30, 20, 80, 0.25)' })
   private cards = new Map<string, HTMLCanvasElement>()
   private cardSize = 96
   /** Bottom edge of the move track, and the center of its hit ring. */
@@ -245,7 +247,9 @@ export class DanceGame {
     }
     this.area.width = w - this.area.x
     this.area.height = h - this.area.y
-    this.background = createLayer(view, (ctx, w, h) => paintStage(ctx, w, h), { margin: 20, opaque: true })
+    this.scene.setLayer(view, (ctx, w, h) => {
+      if (!this.scene.paint(ctx, 0, 0, w, h, 0.4)) paintStage(ctx, w, h)
+    }, { margin: 20, opaque: true })
     this.cards.clear()
     for (const pose of Object.values(POSES)) this.cards.set(pose.id, makeCard(pose, this.cardSize, view.dpr))
   }
@@ -357,7 +361,8 @@ export class DanceGame {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) drawLayer(ctx, this.background, -20, -20)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -20, -20)
     this.drawLights(beat, pulse)
 
     const rect = this.layout()
