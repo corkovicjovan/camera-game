@@ -1,0 +1,131 @@
+{
+  "character": "robot",
+  "scaleFromSheet": 0.3338,
+  "parts": {
+    "head": {
+      "file": "head.webp",
+      "width": 244,
+      "height": 256,
+      "pivot": [
+        0.5,
+        0.95
+      ]
+    },
+    "torso": {
+      "file": "torso.webp",
+      "width": 230,
+      "height": 206,
+      "pivot": [
+        0.5,
+        0.88
+      ],
+      "neck": [
+        0.5,
+        0.05
+      ],
+      "shoulderLeft": [
+        0.11,
+        0.27
+      ],
+      "shoulderRight": [
+        0.89,
+        0.27
+      ],
+      "hipLeft": [
+        0.28,
+        0.88
+      ],
+      "hipRight": [
+        0.72,
+        0.88
+      ]
+    },
+    "upper-arm": {
+      "file": "upper-arm.webp",
+      "width": 58,
+      "height": 147,
+      "pivot": [
+        0.5,
+        0.156
+      ],
+      "attach": [
+        0.5,
+        0.844
+      ]
+    },
+    "forearm": {
+      "file": "forearm.webp",
+      "width": 65,
+      "height": 147,
+      "pivot": [
+        0.5,
+        0.153
+      ],
+      "attach": [
+        0.5,
+        0.847
+      ]
+    },
+    "hand-open": {
+      "file": "hand-open.webp",
+      "width": 99,
+      "height": 137,
+      "pivot": [
+        0.606,
+        0.161
+      ]
+    },
+    "hand-fist": {
+      "file": "hand-fist.webp",
+      "width": 92,
+      "height": 121,
+      "pivot": [
+        0.516,
+        0.178
+      ]
+    },
+    "thigh": {
+      "file": "thigh.webp",
+      "width": 67,
+      "height": 149,
+      "pivot": [
+        0.5,
+        0.158
+      ],
+      "attach": [
+        0.5,
+        0.842
+      ]
+    },
+    "shin": {
+      "file": "shin.webp",
+      "width": 67,
+      "height": 149,
+      "pivot": [
+        0.5,
+        0.158
+      ],
+      "attach": [
+        0.5,
+        0.842
+      ]
+    },
+    "foot": {
+      "file": "foot.webp",
+      "width": 91,
+      "height": 138,
+      "pivot": [
+        0.445,
+        0.163
+      ]
+    }
+  },
+  "notes": [
+    "Only left limbs are drawn. Draw the right limbs with the same image flipped on x.",
+    "Every limb points straight down at angle 0, the PoseAngles convention. Rotate a part about its pivot.",
+    "pivot is the joint the part turns about; attach is where the next part's pivot goes. Values are fractions of the image width and height.",
+    "Joint caps overlap the next part by about 10 percent of its length; draw the parent first so the cap hides the seam.",
+    "Draw order: back arm, back leg, torso, front leg, head, front arm. Mirror the whole avatar, as drawBody does.",
+    "Torso points (neck, shoulders, hips) are first guesses from the sheet; tune them once in ?sim with the stick-figure poses."
+  ]
+}

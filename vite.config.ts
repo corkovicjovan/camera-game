@@ -16,7 +16,8 @@ export default defineConfig({
       // src/updates.ts registers it and switches to it when the menu shows.
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['icons/*.svg'],
+      // The manifest icons are precached by the plugin. These are the other start icons.
+      includeAssets: ['favicon.svg', 'favicon.ico', 'favicon-32.png', 'icons/apple-touch-icon-*.png'],
       manifest: {
         name: 'Camera Games',
         short_name: 'Camera Games',
@@ -27,20 +28,25 @@ export default defineConfig({
         orientation: 'any',
         icons: [
           {
-            src: 'icons/icon-192.svg',
+            src: 'icons/icon-192.png',
             sizes: '192x192',
-            type: 'image/svg+xml'
+            type: 'image/png'
           },
           {
-            src: 'icons/icon-512.svg',
+            src: 'icons/icon-512.png',
             sizes: '512x512',
-            type: 'image/svg+xml'
+            type: 'image/png'
           },
           {
-            src: 'icons/icon-512.svg',
+            src: 'icons/maskable-512.png',
             sizes: '512x512',
-            type: 'image/svg+xml',
+            type: 'image/png',
             purpose: 'maskable'
+          },
+          {
+            src: 'favicon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml'
           }
         ]
       },
@@ -48,6 +54,8 @@ export default defineConfig({
         // The precache holds the app code and changes with each deploy. The big WASM and
         // model files stay out of it, so a code update does not download them again.
         globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
+        // Generated art (several MB) loads when a screen needs it, see the art cache below
+        globIgnores: ['art/**'],
         // One-time switch from the old autoUpdate workers, see the file
         importScripts: ['sw-prompt-migrate.js'],
         // The model and WASM URLs hold their version, so the URL is the version key: a new
@@ -85,6 +93,17 @@ export default defineConfig({
             options: {
               cacheName: 'voice-lines',
               expiration: { maxEntries: 300, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] }
+            }
+          },
+          {
+            // Generated art in public/art (ART.md), cached the first time it is used.
+            // The URLs hold no version, so maxAgeSeconds lets changed art arrive.
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/art/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'art',
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }
           }

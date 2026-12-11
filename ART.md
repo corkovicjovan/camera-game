@@ -1,0 +1,71 @@
+# Generated art
+
+The app icon, the launch screens, the menu backgrounds, the game cards, the painted scenes and the avatar robot in `public/art/` are pictures that an AI image model made. A person made them once on a Mac and committed the files. The game never calls an image API, and the repository holds no API key.
+
+The 3D objects in `src/assets/sprites/` are not in this group. Blender makes them, see "Game Art" in the README.
+
+## Model and date
+
+- Model: Gemini Nano Banana 3 (`gemini-nano-banana-3`), through the Gemini API `interactions` endpoint, API revision `2026-05-20`.
+- Date: 2026-12-11.
+- Price on that date (standard tier): 0.0336 USD for a 1K image and 0.0504 USD for a 2K image, plus 1.50 USD for each million input tokens and 7.50 USD for each million thinking tokens. Source: https://ai.google.dev/gemini-api/docs/pricing.
+- The model gives transparent PNG files when the request sets `background: "transparent"`. So no background removal step is necessary for the objects and the avatar parts.
+- Spend: 83 images for 4.85 USD in total.
+
+## Files
+
+| Folder | Files | Size | Content |
+|---|---|---|---|
+| `public/icons/`, `public/favicon.*` | 9 | 268 kB | App icon (PNG 192, 512), maskable icon, iOS icons (180, 167, 152), favicon (SVG, PNG 32, ICO 16/32/48) |
+| `public/art/splash/` | 32 | 2.4 MB | iOS launch screens, 16 device sizes, portrait and landscape |
+| `public/art/brand/` | 3 | 68 kB | Logo emblem, splash hero, loading hero |
+| `public/art/menu/` | 2 | 72 kB | Menu background, landscape and portrait |
+| `public/art/cards/` | 14 | 216 kB | One card picture for each menu entry, named by mode id |
+| `public/art/avatars/robot/` | 11 | 68 kB | Robot reference, 9 parts, `rig.json` |
+| `public/art/scenes/` | 33 | 3.3 MB | Game backgrounds (1920x1080), 4 portrait versions, 3 playroom stages, 10 hidden-picture scenes |
+| `public/art/screens/` | 5 | 116 kB | Phone setup picture, camera blocked, offline, new version, win burst |
+| `public/art/share/` | 1 | 60 kB | Share picture, 1200x630 JPEG |
+| `public/art/costumes/` | 4 | 76 kB | Crown, astronaut helmet, cape, cat ears |
+| `public/art/objects/` | 17 | 200 kB | Objects for the new game ideas (Shape Wall, Goalie, Body Bop, Space Flap, Beat Blocks, Sports Day, Window Wipe) |
+
+The app uses only the icons, the favicon and the iOS launch screens now. The other files wait for the tasks that add them to the games. The 14 stickers of the games review are not made, because the cards show the same objects.
+
+The service worker does not precache `public/art/`. It keeps an art file in the `art` cache the first time the app loads it (`vite.config.ts`, at most 120 files for 30 days).
+
+## Style guide
+
+Two reviews planned the art: the UI review (section 7) and the games review (section 7). They agree on the look. They do not agree on the palette, the background method and the file location. This guide uses these choices:
+
+- Look: glossy candy-clay toys, the same as the Blender sprites. Soft rounded shapes, a clear-coat shine, no thin details and no sharp corners.
+- Light: a soft key light from the upper left, a light rim light and soft contact shadows.
+- Palette: the CSS colors in `src/styles.css` (sky `#5EC8F2`, light sky `#BFEAFB`, sun `#FFC93C`, deep orange `#E89A00`, bubblegum `#FF5D8F`, mint `#3DBE7A`, ink navy `#2B2D5B`). Coral `#FF7A59` and lavender `#B57BFF` come from the menu card colors. Ink navy is for dark accents only.
+- References: each prompt sends three Blender sprites (`star.webp`, `balloon-duo.webp`, `boxing-robot-1.webp`) as style references. Cards also send the sprite of their own game.
+- Transparency: the model makes the transparent background. The magenta key of the games review is not necessary with this model.
+- Location: all files are in `public/art/`. They are not in `src/assets/sprites/`, because the game decodes every file in that folder before the menu shows.
+- Content: no text, no letters, no logos and no watermarks in any picture. Titles stay in CSS and code. No real people and no photographic faces.
+- Avatar: one character, the round mint robot. Both reviews list a robot, and its capsule limbs bend well in a 2D rig.
+
+The full prompt text, the style block and the rule for each kind of picture are in `scripts/art/assets.json`.
+
+## Make the art again
+
+You need Node 24 and ImageMagick 7 (`magick`). You also need a paid Gemini API key in the `GEMINI_API_KEY` environment variable. The free tier does not include this model.
+
+1. Run `node scripts/art/generate.mjs --dry` to see what the script will make and the cost.
+2. Run `node scripts/art/generate.mjs`. The script writes raw PNG files and a cost ledger to `~/.cache/camera-game-art/`. Set `ART_WORK_DIR` to use a different folder. If a raw file exists, the script does not make it again, so a second run costs nothing.
+3. Run `node scripts/art/postprocess.mjs`. It resizes the raw files, makes the icon sizes, the favicon and the iOS launch screens, cuts the avatar parts and writes the files in `public/` and `public/art/`.
+
+Use `--stage <name>` or `--only <id,id>` to make a part of the set. The script stops when the ledger total gets to 9 USD (`ART_BUDGET_STOP_USD`). It also stops at the first billing or quota error.
+
+## Avatar parts
+
+`public/art/avatars/robot/` holds one WebP file for each part and `rig.json`. The parts are: head, torso, upper arm, forearm, open hand, fist, thigh, shin and foot. Only the left limbs are drawn. The game draws the right limbs with the same image, flipped. Each limb points straight down, which is angle 0 in `PoseAngles`. `rig.json` gives the pivot of each part (the joint where it turns) and the attach point for the next part, as fractions of the image width and height. The notes in `rig.json` give the draw order.
+
+## License and terms
+
+- The Gemini API Additional Terms (https://ai.google.dev/gemini-api/terms) say that Google does not claim ownership of generated content. Google can make the same or similar content for other users. The Generative AI Prohibited Use Policy applies to the prompts.
+- Every picture from this model carries SynthID, an invisible watermark that marks it as AI generated.
+- In the United States, a picture that only an AI made usually gets no copyright protection (US Copyright Office, Copyrightability report, 2025). Other countries can have different rules.
+- As far as this project holds any rights in these pictures, it releases them under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Anyone can copy, change and use them, also for commercial use, with no attribution.
+- No prompt names a brand, an existing character or a living artist. No prompt sends a photo of a person.
+- This is not legal advice.

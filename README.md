@@ -273,6 +273,8 @@ The objects and the hills are 3D models rendered to WebP images. A Blender scrip
 
 To make only some images again, add their names after `--`, for example `-- star heart`. A game adds its own art in `scripts/blender/sprites_<game>.py`; the script finds these files by itself.
 
+The app icon, the launch screens, the menu backgrounds, the scenes and the avatar robot in `public/art/` come from an AI image model. [ART.md](ART.md) has the style guide, the prompts, the steps to make them again and the license notes.
+
 ## Tech Stack
 
 - **TypeScript** - Type-safe development
