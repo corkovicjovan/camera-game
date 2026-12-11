@@ -200,6 +200,8 @@ export class SimVision implements VisionSource {
     clearInterval(this.timer)
   }
 
+  async applyDisplayMode(): Promise<void> {}
+
   resume(): void {
     clearInterval(this.timer)
     this.timer = window.setInterval(() => this.tick(performance.now()), FRAME_MS)

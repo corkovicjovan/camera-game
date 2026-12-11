@@ -154,7 +154,9 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Run (Sprint Race, Time Trial) | Run on the spot with high knees, or pump your arms; jump over hurdles |
 | Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
 | Leave a game | Press the Back button in the bottom-left corner, or press `Escape` |
-| Play again | Press `Enter` on the game-over panel |
+| Pause | Press the ⏸ button next to Back, or press `P` |
+| Play again | Put both hands above your head for 1.5 s, or press `Enter` on the game-over panel |
+| Press a button without touch | Raise one hand above your shoulder: a hand cursor shows. Hold it on a big button for 1.2 s |
 | Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
 | Sound on/off | Press `M`, or use the speaker button. The browser saves the choice |
 | Voice coach on/off | Use the Voice button on the menu |
@@ -171,6 +173,21 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 - If the camera is blocked, the panel shows the steps to allow it again for iPhone, Android or a computer, and a "Try again" button.
 - If the camera does not start after 10 seconds, the panel shows "Try again". While the camera starts, the Back button is always there.
 - The buttons stay out of the notch and the home bar. The game does not vibrate, because the phone stands on a table or a stand.
+- The first start on a phone shows a short "Set up your phone" guide. The menu button "📱 How to set up the phone" shows it again.
+- The menu works while the models download (about 8 MB on the first start). The menu shows the progress. If you start a game before the download ends, the start screen shows a progress bar.
+- On Android, a tap on a game opens the game in fullscreen, and a 2-player game also turns the screen sideways. iPhone Safari has no fullscreen for web pages. Add the game to the home screen (Share, then Add to Home Screen) to play without the browser bars.
+- If you turn the phone while the game looks for the players, the camera starts again with the new shape. During play, the camera does not change.
+
+## Hands-Free Play
+
+The player stands 2 to 3 m from the screen, so the game-over panel and the pause panel work without touch.
+
+- Hands up: put both hands above your head on the game-over panel. The Play again button fills, and after 1.5 s the next round starts. On the pause panel, hands up goes on with the game.
+- Hand cursor: raise one hand above your shoulder. A cursor with a hand shows on the screen. Move the hand in the space above your shoulders: a hand at shoulder height points at the bottom of the screen, a hand high up points at the top. Hold the cursor on a big button for 1.2 s. The ring on the cursor fills, a soft tick sounds, and the button is pressed.
+- More games: on the game-over panel and the pause panel, "More games" opens a short list of the 4 games played last. Hold the cursor on a game to start it. "All games" opens the full menu. On the full menu, the camera is off.
+- Display mode: while the game looks for the players, and on the pause and game-over panels, big buttons at the top of the screen switch between Camera, Shadow and Avatar. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
+
+While the game looks for the players, it shows the camera picture faded (not in Shadow mode) and a dashed body outline for each player. The head, the hands and the feet of an outline turn green when the camera sees them. When the camera sees nobody for 2.5 s, the hint says "I can’t see you yet. Stand in front of the camera."
 
 ## Voice Coach
 
@@ -215,7 +232,7 @@ The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/Kitt
 
 ## Display Modes
 
-The button next to 📷 Room on the menu sets how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in all modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
+The first time a game starts, a card asks "How do you want to look?" with a big button per mode: "See me" (Camera), Shadow and Avatar. The button next to 📷 Room on the menu sets how the games show the players. **Camera** (the default) shows the player cut out of the camera picture. **Shadow** shows each player as a filled, colored silhouette, and no camera picture shows anywhere: not in the games, not behind Puppet Show and not in the room setup. The camera still watches your moves in all modes. The browser saves the choice, and `?display=shadow` picks a mode for one page load. Games draw the players with `drawPlayer` from `src/renderer/player.ts`, so a new mode is one entry in that file.
 
 **Avatar** shows each player as a robot that copies the moves. No camera picture shows anywhere, as in Shadow mode. The robot is a 2D rig: the robot parts in `public/art/avatars/robot/` turn at the shoulders, elbows, wrists, hips, knees and ankles of the player, and the head follows the nose and the ears. The joints sit on the pose points of the player, so the robot has the size and the place of the player, and the games hit the robot where they hit the player. The motion is smoothed. A part that the camera does not see goes to a calm idle pose after 0.3 s, for example the legs in close play. In 2-player games, each robot has a halo in the player color (Blue, Pink). Avatar mode does not need the silhouettes of the players, so the pose model does not make them. This saves the mask work on every camera frame, which helps most on phones. In Avatar mode, a second menu button puts a costume on the robot: a cape, cat ears, a crown or a space helmet. The browser saves the costume with the display mode in `camera-game-display`, and `?costume=crown` picks one for one page load. The rig is in `src/renderer/avatar.ts`.
 

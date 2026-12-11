@@ -28,6 +28,42 @@ export function isPortrait(): boolean {
   return innerHeight > innerWidth
 }
 
+/** Runs as an app from the home screen, without the browser bars. */
+export function isStandalone(): boolean {
+  return matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+}
+
+type OrientationLock = 'landscape'
+type LockableOrientation = ScreenOrientation & { lock?: (orientation: OrientationLock) => Promise<void> }
+
+/**
+ * Fullscreen where the browser allows it (Android Chrome; iPhone Safari has no fullscreen for
+ * pages). `landscape` also locks the screen sideways, for 2-player games. Call it in a tap.
+ * A refusal changes nothing: the game runs in the page as before.
+ */
+export function enterFullscreen(landscape: boolean): void {
+  const root = document.documentElement
+  if (isStandalone() || !root.requestFullscreen) return
+  const lock = (): void => {
+    if (landscape) (screen.orientation as LockableOrientation | undefined)?.lock?.('landscape').catch(() => {})
+  }
+  if (document.fullscreenElement) {
+    lock()
+    return
+  }
+  root.requestFullscreen({ navigationUI: 'hide' }).then(lock, () => {})
+}
+
+/** Undoes the landscape lock of `enterFullscreen`; the page stays fullscreen. */
+export function releaseOrientation(): void {
+  try {
+    screen.orientation?.unlock()
+  } catch {
+    // No lock, or no Screen Orientation API
+  }
+}
+
 export type Platform = 'ios' | 'android' | 'other'
 
 /** The system the browser runs on, for the steps that allow the camera again. */

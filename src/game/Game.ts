@@ -6,9 +6,13 @@ import type { GameFrame, ModeDefinition, ModeInstance, RoundResult } from '../mo
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { artUrl, cardArtUrl, preloadArt } from './art'
+import { coverRect } from '../renderer/body'
 import { fitCanvas, getGameContext, NO_INSETS, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
-import { costumeInfo, displayInfo, displayMode, nextCostume, nextDisplayMode, setCostume, setDisplayMode } from '../renderer/player'
+import {
+  costumeInfo, DISPLAY_MODES, displayInfo, displayMode, displayShowsCamera, nextCostume, nextDisplayMode, setCostume, setDisplayMode,
+  type DisplayMode
+} from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
@@ -16,20 +20,25 @@ import { SimVision } from '../vision/SimVision'
 import type { VisionNeeds, VisionSource } from '../vision/VisionSource'
 import { CalibrationWizard } from './CalibrationWizard'
 import { bestKey, LEVEL_INFO, loadLevel, saveLevel, type Level } from './level'
-import { isPhone, isPortrait, loadSetting, platform, saveSetting, ScreenWake, type Platform } from './device'
+import {
+  enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
+} from './device'
+import { drawFindGuide } from './FindGuide'
+import { HandsFree } from './HandsFree'
 import { PersistenceManager } from './PersistenceManager'
 import { RoomSetup } from './RoomSetup'
 import type { GamePhase } from './types'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
- *  body sizes, then count down 3-2-1. */
-type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'over'
+ *  body sizes, then count down 3-2-1. `paused`: the pause panel shows. */
+type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'paused' | 'over'
 
 /**
  * Which buttons the bottom bar shows: `menu` Room, Voice and sound on a solid bar; `game`
- * Back and sound; `plain` sound only; `none` no bar (Room setup has its own buttons).
+ * Back and sound; `play` Back, Pause and sound; `plain` sound only; `none` no bar (Room
+ * setup has its own buttons).
  */
-type BarScreen = 'menu' | 'game' | 'plain' | 'none'
+type BarScreen = 'menu' | 'game' | 'play' | 'plain' | 'none'
 
 const COUNT_MS = 800
 const GO_MS = 700
@@ -49,8 +58,17 @@ const CAMERA_WAIT_MS = 10000
 const MUTE_KEY = 'camera-game-muted'
 /** Set once the camera started: the camera card is not needed again. */
 const CAMERA_KEY = 'camera-game-camera'
+/** Set once the phone setup guide showed; it shows by itself only the first time. */
+const GUIDE_KEY = 'camera-game-guide'
+/** The games played last, newest first: the short list of the hands-free game picker. */
+const RECENT_KEY = 'camera-game-recent'
+const PICKER_GAMES = 4
 /** `D` shows the debug boxes only in development or with `?debug` in the URL. */
 const DEBUG_KEY = import.meta.env.DEV || new URLSearchParams(location.search).has('debug')
+/** With nobody in the picture this long, the hint says so. */
+const NOBODY_MS = 2500
+/** The camera picture shows this faded behind the scene while the game looks for the players. */
+const FIND_CAMERA_ALPHA = 0.35
 
 const FIND_HINTS: Record<1 | 2, string> = {
   1: 'Step back until the camera can see you',
@@ -60,6 +78,14 @@ const COUNT_WORDS = ['Go!', 'One', 'Two', 'Three']
 const SAY_ROTATE = 'Turn your phone sideways, so you both fit!'
 const SAY_CAMERA = 'Ask a grown-up to tap the green button.'
 const SAY_BLOCKED = 'The camera is blocked. Ask a grown-up for help.'
+const SAY_HANDS_UP = 'Hands up to play again!'
+const SAY_PAUSED = 'Paused. Hold your hand on a button.'
+const SAY_PICK = 'Pick a game. Hold your hand on it.'
+const SAY_DISPLAY = 'Do you want to see yourself, a shadow, or a robot?'
+const SAY_MODE: Record<DisplayMode, string> = { camera: 'Camera mode!', shadow: 'Shadow mode!', avatar: 'Avatar mode!' }
+/** The display mode key of renderer/player; unset until the player picked a mode once. */
+const DISPLAY_KEY = 'camera-game-display'
+const NOBODY_HINT = 'I can’t see you yet. Stand in front of the camera.'
 
 /** How to allow the camera again after a "Block", per system. */
 const ALLOW_STEPS: Record<Platform, string> = {
@@ -90,7 +116,9 @@ const SCREEN_ART = {
   cameraBlocked: 'screens/state-camera-blocked.webp',
   offline: 'screens/state-offline.webp',
   newVersion: 'screens/state-new-version.webp',
-  winBurst: 'screens/win-burst.webp'
+  winBurst: 'screens/win-burst.webp',
+  /** A phone upright at waist height and footprints two steps away: the phone setup guide. */
+  onboarding: 'screens/onboarding-phone.webp'
 }
 /** The medal on the game-over panel for 1, 2 and 3 stars (public/art/objects). */
 const MEDALS = ['', 'objects/medal-bronze.webp', 'objects/medal-silver.webp', 'objects/medal-gold.webp']
@@ -110,6 +138,19 @@ export class Game {
   /** Age preset, see level.ts. */
   private level: Level = loadLevel()
   private readonly wake = new ScreenWake()
+  private handsFree!: HandsFree
+  /** The models load in the background while the menu shows; a game start waits for them. */
+  private visionReady: Promise<void> = Promise.resolve()
+  /** Part of the models loaded, 0-1; 1 when they are ready. */
+  private loaded = 0
+  private loadFailed = false
+  /** What the camera looks for in the running game, to start it again after a turn of the phone. */
+  private needs: VisionNeeds = { people: 0, hands: 0 }
+  /** The camera started in a landscape shape. */
+  private cameraWide = true
+  private reopening = false
+  private lastFrame: PoseFrame | null = null
+  private lastPersonAt = -Infinity
   /** The voice reads the how-to line before the first countdown; the countdown waits for it. */
   private introPending = false
   /**
@@ -156,6 +197,8 @@ export class Game {
   private voiceButton: HTMLButtonElement | null = null
   private displayButton!: HTMLButtonElement
   private costumeButton!: HTMLButtonElement
+  /** Big buttons in the top corners that switch the display mode, by hand or by touch. */
+  private modeTargets!: HTMLDivElement
 
   async init(): Promise<void> {
     this.canvas = document.getElementById('game-canvas') as HTMLCanvasElement
@@ -186,11 +229,19 @@ export class Game {
 
     this.showLoading()
 
+    // The menu needs only the sprites. The models (about 8 MB on the first start) load
+    // meanwhile; the menu shows their progress, and a game start waits for them.
+    this.visionReady = this.vision.init((part) => this.showProgress(part * 0.95))
+    this.visionReady.then(() => this.showProgress(1), (error) => {
+      console.error('Model load error:', error)
+      this.loadFailed = true
+      this.showProgress(this.loaded)
+    })
     try {
-      await Promise.all([this.vision.init(), loadSprites()])
+      await loadSprites()
     } catch (error) {
       console.error('Init error:', error)
-      this.showError('The games could not load. Check the internet connection, then reload the page.', () => location.reload(), true)
+      this.showLoadError()
       return
     }
 
@@ -212,13 +263,54 @@ export class Game {
     window.addEventListener('resize', () => this.handleResize())
     this.handleResize()
     this.showModeSelect()
+    // First start on a phone: how to set it up
+    if (isPhone() && loadSetting(GUIDE_KEY) === null) this.showSetupGuide()
+  }
+
+  private showLoadError(): void {
+    this.showError('The games could not load. Check the internet connection, then reload the page.', () => location.reload(), true)
+  }
+
+  /** Updates the model progress on the menu and on the start screen. */
+  private showProgress(part: number): void {
+    this.loaded = part
+    const percent = Math.round(part * 100)
+    const pill = this.overlay.querySelector<HTMLElement>('.ready-pill')
+    if (pill) {
+      pill.textContent = this.loadFailed ? 'The games could not load. Check the internet.' : `Getting the games ready… ${percent} %`
+      pill.classList.toggle('hidden', part >= 1 && !this.loadFailed)
+    }
+    this.overlay.querySelector<HTMLElement>('.progress i')?.style.setProperty('width', `${percent}%`)
+    const text = this.overlay.querySelector('.progress-text')
+    if (text) text.textContent = `Getting ready… ${percent} %`
+  }
+
+  /** Waits for the models, with a progress bar on the start screen. False when they failed. */
+  private async modelsReady(run: number): Promise<boolean> {
+    if (this.loaded < 1 && !this.loadFailed) {
+      this.overlay.querySelector('.loading-text')?.insertAdjacentHTML('beforebegin', `
+        <div class="progress" role="progressbar" aria-label="Loading the games"><i></i></div>
+        <p class="progress-text"></p>
+      `)
+      this.showProgress(this.loaded)
+    }
+    try {
+      await this.visionReady
+    } catch {
+      if (run === this.run) this.showLoadError()
+      return false
+    }
+    this.overlay.querySelector('.progress')?.remove()
+    this.overlay.querySelector('.progress-text')?.remove()
+    return run === this.run
   }
 
   /** M mutes, Escape goes back, Enter plays again; D shows the debug boxes in development. */
   private handleKey(e: KeyboardEvent): void {
     if (DEBUG_KEY && (e.key === 'd' || e.key === 'D')) this.showDebug = !this.showDebug
     if (e.key === 'm' || e.key === 'M') this.toggleSound()
-    if (e.key === 'Escape' && this.bar.dataset.screen === 'game') this.goToModeSelect()
+    if (e.key === 'Escape' && (this.bar.dataset.screen === 'game' || this.bar.dataset.screen === 'play')) this.goToModeSelect()
+    if ((e.key === 'p' || e.key === 'P') && this.bar.dataset.screen === 'play') this.pauseGame()
     // A focused button already takes Enter itself
     if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) {
       this.overlay.querySelector<HTMLButtonElement>('.play-again-button')?.click()
@@ -241,6 +333,7 @@ export class Game {
     this.bar.className = 'bar'
     this.bar.innerHTML = `
       <button class="corner-button back-button">← Back</button>
+      <button class="corner-button pause-button" aria-label="Pause">⏸</button>
       <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷<span class="tool-label"> Room</span></button>
       <button class="corner-button display-button"></button>
       <button class="corner-button costume-button"></button>
@@ -251,6 +344,7 @@ export class Game {
     app.appendChild(this.bar)
     this.backButton = this.bar.querySelector('.back-button')!
     this.backButton.addEventListener('click', () => this.goToModeSelect())
+    this.bar.querySelector('.pause-button')!.addEventListener('click', () => this.pauseGame())
     this.bar.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
     this.displayButton = this.bar.querySelector('.display-button')!
     this.displayButton.addEventListener('click', () => {
@@ -275,6 +369,21 @@ export class Game {
     })
     this.updateVoiceButton()
     this.setBar('plain')
+    // One target per display mode: the first in the top left corner, the next in the top right
+    this.modeTargets = document.createElement('div')
+    this.modeTargets.className = 'mode-targets hidden'
+    this.modeTargets.innerHTML = DISPLAY_MODES.map((mode) => {
+      const { icon, label } = displayInfo(mode)
+      return `<button class="mode-target" data-display="${mode}" data-dwell aria-label="Show players as ${label}">
+        <span class="mode-target-icon">${icon}</span><span>${label}</span></button>`
+    }).join('')
+    app.appendChild(this.modeTargets)
+    for (const target of this.modeTargets.querySelectorAll<HTMLButtonElement>('.mode-target')) {
+      target.addEventListener('click', () => this.chooseDisplay(target.dataset.display as DisplayMode))
+    }
+    this.handsFree = new HandsFree(app, (quarter) => {
+      this.audio.tone(quarter === 4 ? 1320 : 660 + quarter * 110, { duration: 0.07, volume: 0.12, type: 'triangle' })
+    })
   }
 
   private setBar(screen: BarScreen): void {
@@ -381,10 +490,13 @@ export class Game {
     this.setOverlay(`
       <h1 class="title">Choose a game</h1>
       <div class="level-picker" role="group" aria-label="Who is playing?">${levels}</div>
+      <p class="ready-pill hidden" role="status"></p>
       <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
+      <button class="tip-button">📱 How to set up the phone</button>
     `, 'menu')
     this.setBar('menu')
+    this.showProgress(this.loaded)
 
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.level-button')) {
       button.addEventListener('click', () => {
@@ -394,12 +506,16 @@ export class Game {
         this.showModeSelect()
       })
     }
+    this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.showSetupGuide())
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
       button.addEventListener('click', () => {
-        // Sound may only start in a user gesture (iOS): open it in the tap, before any await
+        // Sound, the screen lock and fullscreen may only start in a user gesture (iOS,
+        // Android): ask for them in the tap, before any await
         this.voice.unlock()
         this.wake.hold()
-        void this.startGame(button.dataset.mode!)
+        const mode = MODES.find(m => m.id === button.dataset.mode)!
+        if (isPhone()) enterFullscreen(mode.players === 2)
+        void this.startGame(mode.id)
       })
     }
     // The error, update and win pictures go into the art cache now, so they also show offline later
@@ -416,6 +532,37 @@ export class Game {
       : `<img class="${className}" src="${sprite}" alt="">`
   }
 
+  /**
+   * How to set up the phone: shown by itself on the first start on a phone, and from the
+   * menu. An iPhone in Safari also gets the tip to add the game to the home screen, where it
+   * runs without the browser bars (iPhone Safari has no fullscreen for pages).
+   */
+  private showSetupGuide(): void {
+    if (this.phase !== 'READY') return
+    saveSetting(GUIDE_KEY, 'seen')
+    const homeTip = platform() === 'ios' && !isStandalone()
+      ? '<p class="card-note">Tip: tap Share, then <b>Add to Home Screen</b>. The game then fills the whole screen.</p>'
+      : ''
+    this.setOverlay(`
+      <div class="panel card guide">
+        <img class="state-art guide-art" src="${artUrl(SCREEN_ART.onboarding)}" alt="">
+        <h1 class="title card-title">Set up your phone</h1>
+        <ol class="guide-steps">
+          <li>Stand the phone up, sideways, at about waist height.</li>
+          <li>Take two big steps back, so it sees you from head to feet.</li>
+          <li>Turn on a light in the room, so it sees you well.</li>
+        </ol>
+        ${homeTip}
+        <div class="game-over-buttons">
+          <button class="game-over-button play-again-button guide-done">Got it</button>
+          <button class="game-over-button change-game-button guide-room">📷 Room setup</button>
+        </div>
+      </div>
+    `)
+    this.overlay.querySelector('.guide-done')!.addEventListener('click', () => this.showModeSelect())
+    this.overlay.querySelector('.guide-room')!.addEventListener('click', () => void this.showRoomSetup())
+  }
+
   /** Zoom and pan the camera view to fit the room, with a live picture. */
   private async showRoomSetup(): Promise<void> {
     if (this.phase !== 'READY') return
@@ -428,6 +575,7 @@ export class Game {
       this.phase = 'READY'
       void this.showRoomSetup()
     }
+    if (!await this.modelsReady(run)) return
     if (!await this.openCamera(run, { people: 2, hands: 0 }, (frame) => updateAvatars(frame, this.vision.aspect), again)) return
     this.phase = 'READY'
     // Frame whoever stands there: one player or two
@@ -477,6 +625,8 @@ export class Game {
         return false
       }
       if (!this.sim) saveSetting(CAMERA_KEY, 'ok')
+      // The camera picks a landscape or portrait shape from the screen when it starts
+      this.cameraWide = innerWidth > innerHeight
       return true
     } catch (error) {
       if (run !== this.run) return false
@@ -513,6 +663,8 @@ export class Game {
     this.stopWizard()
     this.voice.stop()
     this.wake.release()
+    this.handsFree.setEnabled(false)
+    this.showModeTargets(false)
     // A picture for kids who cannot read: no internet, or the camera does not start
     const art = reload || !navigator.onLine ? SCREEN_ART.offline : SCREEN_ART.cameraBlocked
     this.setOverlay(`
@@ -615,6 +767,8 @@ export class Game {
     if (!this.sim && loadSetting(CAMERA_KEY) !== 'ok' && await this.cameraPermission() !== 'granted') {
       if (run !== this.run || !await this.askForCamera(run)) return
     }
+    // First start: pick how the players show. Camera is first, so a tap goes on as before
+    if (!this.sim && loadSetting(DISPLAY_KEY) === null && !await this.askForDisplay(run)) return
 
     // The camera takes a moment to start: show the game and how to play it meanwhile
     this.setOverlay(`
@@ -629,6 +783,7 @@ export class Game {
     void this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }).then(() => {
       if (run === this.run) this.introPending = false
     })
+    this.rememberGame(id)
 
     const people = this.mode.needs === 'hands' ? 0 : this.mode.maxPeople ?? this.mode.players
     this.slots.reset(people)
@@ -639,7 +794,11 @@ export class Game {
       this.wake.hold()
       void this.startGame(id)
     }
-    if (!await this.openCamera(run, { people, hands: this.mode.hands ?? 0 }, (frame) => this.handlePose(frame), again)) return
+    if (!await this.modelsReady(run)) return
+    this.needs = { people, hands: this.mode.hands ?? 0 }
+    this.lastFrame = null
+    this.lastPersonAt = performance.now()
+    if (!await this.openCamera(run, this.needs, (frame) => this.handlePose(frame), again)) return
     // Look for everyone who joins, but auto fit and the start wait only for the players needed
     if (people > 0) this.vision.framing.need = this.mode.players
 
@@ -650,10 +809,73 @@ export class Game {
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
     this.vision.framing.unlock()
     this.stage = 'find'
+    // While the game looks for the players, a raised hand can switch the display mode
+    this.showModeTargets(true)
+    this.handsFree.setEnabled(true)
     this.lastPoseAt = -Infinity
     this.phase = 'PLAYING'
     this.lastFrameTime = performance.now()
     this.gameLoop()
+  }
+
+  /** First start: "See me" (Camera) or Shadow, as two big buttons. */
+  private askForDisplay(run: number): Promise<boolean> {
+    void this.voice.say(SAY_DISPLAY, { interrupt: true })
+    return this.showCard(run, `
+      <h1 class="title card-title">How do you want to look?</h1>
+      <div class="display-choices">
+        ${DISPLAY_MODES.map((mode) => {
+          const { icon, label } = displayInfo(mode)
+          return `<button class="game-over-button display-choice" data-display="${mode}">
+            <span class="display-choice-icon">${icon}</span>${mode === 'camera' ? 'See me' : label}</button>`
+        }).join('')}
+      </div>
+      <p class="card-note">The camera still watches your moves. In Shadow and Avatar mode, the camera picture never shows on the screen. You can change it later on the menu.</p>
+    `, (done) => {
+      for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.display-choice')) {
+        button.addEventListener('click', () => {
+          setDisplayMode(button.dataset.display as DisplayMode)
+          this.updateDisplayButton()
+          done()
+        })
+      }
+    })
+  }
+
+  /** A display mode target was pressed: the view changes at once, and the voice says the mode. */
+  private chooseDisplay(mode: DisplayMode): void {
+    setDisplayMode(mode)
+    // Avatar mode needs no silhouettes; the other modes need them at once
+    void this.vision.applyDisplayMode()
+    this.updateDisplayButton()
+    this.showModeTargets(!this.modeTargets.classList.contains('hidden'))
+    this.audio.playCatch()
+    void this.voice.say(SAY_MODE[mode], { interrupt: true })
+  }
+
+  /** Shows or hides the display mode targets, with the current mode marked. */
+  private showModeTargets(on: boolean): void {
+    this.modeTargets.classList.toggle('hidden', !on)
+    for (const target of this.modeTargets.querySelectorAll<HTMLButtonElement>('.mode-target')) {
+      const current = displayInfo(target.dataset.display as DisplayMode) === displayInfo()
+      target.classList.toggle('current', current)
+      target.setAttribute('aria-pressed', String(current))
+    }
+  }
+
+  /** Puts the game first in the short list of the hands-free game picker. */
+  private rememberGame(id: string): void {
+    const recent = [id, ...this.recentGames().filter((other) => other !== id)].slice(0, PICKER_GAMES)
+    saveSetting(RECENT_KEY, JSON.stringify(recent))
+  }
+
+  private recentGames(): string[] {
+    try {
+      const stored: unknown = JSON.parse(loadSetting(RECENT_KEY) ?? '[]')
+      return Array.isArray(stored) ? stored.filter((id): id is string => MODES.some((m) => m.id === id)) : []
+    } catch {
+      return []
+    }
   }
 
   private handlePose(frame: PoseFrame): void {
@@ -661,6 +883,11 @@ export class Game {
     if (!this.game) return
     const handsOnly = this.mode.needs === 'hands'
     const now = performance.now()
+    this.lastFrame = frame
+    if (frame.people.length > 0 || (frame.hands?.length ?? 0) > 0) this.lastPersonAt = now
+    this.handsFree.update(frame, coverRect(this.view.width, this.view.height, this.vision.aspect), now)
+    // The pause panel: the hands point at its buttons, the game gets no poses
+    if (this.stage === 'paused') return
     const players = this.slots.update(frame.people, now)
     const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : this.playersInView(players)
     if (seen) this.lastPoseAt = now
@@ -698,6 +925,8 @@ export class Game {
 
   private startCalibration(): void {
     this.stage = 'calibrate'
+    this.handsFree.setEnabled(false)
+    this.showModeTargets(false)
     // From now on each player number stays with its kid, so the sizes stay with the right player
     this.slots.lock()
     // The arms go wide: keep the view as auto fit left it
@@ -717,6 +946,9 @@ export class Game {
 
   private startCountdown(now: number): void {
     this.stage = 'countdown'
+    this.setBar('play')
+    this.handsFree.setEnabled(false)
+    this.showModeTargets(false)
     this.slots.lock()
     this.vision.framing.lock()
     this.countdownStart = now
@@ -760,7 +992,10 @@ export class Game {
     let text = ''
     let big = false
     if (this.stage === 'find') {
-      text = this.findHint()
+      // Nobody at all in the picture: maybe the camera points the wrong way, or the room is dark
+      const nobody = now - this.lastPersonAt > NOBODY_MS
+      text = nobody ? NOBODY_HINT : this.findHint()
+      if (nobody && !this.introPending) void this.voice.say(NOBODY_HINT, { repeatAfter: FIND_REPEAT_MS })
     } else if (this.stage === 'countdown') {
       text = String(this.lastCount)
       big = true
@@ -803,9 +1038,105 @@ export class Game {
     // Slow frames during play: draw fewer pixels from now on. Before render, since a resize clears the canvas
     if (this.stage === 'play' && this.resolution.tick(now, this.view.dpr)) this.handleResize()
     this.game.render(now, this.showDebug)
+    if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
     this.updateHint(now)
 
     this.animationId = requestAnimationFrame(this.gameLoop)
+  }
+
+  /**
+   * While the game looks for the players: the camera picture, faded, so the kids see where the
+   * camera points and if the room is too dark, and a body outline per player.
+   */
+  private drawFindGuide(): void {
+    const ctx = getGameContext(this.canvas)
+    const { width, height } = this.view
+    const rect = coverRect(width, height, this.vision.aspect)
+    // Shadow mode keeps every camera pixel off the screen
+    if (displayShowsCamera()) {
+      ctx.save()
+      ctx.globalAlpha = FIND_CAMERA_ALPHA
+      this.vision.drawWide(ctx, rect.x, rect.y, rect.width, rect.height)
+      ctx.restore()
+    }
+    drawFindGuide(ctx, width, height, rect, this.mode.players, this.lastFrame?.people ?? [])
+  }
+
+  /** The pause panel: the game stands still, and the hands can press its buttons. */
+  private pauseGame(): void {
+    if (this.phase !== 'PLAYING' || (this.stage !== 'play' && this.stage !== 'countdown')) return
+    this.stage = 'paused'
+    this.audio.stopMusic(true)
+    void this.voice.say(SAY_PAUSED, { interrupt: true })
+    this.setOverlay(`
+      <div class="panel">
+        <h1 class="title">Paused</h1>
+        <div class="game-over-buttons">
+          <button class="game-over-button play-again-button go-on-button" data-dwell>▶ Go on</button>
+          <button class="game-over-button change-game-button more-games-button" data-dwell>More games</button>
+        </div>
+        <p class="hands-hint">✋ Hold a hand on a button, or 🙌 both hands up to go on</p>
+      </div>
+    `, 'scrim')
+    this.setBar('game')
+    const goOn = this.overlay.querySelector<HTMLButtonElement>('.go-on-button')!
+    goOn.addEventListener('click', () => this.resumeGame())
+    this.overlay.querySelector('.more-games-button')!.addEventListener('click', () => this.showPicker())
+    this.handsFree.setEnabled(true)
+    this.handsFree.handsUp = goOn
+    this.showModeTargets(true)
+  }
+
+  /** Back from the pause panel: 3-2-1, then play goes on. */
+  private resumeGame(): void {
+    if (this.stage !== 'paused') return
+    this.overlay.classList.add('hidden')
+    this.startCountdown(performance.now())
+  }
+
+  /**
+   * The short game list for hands-free play: the games played last, as big buttons that a
+   * held hand presses. "All games" opens the full menu, where the camera is off.
+   */
+  private showPicker(): void {
+    const recent = this.recentGames()
+    const ids = [...recent, ...MODES.map((m) => m.id).filter((id) => !recent.includes(id))].slice(0, PICKER_GAMES)
+    void this.voice.say(SAY_PICK, { interrupt: true })
+    this.setOverlay(`
+      <div class="panel picker">
+        <h1 class="title">Pick a game</h1>
+        <div class="picker-games">
+          ${ids.map((id) => {
+            const mode = MODES.find((m) => m.id === id)!
+            return `
+              <button class="mode-card picker-card" data-game="${id}" data-dwell
+                style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
+                <img class="mode-art" src="${spriteUrl(mode.art)}" alt="">
+                <span class="mode-name">${mode.title}</span>
+              </button>
+            `
+          }).join('')}
+        </div>
+        <div class="game-over-buttons">
+          <button class="game-over-button change-game-button all-games-button" data-dwell>All games</button>
+        </div>
+        <p class="hands-hint">✋ Hold a hand on a game</p>
+      </div>
+    `, 'scrim')
+    this.setBar('game')
+    for (const card of this.overlay.querySelectorAll<HTMLButtonElement>('.picker-card')) {
+      card.addEventListener('click', () => this.switchGame(card.dataset.game!))
+    }
+    this.overlay.querySelector('.all-games-button')!.addEventListener('click', () => this.goToModeSelect())
+    this.handsFree.setEnabled(true)
+    this.showModeTargets(false)
+  }
+
+  /** Starts another game from the picker: the camera starts again with what that game needs. */
+  private switchGame(id: string): void {
+    this.goToModeSelect()
+    this.wake.hold()
+    void this.startGame(id)
   }
 
   private endRound(result: RoundResult): void {
@@ -832,6 +1163,8 @@ export class Game {
     const headline = result.headline ?? 'Game over'
     const cheer = result.cheer ?? (isBest ? 'New high score!' : 'Great try!')
     void this.voice.say(sentences(headline, cheer), { interrupt: true })
+    // Waits for the line above, so the kid hears it right after the cheer
+    void this.voice.say(SAY_HANDS_UP)
     this.setOverlay(`
       <div class="panel${isBest ? ' new-best' : ''}">
         ${celebrate ? `<img class="win-burst" src="${artUrl(SCREEN_ART.winBurst)}" alt="">` : ''}
@@ -843,19 +1176,23 @@ export class Game {
         <p class="cheer">${cheer}</p>
         ${record && !isBest && best > 0 ? `<p class="final-best">Best ${showScore(this.mode, best)}</p>` : ''}
         <div class="game-over-buttons">
-          <button class="game-over-button play-again-button">Play again</button>
-          <button class="game-over-button change-game-button">Choose another game</button>
+          <button class="game-over-button play-again-button" data-dwell>Play again</button>
+          <button class="game-over-button change-game-button" data-dwell>More games</button>
         </div>
+        <p class="hands-hint">🙌 Hands up to play again</p>
       </div>
     `, 'scrim')
 
-    this.overlay.querySelector('.play-again-button')?.addEventListener('click', () => this.restartGame())
-    this.overlay.querySelector('.change-game-button')?.addEventListener('click', () => this.goToModeSelect())
+    const playAgain = this.overlay.querySelector<HTMLButtonElement>('.play-again-button')!
+    playAgain.addEventListener('click', () => this.restartGame())
+    this.overlay.querySelector('.change-game-button')!.addEventListener('click', () => this.showPicker())
+    this.handsFree.setEnabled(true)
+    this.handsFree.handsUp = playAgain
+    this.showModeTargets(true)
   }
 
   private restartGame(): void {
     this.overlay.classList.add('hidden')
-    this.setBar('game')
     this.game?.reset()
     // The players are already in view, so go straight to the countdown
     this.startCountdown(performance.now())
@@ -874,6 +1211,9 @@ export class Game {
     this.introPending = false
     this.voice.stop()
     this.wake.release()
+    this.handsFree.setEnabled(false)
+    this.showModeTargets(false)
+    releaseOrientation()
     if (this.animationId) {
       cancelAnimationFrame(this.animationId)
       this.animationId = null
@@ -892,6 +1232,28 @@ export class Game {
   private handleResize(): void {
     this.view = fitCanvas(this.canvas, getGameContext(this.canvas), this.resolution.maxDpr)
     if (this.game) this.sizeGame(this.game)
+    // The phone turned while the game looks for the players: the camera picks its shape when
+    // it starts, so start it again for the new shape. Never during play.
+    if (this.phase === 'PLAYING' && this.stage === 'find' && !this.sim && this.cameraWide !== innerWidth > innerHeight) {
+      void this.reopenCamera()
+    }
+  }
+
+  private async reopenCamera(): Promise<void> {
+    if (this.reopening) return
+    this.reopening = true
+    const run = this.run
+    const id = this.mode.id
+    this.vision.close()
+    const again = (): void => {
+      this.phase = 'READY'
+      void this.startGame(id)
+    }
+    const ok = await this.openCamera(run, this.needs, (frame) => this.handlePose(frame), again)
+    this.reopening = false
+    if (!ok || this.stage !== 'find') return
+    if (this.needs.people > 0) this.vision.framing.need = this.mode.players
+    this.vision.framing.unlock()
   }
 
   private sizeGame(game: ModeInstance): void {

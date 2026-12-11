@@ -56,7 +56,7 @@ const COSTUMES: Record<Costume, { readonly label: string; readonly icon: string 
 const COSTUME_ORDER = Object.keys(COSTUMES) as Costume[]
 
 /** In menu order; the first is the default. */
-const DISPLAY_MODES = Object.keys(MODES) as DisplayMode[]
+export const DISPLAY_MODES = Object.keys(MODES) as DisplayMode[]
 
 const STORAGE_KEY = 'camera-game-display'
 
