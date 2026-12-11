@@ -43,8 +43,9 @@ export const SHOP: readonly ShopItem[] = [
   { id: 'glow-sky', label: 'Sky glow', price: 60, glow: 'sky' }
 ]
 
+/** Glow items have no costume, so `undefined` must not count as a hat. */
 export function isHat(value: unknown): value is Hat {
-  return SHOP.some((item) => item.costume === value)
+  return typeof value === 'string' && SHOP.some((item) => item.costume === value)
 }
 
 export function isGlow(value: unknown): value is GlowId {
