@@ -8,7 +8,7 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Star Rush, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Solo Bowling, Dance Party, Freeze Dance.
+1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Solo Bowling, Dance Party, Freeze Dance.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 ### Catch the Stars
@@ -16,6 +16,9 @@ Move left and right so that your body catches the falling stars and hearts. Your
 
 ### Star Rush
 Catch the Stars with a clock: catch as many stars as you can in 90 seconds. The clock in the top-left corner turns red in the last 10 seconds, and it ticks in the last 5. Star Rush saves its own best score. Your stars depend on your score: 10, 25 and 45 points.
+
+### Window Wipe
+Made for the youngest players, ages 3 to 5. Fog or mud covers the window, and a picture hides behind it. Wipe the window with your hands and arms. Each hand is a sponge, and big arm circles clean the most. When the window is clean enough, the rest of the dirt melts away and the voice names the picture: a puppy, a robot, a fish and more. A round has 5 pictures. The game has no fail and no timer. If a kid stops wiping, the picture shows by itself after a short time. A grown-up or a friend can wipe too.
 
 ### Rainbow Runner
 A train-track runner in a 3D candy city. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
@@ -31,6 +34,9 @@ Each hand is a sock puppet on a little theater stage: a dragon, a monster, a fro
 
 ### Super Slice
 Swipe your hands through the air to slice the flying fruit. A hand cuts only when it moves fast, so a still hand is safe. Slice several fruits in one swipe for a combo. Do not touch the bombs. A bomb costs a heart, and after the first 20 seconds a dropped fruit costs a heart too. Slice a power-up for a fruit party or slow motion. The round ends when all three hearts are gone.
+
+### Body Bop
+The game calls a body part: "Hand!", "Head!", "Elbow!", "Knee!" or "Foot!". Bubbles with a picture of that part appear around you. Pop each bubble with that body part. The called part has a colored ring on your body in the color of its bubbles. Another body part does not pop the bubble: it only wobbles. The round starts with hands and head. Elbows, knees and feet join later, but only when the camera can see them. From the fifth pop in a row on, each pop gives 2 points. A bubble that waits too long floats away and ends the row. A round lasts 45 seconds.
 
 ### Dance Party
 A dancer shows a move, and a card with the move slides toward a ring. Copy the pose with your arms and legs when the card reaches the ring, on the beat. The game says Perfect, Good or OK, and colors your body parts green when they match. Some moves are holds: keep the pose for extra points. The moves come faster as the song goes on, and the round ends with the song. Your stars depend on how well you matched the moves.
@@ -84,6 +90,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Action | How to Do It |
 |--------|-------------|
 | Catch (Stars) | Move your body left or right under the falling stars |
+| Wipe (Window Wipe) | Move your hands and arms over the window, like with a sponge |
 | Change lane (Runner) | Step left or right |
 | Jump (Runner) | Jump up, or raise both hands above your head |
 | Duck (Runner) | Squat down |
@@ -92,6 +99,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to your cheek to draw, hold still, then snap it back or drop it to shoot |
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
+| Pop (Body Bop) | Touch a bubble with the body part that the game calls and the bubble shows |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
 | Dance and freeze (Freeze Dance) | Dance while the music plays; stand still as a statue when it stops |
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
@@ -221,11 +229,13 @@ src/
 ├── modes/          # One folder per game
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
+│   ├── windowwipe/ # Window Wipe
 │   ├── runner/     # Rainbow Runner
 │   ├── boxing/     # Robot Boxing
 │   ├── archery/    # Bow Hero
 │   ├── puppets/    # Puppet Show
 │   ├── slice/      # Super Slice
+│   ├── bodybop/    # Body Bop
 │   ├── dance/      # Dance Party
 │   ├── duel/       # Balloon Battle (2 players)
 │   ├── volley/     # Beach Volley (2 players)
