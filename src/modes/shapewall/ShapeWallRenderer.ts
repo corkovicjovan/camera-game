@@ -1,5 +1,6 @@
 import { PART_COUNT, TORSO } from '../../pose/poseMatch'
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
@@ -501,7 +502,7 @@ export class ShapeWallRenderer {
         ctx.scale(1 - push, 1 - push)
         ctx.translate(-p.anchorX, -p.anchorY)
       }
-      drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[p.slot])
+      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[p.slot])
       ctx.restore()
     }
   }
