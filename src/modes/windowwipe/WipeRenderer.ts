@@ -1,5 +1,6 @@
 import { BP } from '../../game/bodyPoints'
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawLayer, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { PICTURES } from './pictures'
@@ -102,7 +103,7 @@ export class WipeRenderer {
     // The player, faint, so the picture stays the star
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     ctx.globalAlpha = state.phase === 'reveal' ? 0.25 : 0.45
-    drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
     ctx.globalAlpha = 1
 
     this.drawSponges(state, now)
