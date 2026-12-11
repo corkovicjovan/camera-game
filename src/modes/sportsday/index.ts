@@ -30,7 +30,8 @@ export const mode: ModeDefinition = {
   order: 36,
   findHint: 'Step back so the camera sees all of you, from head to feet',
 
-  create({ ctx, audio, voice, body, cameraAspect, best }) {
+  create(context) {
+    const { ctx, audio, voice, body, cameraAspect, best } = context
     const renderer = new SportsRenderer(ctx, body, cameraAspect)
 
     const events: SportsEvents = {
@@ -65,7 +66,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset()
+        state.reset(context.level)
       },
 
       onPose(frame, now) {
