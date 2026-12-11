@@ -35,6 +35,10 @@ intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling
 intro.bodybop	Body Bop. Pop each bubble with the body part it shows!	Body Bop! Pop each bubble with the body part it shows!
 intro.windowwipe	Window Wipe. Wipe the window clean with your hands. What is hiding?	Window Wipe! Wipe the window clean with your hands. What is hiding?
 intro.shapewall	Shape Wall. A wall with a hole is coming! Make the same shape to fit through.	Shape Wall! A wall with a hole is coming! Make the same shape to fit through.
+intro.duel_solo	Balloon Pop. Pop the blue balloons with your hands or head!	Balloon Pop! Pop the blue balloons with your hands or head!
+intro.volley_solo	Keep It Up. Bump the beach ball up. Don’t let it land!	Keep It Up! Bump the beach ball up. Don’t let it land!
+intro.mirror_solo	Copy the Coach. Watch the coach strike a pose, then copy it!	Copy the Coach! Watch the coach strike a pose, then copy it!
+intro.race_solo	Time Trial. Run on the spot. Beat your best time!	Time Trial! Run on the spot. Beat your best time!
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
 find.one	Step back until the camera can see you	Step back until the camera can see you.
@@ -103,6 +107,9 @@ over.time_is_up	Time is up!
 over.time_is_up.2	Time is up!	Time’s up! Great catching!
 over.times_up	Time’s up!
 over.times_up.2	Time’s up!	And time’s up!
+over.well_done	Well done!
+over.finish	Finish!
+over.new_best_rally	New best rally!
 over.great_bopping	Great bopping!
 over.great_bopping.2	Great bopping!	Woohoo! Great bopping!
 over.all_clean	All clean!

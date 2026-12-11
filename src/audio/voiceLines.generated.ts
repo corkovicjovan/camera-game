@@ -21,6 +21,10 @@ export type VoiceLineId =
   | 'intro.bodybop'
   | 'intro.windowwipe'
   | 'intro.shapewall'
+  | 'intro.duel_solo'
+  | 'intro.volley_solo'
+  | 'intro.mirror_solo'
+  | 'intro.race_solo'
   | 'find.one'
   | 'find.one.2'
   | 'find.one.3'
@@ -81,6 +85,9 @@ export type VoiceLineId =
   | 'over.time_is_up.2'
   | 'over.times_up'
   | 'over.times_up.2'
+  | 'over.well_done'
+  | 'over.finish'
+  | 'over.new_best_rally'
   | 'over.great_bopping'
   | 'over.great_bopping.2'
   | 'over.all_clean'
@@ -271,6 +278,10 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "body bop. pop each bubble with the body part it shows": [{"id": "intro.bodybop", "file": "voice/en/intro.bodybop.c2f7accc.mp3", "ms": 2846}],
   "window wipe. wipe the window clean with your hands. what is hiding": [{"id": "intro.windowwipe", "file": "voice/en/intro.windowwipe.2a8c731e.mp3", "ms": 3176}],
   "shape wall. a wall with a hole is coming! make the same shape to fit through": [{"id": "intro.shapewall", "file": "voice/en/intro.shapewall.3612a377.mp3", "ms": 3659}],
+  "balloon pop. pop the blue balloons with your hands or head": [{"id": "intro.duel_solo", "file": "voice/en/intro.duel_solo.951d7c22.mp3", "ms": 2940}],
+  "keep it up. bump the beach ball up. don't let it land": [{"id": "intro.volley_solo", "file": "voice/en/intro.volley_solo.d1e86575.mp3", "ms": 2842}],
+  "copy the coach. watch the coach strike a pose, then copy it": [{"id": "intro.mirror_solo", "file": "voice/en/intro.mirror_solo.162c13b0.mp3", "ms": 2934}],
+  "time trial. run on the spot. beat your best time": [{"id": "intro.race_solo", "file": "voice/en/intro.race_solo.01243ef5.mp3", "ms": 2411}],
   "step back until the camera can see you": [{"id": "find.one", "file": "voice/en/find.one.76346af5.mp3", "ms": 2025}, {"id": "find.one.2", "file": "voice/en/find.one.2.edcda94a.mp3", "ms": 2373}, {"id": "find.one.3", "file": "voice/en/find.one.3.b12f4f83.mp3", "ms": 2354}],
   "two players: stand side by side so the camera sees you both": [{"id": "find.two", "file": "voice/en/find.two.7798342d.mp3", "ms": 3170}, {"id": "find.two.2", "file": "voice/en/find.two.2.97afe564.mp3", "ms": 2912}],
   "two players: stand side by side, blue on the left, pink on the right": [{"id": "find.two_colors", "file": "voice/en/find.two_colors.f53b88e4.mp3", "ms": 3364}, {"id": "find.two_colors.2", "file": "voice/en/find.two_colors.2.e3356f58.mp3", "ms": 2782}],
@@ -301,6 +312,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "time": [{"id": "over.time", "file": "voice/en/over.time.a009121d.mp3", "ms": 586}],
   "time is up": [{"id": "over.time_is_up", "file": "voice/en/over.time_is_up.55104340.mp3", "ms": 728}, {"id": "over.time_is_up.2", "file": "voice/en/over.time_is_up.2.ed2cd5f1.mp3", "ms": 1285}],
   "time's up": [{"id": "over.times_up", "file": "voice/en/over.times_up.a009121d.mp3", "ms": 586}, {"id": "over.times_up.2", "file": "voice/en/over.times_up.2.9047081a.mp3", "ms": 734}],
+  "well done": [{"id": "over.well_done", "file": "voice/en/over.well_done.164d6e80.mp3", "ms": 628}],
+  "finish": [{"id": "over.finish", "file": "voice/en/over.finish.e3986726.mp3", "ms": 492}],
+  "new best rally": [{"id": "over.new_best_rally", "file": "voice/en/over.new_best_rally.8229ff33.mp3", "ms": 917}],
   "great bopping": [{"id": "over.great_bopping", "file": "voice/en/over.great_bopping.b21309dc.mp3", "ms": 800}, {"id": "over.great_bopping.2", "file": "voice/en/over.great_bopping.2.50a0b32b.mp3", "ms": 1136}],
   "all clean": [{"id": "over.all_clean", "file": "voice/en/over.all_clean.5d2e4e40.mp3", "ms": 643}, {"id": "over.all_clean.2", "file": "voice/en/over.all_clean.2.72f3c5ef.mp3", "ms": 890}],
   "you found them all": [{"id": "over.found_all", "file": "voice/en/over.found_all.f52d98f0.mp3", "ms": 911}],

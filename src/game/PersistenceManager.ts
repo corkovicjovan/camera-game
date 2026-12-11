@@ -39,10 +39,14 @@ export class PersistenceManager {
     return this.stats.best[id] ?? 0
   }
 
-  /** Records a finished round. Returns true for a new best score. */
-  submit(id: string, score: number, record: boolean = true): boolean {
+  /**
+   * Records a finished round. Returns true for a new best score. With `lowest` (race times),
+   * the lowest score above 0 is the best.
+   */
+  submit(id: string, score: number, record: boolean = true, lowest: boolean = false): boolean {
     this.stats.gamesPlayed++
-    const isBest = record && score > this.getBest(id)
+    const best = this.getBest(id)
+    const isBest = record && (lowest ? score > 0 && (best === 0 || score < best) : score > best)
     if (isBest) this.stats.best[id] = score
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.stats))

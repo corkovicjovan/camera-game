@@ -16,8 +16,9 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 
 const [base = 'http://localhost:5231', folder = '.', ...only] = process.argv.slice(2)
-const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'bodybop', 'dance', 'freeze', 'bowling-solo',
-  'shapewall:1', 'shapewall', 'duel', 'volley', 'mirror', 'race', 'bowling']
+const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery', 'puppets', 'slice', 'bodybop', 'bowling-solo',
+  'dance', 'freeze', 'shapewall:1', 'shapewall', 'duel-solo', 'volley-solo', 'mirror-solo', 'race-solo', 'duel', 'volley', 'mirror',
+  'race', 'bowling']
 /** Games played at the same time. */
 const PARALLEL = 4
 const MAX_MS = 8 * 60_000

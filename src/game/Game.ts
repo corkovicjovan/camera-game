@@ -36,6 +36,11 @@ const FIND_HINTS: Record<1 | 2, string> = {
 }
 const COUNT_WORDS = ['Go!', 'One', 'Two', 'Three']
 
+/** A score as the menu and the game-over panel show it: race times as "38.4 s". */
+function showScore(mode: ModeDefinition, score: number): string {
+  return mode.scoreIsTime ? `${score.toFixed(1)} s` : String(score)
+}
+
 /** Joins short texts into sentences for the voice: "Game over" + "Great try!" -> "Game over. Great try!" */
 function sentences(...parts: string[]): string {
   return parts.map((s) => (/[.!?]$/.test(s) ? s : `${s}.`)).join(' ')
@@ -206,7 +211,7 @@ export class Game {
           <span class="mode-text">
             <span class="mode-name">${mode.title}</span>
             <span class="mode-desc">${mode.description}</span>
-            ${best > 0 ? `<span class="mode-best">Best ${best}</span>` : ''}
+            ${best > 0 ? `<span class="mode-best">Best ${showScore(mode, best)}</span>` : ''}
           </span>
         </button>
       `
@@ -537,7 +542,7 @@ export class Game {
     this.stage = 'over'
     this.audio.stopMusic()
     const record = result.record ?? true
-    const isBest = this.persistence.submit(this.mode.id, result.score, record)
+    const isBest = this.persistence.submit(this.mode.id, result.score, record, this.mode.scoreIsTime)
     const best = this.persistence.getBest(this.mode.id)
     // A fanfare for a winner, a new best or a good round; a soft "aww" otherwise
     if (isBest || this.mode.players === 2 || result.rating >= 2) {
@@ -560,11 +565,11 @@ export class Game {
     this.setOverlay(`
       <div class="panel${isBest ? ' new-best' : ''}">
         <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline}</h1>
-        <p class="final-score">${result.score}</p>
+        <p class="final-score">${showScore(this.mode, result.score)}</p>
         <p class="final-level">${result.detail}</p>
         <div class="rating" role="img" aria-label="${result.rating} of 3 stars">${stars}</div>
         <p class="cheer">${cheer}</p>
-        ${record && !isBest && best > 0 ? `<p class="final-best">Best ${best}</p>` : ''}
+        ${record && !isBest && best > 0 ? `<p class="final-best">Best ${showScore(this.mode, best)}</p>` : ''}
         <div class="game-over-buttons">
           <button class="game-over-button play-again-button">Play again</button>
           <button class="game-over-button change-game-button">Choose another game</button>

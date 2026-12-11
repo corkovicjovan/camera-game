@@ -8,8 +8,12 @@ A collection of fun, camera-based games for kids that use body tracking and pose
 
 The menu shows the 1-player games and the 2-player games in two groups. Each card shows a picture, the name, a short how-to (on screens with room for it) and your best score. The start screen of each game shows the how-to again.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Solo Bowling, Dance Party, Freeze Dance, Shape Wall (a friend can join).
+1 player: Catch the Stars, Star Rush, Window Wipe, Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Body Bop, Solo Bowling, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Time Trial.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
+
+Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Time Trial (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
+
+Every game saves a best score in the browser. For Sprint Race and Time Trial, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
 ### Catch the Stars
 Move left and right so that your body catches the falling stars and hearts. Your body catches from the forehead down to the hips. The catch zone grows and shrinks with your body size on the screen, so it works the same on a phone and on a TV. Dodge the storm clouds and the red Xs: they break your combo. Catch many in a row for a combo. Each catch gives 1 point, and the number that pops up is the number that the score gets. Power-ups help: a magnet pulls stars to you, a shield blocks one bad catch, slow motion slows everything down, and 2x doubles your points. Every 10 points is a new level, also when a 2x catch jumps over the 10. Things fall faster at each level, up to a top speed. The game has no end. Press Back when you are done.
@@ -38,6 +42,9 @@ Swipe your hands through the air to slice the flying fruit. A hand cuts only whe
 ### Body Bop
 The game calls a body part: "Hand!", "Head!", "Elbow!", "Knee!" or "Foot!". Bubbles with a picture of that part appear around you. Pop each bubble with that body part. The called part has a colored ring on your body in the color of its bubbles. Another body part does not pop the bubble: it only wobbles. The round starts with hands and head. Elbows, knees and feet join later, but only when the camera can see them. From the fifth pop in a row on, each pop gives 2 points. A bubble that waits too long floats away and ends the row. A round lasts 45 seconds.
 
+### Solo Bowling
+One player bowls 5 frames alone, for a best score. It plays like Bowling Party (see below): step left or right to aim, then swing your arm back and forward to roll the ball.
+
 ### Dance Party
 A dancer shows a move, and a card with the move slides toward a ring. Copy the pose with your arms and legs when the card reaches the ring, on the beat. The game says Perfect, Good or OK, and colors your body parts green when they match. Some moves are holds: keep the pose for extra points. The moves come faster as the song goes on, and the round ends with the song. Your stars depend on how well you matched the moves.
 
@@ -48,6 +55,18 @@ Dance while the music plays. When the music stops, freeze! The game measures how
 
 ### Shape Wall
 A foam wall comes down a long hall toward you. It has a hole in the shape of a body: a rocket, an airplane, a star, a flamingo and more. A card shows the shape, and the voice says it. Make the same shape with your body before the wall arrives, and you fit through the hole. A stick figure of the shape sits on your body: each part turns green when you match it. The game counts 3-2-1 before the wall arrives. A perfect fit gives 3 points, a fit 2, and "So close!" 1, with a tip such as "Arm up more!". If you do not fit, the soft wall bonks you and you get a tip for the next one. A round has 8 walls. The first walls are easy shapes with only the arms. Then come bent arms, a lean and the legs, and the walls come faster. A friend can join: two kids stand side by side, and each one gets a hole in the same wall. The best score is saved.
+
+### Balloon Pop
+The solo version of Balloon Battle. You have the whole screen. Pop balloons with your hands or your head: blue balloons give 2 points, other colors 1 point and gold balloons 5 points. A spiky balloon stuns you, so avoid it. The round lasts 60 seconds. In the last 10 seconds more and faster balloons come.
+
+### Keep It Up
+The solo version of Beach Volley, with no net. Bump the beach ball up with your hands or your head, and do not let it land in the sand. The game counts your hits in a row. When the ball lands, the count starts again. The round lasts 60 seconds, and your score is the most hits in a row.
+
+### Copy the Coach
+The solo version of Copy Cat. A cartoon coach from Dance Party shows a pose on the beat. Then you have 4 seconds to copy it. A close copy gives more points: 3 for great and 2 for good. The coach shows 8 poses, a new mix each round.
+
+### Time Trial
+The solo version of Sprint Race: 100 m alone against the clock. Run on the spot and jump over the hurdles, as in Sprint Race. After your first finished run, a see-through runner shows your best run so far. Beat it for a new best time. The best time and its runner are saved in the browser.
 
 ### Balloon Battle (2 players)
 Two players stand side by side: Blue on the left, Pink on the right. Pop balloons on your own side with your hands or your head. Your own color gives 2 points, other balloons 1 point and gold balloons 5 points. An ice balloon freezes the other player for a moment. A spiky balloon stuns you, so avoid it. After 60 seconds the player with more points wins. In the last 10 seconds more and faster balloons come.
@@ -109,7 +128,10 @@ Open `http://localhost:5173` in your browser and allow camera access.
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
 | Hit the ball (Beach Volley) | Bump the ball over the net with a hand or your head |
 | Lead / copy (Copy Cat) | Strike a pose when you lead; copy your friend's pose when you follow |
-| Run (Sprint Race) | Run on the spot with high knees, or pump your arms; jump over hurdles |
+| Copy (Copy the Coach) | Copy the pose of the coach |
+| Pop (Balloon Pop) | Touch a balloon with a hand or your head |
+| Keep up (Keep It Up) | Bump the ball up with a hand or your head |
+| Run (Sprint Race, Time Trial) | Run on the spot with high knees, or pump your arms; jump over hurdles |
 | Aim and roll (Bowling Party) | Step left or right to aim, then swing a straight arm back and forward to roll |
 | Leave a game | Press the Back button in the bottom-left corner |
 | Debug mode | Press `D` to see collision boxes |
@@ -248,12 +270,14 @@ src/
 │   ├── slice/      # Super Slice
 │   ├── bodybop/    # Body Bop
 │   ├── dance/      # Dance Party
+│   ├── freeze/     # Freeze Dance
 │   ├── shapewall/  # Shape Wall
-│   ├── duel/       # Balloon Battle (2 players)
-│   ├── volley/     # Beach Volley (2 players)
-│   ├── mirror/     # Copy Cat (2 players)
-│   ├── race/       # Sprint Race (2 players)
-│   └── bowling/    # Bowling Party (2 players)
+│   ├── duel/       # Balloon Battle (2 players) and Balloon Pop
+│   ├── volley/     # Beach Volley (2 players) and Keep It Up
+│   ├── mirror/     # Copy Cat (2 players) and Copy the Coach
+│   ├── race/       # Sprint Race (2 players) and Time Trial
+│   ├── bowling/    # Bowling Party (2 players) and Solo Bowling
+│   └── *-solo/     # Menu cards of the solo versions: each exports the solo mode of its game
 ├── pose/           # MediaPipe pose detection (up to 2 people) and hand detection
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
@@ -274,6 +298,8 @@ public/voice/en/    # Recorded voice lines (MP3)
 5. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
+
+The shell saves the `score` of each round as the best score of the game when it is higher. If the score is a time, set `scoreIsTime` in the `ModeDefinition`: the lowest time is then the best, and the menu shows it as "38.4 s". A round result with `record: false` is not saved as a best score. To add a solo version of a game, export a second `ModeDefinition` from the game folder and give it a menu card of its own in a folder such as `src/modes/race-solo/` (see `src/modes/bowling-solo/`).
 
 ## Game Art
 

@@ -2,6 +2,8 @@ import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
+import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
+import { drawStickFigure, HEAD, JOINT_COUNT, layoutFigure } from '../dance/figure'
 import { TRACK_M, TRIP_MS, type RaceState, type Runner } from './RaceState'
 
 export const BLUE = '#4FA3FF'
@@ -79,12 +81,20 @@ export class RaceRenderer {
   private readonly banners: Banner[] = [0, 1, 2].map(() => ({ text: '', color: 'white', start: -Infinity, duration: 0 }))
   private flashAt = -Infinity
   private cheerUntil = -Infinity
+  /** Lanes on screen: 2, or 1 in the time trial. */
+  private readonly lanes: number
+  /** The ghost runner's part angles and joints (dance/figure), set each frame. */
+  private readonly ghostAngles = new Float32Array(PART_COUNT)
+  private readonly ghostJoints = new Float32Array(JOINT_COUNT * 2)
 
+  /** `solo`: the time trial, one lane for Blue and the ghost of the best run. */
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
     private readonly body: BodyLayers,
-    private readonly cameraAspect: () => number
+    private readonly cameraAspect: () => number,
+    private readonly solo = false
   ) {
+    this.lanes = solo ? 1 : 2
     for (let i = 0; i < MAX_PARTICLES; i++) {
       this.particles.push({ active: false, shape: 0, lane: 0, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, size: 0, color: '', life: 0, max: 1 })
     }
@@ -103,14 +113,14 @@ export class RaceRenderer {
     this.width = view.width
     this.height = view.height
     this.hudH = Math.max(64, Math.min(96, view.height * 0.11))
-    this.laneH = (view.height - this.hudH) / 2
+    this.laneH = (view.height - this.hudH) / this.lanes
     this.ppm = view.width / VIEW_M
     this.racerX = view.width * RACER_AT
 
     this.background = createLayer(view, (ctx, width, height) => {
       ctx.fillStyle = INK
       ctx.fillRect(0, 0, width, height)
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < this.lanes; i++) {
         const top = this.laneTop(i)
         const sky = ctx.createLinearGradient(0, top, 0, top + this.laneH)
         sky.addColorStop(0, SKIES[i][0])
@@ -149,7 +159,7 @@ export class RaceRenderer {
       }
       // Line between the lanes
       ctx.fillStyle = INK
-      ctx.fillRect(0, this.laneTop(1) - 3, width, 6)
+      if (!this.solo) ctx.fillRect(0, this.laneTop(1) - 3, width, 6)
     })
 
     // A crowd behind a fence, one tile that scrolls
@@ -278,7 +288,7 @@ export class RaceRenderer {
     ctx.translate(this.shake.x, this.shake.y)
     if (this.background) ctx.drawImage(this.background, -20, -20, this.width + 40, this.height + 40)
 
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.lanes; i++) {
       ctx.save()
       ctx.beginPath()
       ctx.rect(-20, this.laneTop(i) + (i === 1 ? 3 : 0), this.width + 40, this.laneH - 3)
@@ -291,7 +301,7 @@ export class RaceRenderer {
     ctx.restore()
 
     this.drawHud(state, now)
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.lanes; i++) {
       const presence = state.runners[i].presence
       if (state.started && presence < 0.99) this.drawAway(i, presence)
     }
@@ -380,6 +390,7 @@ export class RaceRenderer {
       }
     }
 
+    if (state.ghost) this.drawGhost(state, r, ground, now)
     this.drawRacer(state, i, now)
 
     // Finish tag over the racer
@@ -517,7 +528,7 @@ export class RaceRenderer {
     const top = ground - r.baseFoot * scale - lift
     // Only this kid: stop halfway to the other kid in the camera image
     const other = state.runners[1 - i]
-    const apart = Math.abs(r.drawX - other.drawX) * frameW * 0.5
+    const apart = this.solo ? Infinity : Math.abs(r.drawX - other.drawX) * frameW * 0.5
     const half = Math.min(racerH * 0.6, Math.max(racerH * 0.22, apart))
 
     ctx.save()
@@ -543,6 +554,44 @@ export class RaceRenderer {
     }
   }
 
+  /**
+   * Time trial: the best run so far as a see-through stick runner (dance/figure) in the lane,
+   * where it was at this time of that run. It hops over the hurdles.
+   */
+  private drawGhost(state: RaceState, r: Runner, ground: number, now: number): void {
+    const meters = state.ghostDistance
+    const x = this.toScreen(meters, r)
+    const size = this.laneH * 0.6
+    if (x < -size || x > this.width + size) return
+    let hop = 0
+    for (const h of state.hurdles) {
+      const d = Math.abs(meters - h)
+      if (d < 0.8) hop = Math.max(hop, Math.cos((d / 0.8) * (Math.PI / 2)))
+    }
+    // Legs and arms swing a full stride every 2 m, opposite to each other; the body leans forward
+    const running = meters < TRACK_M
+    const s = running ? Math.sin(meters * Math.PI) : 0
+    const a = this.ghostAngles
+    a[L_THIGH] = 0.65 * s
+    a[R_THIGH] = -0.65 * s
+    a[L_SHIN] = a[L_THIGH] > 0 ? a[L_THIGH] * 0.2 : a[L_THIGH] * 1.8
+    a[R_SHIN] = a[R_THIGH] > 0 ? a[R_THIGH] * 0.2 : a[R_THIGH] * 1.8
+    a[L_UPPER] = -0.7 * s
+    a[R_UPPER] = 0.7 * s
+    a[L_FORE] = a[L_UPPER] + 1.3
+    a[R_FORE] = a[R_UPPER] + 1.3
+    a[TORSO] = Math.PI - (running ? 0.18 : 0)
+    layoutFigure(this.ghostJoints, a, size, x, ground - hop * this.laneH * 0.14)
+    const ctx = this.ctx
+    ctx.globalAlpha = 0.5 + Math.sin(now / 300) * 0.08
+    drawStickFigure(ctx, this.ghostJoints, size, 'white')
+    ctx.globalAlpha = 1
+    ctx.font = TAG_FONT
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    drawOutlinedText(ctx, 'Best', x, this.ghostJoints[HEAD * 2 + 1] - size * 0.2, 'white', 5)
+  }
+
   private drawPlace(state: RaceState, i: number, now: number): void {
     const ctx = this.ctx
     const r = state.runners[i]
@@ -550,7 +599,8 @@ export class RaceRenderer {
     const x = this.racerX + this.laneH * 0.62
     const y = top + this.laneH * 0.38
     const pop = 1 + Math.max(0, Math.sin(now / 180)) * 0.08
-    const winner = r.place === 1
+    // Time trial: a trophy for a run faster than the ghost, or for the first run
+    const winner = this.solo ? state.ghost === null || r.finishTime < state.ghost.time : r.place === 1
     if (winner) {
       const t = this.laneH * 0.5 * pop
       drawSprite(ctx, 'race-trophy', x + this.laneH * 0.75, y + Math.sin(now / 200) * 6, t, Math.sin(now / 300) * 0.1)
@@ -566,7 +616,7 @@ export class RaceRenderer {
     ctx.font = BADGE_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, winner ? '1st' : '2nd', x, y + 2, 'white', 6)
+    drawOutlinedText(ctx, this.solo ? 'Done!' : winner ? '1st' : '2nd', x, y + 2, 'white', 6)
     ctx.font = TAG_FONT
     drawOutlinedText(ctx, `${r.finishTime.toFixed(1)} s`, x, y + rad + 24, COLORS[i], 6)
   }
@@ -589,23 +639,25 @@ export class RaceRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, String(i + 1), x, y + 2, 'white', 5)
-    // "Left" or "Right" with an arrow to that side, under the badge
+    // "Left" or "Right" with an arrow to that side, under the badge; nobody to tell apart in the time trial
     const ly = y + 50
-    const tip = right ? x + 30 : x - 30
-    const back = right ? x + 14 : x - 14
-    ctx.beginPath()
-    ctx.moveTo(tip, ly)
-    ctx.lineTo(back, ly - 11)
-    ctx.lineTo(back, ly + 11)
-    ctx.closePath()
-    ctx.fillStyle = COLORS[i]
-    ctx.fill()
-    ctx.lineWidth = 3
-    ctx.strokeStyle = 'white'
-    ctx.stroke()
-    ctx.font = TAG_FONT
-    ctx.textAlign = right ? 'right' : 'left'
-    drawOutlinedText(ctx, right ? 'Right' : 'Left', right ? back - 6 : back + 6, ly + 1, COLORS[i], 5)
+    if (!this.solo) {
+      const tip = right ? x + 30 : x - 30
+      const back = right ? x + 14 : x - 14
+      ctx.beginPath()
+      ctx.moveTo(tip, ly)
+      ctx.lineTo(back, ly - 11)
+      ctx.lineTo(back, ly + 11)
+      ctx.closePath()
+      ctx.fillStyle = COLORS[i]
+      ctx.fill()
+      ctx.lineWidth = 3
+      ctx.strokeStyle = 'white'
+      ctx.stroke()
+      ctx.font = TAG_FONT
+      ctx.textAlign = right ? 'right' : 'left'
+      drawOutlinedText(ctx, right ? 'Right' : 'Left', right ? back - 6 : back + 6, ly + 1, COLORS[i], 5)
+    }
 
     // Speed meter: fills up when the kid runs faster
     const w = Math.min(220, this.width * 0.18)
@@ -698,11 +750,24 @@ export class RaceRenderer {
     ctx.font = TAG_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    for (let i = 1; i >= 0; i--) {
+    if (state.ghost) {
+      // The ghost of the best run, see-through
+      const gx = x0 + Math.min(1, state.ghostDistance / TRACK_M) * (x1 - x0)
+      ctx.globalAlpha = 0.6
+      ctx.beginPath()
+      ctx.arc(gx, mid + 6, 14, 0, Math.PI * 2)
+      ctx.fillStyle = 'white'
+      ctx.fill()
+      ctx.lineWidth = 3
+      ctx.strokeStyle = INK
+      ctx.stroke()
+      ctx.globalAlpha = 1
+    }
+    for (let i = this.lanes - 1; i >= 0; i--) {
       const r = state.runners[i]
       const mx = x0 + Math.min(1, r.distance / TRACK_M) * (x1 - x0)
       const my = mid + (i === 0 ? -6 : 6)
-      const leading = r.distance > state.runners[1 - i].distance + 0.5
+      const leading = this.solo ? r.distance > state.ghostDistance + 0.5 : r.distance > state.runners[1 - i].distance + 0.5
       const rad = leading ? 19 + Math.sin(now / 150) * 1.5 : 16
       ctx.beginPath()
       ctx.arc(mx, my, rad, 0, Math.PI * 2)
@@ -732,7 +797,7 @@ export class RaceRenderer {
     ctx.fillStyle = INK
     // The time stops when the last racer crosses the line
     const [a, b] = state.runners
-    const end = Math.max(a.finishTime, b.finishTime) * 1000
+    const end = (this.solo ? a.finishTime : Math.max(a.finishTime, b.finishTime)) * 1000
     ctx.fillText(((Number.isNaN(end) ? state.clock : end) / 1000).toFixed(1), tx, mid + 2)
   }
 

@@ -1,5 +1,6 @@
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
+import type { Ghost } from './ghost'
 
 /** Length of the race in meters. One step moves a racer about one meter. */
 export const TRACK_M = 100
@@ -62,6 +63,8 @@ const LATE_MS = 12_000
 const CHEER_MS = 3000
 /** Safety cap on the whole race. */
 const MAX_RACE_MS = 150_000
+/** Time trial: the run is saved as the racer's distance every this many ms of race time, for the ghost. */
+export const TRACE_MS = 250
 
 export interface Runner {
   // Standing pose, from the countdown, in camera frame units
@@ -145,8 +148,27 @@ export class RaceState {
   private finished = 0
   private firstFinishAt = 0
   private doneAt = 0
+  /** Racers in this race: 2, or 1 in the time trial. */
+  private readonly count: number
+  /** Time trial: Blue's distance every TRACE_MS of this run. */
+  readonly trace: number[] = []
+  /** Time trial: the best run so far, or null before the first finished run. */
+  ghost: Ghost | null = null
 
-  constructor(private readonly events: RaceEvents) {}
+  /** `solo`: the time trial, Blue alone against the clock and the ghost of the best run. */
+  constructor(private readonly events: RaceEvents, readonly solo = false) {
+    this.count = solo ? 1 : 2
+  }
+
+  /** The ghost's distance now, in meters. */
+  get ghostDistance(): number {
+    const g = this.ghost?.trace
+    if (!g || g.length === 0) return 0
+    const at = this.clock / TRACE_MS
+    const k = Math.floor(at)
+    if (k >= g.length - 1) return g[g.length - 1]
+    return g[k] + (g[k + 1] - g[k]) * (at - k)
+  }
 
   reset(): void {
     this.clock = 0
@@ -158,6 +180,7 @@ export class RaceState {
     this.firstFinishAt = 0
     this.doneAt = 0
     this.hurdles.length = 0
+    this.trace.length = 0
     // Fair: both lanes get the same hurdles, a little different every race
     for (let d = 14 + Math.random() * 3; d < TRACK_M - 9; d += 11 + Math.random() * 4) this.hurdles.push(d)
     for (const r of this.runners) {
@@ -207,7 +230,7 @@ export class RaceState {
   /** Reads steps and jumps from the camera, by player number (pose/players). Before the race
    *  it learns how each kid stands. `time` is frame.timestamp (ms, the same clock as performance.now). */
   setPeople(people: readonly (TrackedPerson | null)[], time: number): void {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const person = people[i]
       if (person) this.readPose(i as 0 | 1, person.landmarks, time)
     }
@@ -333,7 +356,7 @@ export class RaceState {
 
     // A missing player pauses the race gently; the shell asks them to come back
     let pace = 1
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const r = this.runners[i]
       const target = this.isPresent(i, now) || this.doneAt > 0 ? 1 : 0
       r.presence += (target - r.presence) * Math.min(1, 0.12 * f)
@@ -341,13 +364,19 @@ export class RaceState {
       pace = Math.min(pace, r.presence)
     }
 
-    this.updateSlowMotion(now)
+    if (!this.solo) this.updateSlowMotion(now)
     this.timeScale += ((this.slowMotion ? SLOW_SCALE : 1) - this.timeScale) * Math.min(1, 0.15 * f)
     const dt = deltaTime * pace * this.timeScale
     const before = this.clock
     this.clock += dt
 
-    for (let i = 0; i < 2; i++) this.move(i as 0 | 1, dt, before, now)
+    for (let i = 0; i < this.count; i++) this.move(i as 0 | 1, dt, before, now)
+
+    // Time trial: keep the run for the ghost, until the finish line
+    const blue = this.runners[0]
+    if (this.solo && Number.isNaN(blue.finishTime)) {
+      while (this.trace.length * TRACE_MS <= this.clock) this.trace.push(Math.min(TRACK_M, blue.distance))
+    }
   }
 
   private updateSlowMotion(now: number): void {
@@ -422,7 +451,10 @@ export class RaceState {
       r.finishTime = (before + dt * k) / 1000
       r.place = ++this.finished
       r.air = r.airDur = 0
-      if (r.place === 1) {
+      if (this.solo) {
+        this.trace.push(TRACK_M)
+        this.doneAt = now + CHEER_MS
+      } else if (r.place === 1) {
         this.firstFinishAt = now
       } else {
         const other = this.runners[1 - i]

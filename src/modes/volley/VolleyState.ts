@@ -5,6 +5,8 @@ import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
 
 export const ROUND_MS = 90_000
+/** Keep-up (solo) is shorter: one kid plays all the time. */
+export const SOLO_ROUND_MS = 60_000
 export const FINAL_MS = 10_000
 export const WIN_POINTS = 7
 /** Balls over the net in one rally before the party ball joins. */
@@ -83,6 +85,8 @@ export interface VolleyEvents {
   over(rally: number): void
   party(ball: Ball): void
   point(scorer: 0 | 1, ball: Ball): void
+  /** Keep-up: the ball fell in the sand after `hits` hits in a row. */
+  drop(ball: Ball, hits: number): void
   missedServe(server: 0 | 1, ball: Ball): void
   tick(secondsLeft: number): void
   finalStretch(): void
@@ -108,9 +112,15 @@ export class VolleyState {
   server: 0 | 1 = 0
   /** Game time when the current phase started. */
   phaseStart = 0
-  /** Times the ball went over the net in this rally, and the best rally of the round. */
+  /**
+   * Times the ball went over the net in this rally, and the best rally of the round. In
+   * keep-up: hits in a row without a drop, and the most of the round.
+   */
   rally = 0
   bestRally = 0
+  /** Every hit of the round. */
+  hits = 0
+  readonly roundMs: number
   /** Who scored the last point, for the point pause. */
   lastScorer: 0 | 1 = 0
   /** Players by side: 0 Blue on the left, 1 Pink on the right. */
@@ -124,9 +134,13 @@ export class VolleyState {
   /** Which kid plays which side. */
   private readonly sides = new Sides()
   private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
+  /** Players in this game: 2, or 1 for keep-up, with no net and the whole screen for Blue. */
+  private readonly count: number
 
-  constructor(private readonly events: VolleyEvents) {
+  constructor(private readonly events: VolleyEvents, readonly solo = false) {
     for (let i = 0; i < MAX_BALLS; i++) this.balls.push(ball())
+    this.count = solo ? 1 : 2
+    this.roundMs = solo ? SOLO_ROUND_MS : ROUND_MS
   }
 
   get groundY(): number {
@@ -150,7 +164,7 @@ export class VolleyState {
   }
 
   get remaining(): number {
-    return Math.max(0, ROUND_MS - this.clock)
+    return Math.max(0, this.roundMs - this.clock)
   }
 
   get inFinal(): boolean {
@@ -165,13 +179,13 @@ export class VolleyState {
   get finished(): boolean {
     if (this.phase === 'point') {
       if (this.clock - this.phaseStart < POINT_PAUSE_MS) return false
-      return this.matchWon || this.clock >= ROUND_MS
+      return this.matchWon || this.clock >= this.roundMs
     }
-    return this.clock >= ROUND_MS
+    return this.clock >= this.roundMs
   }
 
   get matchWon(): boolean {
-    return this.players[0].score >= WIN_POINTS || this.players[1].score >= WIN_POINTS
+    return !this.solo && (this.players[0].score >= WIN_POINTS || this.players[1].score >= WIN_POINTS)
   }
 
   resize(width: number, height: number): void {
@@ -198,10 +212,11 @@ export class VolleyState {
 
   reset(): void {
     this.clock = 0
-    this.lastSecond = Math.ceil(ROUND_MS / 1000)
+    this.lastSecond = Math.ceil(this.roundMs / 1000)
     this.final = false
     this.rally = 0
     this.bestRally = 0
+    this.hits = 0
     this.server = 0
     // Who is Blue is decided again from where the kids stand
     this.sides.reset()
@@ -224,9 +239,10 @@ export class VolleyState {
   setPeople(players: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
     const rect = coverRect(this.width, this.height, aspect)
     const bySide = this.bySide
-    this.sides.assign(players, rect, this.width, now, bySide)
+    if (this.solo) bySide[0] = players[0] ?? null
+    else this.sides.assign(players, rect, this.width, now, bySide)
     const r = this.handRadius
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const person = bySide[i]
       if (person && aimHitPoints(this.players[i].points, person, rect, r, HEAD)) this.players[i].seenAt = now
     }
@@ -236,7 +252,7 @@ export class VolleyState {
   trackHands(now: number): void {
     const dt = Math.min(now - this.lastTick, 50)
     this.lastTick = now
-    for (let i = 0; i < 2; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
+    for (let i = 0; i < this.count; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
   update(deltaTime: number, now: number): void {
@@ -245,7 +261,7 @@ export class VolleyState {
 
     // A missing player slows the game down to a stop; the shell asks them to come back
     let pace = 1
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       const p = this.players[i]
       const target = this.isPresent(i as 0 | 1, now) ? 1 : 0
       p.presence += (target - p.presence) * Math.min(1, 0.12 * f)
@@ -266,7 +282,7 @@ export class VolleyState {
     }
 
     if (this.phase === 'point') {
-      if (this.clock - this.phaseStart >= POINT_PAUSE_MS && !this.matchWon && this.clock < ROUND_MS) {
+      if (this.clock - this.phaseStart >= POINT_PAUSE_MS && !this.matchWon && this.clock < this.roundMs) {
         this.startServe()
       }
       for (const pt of this.players[0].points) this.markChecked(pt)
@@ -304,7 +320,8 @@ export class VolleyState {
     this.partyDone = false
     for (const b of this.balls) b.active = false
     const b = this.balls[0]
-    const x = this.server === 0 ? this.width * 0.25 : this.width * 0.75
+    // Keep-up: the ball floats over the middle, where the kid stands
+    const x = this.solo ? this.width * (0.4 + Math.random() * 0.2) : this.server === 0 ? this.width * 0.25 : this.width * 0.75
     this.launch(b, false, x, this.height * 0.32)
     b.hoverUntil = this.clock + SERVE_HOVER_MS
     this.events.serve(this.server, b)
@@ -350,12 +367,12 @@ export class VolleyState {
       b.x += b.vx * s
       b.y += b.vy * s
       this.collideWalls(b)
-      this.collideNet(b)
+      if (!this.solo) this.collideNet(b)
     }
 
     // Count the ball going over the net
     const mid = this.width / 2
-    if ((b.lastX - mid) * (b.x - mid) < 0 && b.y < this.netTop && b.touched) {
+    if (!this.solo && (b.lastX - mid) * (b.x - mid) < 0 && b.y < this.netTop && b.touched) {
       this.rally++
       this.bestRally = Math.max(this.bestRally, this.rally)
       this.events.over(this.rally)
@@ -424,9 +441,9 @@ export class VolleyState {
 
   private checkHits(b: Ball): void {
     const mid = this.width / 2
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < this.count; i++) {
       // Each player plays on their own half (plus a little reach over the middle)
-      if (i === 0 ? b.x > mid + b.r * 0.5 : b.x < mid - b.r * 0.5) continue
+      if (!this.solo && (i === 0 ? b.x > mid + b.r * 0.5 : b.x < mid - b.r * 0.5)) continue
       if (this.clock < b.cooldown[i]) continue
       const p = this.players[i]
       if (p.presence < 0.5) continue
@@ -448,7 +465,8 @@ export class VolleyState {
   private hit(b: Ball, i: 0 | 1, pt: HitPoint): void {
     const H = this.height
     const g = GRAVITY * H
-    const toward = i === 0 ? 1 : -1
+    // Keep-up: no net, the ball goes up and comes down a bit to the side, toward the middle
+    const toward = this.solo ? (b.x < this.width / 2 ? 1 : -1) * (Math.random() < 0.8 ? 1 : -1) : i === 0 ? 1 : -1
     const mid = this.width / 2
 
     const apex = H * APEX_Y - clamp(-pt.vy * 0.6, 0, H * 0.06)
@@ -457,17 +475,20 @@ export class VolleyState {
     const top = b.y - rise
     const flight = up / g + Math.sqrt(2 * Math.max(0, this.groundY - top) / g)
     // Aim for the middle of the other half; the swing moves the aim a bit
-    const targetX = mid + toward * this.width * (0.2 + Math.random() * 0.1) + clamp(pt.vx * 8, -this.width * 0.1, this.width * 0.1)
-    let vx = ((targetX - b.x) / flight) * 1.15
+    const swing = clamp(pt.vx * 8, -this.width * 0.1, this.width * 0.1)
+    const targetX = this.solo
+      ? clamp(b.x + toward * this.width * (0.05 + Math.random() * 0.12) + swing, this.width * 0.2, this.width * 0.8)
+      : mid + toward * this.width * (0.2 + Math.random() * 0.1) + swing
+    let vx = ((targetX - b.x) / flight) * (this.solo ? 1 : 1.15)
 
     // Near the net and low: go up first, so the arc clears the net top
     const safeY = this.netTop - b.r * 1.3
     const toNet = (mid - b.x) * toward
-    if (b.y > safeY && toNet > 0) {
+    if (!this.solo && b.y > safeY && toNet > 0) {
       const t = (up - Math.sqrt(Math.max(0, up * up - 2 * g * (b.y - safeY)))) / g
       if (t > 0 && Math.abs(vx) * t > toNet - this.netHalf) vx = (toward * Math.max(0, toNet - this.netHalf)) / t
     }
-    if (vx * toward < H * 0.0015) vx = toward * H * 0.0015
+    if (!this.solo && vx * toward < H * 0.0015) vx = toward * H * 0.0015
 
     let vy = -up
     const max = MAX_SPEED * H
@@ -487,8 +508,14 @@ export class VolleyState {
     b.squash = 1
     b.spinSpeed = clamp(vx / b.r + pt.vx * 0.01, -0.3, 0.3)
     if (this.phase === 'serve') this.phase = 'play'
+    this.hits++
+    if (this.solo) {
+      this.rally++
+      this.bestRally = Math.max(this.bestRally, this.rally)
+    }
     const power = clamp(Math.hypot(pt.vx, pt.vy) / (H * 0.03), 0, 1)
     this.events.hit(i, b, power)
+    if (this.solo) this.events.over(this.rally)
   }
 
   private startParty(main: Ball): void {
@@ -518,6 +545,10 @@ export class VolleyState {
     if (!b.touched) {
       // Nobody touched the serve: no point, the same player serves again
       this.events.missedServe(this.server, b)
+      return true
+    }
+    if (this.solo) {
+      this.events.drop(b, this.rally)
       return true
     }
     const scorer = (1 - side) as 0 | 1
