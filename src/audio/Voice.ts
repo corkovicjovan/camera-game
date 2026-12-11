@@ -1,12 +1,20 @@
 /**
- * Voice coach: speaks short lines with the browser's own speech synthesis, for kids who
- * cannot read the hints yet. No audio files and no downloads: the voices come with the
- * system, and a voice that runs on the device is preferred.
+ * Voice coach: speaks short lines for kids who cannot read the hints yet.
+ *
+ * Each line is a recorded MP3 file (scripts/voice/lines.tsv, made with Kitten TTS by
+ * scripts/voice/generate.py), played through the Web Audio context of the AudioManager, so the
+ * voice sounds the same on every device. The coach finds the recording by the text the game
+ * says. A line that has several recordings plays one of them, never the one played last time.
+ * A text without a recording, or a file that does not load, falls back to the speech synthesis
+ * of the browser.
  *
  * One line at a time. A new line waits for the line being spoken, and only the newest
  * waiting line is kept, so the coach never talks over itself or falls behind the game.
  * The coach is silent while the sound is muted, and the menu can turn it off.
  */
+import type { AudioManager } from './AudioManager'
+import { VOICE_LINES, type VoiceClip } from './voiceLines.generated'
+import { findClips } from './voiceMatch'
 
 const STORAGE_KEY = 'camera-game-voice'
 /** A line that waited longer than this is old news and is dropped. */
@@ -17,9 +25,16 @@ const STALE_MS = 2500
  */
 const LINE_MS = 1500
 const LINE_MS_PER_CHAR = 100
-/** A little quicker and higher than the default voice: friendlier for kids. */
+/** A recording that has not loaded after this time is skipped; it plays next time. */
+const LOAD_MS = 3000
+/** Silence between two recordings of one line ("Game over." + "Great try!"), in seconds. */
+const CLIP_GAP = 0.12
+const VOICE_VOLUME = 1
+/** Synthesis fallback: a little quicker and higher than the default voice, friendlier for kids. */
 const RATE = 1.05
 const PITCH = 1.15
+/** Loaded at the first tap, so "3, 2, 1, Go!" is on time. */
+const PRELOAD = ['Three', 'Two', 'One', 'Go!']
 
 export interface SayOptions {
   /** Stops the line being spoken and drops the waiting line, for "3, 2, 1" or "Freeze!". */
@@ -37,26 +52,35 @@ interface Line {
 interface Speaking {
   done: () => void
   timer: number
+  /** Silences the line at once. */
+  cut: () => void
 }
 
 export class Voice {
   private readonly synth: SpeechSynthesis | null = 'speechSynthesis' in window ? window.speechSynthesis : null
+  private readonly webAudio = 'AudioContext' in window
   private on = loadEnabled()
   private voice: SpeechSynthesisVoice | null = null
   private current: Speaking | null = null
   private waiting: Line | null = null
   private readonly lastSaid = new Map<string, number>()
+  /** Decoded recordings by file. */
+  private readonly buffers = new Map<string, Promise<AudioBuffer>>()
+  /** The variant played last, by the first clip of its group. */
+  private readonly lastVariant = new Map<VoiceClip, VoiceClip>()
+  private output: GainNode | null = null
+  private unlocked = false
 
-  constructor(private readonly isMuted: () => boolean) {
+  constructor(private readonly audio: AudioManager) {
     if (!this.synth) return
     this.pickVoice()
     // The voice list often loads after the page
     this.synth.addEventListener('voiceschanged', () => this.pickVoice())
   }
 
-  /** False when the browser has no speech synthesis; the menu then hides the switch. */
+  /** False when the browser can play neither recordings nor speech; the menu then hides the switch. */
   get available(): boolean {
-    return this.synth !== null
+    return this.webAudio || this.synth !== null
   }
 
   get enabled(): boolean {
@@ -74,11 +98,26 @@ export class Voice {
   }
 
   /**
+   * Call in a tap handler, before any `await`: iOS plays sound only after a user gesture.
+   * Opens the audio output, primes the speech fallback and loads the countdown.
+   */
+  unlock(): void {
+    if (this.webAudio) this.audio.unlock()
+    if (this.unlocked) return
+    this.unlocked = true
+    // iOS speaks later lines only after a line spoken in a gesture; an empty one is silent
+    if (this.synth) this.synth.speak(new SpeechSynthesisUtterance(''))
+    if (this.webAudio) {
+      for (const text of PRELOAD) for (const clips of findClips(text, VOICE_LINES) ?? []) for (const clip of clips) void this.load(clip)
+    }
+  }
+
+  /**
    * Speaks one short line. The promise resolves when the line ends, or at once when it is
    * not spoken (voice off, muted, dropped, stopped), so a caller can wait for it.
    */
   say(text: string, options: SayOptions = {}): Promise<void> {
-    if (!this.synth || !this.on || this.isMuted()) return Promise.resolve()
+    if (!this.available || !this.on || this.audio.muted) return Promise.resolve()
     const now = performance.now()
     if (options.repeatAfter !== undefined && now - (this.lastSaid.get(text) ?? -Infinity) < options.repeatAfter) {
       return Promise.resolve()
@@ -99,39 +138,128 @@ export class Voice {
     this.waiting = null
     if (current) {
       clearTimeout(current.timer)
+      current.cut()
+      this.audio.setDucked(false)
       current.done()
     }
     waiting?.done()
-    this.synth?.cancel()
   }
 
   private next(): void {
     const line = this.waiting
     this.waiting = null
-    if (!line || !this.synth) return
+    if (!line) return
     if (performance.now() - line.at > STALE_MS) {
       line.done()
       this.next()
       return
     }
-    const utterance = new SpeechSynthesisUtterance(line.text)
-    utterance.lang = this.voice?.lang ?? 'en-US'
-    if (this.voice) utterance.voice = this.voice
-    utterance.rate = RATE
-    utterance.pitch = PITCH
-    const speaking: Speaking = { done: line.done, timer: 0 }
+    const speaking: Speaking = { done: line.done, timer: 0, cut: () => {} }
     const finish = (): void => {
       // A stopped line also reports its end later; by then it is not the current line
       if (this.current !== speaking) return
       clearTimeout(speaking.timer)
+      // The end timer can come first: then the line is still playing
+      speaking.cut()
+      this.audio.setDucked(false)
       this.current = null
       speaking.done()
       this.next()
     }
+    this.current = speaking
+    const parts = this.webAudio ? findClips(line.text, VOICE_LINES) : null
+    if (parts) {
+      this.play(parts.map((clips) => this.pick(clips)), line.text, speaking, finish)
+    } else {
+      if (import.meta.env.DEV) console.warn(`[voice] no recording, speech synthesis: "${line.text}"`)
+      this.speak(line.text, speaking, finish)
+    }
+  }
+
+  /** Plays recordings one after the other; falls back to speech when one does not load. */
+  private play(clips: VoiceClip[], text: string, speaking: Speaking, finish: () => void): void {
+    speaking.timer = window.setTimeout(finish, LOAD_MS)
+    Promise.all(clips.map((clip) => this.load(clip))).then((buffers) => {
+      if (this.current !== speaking) return
+      const ctx = this.audio.audioContext
+      if (!this.output) {
+        this.output = ctx.createGain()
+        this.output.gain.value = VOICE_VOLUME
+        this.output.connect(ctx.destination)
+      }
+      let at = ctx.currentTime + 0.02
+      const sources = buffers.map((buffer) => {
+        const source = ctx.createBufferSource()
+        source.buffer = buffer
+        source.connect(this.output!)
+        source.start(at)
+        at += buffer.duration + CLIP_GAP
+        return source
+      })
+      sources[sources.length - 1].onended = finish
+      this.audio.setDucked(true)
+      speaking.cut = () => {
+        for (const source of sources) {
+          source.onended = null
+          source.stop()
+        }
+      }
+      // A suspended context never reports the end
+      clearTimeout(speaking.timer)
+      speaking.timer = window.setTimeout(finish, (at - ctx.currentTime) * 1000 + LINE_MS)
+      if (import.meta.env.DEV) console.info(`[voice] ${clips.map((c) => c.id).join(' + ')}`)
+    }, () => {
+      if (this.current !== speaking) return
+      clearTimeout(speaking.timer)
+      if (import.meta.env.DEV) console.warn(`[voice] recording did not load, speech synthesis: "${text}"`)
+      this.speak(text, speaking, finish)
+    })
+  }
+
+  /** A random variant, but not the one played last time. */
+  private pick(clips: readonly VoiceClip[]): VoiceClip {
+    if (clips.length === 1) return clips[0]
+    const last = this.lastVariant.get(clips[0])
+    const others = clips.filter((clip) => clip !== last)
+    const clip = others[Math.floor(Math.random() * others.length)]
+    this.lastVariant.set(clips[0], clip)
+    return clip
+  }
+
+  private load(clip: VoiceClip): Promise<AudioBuffer> {
+    let buffer = this.buffers.get(clip.file)
+    if (!buffer) {
+      buffer = fetch(import.meta.env.BASE_URL + clip.file)
+        .then((response) => {
+          if (!response.ok) throw new Error(`${clip.file}: HTTP ${response.status}`)
+          return response.arrayBuffer()
+        })
+        .then((data) => this.audio.audioContext.decodeAudioData(data))
+      // A failed load (offline, say) is tried again next time
+      buffer.catch(() => this.buffers.delete(clip.file))
+      this.buffers.set(clip.file, buffer)
+    }
+    return buffer
+  }
+
+  private speak(text: string, speaking: Speaking, finish: () => void): void {
+    if (!this.synth) {
+      finish()
+      return
+    }
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = this.voice?.lang ?? 'en-US'
+    if (this.voice) utterance.voice = this.voice
+    utterance.rate = RATE
+    utterance.pitch = PITCH
     utterance.onend = finish
     utterance.onerror = finish
-    speaking.timer = window.setTimeout(finish, LINE_MS + line.text.length * LINE_MS_PER_CHAR)
-    this.current = speaking
+    speaking.cut = () => {
+      utterance.onend = null
+      utterance.onerror = null
+      if (this.synth!.speaking) this.synth!.cancel()
+    }
+    speaking.timer = window.setTimeout(finish, LINE_MS + text.length * LINE_MS_PER_CHAR)
     this.synth.speak(utterance)
   }
 

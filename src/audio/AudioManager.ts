@@ -8,6 +8,8 @@ const MUSIC_CHORDS = [
 ]
 const ARPEGGIO = [0, 1, 2, 1, 3, 2, 1, 2] // chord-note index per eighth note
 const MUSIC_VOLUME = 0.07
+/** The music plays this much quieter while the voice speaks. */
+const DUCKED = 0.35
 const SCHEDULE_AHEAD = 0.15 // seconds
 const MUSIC_START_DELAY = 0.05 // seconds from startMusic() to the first beat
 
@@ -31,9 +33,38 @@ export class AudioManager {
   private musicStep = 0
   private nextNoteTime = 0
   private tempo = MUSIC_TEMPO
+  private ducked = false
 
-  init(): void {
-    // Lazy init - will be created on first user interaction
+  /**
+   * Call in a tap handler, before any `await`. iOS Safari starts an AudioContext made outside a
+   * user gesture as "suspended", and resume() outside a gesture can fail. A silent sample
+   * played in the tap opens the output. The "playback" audio session plays sound even when the
+   * ringer switch of an iPhone is on silent (Safari 16.4 and newer).
+   */
+  unlock(): void {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
+    const ctx = this.ensureContext()
+    const source = ctx.createBufferSource()
+    source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    source.connect(ctx.destination)
+    source.start()
+  }
+
+  /** The shared context, for the voice clips. */
+  get audioContext(): AudioContext {
+    return this.ensureContext()
+  }
+
+  /** Makes the music quieter while the voice speaks. */
+  setDucked(ducked: boolean): void {
+    this.ducked = ducked
+    const gain = this.musicGain
+    if (gain && this.context) gain.gain.setTargetAtTime(this.musicLevel(), this.context.currentTime, 0.08)
+  }
+
+  private musicLevel(): number {
+    return this.isMuted ? 0 : this.ducked ? MUSIC_VOLUME * DUCKED : MUSIC_VOLUME
   }
 
   private ensureContext(): AudioContext {
@@ -188,7 +219,10 @@ export class AudioManager {
 
   setMuted(muted: boolean): void {
     this.isMuted = muted
-    if (this.musicGain) this.musicGain.gain.value = muted ? 0 : MUSIC_VOLUME
+    if (this.musicGain) {
+      this.musicGain.gain.cancelScheduledValues(0)
+      this.musicGain.gain.value = this.musicLevel()
+    }
   }
 
   /** Pauses or resumes all sound, e.g. while the tab is hidden. */
@@ -241,7 +275,7 @@ export class AudioManager {
       this.musicGain = ctx.createGain()
       this.musicGain.connect(ctx.destination)
     }
-    this.musicGain.gain.value = this.isMuted ? 0 : MUSIC_VOLUME
+    this.musicGain.gain.value = this.musicLevel()
     this.tempo = tempo
     this.musicStep = 0
     this.nextNoteTime = ctx.currentTime + MUSIC_START_DELAY

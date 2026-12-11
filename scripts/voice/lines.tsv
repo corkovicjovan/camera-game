@@ -1,0 +1,167 @@
+# Every line the game speaks. scripts/voice/generate.py records each row once as an MP3 file.
+#
+# Columns, separated by one tab:
+#   id     Stable name of the recording. It is part of the file name. Do not reuse an old id.
+#   key    The text that the game passes to voice.say(). The player finds the recording by this text
+#          (case, an end . ! or ? and curly quotes do not count). {n} matches any number.
+#   text   What the voice says. Empty: the voice says the key.
+#   speed  Optional. Overrides SPEED in generate.py for this row. Higher is faster.
+#
+# Rows with the same key are variants of one line. The game plays one of them at random, but never
+# the variant it played last time. Give the variants ids that end in .2, .3 and so on.
+# A text that has no row here falls back to the speech synthesis of the browser.
+id	key	text	speed
+
+# Menu
+menu.voice_on	Voice on!
+menu.voice_on.2	Voice on!	Hi there! Voice on!
+
+# Start of each game: "<title>. <how-to>", from title and description in src/modes/*/index.ts
+intro.stars	Catch the Stars. Catch stars and hearts. Dodge clouds and red Xs.	Catch the Stars! Catch stars and hearts. Dodge clouds and red X's.
+intro.runner	Rainbow Runner. Change lanes, jump and squat to dodge.	Rainbow Runner! Change lanes, jump and squat to dodge.
+intro.boxing	Robot Boxing. Punch the glowing spots. Block or dodge!	Robot Boxing! Punch the glowing spots. Block or dodge!
+intro.archery	Bow Hero. Arm out, pull back, let go to shoot!	Bow Hero! Arm out, pull back, let go to shoot!
+intro.puppets	Puppet Show. Your hands are puppets. Open wide to chomp!	Puppet Show! Your hands are puppets. Open wide to chomp!
+intro.slice	Super Slice. Swipe to slice fruit. Miss the bombs!	Super Slice! Swipe to slice fruit. Miss the bombs!
+intro.dance	Dance Party. Copy the dancer’s moves on the beat.	Dance Party! Copy the dancer’s moves on the beat.
+intro.freeze	Freeze Dance. Dance to the music. When it stops, freeze!	Freeze Dance! Dance to the music. When it stops, freeze!
+intro.bowling_solo	Solo Bowling. Step to aim, swing your arm low to roll!	Solo Bowling! Step to aim, swing your arm low to roll!
+intro.duel	Balloon Battle. Pop balloons in your color. Beat your friend!	Balloon Battle! Pop balloons in your color. Beat your friend!
+intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump the beach ball over the net!
+intro.mirror	Copy Cat. Strike a pose. Your friend has to copy it!	Copy Cat! Strike a pose. Your friend has to copy it!
+intro.race	Sprint Race. Run on the spot. Jump over the hurdles!	Sprint Race! Run on the spot. Jump over the hurdles!
+intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!
+
+# Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
+find.one	Step back until the camera can see you	Step back until the camera can see you.
+find.one.2	Step back until the camera can see you	Take a few big steps back, so I can see you!
+find.one.3	Step back until the camera can see you	A little further back. I want to see all of you!
+find.two	Two players: stand side by side so the camera sees you both	Two players! Stand side by side, so the camera sees you both.
+find.two.2	Two players: stand side by side so the camera sees you both	Two players, side by side, please! I want to see you both.
+find.two_colors	Two players: stand side by side, Blue on the left, Pink on the right	Two players! Stand side by side. Blue on the left, Pink on the right.
+find.two_colors.2	Two players: stand side by side, Blue on the left, Pink on the right	Blue on the left, Pink on the right. Stand side by side!
+find.archery	Step back so the camera can see both your arms	Step back, so the camera can see both your arms.
+find.archery.2	Step back so the camera can see both your arms	Take a step back. I need to see both of your arms!
+find.boxing	Step back so the camera sees your hands and head	Step back, so the camera sees your hands and head.
+find.boxing.2	Step back so the camera sees your hands and head	Step back, champ! I need to see your hands and your head.
+find.dance	Step back until the camera sees you from head to knees	Step back until the camera sees you from head to knees.
+find.dance.2	Step back until the camera sees you from head to knees	Back up a little! I want to see you from your head to your knees.
+find.freeze	Step back so the camera sees you. Friends can dance too!	Step back, so the camera sees you. Friends can dance too!
+find.freeze.2	Step back so the camera sees you. Friends can dance too!	Step back a bit! And bring your friends, they can dance too!
+find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.
+find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!
+find.runner	Step back so the camera sees all of you	Step back, so the camera sees all of you.
+find.runner.2	Step back so the camera sees all of you	Take a big step back. I want to see all of you!
+find.slice	Step back so the camera can see your hands	Step back, so the camera can see your hands.
+find.slice.2	Step back so the camera can see your hands	Step back and show me your hands!
+
+# Countdown: src/game/Game.ts COUNT_WORDS. A word plays every 800 ms, so keep these short.
+count.3	Three	Three!	1.05
+count.2	Two		1.15
+count.1	One		1.15
+count.go	Go!		1.15
+count.go.2	Go!	Let's go!	1.15
+count.go.3	Go!	Go go go!	1.15
+
+# Player lost (repeats every 8 s): src/game/Game.ts updateHint
+lost.hands	Come back! Hold up your hands	Come back! Hold up your hands.
+lost.hands.2	Come back! Hold up your hands	Where did your hands go? Hold them up!
+lost.one	Come back! The camera can’t see you	Come back! The camera can’t see you.
+lost.one.2	Come back! The camera can’t see you	Hey, where did you go? Come back!
+lost.one.3	Come back! The camera can’t see you	Peekaboo! Come back, so I can see you!
+lost.both	Come back! The camera can’t see you both	Come back! The camera can’t see you both.
+lost.both.2	Come back! The camera can’t see you both	Hey, come back, you two! I can’t see you both.
+turn.player1	Player 1, it’s your turn!	Player one, it’s your turn!
+turn.player1.2	Player 1, it’s your turn!	Player one, get ready!
+turn.player2	Player 2, it’s your turn!	Player two, it’s your turn!
+turn.player2.2	Player 2, it’s your turn!	Player two, get ready!
+
+# Game over: "<headline>. <cheer>", from src/game/Game.ts endRound and headline / cheer in src/modes
+over.game_over	Game over	Game over!
+over.game_over.2	Game over	And that’s the game!
+over.great_try	Great try!
+over.great_try.2	Great try!	Nice try!
+over.great_try.3	Great try!	So close! Great try!
+over.high_score	New high score!
+over.high_score.2	New high score!	Woohoo! New high score!
+over.high_score.3	New high score!	Hooray! A new high score!
+over.champion	Champion!	You’re the champion!
+over.knockout	Knockout!
+over.knockout.2	Knockout!	Pow! Knockout!
+over.time	Time!	Time’s up!
+over.blue_wins	Blue wins!
+over.blue_wins.2	Blue wins!	Hooray for Blue! Blue wins!
+over.pink_wins	Pink wins!
+over.pink_wins.2	Pink wins!	Hooray for Pink! Pink wins!
+over.green_wins	Green wins!
+over.orange_wins	Orange wins!
+over.tie	It’s a tie!
+over.tie.2	It’s a tie!	Wow, it’s a tie!
+over.bravo	Bravo!
+over.bravo.2	Bravo!	Bravo! What a show!
+over.puppy	The puppy caught you!	Woof! The puppy caught you!
+over.nice_moves	Nice moves!
+over.great_dancing	Great dancing!
+over.dance_star	Dance star!	You’re a dance star!
+over.made_it	You made it!
+over.ice_cold	Ice cold freezing!
+over.best_freezer	Best freezer on the floor!
+over.dancing_everyone	Great dancing, everyone!
+over.super_close	Super close! Play again?
+over.great_bowling	Great bowling, both of you!
+over.great_battle	Great battle, both of you!
+over.copy_cats	Perfect copy cats!
+over.great_posing	Great posing, both of you!
+over.photo_finish	What a photo finish!
+over.great_race	Great race, both of you!
+over.great_game	Great game, both of you!
+over.dodging	Great dodging: {n} saves!	Wow, great dodging!
+over.rally	Longest rally: {n} times over the net!	What a rally!
+
+# Calibration: src/game/CalibrationWizard.ts
+cal.tpose	Stand tall and hold your arms out like a T.
+cal.tpose.2	Stand tall and hold your arms out like a T.	Arms out wide, like a big letter T!
+cal.reach	Now reach up high, to the sky!
+cal.reach.2	Now reach up high, to the sky!	Reach up high! Touch the sky!
+cal.swing	Swing one arm forward and back, like you roll a ball.
+cal.swing.2	Swing one arm forward and back, like you roll a ball.	Swing your arm back and forward, like a bowling ball!
+cal.welcome	Welcome back!
+cal.welcome.2	Welcome back!	Hey, welcome back!
+cal.great	Great!
+cal.great.2	Great!	Awesome!
+cal.great.3	Great!	Super!
+cal.all_set	All set!
+cal.all_set.2	All set!	All set! Let’s play!
+
+# Freeze Dance: src/modes/freeze/index.ts, player names from src/modes/freeze/FreezeRenderer.ts
+freeze.dance	Dance!
+freeze.dance.2	Dance!	Let’s dance!
+freeze.dance.3	Dance!	Dance, dance, dance!
+freeze.faster	Faster! Dance!
+freeze.faster.2	Faster! Dance!	Faster now! Dance!
+freeze.last	Last round! Dance!
+freeze.freeze	Freeze!
+freeze.freeze.2	Freeze!	And... freeze!
+freeze.freeze.3	Freeze!	Freeze! Like a statue!
+freeze.you_moved	You moved!	Oops! You moved!
+freeze.you_moved.2	You moved!	I saw that wiggle!
+freeze.blue_moved	Blue moved!
+freeze.pink_moved	Pink moved!
+freeze.green_moved	Green moved!
+freeze.orange_moved	Orange moved!
+freeze.blue_out	Blue is out!
+freeze.pink_out	Pink is out!
+freeze.green_out	Green is out!
+freeze.orange_out	Orange is out!
+freeze.great_freeze	Great freeze!
+freeze.great_freeze.2	Great freeze!	Wow, frozen solid!
+freeze.great_freeze.3	Great freeze!	Like an ice statue!
+freeze.everyone_froze	Everyone froze!
+freeze.everyone_froze.2	Everyone froze!	Brrr! Everyone froze!
+freeze.keep_dancing	Keep dancing!
+freeze.keep_dancing.2	Keep dancing!	Don’t stop! Keep dancing!
+freeze.keep_dancing.3	Keep dancing!	Wiggle wiggle! Keep dancing!
+freeze.blue_keep_dancing	Blue, keep dancing!
+freeze.pink_keep_dancing	Pink, keep dancing!
+freeze.green_keep_dancing	Green, keep dancing!
+freeze.orange_keep_dancing	Orange, keep dancing!

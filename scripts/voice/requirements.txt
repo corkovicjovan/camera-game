@@ -1,0 +1,13 @@
+# Python packages for scripts/voice/generate.py (Python 3.10 to 3.12). Developer machine only.
+#   python3.12 -m venv scripts/voice/.venv
+#   scripts/voice/.venv/bin/pip install -r scripts/voice/requirements.txt
+kittenml==0.9.9
+huggingface-hub==2.7.0
+numpy==2.5.5
+soundfile==0.14.0
+# The packages below change the sound too, so they are pinned as well
+onnxruntime==1.32.0
+misaki==0.9.4
+spacy==3.8.21
+# English model for spaCy (MIT). kittenml downloads it at the first run when it is missing
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
