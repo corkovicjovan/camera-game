@@ -1,4 +1,5 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
+import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
@@ -14,7 +15,10 @@ const HOLD_MS = 200
 const LOW = 0.25
 const RAMP = 2
 
-/** Width of the silhouette drawn from the pose points (Lite); the upscale softens its edges. */
+/**
+ * Width of the silhouette drawn from the pose or hand points; the upscale to the camera
+ * size softens its edges, so the cut-out of Camera mode gets a soft edge for free.
+ */
 const FIGURE_WIDTH = 128
 /**
  * The drawn figure, in torso lengths (shoulders to hips): limb thickness, from the first
@@ -29,7 +33,19 @@ const LIMBS: readonly (readonly [number, number, number])[] = [
 const TORSO_EDGE = 0.3
 const NECK = 0.24
 const HEAD = 0.32
-const HAND = 0.13
+const HAND_RADIUS = 0.13
+/** A hand drawn from its points, in palm lengths (wrist to middle knuckle): finger and palm edge thickness. */
+const FINGER = 0.3
+const PALM_EDGE = 0.45
+/** The points of each finger, from the wrist out; the knuckles also outline the palm. */
+const FINGERS: readonly (readonly number[])[] = [
+  [HAND.wrist, HAND.thumbBase, HAND.thumbKnuckle, 3, HAND.thumbTip],
+  [HAND.indexKnuckle, 6, 7, HAND.indexTip],
+  [HAND.middleKnuckle, 10, 11, HAND.middleTip],
+  [HAND.ringKnuckle, 14, 15, HAND.ringTip],
+  [HAND.pinkyKnuckle, 18, 19, HAND.pinkyTip]
+]
+const PALM = [HAND.wrist, HAND.thumbBase, HAND.indexKnuckle, HAND.middleKnuckle, HAND.ringKnuckle, HAND.pinkyKnuckle]
 
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const ctx = canvas.getContext('2d')
@@ -77,12 +93,29 @@ export class BodySegmenter {
   }
 
   /**
-   * Lite profile, no masks: the layers come from the pose points instead. The glow is a
-   * figure drawn from the points (round limbs, a torso, a head). `camera` (Camera mode) puts
-   * the whole view in bodyCanvas, not cut out; else bodyCanvas is the figure, whose shape
-   * is all that Shadow mode uses.
+   * Lite profile, no masks: the layers come from the pose points instead. The mask is a
+   * figure drawn from the points (round limbs, a torso, a head). `camera` (Camera mode) cuts
+   * the players out of the view with it; else bodyCanvas is the figure, whose shape is all
+   * that Shadow mode uses.
    */
   figures(people: readonly TrackedPerson[], image: HTMLVideoElement | HTMLCanvasElement, camera: boolean): void {
+    const ctx = this.figureMask(image)
+    for (const person of people) drawFigure(ctx, person.landmarks, this.maskCanvas.width, this.maskCanvas.height)
+    this.fromFigure(image, camera)
+  }
+
+  /**
+   * Games without the pose model (the hands only): the mask is drawn from the hand points,
+   * so Camera mode shows the hands cut out of the view, never the room behind them.
+   */
+  hands(hands: readonly TrackedHand[], image: HTMLVideoElement | HTMLCanvasElement, camera: boolean): void {
+    const ctx = this.figureMask(image)
+    for (const hand of hands) drawHand(ctx, hand.landmarks, this.maskCanvas.width, this.maskCanvas.height)
+    this.fromFigure(image, camera)
+  }
+
+  /** Clears the small mask canvas for a figure drawn from points, at the aspect of `image`. */
+  private figureMask(image: HTMLVideoElement | HTMLCanvasElement): CanvasRenderingContext2D {
     const { width, height } = size(image)
     const w = FIGURE_WIDTH
     const h = Math.round((w * height) / width)
@@ -95,20 +128,23 @@ export class BodySegmenter {
     ctx.clearRect(0, 0, w, h)
     ctx.fillStyle = ctx.strokeStyle = 'white'
     ctx.lineCap = ctx.lineJoin = 'round'
-    for (const person of people) drawFigure(ctx, person.landmarks, w, h)
+    return ctx
+  }
 
+  /** The layers from the figure in the mask canvas: the cut-out (Camera mode), or the figure itself. */
+  private fromFigure(image: HTMLVideoElement | HTMLCanvasElement, camera: boolean): void {
     if (camera) {
-      this.fit(image)
-      this.bodyCtx.globalCompositeOperation = 'copy'
-      this.bodyCtx.drawImage(image, 0, 0, width, height)
-    } else {
-      if (this.bodyCanvas.width !== w || this.bodyCanvas.height !== h) {
-        this.bodyCanvas.width = w
-        this.bodyCanvas.height = h
-      }
-      this.bodyCtx.globalCompositeOperation = 'copy'
-      this.bodyCtx.drawImage(this.maskCanvas, 0, 0)
+      this.compose(image)
+      return
     }
+    const { width, height } = size(image)
+    const { width: w, height: h } = this.maskCanvas
+    if (this.bodyCanvas.width !== w || this.bodyCanvas.height !== h) {
+      this.bodyCanvas.width = w
+      this.bodyCanvas.height = h
+    }
+    this.bodyCtx.globalCompositeOperation = 'copy'
+    this.bodyCtx.drawImage(this.maskCanvas, 0, 0)
     const glowHeight = Math.round((GLOW_WIDTH * height) / width)
     if (this.glowCanvas.width !== GLOW_WIDTH || this.glowCanvas.height !== glowHeight) {
       this.glowCanvas.width = GLOW_WIDTH
@@ -116,15 +152,6 @@ export class BodySegmenter {
     }
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(this.maskCanvas, 0, 0, GLOW_WIDTH, glowHeight)
-  }
-
-  /** Without the pose model there are no masks: show the whole view, with a full glow. */
-  copy(image: HTMLVideoElement | HTMLCanvasElement): void {
-    const { width, height } = this.fit(image)
-    this.bodyCtx.globalCompositeOperation = 'copy'
-    this.bodyCtx.drawImage(image, 0, 0, width, height)
-    this.glowCtx.fillStyle = 'white'
-    this.glowCtx.fillRect(0, 0, this.glowCanvas.width, this.glowCanvas.height)
   }
 
   /** Sizes the layers to the picture the model saw. */
@@ -233,7 +260,7 @@ function drawFigure(ctx: CanvasRenderingContext2D, lm: readonly Landmark[], w: n
   for (const wrist of [LM.leftWrist, LM.rightWrist]) {
     if (!seen(wrist)) continue
     ctx.beginPath()
-    ctx.arc(x(wrist), y(wrist), torso * HAND, 0, Math.PI * 2)
+    ctx.arc(x(wrist), y(wrist), torso * HAND_RADIUS, 0, Math.PI * 2)
     ctx.fill()
   }
   if (seen(LM.nose)) {
@@ -247,4 +274,27 @@ function drawFigure(ctx: CanvasRenderingContext2D, lm: readonly Landmark[], w: n
     ctx.arc(x(LM.nose), y(LM.nose) - torso * HEAD * 0.3, torso * HEAD, 0, Math.PI * 2)
     ctx.fill()
   }
+}
+
+/** One hand as a filled shape (a palm and round fingers), mirrored like `drawFigure`. */
+function drawHand(ctx: CanvasRenderingContext2D, lm: readonly Landmark[], w: number, h: number): void {
+  const x = (i: number): number => (1 - lm[i].x) * w
+  const y = (i: number): number => lm[i].y * h
+  const palm = Math.hypot(x(HAND.middleKnuckle) - x(HAND.wrist), y(HAND.middleKnuckle) - y(HAND.wrist))
+  if (!(palm > 0)) return
+
+  ctx.lineWidth = palm * PALM_EDGE
+  ctx.beginPath()
+  for (const i of PALM) ctx.lineTo(x(i), y(i))
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.lineWidth = palm * FINGER
+  ctx.beginPath()
+  for (const finger of FINGERS) {
+    ctx.moveTo(x(finger[0]), y(finger[0]))
+    for (let i = 1; i < finger.length; i++) ctx.lineTo(x(finger[i]), y(finger[i]))
+  }
+  ctx.stroke()
 }

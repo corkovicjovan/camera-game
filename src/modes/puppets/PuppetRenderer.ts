@@ -13,8 +13,8 @@ const SPRITE_FILL = 0.85
 const CURTAIN = 0.075
 const VALANCE = 0.1
 const BOARD = 0.11
-/** How much of the camera picture shows through behind the puppets. */
-const CAMERA_ALPHA = 0.3
+/** How strong the hands cut out of the camera picture show behind the puppets. */
+const HANDS_ALPHA = 0.6
 const SICK_GREEN = '#6FCF3A'
 /** The hinge of the jaws, in head radii (x toward the snout, y down). */
 const HINGE_X = -0.55
@@ -64,7 +64,7 @@ export class PuppetRenderer {
     const ctx = this.ctx
     const backdrop = this.scene.layer
     if (backdrop) drawLayer(ctx, backdrop, 0, 0)
-    this.drawCamera(aspect)
+    this.drawHands(aspect)
 
     // Puppets that face the audience most go in front: draw the smallest (farthest) first
     const puppets = [...state.puppets].sort((a, b) => a.r - b.r)
@@ -79,16 +79,17 @@ export class PuppetRenderer {
   }
 
   /**
-   * The mirrored camera view, faded, so kids see their hands behind the puppets. Display
-   * modes without the camera picture show only the stage: the puppets follow the hands.
+   * The mirrored hands, cut out of the camera picture (vision/layerPlan), so kids see their
+   * hands behind the puppets over the forest set, not the room. Display modes without the
+   * camera picture show only the stage: the puppets follow the hands.
    */
-  private drawCamera(aspect: number): void {
+  private drawHands(aspect: number): void {
     const canvas = this.body?.bodyCanvas
     if (!canvas || canvas.width === 0 || !displayShowsCamera()) return
     const rect = coverRect(this.width, this.height, aspect)
     const ctx = this.ctx
     ctx.save()
-    ctx.globalAlpha = CAMERA_ALPHA
+    ctx.globalAlpha = HANDS_ALPHA
     ctx.translate(rect.x + rect.width, rect.y)
     ctx.scale(-1, 1)
     ctx.drawImage(canvas, 0, 0, rect.width, rect.height)
