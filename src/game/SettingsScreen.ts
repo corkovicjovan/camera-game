@@ -6,14 +6,15 @@ import { costumeInfo, DISPLAY_MODES, displayInfo, displayMode, setCostume, setDi
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
 import type { GameAge } from '../modes/types'
 import { artUrl } from './art'
-import { DIFFICULTY_NOTE, LEVEL_INFO, type Level } from './level'
+import { LEVEL_INFO, type Level } from './level'
 import { ageBadge, FILTER_AGES, PLAYER_BADGES, playersText } from './menuGroups'
 import { settings, stepVolume, VOLUME_STEPS, type CameraFacing } from './settings'
+import { lang, LANGS, setLang, t, type Lang } from '../i18n'
 
 /**
- * The Settings screen, opened from the one Settings button on the menu. Five sections with a
- * picture or an icon each: Look, Sound, Camera, Games (difficulty and menu filter) and
- * Players. Every choice applies at once and is saved.
+ * The Settings screen, opened from the one Settings button on the menu. Six sections with a
+ * picture or an icon each: Language, Look, Sound, Camera, Games (difficulty and menu filter)
+ * and Players. Every choice applies at once and is saved.
  * The buttons are big and carry `data-dwell`, so a held hand can press them too. The shell's
  * Back button (nav.ts) closes it.
  */
@@ -38,18 +39,12 @@ const SECTION_ART = {
   players: 'settings/section-players.webp'
 }
 /** Sections without a picture in public/art show this emoji instead. */
-const SECTION_ICON = { games: '🎮' }
+const SECTION_ICON = { language: '🌐', games: '🎮' }
 
-// The text of the Games section
-const GAMES_TEXT = {
-  title: 'Games',
-  difficulty: 'Difficulty',
-  filter: 'Menu filter',
-  filterToggle: 'Show only games that fit',
-  filterOff: 'Off: the menu shows all games.',
-  filterOn: 'The menu shows only the games for this age and this many players. “Show all” on the menu turns the filter off.',
-  age: 'Age of the kids',
-  players: 'Players'
+/** Each language by its own name, so a player finds it in any language. */
+const LANG_NAMES: Record<Lang, { icon: string; name: string }> = {
+  en: { icon: '🇬🇧', name: 'English' }, // i18n-ignore: the name of the language itself
+  sr: { icon: '🇷🇸', name: 'Srpski' } // i18n-ignore
 }
 /** The costume pictures of the Avatar robot (public/art/costumes); "none" shows its emoji. */
 const COSTUMES: readonly Costume[] = ['none', 'cape', 'cat-ears', 'crown', 'helmet']
@@ -82,17 +77,17 @@ export function lookTiles(): string {
 /** A switch with a picture and an "on" or "off" text, pressed state in aria-pressed. */
 function toggle(action: string, on: boolean, icon: string, label: string): string {
   return `<button class="settings-toggle" data-action="${action}" data-dwell aria-pressed="${on}">
-    <span class="settings-icon" aria-hidden="true">${icon}</span><span>${label}</span><b>${on ? 'On' : 'Off'}</b></button>`
+    <span class="settings-icon" aria-hidden="true">${icon}</span><span>${label}</span><b>${on ? t('settings.on') : t('settings.off')}</b></button>`
 }
 
 function volume(kind: 'music' | 'voice', value: number, icon: string, label: string): string {
   const step = Math.round(value * VOLUME_STEPS)
   const pips = Array.from({ length: VOLUME_STEPS }, (_, i) => `<i class="${i < step ? 'on' : ''}"></i>`).join('')
-  return `<div class="settings-volume" role="group" aria-label="${label} volume">
+  return `<div class="settings-volume" role="group" aria-label="${t('settings.volume', { label })}">
     <span class="settings-volume-label"><span class="settings-icon" aria-hidden="true">${icon}</span>${label}</span>
-    <button class="volume-step" data-action="${kind}" data-step="-1" data-dwell aria-label="${label} quieter"${step === 0 ? ' disabled' : ''}>−</button>
-    <span class="volume-pips" role="meter" aria-label="${label} volume" aria-valuemin="0" aria-valuemax="${VOLUME_STEPS}" aria-valuenow="${step}">${pips}</span>
-    <button class="volume-step" data-action="${kind}" data-step="1" data-dwell aria-label="${label} louder"${step === VOLUME_STEPS ? ' disabled' : ''}>+</button>
+    <button class="volume-step" data-action="${kind}" data-step="-1" data-dwell aria-label="${t('settings.quieter', { label })}"${step === 0 ? ' disabled' : ''}>−</button>
+    <span class="volume-pips" role="meter" aria-label="${t('settings.volume', { label })}" aria-valuemin="0" aria-valuemax="${VOLUME_STEPS}" aria-valuenow="${step}">${pips}</span>
+    <button class="volume-step" data-action="${kind}" data-step="1" data-dwell aria-label="${t('settings.louder', { label })}"${step === VOLUME_STEPS ? ' disabled' : ''}>+</button>
   </div>`
 }
 
@@ -142,62 +137,69 @@ export class SettingsScreen {
       return `<button class="costume-chip" data-costume="${costume}" data-dwell aria-pressed="${costume === currentCostume()}"
         aria-label="${label}" title="${label}">${picture}<span class="costume-label">${label}</span></button>`
     }).join('')
-    const cameras: [CameraFacing, string, string][] = [['front', '🤳', 'Front'], ['back', '📷', 'Back']]
+    const cameras: [CameraFacing, string, string][] = [['front', '🤳', t('settings.front')], ['back', '📷', t('settings.back')]]
     const reason = liteAutoReason()
     const player = this.actions.player()
 
     this.root.innerHTML = `
       <div class="settings">
         <header class="settings-head">
-          <h1 class="title settings-title">Settings</h1>
+          <h1 class="title settings-title">${t('settings.title')}</h1>
         </header>
         <div class="settings-sections">
-          ${section('look', 'Look', `
-            <p class="settings-note">How you show on the screen. The camera always watches your moves.</p>
+          ${section('language', t('settings.language'), `
+            <div class="settings-choice" role="group" aria-labelledby="settings-language">
+              ${LANGS.map((code) => `<button class="settings-pick" data-lang="${code}" data-dwell aria-pressed="${code === lang()}" lang="${code}">
+                <span class="settings-icon" aria-hidden="true">${LANG_NAMES[code].icon}</span>${LANG_NAMES[code].name}</button>`).join('')}
+            </div>
+          `)}
+          ${section('look', t('settings.look'), `
+            <p class="settings-note">${t('settings.lookNote')}</p>
             <div class="look-tiles">${lookTiles()}</div>
-            ${avatar ? `<p class="settings-sub">Robot costume</p><div class="costume-chips">${costumes}</div>` : ''}
+            ${avatar ? `<p class="settings-sub">${t('settings.costume')}</p><div class="costume-chips">${costumes}</div>` : ''}
           `)}
-          ${section('sound', 'Sound', `
-            ${toggle('sound', !audio.muted, audio.muted ? '🔇' : '🔊', 'Sound')}
-            ${volume('music', music, '🎵', 'Music')}
+          ${section('sound', t('settings.sound'), `
+            ${toggle('sound', !audio.muted, audio.muted ? '🔇' : '🔊', t('settings.sound'))}
+            ${volume('music', music, '🎵', t('settings.music'))}
             ${voice.available ? `
-              ${toggle('voice-on', voice.enabled, voice.enabled ? '🗣️' : '🤫', 'Voice coach')}
-              ${volume('voice', voiceVolume, '🗣️', 'Voice')}` : ''}
+              ${toggle('voice-on', voice.enabled, voice.enabled ? '🗣️' : '🤫', t('settings.voiceCoach'))}
+              ${volume('voice', voiceVolume, '🗣️', t('settings.voice'))}
+              ${lang() === 'en' ? '' : `<p class="settings-note">${t('settings.voiceNote')}</p>`}` : ''}
           `)}
-          ${section('camera', 'Camera', `
-            ${this.twoCameras ? `<div class="settings-choice" role="group" aria-label="Which camera">
+          ${section('camera', t('settings.camera'), `
+            ${this.twoCameras ? `<div class="settings-choice" role="group" aria-label="${t('settings.whichCamera')}">
               ${cameras.map(([facing, icon, label]) => `<button class="settings-pick" data-camera="${facing}" data-dwell aria-pressed="${facing === camera}">
-                <span class="settings-icon" aria-hidden="true">${icon}</span>${label} camera</button>`).join('')}
+                <span class="settings-icon" aria-hidden="true">${icon}</span>${label}</button>`).join('')}
             </div>` : ''}
-            ${toggle('mirror', mirror, '↔️', 'Mirror')}
-            <p class="settings-note">${mirror ? 'Like a mirror: you step right, you move right on the screen.' : 'The picture shows the room as the camera sees it.'}</p>
-            ${toggle('lite', liteOn(), '🐢', 'Lite: faster on slow phones')}
-            <p class="settings-note">${reason ? `On by itself: this device is slow (${reason}).` : 'Lite draws the players from their points and skips the cut-out.'}</p>
-            <button class="settings-pick settings-room" data-action="room" data-dwell><span class="settings-icon" aria-hidden="true">📐</span>Room setup: zoom the camera</button>
+            ${toggle('mirror', mirror, '↔️', t('settings.mirror'))}
+            <p class="settings-note">${mirror ? t('settings.mirrorOn') : t('settings.mirrorOff')}</p>
+            ${toggle('lite', liteOn(), '🐢', t('lite.toggle'))}
+            <p class="settings-note">${reason ? t('lite.auto', { reason }) : t('settings.liteNote')}</p>
+            <button class="settings-pick settings-room" data-action="room" data-dwell><span class="settings-icon" aria-hidden="true">📐</span>${t('settings.room')}</button>
           `)}
-          ${section('games', GAMES_TEXT.title, `
-            <p class="settings-sub" id="settings-difficulty">${GAMES_TEXT.difficulty}</p>
+          ${section('games', t('settings.games'), `
+            <p class="settings-sub" id="settings-difficulty">${t('settings.difficulty')}</p>
             <div class="settings-choice level-choice" role="group" aria-labelledby="settings-difficulty">
               ${LEVEL_INFO.map(({ icon, name, hint }, i) => `<button class="settings-pick" data-level="${i}" data-dwell aria-pressed="${i === this.actions.level()}">
                 <span class="settings-icon" aria-hidden="true">${icon}</span><span>${name}<small>${hint}</small></span></button>`).join('')}
             </div>
-            <p class="settings-note">${DIFFICULTY_NOTE}</p>
-            <p class="settings-sub">${GAMES_TEXT.filter}</p>
-            ${toggle('filter', filter, '🔎', GAMES_TEXT.filterToggle)}
+            <p class="settings-note">${t('level.note')}</p>
+            <p class="settings-sub">${t('settings.filter')}</p>
+            ${toggle('filter', filter, '🔎', t('settings.filterToggle'))}
             ${filter ? `
-              <div class="settings-choice level-choice" role="group" aria-label="${GAMES_TEXT.age}">
+              <div class="settings-choice level-choice" role="group" aria-label="${t('settings.age')}">
                 ${FILTER_AGES.map(({ age, ages }) => `<button class="settings-pick" data-filter-age="${age}" data-dwell aria-pressed="${age === filterAge}">
                   <span class="settings-icon" aria-hidden="true">${ageBadge(age).icon}</span><span>${ageBadge(age).text}<small>${ages}</small></span></button>`).join('')}
               </div>
-              <div class="settings-choice" role="group" aria-label="${GAMES_TEXT.players}">
+              <div class="settings-choice" role="group" aria-label="${t('settings.players')}">
                 ${([1, 2] as const).map((count) => `<button class="settings-pick" data-filter-players="${count}" data-dwell aria-pressed="${count === filterPlayers}">
                   <span class="settings-icon" aria-hidden="true">${PLAYER_BADGES[count].icon}</span>${playersText(count)}</button>`).join('')}
               </div>` : ''}
-            <p class="settings-note">${filter ? GAMES_TEXT.filterOn : GAMES_TEXT.filterOff}</p>
+            <p class="settings-note">${filter ? t('settings.filterOn') : t('settings.filterOff')}</p>
           `)}
-          ${section('players', 'Players', `
+          ${section('players', t('settings.players'), `
             <button class="settings-pick settings-player" data-action="players" data-dwell style="--profile: ${player.color}">
-              <span class="profile-dot" aria-hidden="true"></span><span>Player: ${player.name}<small>Change player</small></span></button>
+              <span class="profile-dot" aria-hidden="true"></span><span>${t('settings.player', { name: player.name })}<small>${t('settings.changePlayer')}</small></span></button>
           `)}
         </div>
       </div>
@@ -215,7 +217,10 @@ export class SettingsScreen {
     // A tap: sound may start here (iOS)
     voice.unlock()
     const data = button.dataset
-    if (data.display) {
+    if (data.lang) {
+      // The whole page changes its text at once (Game listens to the change too)
+      setLang(data.lang as Lang)
+    } else if (data.display) {
       const mode = data.display as DisplayMode
       setDisplayMode(mode)
       audio.playCatch()

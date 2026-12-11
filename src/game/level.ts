@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 /**
  * Difficulty: 0 Easy, 1 Normal, 2 Hard (before: the age presets Little, Big kid and
  * Grown-up). Settings sets it, the shell gives it to every game as `ModeContext.level`, and
@@ -10,14 +12,11 @@ export type Level = 0 | 1 | 2
  * `key` is part of the saved best-score key (see bestKey). It keeps the old preset names, so
  * the scores saved before the rename stay.
  */
-export const LEVEL_INFO: readonly { icon: string; name: string; hint: string; key: string }[] = [
-  { icon: '👶', name: 'Easy', hint: 'Slower, bigger targets', key: 'little' },
-  { icon: '🧒', name: 'Normal', hint: 'The usual game', key: 'bigkid' },
-  { icon: '🧑', name: 'Hard', hint: 'Faster, trickier', key: 'grownup' }
+export const LEVEL_INFO: readonly { icon: string; readonly name: string; readonly hint: string; key: string }[] = [
+  { icon: '👶', get name() { return t('level.0') }, get hint() { return t('level.0.hint') }, key: 'little' },
+  { icon: '🧒', get name() { return t('level.1') }, get hint() { return t('level.1.hint') }, key: 'bigkid' },
+  { icon: '🧑', get name() { return t('level.2') }, get hint() { return t('level.2.hint') }, key: 'grownup' }
 ]
-
-/** The one line that Settings shows under the difficulty choice. */
-export const DIFFICULTY_NOTE = 'Makes every game slower or faster. The menu still shows all games.'
 
 const STORAGE_KEY = 'camera-game-level'
 

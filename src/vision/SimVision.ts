@@ -290,7 +290,7 @@ export class SimVision implements VisionSource {
 
   /** The 21 MediaPipe hand points of a simulated hand, in mirrored camera coordinates. */
   private handPoints(hand: SimHand, i: number): RawHand {
-    const side = hand.side ?? (i % 2 === 0 ? 'Right' : 'Left')
+    const side = hand.side ?? (i % 2 === 0 ? 'Right' : 'Left') // i18n-ignore: a hand side
     const right = side === 'Right'
     const unit = PALM * (hand.size ?? 1)
     // Forward (where the fingers point) and up (from the thumb to the fingers), on screen

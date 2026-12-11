@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { ArcheryRenderer } from './ArcheryRenderer'
 import { ArcheryState } from './ArcheryState'
 import { ArcherySounds } from './sounds'
+import { t } from './text'
 
 declare global {
   interface Window {
@@ -47,7 +48,7 @@ export const mode: ModeDefinition = {
         const score = state.score
         return {
           score,
-          detail: `Bullseyes ${state.bullseyes}, hits ${state.hits} of ${state.shots}`,
+          detail: t('detail', { bullseyes: state.bullseyes, hits: state.hits, shots: state.shots }),
           rating: score >= RATING_SCORES[2] ? 3 : score >= RATING_SCORES[1] ? 2 : score >= RATING_SCORES[0] ? 1 : 0
         }
       },

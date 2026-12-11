@@ -7,6 +7,7 @@
  */
 
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
+import type { ShapeKey } from './text'
 
 /** Upper arm, forearm (left), upper arm, forearm (right): degrees away from hanging down, positive = outward. */
 type Arms = [number, number, number, number]
@@ -17,8 +18,8 @@ type Legs = [number, number, number, number]
 export interface ShapeSpec {
   /** 1 easy (arms only, both sides the same), 2 medium, 3 hard. */
   tier: 1 | 2 | 3
-  /** Card label, short. */
-  name: string
+  /** Card label, short: its key in text.ts. */
+  name: ShapeKey
   /** What the voice says when the wall shows up. */
   say: string
   /** Wall and card color. */
@@ -49,21 +50,21 @@ const SQUAT: Legs = [55, -20, 55, -20]
 
 const SPECS: readonly ShapeSpec[] = [
   // Tier 1: arms only, the same on both sides, for the smallest kids
-  { tier: 1, name: 'Rocket', say: 'Rocket! Arms up high!', color: '#FF6B6B', arms: [170, 175, 170, 175] },
-  { tier: 1, name: 'Airplane', say: 'Airplane! Arms out wide!', color: '#4FB6F0', arms: [90, 90, 90, 90] },
-  { tier: 1, name: 'Hooray', say: 'Hooray! Arms up in a V!', color: '#FFB020', arms: [135, 140, 135, 140] },
-  { tier: 1, name: 'Hand up', say: 'Put one hand up!', color: '#3DCB8C', arms: [170, 175, 12, 12], sided: true },
+  { tier: 1, name: 'shape.rocket', say: 'Rocket! Arms up high!', color: '#FF6B6B', arms: [170, 175, 170, 175] },
+  { tier: 1, name: 'shape.airplane', say: 'Airplane! Arms out wide!', color: '#4FB6F0', arms: [90, 90, 90, 90] },
+  { tier: 1, name: 'shape.hooray', say: 'Hooray! Arms up in a V!', color: '#FFB020', arms: [135, 140, 135, 140] },
+  { tier: 1, name: 'shape.handUp', say: 'Put one hand up!', color: '#3DCB8C', arms: [170, 175, 12, 12], sided: true },
   // Tier 2: bent arms, a lean, the legs
-  { tier: 2, name: 'Muscles', say: 'Show your muscles!', color: '#FF8A3D', arms: [90, 175, 90, 175] },
-  { tier: 2, name: 'Bunny', say: 'Bunny ears! Hands on your head!', color: '#E26BD8', arms: [140, -130, 140, -130] },
-  { tier: 2, name: 'Star', say: 'Star! Arms and legs out!', color: '#FFC93D', arms: [135, 140, 135, 140], legs: [25, 25, 25, 25] },
-  { tier: 2, name: 'Teapot', say: 'I am a little teapot!', color: '#20C3B0', arms: [45, -45, 105, 135], sided: true },
-  { tier: 2, name: 'Plane turn', say: 'Airplane, turn! Lean over!', color: '#47B8E0', arms: [70, 70, 110, 110], lean: -20, sided: true },
+  { tier: 2, name: 'shape.muscles', say: 'Show your muscles!', color: '#FF8A3D', arms: [90, 175, 90, 175] },
+  { tier: 2, name: 'shape.bunny', say: 'Bunny ears! Hands on your head!', color: '#E26BD8', arms: [140, -130, 140, -130] },
+  { tier: 2, name: 'shape.star', say: 'Star! Arms and legs out!', color: '#FFC93D', arms: [135, 140, 135, 140], legs: [25, 25, 25, 25] },
+  { tier: 2, name: 'shape.teapot', say: 'I am a little teapot!', color: '#20C3B0', arms: [45, -45, 105, 135], sided: true },
+  { tier: 2, name: 'shape.planeTurn', say: 'Airplane, turn! Lean over!', color: '#47B8E0', arms: [70, 70, 110, 110], lean: -20, sided: true },
   // Tier 3: one leg up, a stretch, a squat
-  { tier: 3, name: 'Flamingo', say: 'Flamingo! One leg up!', color: '#FF7EB6', arms: [90, 95, 90, 95], legs: [60, 10, 8, 0], sided: true },
-  { tier: 3, name: 'Superhero', say: 'Superhero! One fist up!', color: '#3D7BFF', arms: [45, -45, 170, 175], sided: true },
-  { tier: 3, name: 'Stretch', say: 'Big side stretch!', color: '#2EC4E8', arms: [10, 10, 170, -150], lean: -15, sided: true },
-  { tier: 3, name: 'Frog', say: 'Frog! Squat down low!', color: '#7BCB3D', arms: [90, 90, 90, 90], legs: SQUAT }
+  { tier: 3, name: 'shape.flamingo', say: 'Flamingo! One leg up!', color: '#FF7EB6', arms: [90, 95, 90, 95], legs: [60, 10, 8, 0], sided: true },
+  { tier: 3, name: 'shape.superhero', say: 'Superhero! One fist up!', color: '#3D7BFF', arms: [45, -45, 170, 175], sided: true },
+  { tier: 3, name: 'shape.stretch', say: 'Big side stretch!', color: '#2EC4E8', arms: [10, 10, 170, -150], lean: -15, sided: true },
+  { tier: 3, name: 'shape.frog', say: 'Frog! Squat down low!', color: '#7BCB3D', arms: [90, 90, 90, 90], legs: SQUAT }
 ]
 
 /** The angles and weights of a spec, flipped left to right when `mirror` is set. */

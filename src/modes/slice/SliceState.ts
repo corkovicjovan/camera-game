@@ -4,6 +4,7 @@ import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { LEVELS, type Tuning } from './levels'
 import type { SliceSounds } from './sounds'
+import { t } from './text'
 import {
   FRUITS, TRAIL_POINTS,
   type Blade, type Flash, type Half, type Particle, type Popup, type PowerKind, type Splat, type Thing, type ThingKind
@@ -283,7 +284,7 @@ export class SliceState {
 
     if (!this.warned && this.tuning.dropsHurt && this.time > FREE_MS) {
       this.warned = true
-      this.popup('Do not drop the fruit!', this.width / 2, this.height * 0.35, true)
+      this.popup(t('dontDrop'), this.width / 2, this.height * 0.35, true)
       this.fx.sounds.warn()
     }
 
@@ -374,7 +375,7 @@ export class SliceState {
     if (count < 3) return
     this.score += count
     if (count > this.bestCombo) this.bestCombo = count
-    this.popup(`${count} fruit combo! +${count}`, this.comboX, this.comboY - 40, true)
+    this.popup(t('combo', { n: count }), this.comboX, this.comboY - 40, true)
     this.fx.sounds.combo(count)
     this.fx.shake(7, 220)
   }
@@ -392,7 +393,7 @@ export class SliceState {
         smoke ? 16 + Math.random() * 14 : 6 + Math.random() * 6,
         smoke ? '#7B6FA0' : i % 2 ? '#FFD23F' : '#FF8A3D', smoke ? 0.018 : 0.03, smoke ? -0.03 : 0.12)
     }
-    this.hurt(thing.x, thing.y - thing.r - 30, 'Oops, a bomb!')
+    this.hurt(thing.x, thing.y - thing.r - 30, t('bomb'))
   }
 
   private takePower(thing: Thing): void {
@@ -403,7 +404,7 @@ export class SliceState {
     else this.fx.sounds.power()
     this.fx.shake(6, 200)
     this.flash(thing.x, thing.y, 'power')
-    this.popup(kind === 'party' ? 'Fruit party!' : 'Slow motion!', this.width / 2, this.height * 0.3, true)
+    this.popup(t(kind === 'party' ? 'party' : 'slowmo'), this.width / 2, this.height * 0.3, true)
     this.partyNextToss = 0
     const colors = kind === 'party' ? ['#FFD23F', '#FF5D8F', '#3DDC97', '#4FA3FF'] : ['#B57BFF', '#E1BEE7', '#7FD8FF']
     for (let i = 0; i < 24; i++) {
@@ -424,7 +425,7 @@ export class SliceState {
     this.fx.sounds.power()
     this.fx.shake(5, 160)
     this.flash(thing.x, thing.y, 'power')
-    this.popup('+1 heart!', thing.x, thing.y - thing.r - 30, true)
+    this.popup(t('heart'), thing.x, thing.y - thing.r - 30, true)
     for (let i = 0; i < 18; i++) {
       const a = (Math.PI * 2 * i) / 18
       const speed = 3 + Math.random() * 4
@@ -440,7 +441,7 @@ export class SliceState {
   private hurt(x: number, y: number, why: string): void {
     if (this.lives <= 0) return
     if (this.time < this.graceUntil) {
-      this.popup('Safe!', x, y, false)
+      this.popup(t('safe'), x, y, false)
       return
     }
     this.graceUntil = this.time + HURT_GRACE_MS
@@ -455,7 +456,7 @@ export class SliceState {
   private timeUp(): void {
     this.overAt = this.time
     this.fx.sounds.power()
-    this.popup('Time!', this.width / 2, this.height * 0.35, true)
+    this.popup(t('time'), this.width / 2, this.height * 0.35, true)
   }
 
   // ------------------------------------------------------------- spawning
@@ -587,7 +588,7 @@ export class SliceState {
           this.flash(x, bottom - 50, 'miss')
           this.fx.sounds.drop()
           this.fx.shake(5, 160)
-          this.hurt(x, bottom - 130, 'Missed one!')
+          this.hurt(x, bottom - 130, t('missed'))
         }
       }
     }

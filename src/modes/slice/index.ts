@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { SliceRenderer } from './SliceRenderer'
 import { SliceState } from './SliceState'
 import { SliceSounds } from './sounds'
+import { t } from './text'
 
 export const mode: ModeDefinition = {
   create(context) {
@@ -37,8 +38,8 @@ export const mode: ModeDefinition = {
         return {
           score,
           detail: state.bestCombo >= 3
-            ? `${state.sliced} fruit, best combo ${state.bestCombo}`
-            : `${state.sliced} fruit sliced`,
+            ? t('detail.combo', { sliced: state.sliced, combo: state.bestCombo })
+            : t('detail.sliced', { n: state.sliced }),
           // Test rounds: a so-so player ends near 25, a good one near 90, a very good one 100 to 140
           rating: score >= 120 ? 3 : score >= 60 ? 2 : score >= 25 ? 1 : 0
         }

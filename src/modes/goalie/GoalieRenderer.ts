@@ -3,6 +3,8 @@ import { coverRect, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { AFTER_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 /** Blue and Pink, as in the other games. One kid gets the gold ring. */
 export const PLAYER_COLORS = ['#4FA3FF', '#FF7EB6'] as const
@@ -91,14 +93,14 @@ export class GoalieRenderer {
       p.color = i % 3 === 0 ? 'white' : i % 3 === 1 ? color : '#FFC93C'
       p.life = 1
     }
-    this.popup(ball.tx, ball.ty - ball.radius * 1.4, points > 1 ? `Save! +${points}` : 'Save!', points > 1 ? '#FFD23F' : 'white')
+    this.popup(ball.tx, ball.ty - ball.radius * 1.4, points > 1 ? t('savePoints', { n: points }) : t('save'), points > 1 ? '#FFD23F' : 'white')
     this.shake.trigger(points > 1 ? 6 : 4, 140)
   }
 
   /** The ball went past: the net shakes, a soft "Oops!". */
   goal(ball: Ball): void {
     this.netAt = performance.now()
-    this.popup(ball.tx, ball.ty - ball.radius * 1.4, 'Oops!', '#FF9F80')
+    this.popup(ball.tx, ball.ty - ball.radius * 1.4, t('oops'), '#FF9F80')
     this.shake.trigger(3, 160)
   }
 
@@ -384,14 +386,14 @@ export class GoalieRenderer {
     let y = 80
     if (state.combo >= 2) {
       const bonus = state.combo >= COMBO_BONUS_FROM ? ' · 2x' : ''
-      drawOutlinedText(ctx, `${state.combo} saves in a row${bonus}`, left, y, '#FFD23F', 5)
+      drawOutlinedText(ctx, t('hud.combo', { n: state.combo, bonus }), left, y, '#FFD23F', 5)
       y += 28
     }
     // Two kids: the saves of each in their color
     if ((state.joined & 3) === 3) {
       let x = left
       for (let i = 0; i < MAX_PLAYERS; i++) {
-        const text = `${i === 0 ? 'Blue' : 'Pink'} ${state.keepers[i].saves}`
+        const text = `${playerName(i)} ${state.keepers[i].saves}`
         drawOutlinedText(ctx, text, x, y, PLAYER_COLORS[i], 5)
         x += ctx.measureText(text).width + 18
       }

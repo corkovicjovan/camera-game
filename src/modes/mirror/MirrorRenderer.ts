@@ -10,12 +10,14 @@ import {
 import { LIMB_JOINTS, PART_COUNT } from '../../pose/poseMatch'
 import { drawDancer, JOINT_COUNT as FIGURE_JOINTS, layoutFigure } from '../dance/figure'
 import { MID_HIP, MID_SHOULDER } from './pose'
+import { playerName } from '../../i18n'
+import { t as danceText } from '../dance/text'
+import { t } from './text'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
 export const COLORS = [BLUE, PINK] as const
 const DEEP = ['#2569C9', '#D9407F'] as const
-export const NAMES = ['Blue', 'Pink'] as const
 /** Copy the Coach: the coach's color. */
 const COACH = '#8E7CFF'
 const COACH_DEEP = '#5B47D6'
@@ -24,8 +26,8 @@ const YELLOW = '#FFD23F'
 const ORANGE = '#FF9F1C'
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF', '#FF7EB6']
 
-const GRADE_TEXT: Record<Grade, string> = { great: 'Great!', good: 'Good!', try: 'Try again!' }
 const GRADE_COLOR: Record<Grade, string> = { great: GREEN, good: YELLOW, try: 'white' }
+const GRADE_KEY = { great: 'grade.great', good: 'grade.good', try: 'grade.try' } as const satisfies Record<Grade, string>
 
 /** Lines of the ghost body: the scored parts, then shoulders, hips and the torso sides. */
 const EXTRA_BONES: [number, number][] = [
@@ -601,16 +603,16 @@ export class MirrorRenderer {
     ctx.font = GRADE_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, GRADE_TEXT[state.grade], 0, 0, GRADE_COLOR[state.grade], 12)
+    drawOutlinedText(ctx, t(GRADE_KEY[state.grade]), 0, 0, GRADE_COLOR[state.grade], 12)
     ctx.restore()
     ctx.globalAlpha = 1
   }
 
   private drawFlash(state: MirrorState, now: number): void {
     const ctx = this.ctx
-    const t = now - this.flashStart
-    if (t < 350) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * (1 - t / 350)})`
+    const since = now - this.flashStart
+    if (since < 350) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * (1 - since / 350)})`
       ctx.fillRect(0, 0, this.width, this.height)
     }
     if (state.phase !== 'freeze' || state.finished) return
@@ -623,7 +625,7 @@ export class MirrorRenderer {
     ctx.font = FREEZE_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, 'Freeze!', 0, 0, '#8FE3FF', 14)
+    drawOutlinedText(ctx, t('freeze'), 0, 0, '#8FE3FF', 14)
     ctx.restore()
     ctx.globalAlpha = 1
   }
@@ -715,8 +717,8 @@ export class MirrorRenderer {
     const leaderMoves = state.phase === 'show' || state.phase === 'pose' || state.phase === 'freeze'
     const who = leaderMoves ? state.leader : state.copier
     const text = !this.solo
-      ? leaderMoves ? `${NAMES[who]}: strike a pose!` : `${NAMES[who]}: copy ${NAMES[state.leader]}!`
-      : state.phase === 'show' ? 'Watch the coach!' : leaderMoves ? state.coachPose.label : 'Your turn: copy!'
+      ? leaderMoves ? t('banner.pose', { name: playerName(who) }) : t('banner.copy', { name: playerName(who), leader: playerName(state.leader) })
+      : state.phase === 'show' ? t('banner.watch') : leaderMoves ? danceText(state.coachPose.label) : t('banner.yourTurn')
     const color = this.solo && leaderMoves ? COACH : COLORS[who]
     const deep = this.solo && leaderMoves ? COACH_DEEP : DEEP[who]
     ctx.font = BANNER_FONT
@@ -786,7 +788,7 @@ export class MirrorRenderer {
     ctx.font = AWAY_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const text = this.solo ? 'Come back!' : `${NAMES[waiting]}, it’s your turn!`
+    const text = this.solo ? t('away.solo') : t('away.turn', { name: playerName(waiting) })
     drawOutlinedText(ctx, text, this.width / 2, this.height * 0.55, 'white', 8)
     ctx.globalAlpha = 1
   }
@@ -796,6 +798,7 @@ export class MirrorRenderer {
     ctx.font = `700 18px ${FONT_FAMILY}`
     ctx.textAlign = 'left'
     ctx.fillStyle = INK
+    // i18n-ignore
     ctx.fillText(`${state.phase} t${state.turn} raw ${state.rawMatch.toFixed(2)} best ${state.best.toFixed(2)}`, 20, this.height - 20)
   }
 }

@@ -2,6 +2,8 @@ import type { ModeDefinition } from '../types'
 import { COLORS, FreezeRenderer, NAMES } from './FreezeRenderer'
 import { FREEZE_POINTS, FreezeState, ROUNDS, type FreezeEvents } from './FreezeState'
 import { FreezeSounds } from './sounds'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 declare global {
   interface Window {
@@ -104,20 +106,24 @@ export const mode: ModeDefinition = {
           const survived = top !== undefined && top.lives > 0
           return {
             score,
-            detail: `${held} of ${ROUNDS} freezes held`,
+            detail: t('held', { held, total: ROUNDS }),
             rating,
-            headline: survived ? 'You made it!' : 'Game over',
-            cheer: survived ? 'Ice cold freezing!' : undefined
+            headline: survived ? { say: 'You made it!', text: t('madeIt') } : { say: 'Game over', text: t('result.gameOver') },
+            cheer: survived ? { say: 'Ice cold freezing!', text: t('iceCold') } : undefined
           }
         }
         const tie = ranked.length > 1 && ranked[1].score === score
         return {
           score,
-          detail: ranked.map((p) => `${NAMES[p.slot]} ${p.score}`).join(' · '),
+          detail: ranked.map((p) => `${playerName(p.slot)} ${p.score}`).join(' · '),
           rating,
-          headline: tie ? 'It’s a tie!' : `${NAMES[top.slot]} wins!`,
+          headline: tie
+            ? { say: 'It’s a tie!', text: t('result.tie') }
+            : { say: `${NAMES[top.slot]} wins!`, text: t('result.wins', { name: playerName(top.slot) }) },
           headlineColor: tie ? undefined : COLORS[top.slot],
-          cheer: tie ? 'Great dancing, everyone!' : 'Best freezer on the floor!'
+          cheer: tie
+            ? { say: 'Great dancing, everyone!', text: t('greatDancing') }
+            : { say: 'Best freezer on the floor!', text: t('bestFreezer') }
         }
       },
 

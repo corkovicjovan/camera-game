@@ -4,12 +4,12 @@ import { Scene } from '../../game/art'
 import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FINAL_MS, WIN_POINTS, type Ball, type VolleyState } from './VolleyState'
+import { t } from './text'
 
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
 export const COLORS = [BLUE, PINK] as const
 const DEEP = ['#2569C9', '#D9407F'] as const
-export const NAMES = ['Blue', 'Pink'] as const
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF', '#FF7EB6']
 const SAND = ['#F4D58D', '#EBC676', '#FFE7B0']
 const GOLD = '#FFD23F'
@@ -588,7 +588,7 @@ export class VolleyRenderer {
     ctx.font = SMALL_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, 'Come back!', i * half + half / 2, this.height * 0.62, COLORS[i], 7)
+    drawOutlinedText(ctx, t('comeBack'), i * half + half / 2, this.height * 0.62, COLORS[i], 7)
     ctx.globalAlpha = 1
   }
 
@@ -647,7 +647,7 @@ export class VolleyRenderer {
       drawOutlinedText(ctx, String(value), x, top + 2, 'white', 6)
       if (state.solo) {
         ctx.font = RALLY_FONT
-        drawOutlinedText(ctx, gold ? 'Best' : 'Hits', x, top + badgeR + 26, gold ? GOLD : BLUE, 5)
+        drawOutlinedText(ctx, t(gold ? 'hud.best' : 'hud.hits'), x, top + badgeR + 26, gold ? GOLD : BLUE, 5)
         continue
       }
 

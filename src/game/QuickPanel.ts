@@ -1,5 +1,6 @@
 import { displayMode, type DisplayMode } from '../renderer/player'
 import { lookTiles } from './SettingsScreen'
+import { t } from '../i18n'
 
 /**
  * The quick settings panel: it opens from the toy gear button in the corner during play (a
@@ -18,21 +19,21 @@ export interface QuickActions {
 }
 
 function soundLabel(muted: boolean): string {
-  return muted ? '🔇 Sound off' : '🔊 Sound on'
+  return muted ? t('quick.soundOff') : t('quick.soundOn')
 }
 
 export function quickPanelHtml(muted: boolean): string {
   return `
     <div class="panel quick-panel">
-      <h1 class="title">Paused</h1>
-      <div class="look-tiles quick-looks" role="group" aria-label="How you look">${lookTiles()}</div>
+      <h1 class="title">${t('quick.title')}</h1>
+      <div class="look-tiles quick-looks" role="group" aria-label="${t('quick.looks')}">${lookTiles()}</div>
       <div class="quick-buttons">
-        <button class="game-over-button play-again-button go-on-button" data-dwell>▶ Go on</button>
+        <button class="game-over-button play-again-button go-on-button" data-dwell>${t('quick.goOn')}</button>
         <button class="game-over-button change-game-button quick-sound" data-dwell aria-pressed="${!muted}">${soundLabel(muted)}</button>
-        <button class="game-over-button change-game-button more-games-button" data-dwell>🎮 More games</button>
-        <button class="game-over-button change-game-button quick-menu" data-dwell>🏠 Menu</button>
+        <button class="game-over-button change-game-button more-games-button" data-dwell>${t('quick.moreGames')}</button>
+        <button class="game-over-button change-game-button quick-menu" data-dwell>${t('quick.menu')}</button>
       </div>
-      <p class="hands-hint">✋ Hold a hand on a button, or 🙌 both hands up to go on</p>
+      <p class="hands-hint">${t('quick.hint')}</p>
     </div>
   `
 }

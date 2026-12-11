@@ -4,6 +4,10 @@ import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import type { BeatState, Block, BlockSpot } from './BeatState'
 import type { Dir, Hand } from './chart'
+import { t } from './text'
+
+/** The text key of each part of the song (text.ts). */
+const PART_KEYS = { everyWay: 'part.everyWay', faster: 'part.faster', both: 'part.both' } as const
 
 export const HAND_COLORS: Record<Hand, string> = { 0: '#4FB8FF', 1: '#FF6FAE' }
 const HAND_DEEP: Record<Hand, string> = { 0: '#1E6FC2', 1: '#C93A7C' }
@@ -354,7 +358,7 @@ export class BeatRenderer {
     if (state.combo >= 2) {
       ctx.font = SMALL_FONT
       const mult = state.multiplier > 1 ? ` · ${state.multiplier}x` : ''
-      drawOutlinedText(ctx, `${state.combo} in a row${mult}`, 20, 72, '#FFD23F', 5)
+      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${mult}`, 20, 72, '#FFD23F', 5)
     }
     // Song progress, top right
     const barW = narrow ? 80 : 140
@@ -372,18 +376,23 @@ export class BeatRenderer {
     ctx.fill()
 
     // The new part of the song, big for a moment
-    const line = state.chart.parts[state.part]?.line
-    const t = (state.songMs - state.partAt) / 1800
-    if (line && t >= 0 && t < 1) {
-      const k = Math.min(1, t * 6)
+    const part = state.chart.parts[state.part]
+    const age = (state.songMs - state.partAt) / 1800
+    if (part && age >= 0 && age < 1) {
+      const k = Math.min(1, age * 6)
       ctx.save()
-      ctx.globalAlpha = t > 0.75 ? (1 - t) * 4 : 1
+      ctx.globalAlpha = age > 0.75 ? (1 - age) * 4 : 1
       ctx.translate(this.width / 2, this.height * 0.3)
       ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k)
-      ctx.font = `800 ${Math.round(Math.min(64, this.width * 0.11))}px ${FONT_FAMILY}`
+      const text = t(PART_KEYS[part.id])
+      const size = Math.round(Math.min(64, this.width * 0.11))
+      ctx.font = `800 ${size}px ${FONT_FAMILY}`
+      // A longer translation shrinks to fit the screen
+      const fit = (this.width * 0.92) / ctx.measureText(text).width
+      if (fit < 1) ctx.font = `800 ${Math.floor(size * fit)}px ${FONT_FAMILY}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, line, 0, 0, '#FFD23F', 10)
+      drawOutlinedText(ctx, text, 0, 0, '#FFD23F', 10)
       ctx.restore()
     }
   }

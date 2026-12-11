@@ -5,6 +5,7 @@ import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, Fram
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FREE_MS, LIVES, POWER_MS, type SliceState } from './SliceState'
 import { FRUITS, TRAIL_POINTS, type Blade, type Thing } from './types'
+import { t } from './text'
 
 /** The sprites leave transparent space around the object: object width / image width. */
 const SPRITE_FILL = 0.85
@@ -481,7 +482,7 @@ export class SliceRenderer {
     drawOutlinedText(ctx, text, cx + 22, 16, '#FFFFFF', 8)
     drawSprite(ctx, 'slice-watermelon', cx - 40 - text.length * 15, 48, 62, -0.3)
     ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, `Best ${best}`, cx, 84, 'rgba(255, 255, 255, 0.95)', 4)
+    drawOutlinedText(ctx, t('best', { n: best }), cx, 84, 'rgba(255, 255, 255, 0.95)', 4)
 
     // Hearts, top left. A lost heart swells and fades out; a heart won back pops in.
     // Right after a loss the other hearts glow: they are safe for a moment.
@@ -514,7 +515,7 @@ export class SliceRenderer {
       ctx.font = SMALL_FONT
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
-      drawOutlinedText(ctx, `Warm-up ${Math.ceil((FREE_MS - state.time) / 1000)}`, 20, 82, '#B8F5CF', 4)
+      drawOutlinedText(ctx, t('warmUp', { n: Math.ceil((FREE_MS - state.time) / 1000) }), 20, 82, '#B8F5CF', 4)
     }
 
     if (state.power) this.drawPowerTimer(state, now)

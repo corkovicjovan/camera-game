@@ -197,6 +197,7 @@ export function createGlow(color: string, size: number = 128): HTMLCanvasElement
 }
 
 /** Rounded, chunky type for the whole game. */
+// i18n-ignore: font names
 export const FONT_FAMILY = '"SF Pro Rounded", ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif'
 export const INK = '#2B2D5B'
 

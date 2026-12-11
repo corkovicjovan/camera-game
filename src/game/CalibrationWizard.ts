@@ -4,6 +4,7 @@ import {
   type BodyProfile, type CalStep, type StepMeter
 } from '../pose/calibration'
 import type { TrackedPerson } from '../pose/PoseDetector'
+import { t, type ShellKey } from '../i18n'
 
 /** Body shape is averaged this long before a player is matched to a saved profile. */
 const LOOK_MS = 400
@@ -18,10 +19,11 @@ const PROMPT_REPEAT_MS = 8000
 
 const PLAYER_COLORS = ['#4FA3FF', '#FF7EB6']
 
-const STEP_TEXT: Record<CalStep, { title: string; say: string }> = {
-  tpose: { title: 'Arms out like a T!', say: 'Stand tall and hold your arms out like a T.' },
-  reach: { title: 'Reach up high!', say: 'Now reach up high, to the sky!' },
-  swing: { title: 'Swing one arm forward and back', say: 'Swing one arm forward and back, like you roll a ball.' }
+/** `title` shows on the card (a key of src/i18n/en.ts); the voice says `say` in English. */
+const STEP_TEXT: Record<CalStep, { title: ShellKey; say: string }> = {
+  tpose: { title: 'calib.tpose', say: 'Stand tall and hold your arms out like a T.' },
+  reach: { title: 'calib.reach', say: 'Now reach up high, to the sky!' },
+  swing: { title: 'calib.swing', say: 'Swing one arm forward and back, like you roll a ball.' }
 }
 
 type State = 'look' | 'welcome' | 'step' | 'between' | 'done'
@@ -75,9 +77,9 @@ export class CalibrationWizard {
         <p class="calib-title"></p>
         <div class="calib-bars"></div>
         <p class="calib-count"></p>
-        <button class="game-over-button calib-new hidden">New player</button>
+        <button class="game-over-button calib-new hidden">${t('calib.newPlayer')}</button>
       </div>
-      <button class="corner-button calib-skip">Skip ⏭</button>
+      <button class="corner-button calib-skip">${t('calib.skip')}</button>
     `
     root.appendChild(this.el)
     this.figure = this.el.querySelector('.calib-figure')!
@@ -91,7 +93,7 @@ export class CalibrationWizard {
       this.voice.stop()
       this.finish(this.seats.map(s => (s.known ? s.profile : null)))
     })
-    this.show('look', 'Stand where the camera can see you')
+    this.show('look', t('calib.look'))
   }
 
   stop(): void {
@@ -147,7 +149,7 @@ export class CalibrationWizard {
           this.endStep(false, now)
           break
         }
-        this.title.textContent = this.seen ? STEP_TEXT[this.step!].title : 'Step back into view'
+        this.title.textContent = this.seen ? t(STEP_TEXT[this.step!].title) : t('calib.stepBack')
         if (this.seen) void this.voice.say(STEP_TEXT[this.step!].say, { repeatAfter: PROMPT_REPEAT_MS })
         break
       case 'between':
@@ -168,7 +170,7 @@ export class CalibrationWizard {
     }
     if (this.seats.every(s => s.known && this.needs(s).length === 0)) {
       this.set('welcome', now)
-      this.show('welcome', this.seats.length > 1 ? 'Welcome back, both of you!' : 'Welcome back!')
+      this.show('welcome', this.seats.length > 1 ? t('welcome.both') : t('welcome.one'))
       this.newButton.classList.remove('hidden')
       void this.voice.say('Welcome back!', { interrupt: true })
       return
@@ -203,7 +205,7 @@ export class CalibrationWizard {
     }
     this.set('step', now)
     const index = this.steps.indexOf(this.step)
-    this.show(this.step, STEP_TEXT[this.step].title, `Step ${index + 1} of ${this.steps.length}`)
+    this.show(this.step, t(STEP_TEXT[this.step].title), t('calib.step', { n: index + 1, total: this.steps.length }))
     this.drawBars()
     void this.voice.say(STEP_TEXT[this.step].say, { interrupt: true })
   }
@@ -219,7 +221,7 @@ export class CalibrationWizard {
       seat.meter = null
     }
     this.set('between', now)
-    this.title.textContent = 'Great!'
+    this.title.textContent = t('calib.great')
     void this.voice.say('Great!', { interrupt: true })
   }
 
@@ -228,7 +230,7 @@ export class CalibrationWizard {
       if (seat.profile && !seat.known) sessionProfiles.push(seat.profile)
     }
     this.set('done', now)
-    this.show('done', 'All set!')
+    this.show('done', t('calib.allSet'))
     void this.voice.say('All set!')
   }
 

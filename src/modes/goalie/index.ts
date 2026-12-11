@@ -2,6 +2,7 @@ import type { ModeDefinition } from '../types'
 import { GoalieRenderer } from './GoalieRenderer'
 import { GoalieState, type GoalieEvents } from './GoalieState'
 import { playAim, playCombo, playGoal, playKick, playSave, playTick } from './sounds'
+import { t } from './text'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [6, 12, 20]
@@ -87,11 +88,14 @@ export const mode: ModeDefinition = {
         return {
           score,
           detail: team
-            ? `Blue ${blue.saves} · Pink ${pink.saves} saves`
-            : `${state.saves} of ${state.shots} saved · best run ${state.bestCombo}`,
+            ? t('detail.team', { blue: blue.saves, pink: pink.saves })
+            : t('detail.solo', { saves: state.saves, shots: state.shots, combo: state.bestCombo }),
           rating: RATING_SCORES.filter((s) => score >= s).length as 0 | 1 | 2 | 3,
-          headline: 'Full time!',
-          cheer: score > best() ? 'New high score!' : team ? 'Great team!' : score >= RATING_SCORES[1] ? 'Super keeper!' : 'Great try!'
+          headline: { say: 'Full time!', text: t('fullTime') },
+          cheer: {
+            say: score > best() ? 'New high score!' : team ? 'Great team!' : score >= RATING_SCORES[1] ? 'Super keeper!' : 'Great try!',
+            text: t(score > best() ? 'result.newHighScore' : team ? 'greatTeam' : score >= RATING_SCORES[1] ? 'superKeeper' : 'result.greatTry')
+          }
         }
       },
 

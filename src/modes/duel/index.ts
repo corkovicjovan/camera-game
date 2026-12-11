@@ -2,6 +2,8 @@ import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { balloonColor, COLORS, DuelRenderer, NAMES } from './DuelRenderer'
 import { DuelState, type DuelEvents } from './DuelState'
 import { playFreeze, playGold, playHurry, playPop, playSpiky, playTick, playVictory } from './sounds'
+import { playerName } from '../../i18n'
+import { t } from './text'
 
 /** Stars on the game-over panel, by the winner's score. Real kids pop fewer than the simulator. */
 const RATING_SCORES = [15, 35, 60]
@@ -29,27 +31,27 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
       renderer.burst(balloon, balloonColor(balloon), gold)
       renderer.popup(balloon.x, balloon.y - balloon.r, points, gold ? '#FFD23F' : COLORS[player], gold)
       renderer.shakeScreen(gold ? 7 : 3, gold ? 220 : 110)
-      if (gold) renderer.banner(player, 'Golden!', '#FFD23F', 900)
+      if (gold) renderer.banner(player, t('golden'), '#FFD23F', 900)
     },
     spiky(player, balloon) {
       playSpiky(audio)
       renderer.burst(balloon, '#6E4FA8', false)
       renderer.shakeScreen(9, 260)
-      renderer.banner(player, 'Ouch! Spiky!', '#C9B5FF', 1100)
+      renderer.banner(player, t('spiky'), '#C9B5FF', 1100)
     },
     freeze(target, balloon) {
       playFreeze(audio)
       renderer.snowBurst(balloon)
       renderer.shakeScreen(6, 200)
       // The frozen side shows its own countdown, so the cheer goes to the kid who popped it
-      renderer.banner((1 - target) as 0 | 1, `You froze ${NAMES[target]}!`, '#8FE3FF', 1400)
+      renderer.banner((1 - target) as 0 | 1, t('froze', { name: playerName(target) }), '#8FE3FF', 1400)
     },
     tick(secondsLeft) {
       playTick(audio, secondsLeft)
     },
     finalStretch() {
       playHurry(audio)
-      renderer.banner(2, '10 seconds! Faster!', '#FF6B6B', 1600)
+      renderer.banner(2, t('hurry'), '#FF6B6B', 1600)
     }
   }
 
@@ -83,9 +85,9 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
         const pops = state.players[0].pops
         return {
           score: blue,
-          detail: pops === 1 ? '1 balloon popped' : `${pops} balloons popped`,
+          detail: t('popped', { n: pops }),
           rating: SOLO_RATING_SCORES.filter((s) => blue >= s).length as 0 | 1 | 2 | 3,
-          headline: 'Time’s up!'
+          headline: { say: 'Time’s up!', text: t('result.timesUp') }
         }
       }
 
@@ -96,11 +98,16 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
       playVictory(audio, winner)
       return {
         score: top,
-        detail: `Blue ${blue} – Pink ${pink}`,
+        detail: t('result.bluePink', { blue, pink }),
         rating: RATING_SCORES.filter((s) => top >= s).length as 0 | 1 | 2 | 3,
-        headline: winner === 2 ? 'It’s a tie!' : `${NAMES[winner]} wins!`,
+        headline: winner === 2
+          ? { say: 'It’s a tie!', text: t('result.tie') }
+          : { say: `${NAMES[winner]} wins!`, text: t('result.wins', { name: playerName(winner) }) },
         headlineColor: winner === 2 ? undefined : COLORS[winner],
-        cheer: top > best() ? 'New high score!' : tie ? 'Super close! Play again?' : 'Great battle, both of you!'
+        cheer: {
+          say: top > best() ? 'New high score!' : tie ? 'Super close! Play again?' : 'Great battle, both of you!',
+          text: top > best() ? t('result.newHighScore') : tie ? t('close') : t('greatBattle')
+        }
       }
     },
 

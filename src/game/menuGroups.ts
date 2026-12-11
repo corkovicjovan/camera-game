@@ -1,4 +1,5 @@
 import type { BodyNeed, GameAge, PlayerCount } from '../modes/types'
+import { t } from '../i18n/index.ts'
 
 /**
  * The rows of the menu: each game sits in one row, so a kid finds a game by what it is
@@ -9,21 +10,22 @@ import type { BodyNeed, GameAge, PlayerCount } from '../modes/types'
  */
 export interface MenuGroup {
   id: string
-  label: string
+  /** In the language of the screen. */
+  readonly label: string
   icon: string
   games: readonly string[]
 }
 
 export const MENU_GROUPS: readonly MenuGroup[] = [
-  { id: 'catch', label: 'Move and catch', icon: '⭐', games: ['stars-rush', 'slice', 'duel-solo', 'bodybop', 'boxing'] },
-  { id: 'dance', label: 'Dance and music', icon: '🎵', games: ['dance', 'freeze', 'beatblocks', 'mirror-solo'] },
-  { id: 'sports', label: 'Sports', icon: '🏅', games: ['sportsday', 'goalie', 'archery', 'volley-solo', 'race-solo', 'bowling-solo'] },
-  { id: 'adventure', label: 'Run, jump and fly', icon: '🚀', games: ['runner', 'spaceflap', 'shapewall'] },
-  { id: 'together', label: 'Play together', icon: '👫', games: ['duel', 'volley', 'mirror', 'race', 'bowling'] },
-  { id: 'little', label: 'Little ones', icon: '🐣', games: ['stars', 'playroom', 'windowwipe', 'puppets'] }
+  { id: 'catch', get label() { return t('row.catch') }, icon: '⭐', games: ['stars-rush', 'slice', 'duel-solo', 'bodybop', 'boxing'] },
+  { id: 'dance', get label() { return t('row.dance') }, icon: '🎵', games: ['dance', 'freeze', 'beatblocks', 'mirror-solo'] },
+  { id: 'sports', get label() { return t('row.sports') }, icon: '🏅', games: ['sportsday', 'goalie', 'archery', 'volley-solo', 'race-solo', 'bowling-solo'] },
+  { id: 'adventure', get label() { return t('row.adventure') }, icon: '🚀', games: ['runner', 'spaceflap', 'shapewall'] },
+  { id: 'together', get label() { return t('row.together') }, icon: '👫', games: ['duel', 'volley', 'mirror', 'race', 'bowling'] },
+  { id: 'little', get label() { return t('row.little') }, icon: '🐣', games: ['stars', 'playroom', 'windowwipe', 'puppets'] }
 ]
 
-const MORE: Omit<MenuGroup, 'games'> = { id: 'more', label: 'More games', icon: '🎮' }
+const MORE: Omit<MenuGroup, 'games'> = { id: 'more', get label() { return t('row.more') }, icon: '🎮' }
 
 /** What the menu filter and the badges read of a game (ModeInfo has these fields). */
 export interface MenuGame {
@@ -62,7 +64,8 @@ export function menuRows<T extends MenuGame>(games: readonly T[], filter: MenuFi
   return rows.filter((row) => row.games.length > 0)
 }
 
-// The text of the badges, the filter bar and the filter choices: all of it is here.
+// The badges, the filter bar and the filter choices. Their text comes from src/i18n, in the
+// language of the screen.
 
 export interface Badge {
   icon: string
@@ -72,36 +75,35 @@ export interface Badge {
 }
 
 export function ageBadge(age: GameAge): Badge {
-  return { icon: '🎂', text: `${age}+`, label: `Ages ${age} and up` }
+  return { icon: '🎂', text: `${age}+`, label: t('badge.age', { n: age }) }
 }
 
 export const PLAYER_BADGES: Record<PlayerCount, Badge> = {
-  1: { icon: '👤', text: '1', label: '1 player' },
-  2: { icon: '👥', text: '2', label: '2 players' },
-  '1-2': { icon: '👥', text: '1–2', label: '1 or 2 players' }
+  1: { icon: '👤', text: '1', get label() { return t('badge.players.1') } },
+  2: { icon: '👥', text: '2', get label() { return t('badge.players.2') } },
+  '1-2': { icon: '👥', text: '1–2', get label() { return t('badge.players.1-2') } }
 }
 
 export const BODY_BADGES: Record<BodyNeed, Badge> = {
-  hands: { icon: '✋', text: 'Hands only', label: 'Hands only, you can sit close' },
-  arms: { icon: '💪', text: 'Arms only', label: 'Arms only, little room' },
-  body: { icon: '🕺', text: 'Whole body', label: 'Whole body, room to step' },
-  jump: { icon: '🦘', text: 'Jumping', label: 'Whole body with running and jumping, the most room' }
+  hands: { icon: '✋', get text() { return t('badge.hands') }, get label() { return t('badge.hands.label') } },
+  arms: { icon: '💪', get text() { return t('badge.arms') }, get label() { return t('badge.arms.label') } },
+  body: { icon: '🕺', get text() { return t('badge.body') }, get label() { return t('badge.body.label') } },
+  jump: { icon: '🦘', get text() { return t('badge.jump') }, get label() { return t('badge.jump.label') } }
 }
 
 /** The age choices of the filter: the badge text and the ages it is for. */
 export const FILTER_AGES: readonly { age: GameAge; ages: string }[] = [
-  { age: 3, ages: 'Ages 3 to 4' },
-  { age: 5, ages: 'Ages 5 to 6' },
-  { age: 7, ages: '7 and up' }
+  { age: 3, get ages() { return t('settings.age.3') } },
+  { age: 5, get ages() { return t('settings.age.5') } },
+  { age: 7, get ages() { return t('settings.age.7') } }
 ]
 
 export function playersText(players: 1 | 2): string {
-  return players === 1 ? '1 player' : '2 players'
+  return t('players.count', { n: players })
 }
 
 /** The filter bar on the menu: "Filter on: 5+ · 1 player". */
 export function filterText(filter: MenuFilter): string {
-  return `Filter on: ${filter.age}+ · ${playersText(filter.players)}`
+  return t('menu.filterOn', { age: filter.age, players: playersText(filter.players) })
 }
 
-export const SHOW_ALL = 'Show all'

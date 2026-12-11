@@ -72,9 +72,10 @@ export function markSlow(reason: string): void {
   save(SLOW_KEY, reason)
 }
 
-/** Short state for the `?stats` overlay. */
+/** Short state for the `?stats` overlay (for developers, in English). */
+// i18n-ignore
 export function liteState(): string {
-  const why = slowReason === null ? '' : `, slow: ${slowReason}`
+  const why = slowReason === null ? '' : `, slow: ${slowReason}` // i18n-ignore
   if (forced !== null) return `${forced ? 'on' : 'off'} (?lite${why})`
   return `${liteOn() ? 'on' : 'off'} (${setting}${why})`
 }

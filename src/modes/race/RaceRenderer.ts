@@ -2,6 +2,8 @@ import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
 import { beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { formatNumber } from '../../i18n'
+import { t } from './text'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
 import { drawStickFigure, HEAD, JOINT_COUNT, layoutFigure } from '../dance/figure'
@@ -414,13 +416,13 @@ export class RaceRenderer {
       ctx.font = HINT_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, state.clock < 4000 ? 'Run on the spot!' : 'Lift your knees!', 0, 0, COLORS[i], 7)
+      drawOutlinedText(ctx, t(state.clock < 4000 ? 'hint.run' : 'hint.knees'), 0, 0, COLORS[i], 7)
       ctx.restore()
     } else if (!state.started) {
       ctx.font = HINT_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, 'Get ready to run!', this.width * 0.74, top + this.laneH * 0.42, COLORS[i], 7)
+      drawOutlinedText(ctx, t('hint.ready'), this.width * 0.74, top + this.laneH * 0.42, COLORS[i], 7)
     }
 
     this.drawLaneBadge(state, i)
@@ -430,8 +432,9 @@ export class RaceRenderer {
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
       ctx.fillStyle = INK
+      // i18n-ignore
       ctx.fillText(`steps/s ${r.cadence.toFixed(2)}  speed ${r.speed.toFixed(2)} m/s  dist ${r.distance.toFixed(1)}  ` +
-        `legs ${r.legsSeen ? 'yes' : 'no'}  knees ${r.kneeUp[0] ? 'U' : '-'}${r.kneeUp[1] ? 'U' : '-'}  ` +
+        `legs ${r.legsSeen ? 'yes' : 'no'}  knees ${r.kneeUp[0] ? 'U' : '-'}${r.kneeUp[1] ? 'U' : '-'}  ` + // i18n-ignore
         `arms ${r.armUp[0] ? 'U' : '-'}${r.armUp[1] ? 'U' : '-'}  jump ${r.jumpUp ? 'U' : '-'}`, 120, top + 70)
     }
   }
@@ -493,7 +496,7 @@ export class RaceRenderer {
       ctx.font = TAG_FONT
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, 'Jump!', x, ay - s - 22, 'white', 6)
+      drawOutlinedText(ctx, t('jump'), x, ay - s - 22, 'white', 6)
     }
   }
 
@@ -599,7 +602,7 @@ export class RaceRenderer {
     ctx.font = TAG_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, 'Best', x, this.ghostJoints[HEAD * 2 + 1] - size * 0.2, 'white', 5)
+    drawOutlinedText(ctx, t('ghost'), x, this.ghostJoints[HEAD * 2 + 1] - size * 0.2, 'white', 5)
   }
 
   private drawPlace(state: RaceState, i: number, now: number): void {
@@ -633,9 +636,9 @@ export class RaceRenderer {
     ctx.font = BADGE_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, this.solo ? 'Done!' : winner ? '1st' : '2nd', x, y + 2, 'white', 6)
+    drawOutlinedText(ctx, t(this.solo ? 'done' : winner ? 'first' : 'second'), x, y + 2, 'white', 6)
     ctx.font = TAG_FONT
-    drawOutlinedText(ctx, `${r.finishTime.toFixed(1)} s`, x, y + rad + 24, COLORS[i], 6)
+    drawOutlinedText(ctx, t('seconds', { t: formatNumber(r.finishTime, 1) }), x, y + rad + 24, COLORS[i], 6)
   }
 
   private drawLaneBadge(state: RaceState, i: number): void {
@@ -673,7 +676,7 @@ export class RaceRenderer {
       ctx.stroke()
       ctx.font = TAG_FONT
       ctx.textAlign = right ? 'right' : 'left'
-      drawOutlinedText(ctx, right ? 'Right' : 'Left', right ? back - 6 : back + 6, ly + 1, COLORS[i], 5)
+      drawOutlinedText(ctx, t(right ? 'right' : 'left'), right ? back - 6 : back + 6, ly + 1, COLORS[i], 5)
     }
 
     // Speed meter: fills up when the kid runs faster
@@ -815,7 +818,7 @@ export class RaceRenderer {
     // The time stops when the last racer crosses the line
     const [a, b] = state.runners
     const end = (this.solo ? a.finishTime : Math.max(a.finishTime, b.finishTime)) * 1000
-    ctx.fillText(((Number.isNaN(end) ? state.clock : end) / 1000).toFixed(1), tx, mid + 2)
+    ctx.fillText(formatNumber((Number.isNaN(end) ? state.clock : end) / 1000, 1), tx, mid + 2)
     ctx.restore()
   }
 
@@ -827,7 +830,7 @@ export class RaceRenderer {
     ctx.font = LANE_BANNER_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, 'Come back!', this.width / 2, this.laneTop(i) + this.laneH / 2, COLORS[i], 7)
+    drawOutlinedText(ctx, t('comeBack'), this.width / 2, this.laneTop(i) + this.laneH / 2, COLORS[i], 7)
     ctx.globalAlpha = 1
   }
 
@@ -842,7 +845,7 @@ export class RaceRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const blink = Math.sin(now / 120) > 0
-    drawOutlinedText(ctx, 'Photo finish!', this.width / 2, this.hudH + bar / 2, blink ? GOLD : 'white', 5)
+    drawOutlinedText(ctx, t('photoFinish'), this.width / 2, this.hudH + bar / 2, blink ? GOLD : 'white', 5)
     ctx.fillStyle = '#FF4D4D'
     if (blink) {
       ctx.beginPath()

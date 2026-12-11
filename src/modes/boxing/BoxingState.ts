@@ -3,6 +3,7 @@ import { FRAME_MS } from '../../game/types'
 import { LEVELS as AGES, type Tuning } from './levels'
 import { DODGE_LEAN, type PunchInput } from './PunchInput'
 import type { BoxingSounds } from './sounds'
+import { t, type BannerKey } from './text'
 
 /** Round length; the clock stops while a robot is knocked out or walks in. */
 export const ROUND_MS = 75_000
@@ -91,7 +92,7 @@ export interface Popup {
 }
 
 export interface Banner {
-  text: string
+  key: BannerKey
   color: string
   at: number
 }
@@ -167,7 +168,7 @@ export class BoxingState {
   readonly popups: Popup[] = Array.from({ length: MAX_POPUPS }, () => ({
     active: false, text: '', x: 0, y: 0, at: 0, color: '', size: 1
   }))
-  banner: Banner = { text: '', color: '', at: -Infinity }
+  banner: Banner = { key: 'banner.time', color: '', at: -Infinity }
 
   constructor(private readonly input: PunchInput, private readonly fx: Events) {}
 
@@ -336,7 +337,7 @@ export class BoxingState {
     this.popup(`+${points}`, x, y - this.size * 0.08, '#FFFFFF', 1)
     this.burst(x, y, 6, 3, '#FFD23F')
     this.puff(x, y, 3)
-    if (this.combo >= 3) this.popup(`${this.combo} combo!`, this.width / 2, this.height * 0.84, '#FFD23F', 1.1)
+    if (this.combo >= 3) this.popup(t('combo', { n: this.combo }), this.width / 2, this.height * 0.84, '#FFD23F', 1.1)
     if (this.combo >= 3 && this.combo % POWER_EVERY !== 0) this.fx.sounds.combo(Math.min(this.combo - 1, 5))
 
     if (this.hp > 0) {
@@ -344,7 +345,7 @@ export class BoxingState {
         this.powerReady = true
         this.powerAt = this.clock
         this.fx.sounds.powerReady()
-        this.showBanner('Power punch!', '#FFD23F')
+        this.showBanner('banner.power', '#FFD23F')
       }
       // The robot moves its guard to where it was just hit
       if (zone === this.lastZone || this.level > 0) {
@@ -367,7 +368,7 @@ export class BoxingState {
     this.fx.sounds.power()
     this.fx.shake(14, 320)
     this.popup('+60', x, y - this.size * 0.1, '#FFD23F', 1.4)
-    this.showBanner('POW!', '#FFD23F')
+    this.showBanner('banner.pow', '#FFD23F')
     this.burst(x, y, 16, 6, '#FFD23F')
     this.puff(x, y, 6)
     // A power punch knocks the robot silly for a moment
@@ -405,7 +406,7 @@ export class BoxingState {
     this.setPhase('ko')
     this.fx.sounds.ko()
     this.fx.shake(16, 450)
-    this.showBanner('K.O.!', '#FF5D8F')
+    this.showBanner('banner.ko', '#FF5D8F')
     this.burst(this.ox, this.oy - this.size * 0.2, 26, 8, '#FFD23F')
     this.puff(this.ox, this.oy, 8)
     this.tiltSpeed += 0.12
@@ -457,7 +458,7 @@ export class BoxingState {
           } else {
             if (this.level + 1 >= LEVELS.length) this.finishedAt = this.elapsed
             this.setPhase('done')
-            this.showBanner(this.finishedAt ? 'Champion!' : 'Time!', '#FFD23F')
+            this.showBanner(this.finishedAt ? 'banner.champion' : 'banner.time', '#FFD23F')
           }
         }
         break
@@ -470,7 +471,7 @@ export class BoxingState {
   private timeUp(): void {
     this.setPhase('done')
     this.fx.sounds.bell(2)
-    this.showBanner('Time!', '#FFFFFF')
+    this.showBanner('banner.time', '#FFFFFF')
   }
 
   private backToIdle(): void {
@@ -514,7 +515,7 @@ export class BoxingState {
       this.score += 40
       this.setPhase('dazed')
       this.fx.sounds.dodge()
-      this.showBanner('Dodge!', '#4FD8FF')
+      this.showBanner('banner.dodge', '#4FD8FF')
       this.popup('+40', this.width / 2, this.height * 0.3, '#4FD8FF', 1.2)
       this.tiltSpeed += this.attackSide * 0.04
     } else if (this.clock - this.lastBlockAt < this.tuning.defenseMs) {
@@ -524,7 +525,7 @@ export class BoxingState {
       this.setPhase('dazed')
       this.fx.sounds.block()
       this.fx.shake(6, 160)
-      this.showBanner('Block!', '#7CFF8A')
+      this.showBanner('banner.block', '#7CFF8A')
       this.popup('+25', this.width / 2, this.height * 0.3, '#7CFF8A', 1.2)
       this.burst(this.width / 2, this.height * 0.38, 12, 5, '#FFFFFF')
       this.tiltSpeed -= this.attackSide * 0.03
@@ -552,8 +553,8 @@ export class BoxingState {
 
   // ------------------------------------------------------------- effects
 
-  private showBanner(text: string, color: string): void {
-    this.banner.text = text
+  private showBanner(key: BannerKey, color: string): void {
+    this.banner.key = key
     this.banner.color = color
     this.banner.at = this.clock
   }

@@ -10,7 +10,6 @@ export type Phase = 'ready' | 'run' | 'air' | 'result' | 'ceremony'
 
 export interface SportEvent {
   id: EventId
-  name: string
   /** Meters from the start to the take-off board or the throw line. */
   runway: number
   /** The jump or throw counts in the last meters before the line. */
@@ -22,8 +21,8 @@ export interface SportEvent {
 }
 
 export const EVENTS: readonly SportEvent[] = [
-  { id: 'longjump', name: 'Long jump', runway: 20, zone: 4, medals: [2.5, 4, 5.5], digits: 2 },
-  { id: 'javelin', name: 'Javelin', runway: 18, zone: 6, medals: [15, 28, 40], digits: 1 }
+  { id: 'longjump', runway: 20, zone: 4, medals: [2.5, 4, 5.5], digits: 2 },
+  { id: 'javelin', runway: 18, zone: 6, medals: [15, 28, 40], digits: 1 }
 ]
 export const ATTEMPTS = 2
 

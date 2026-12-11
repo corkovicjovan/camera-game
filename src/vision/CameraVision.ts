@@ -55,6 +55,7 @@ export class CameraVision implements VisionSource {
     await this.pose.setMasks(displayUsesMask() && !liteOn())
     await this.pose.init(onProgress)
     // A phone whose GPU cannot run the model is slow: Lite from the first game on (auto)
+    // i18n-ignore: a technical reason, Settings shows it as it is in brackets
     if (this.pose.delegate === 'CPU') markSlow('pose on CPU')
     visionStats.delegate = this.pose.delegate
     visionStats.lite = liteState()
@@ -91,7 +92,7 @@ export class CameraVision implements VisionSource {
     // Too slow for the full profile: Lite from the next game start on, so the camera and the
     // model do not change under a running round
     this.loop.onSlow = liteAuto() ? (hz) => {
-      markSlow(`pose ${hz.toFixed(1)} Hz`)
+      markSlow(`pose ${hz.toFixed(1)} Hz`) // i18n-ignore
       visionStats.lite = liteState()
     } : null
     this.loop.cameraZoom = 1
