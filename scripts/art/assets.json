@@ -1,0 +1,1526 @@
+{
+  "model": "gemini-nano-banana-3",
+  "apiRevision": "2026-05-20",
+  "pricing": {
+    "source": "https://ai.google.dev/gemini-api/docs/pricing (Gemini Nano Banana 3, standard tier, checked 2026-12-11)",
+    "inputPerToken": 1.5e-06,
+    "imageOutPerToken": 3e-05,
+    "textOutPerToken": 7.5e-06,
+    "imageUsd": {
+      "1K": 0.0336,
+      "2K": 0.0504,
+      "4K": 0.113
+    },
+    "overheadUsd": 0.02
+  },
+  "styleRefs": [
+    "src/assets/sprites/star.webp",
+    "src/assets/sprites/balloon-duo.webp",
+    "src/assets/sprites/boxing-robot-1.webp"
+  ],
+  "style": "STYLE: Glossy 3D candy-clay toy style that matches the attached reference images (soft 3D renders from the same game). Soft rounded vinyl and clay shapes with a gentle clear-coat shine, smooth clean surfaces, no texture noise. Soft key light from the upper left, a light rim light, soft contact shadows. Chunky rounded forms, no sharp corners, no thin details, simple shapes that read at small sizes. Palette: sky blue #5EC8F2, light sky #BFEAFB, sunny yellow #FFC93C, deep orange #E89A00, bubblegum pink #FF5D8F, coral #FF7A59, mint green #3DBE7A, lavender #B57BFF, and ink navy #2B2D5B only for dark accents. Bright, cheerful and safe for children aged 4 to 10, never scary.",
+  "closing": "Do not add any text, letters, numbers, logos, signatures or watermarks. No real people and no photographic faces.",
+  "kindRules": {
+    "icon": "App icon artwork. Full-bleed square, the background fills the whole image edge to edge, no rounded tile corners, no border, no frame.",
+    "scene": "Wide background scene for a camera game. A child stands in front of it in the lower middle, so keep the lower middle third calm, open and low in detail. Light, slightly soft background so game objects in front of it stand out. Nothing important near the edges. No characters unless the prompt asks for them.",
+    "object": "One isolated subject, centered, filling about 80 percent of the frame, seen from the front and slightly from above in a three-quarter view. Transparent background. No ground plane, no backdrop, no outline, no outer glow.",
+    "parts": "Character part sheet for a 2D cut-out puppet rig. Transparent background. Every part is a separate piece with wide empty space around it, no piece touches or overlaps another piece. Front view, same light on every piece. Limbs are straight and point down. Each joint end is a round cap so the pieces overlap cleanly when they bend."
+  },
+  "assets": [
+    {
+      "id": "icon-master",
+      "stage": "gate",
+      "priority": 1,
+      "kind": "icon",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "opaque",
+      "prompt": "The mascot is a single plump glossy golden-yellow five-point star with soft rounded points, a small happy face with two oval navy eyes, a little smile and two round pink cheeks. The star jumps with joy, tilted a little, with a short trail of three small white sparkles. It sits in the center and fills about 62 percent of the image, on a smooth sky-blue gradient background (#5EC8F2 at the top to a deeper blue #2F9FD8 at the bottom) with a soft light glow behind the star. Bold, simple silhouette that still reads at 48 pixels.",
+      "post": "icons"
+    },
+    {
+      "id": "menu-bg-landscape",
+      "stage": "gate",
+      "priority": 2,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A wide sunny candy landscape for the game menu, seen from the front: rolling mint-green hills along the bottom fifth with a few round lollipop trees and small round bushes, a light sky (#BFEAFB near the hills to #5EC8F2 at the top) with three soft puffy clouds and a pale warm sun at the top right, a faint rainbow far away on the left. The middle 70 percent of the image is calm open sky with very low detail, because game cards cover it.",
+      "refs": [
+        "src/assets/sprites/hills.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/menu/menu-bg-landscape.webp",
+          "w": 2048,
+          "h": 1152,
+          "q": 78
+        }
+      ]
+    },
+    {
+      "id": "scene-volley-beach",
+      "stage": "gate",
+      "priority": 3,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A sunny toy beach: a turquoise sea with small rounded waves, a little sailboat far away, two soft clouds, a round palm tree at the far left edge. Sand only along the bottom tenth.",
+      "refs": [
+        "src/assets/sprites/volley-palm.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/scenes/volley-beach.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "avatar-robot-ref",
+      "stage": "gate",
+      "priority": 4,
+      "kind": "object",
+      "aspect": "3:4",
+      "size": "2K",
+      "background": "transparent",
+      "prompt": "Full-body character for the player avatar: a small friendly round robot kid, mint green and white, with a rounded rectangle navy screen face showing two big oval eyes and a small smile, a short antenna with a pink ball on top, round grey shoulder and hip joints, chunky capsule-shaped arms and legs, round mitten hands, rounded boots. Standing straight in a front view, arms hanging down a little away from the body, legs a little apart. Friendly, not a fighting robot.",
+      "refs": [
+        "src/assets/sprites/boxing-robot-1.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/avatars/robot/reference.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "icon-maskable",
+      "stage": "brand",
+      "priority": 10,
+      "kind": "icon",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "opaque",
+      "prompt": "The same star mascot as the attached app icon, smaller: it fills only the middle 50 percent of the image, on a full-bleed sky-blue gradient background (#5EC8F2 at the top to #2F9FD8 at the bottom) with nothing important near the edges.",
+      "refs": [
+        "raw:icon-master"
+      ],
+      "post": "maskable"
+    },
+    {
+      "id": "logo-emblem",
+      "stage": "brand",
+      "priority": 11,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "The mascot is a single plump glossy golden-yellow five-point star with soft rounded points, a small happy face with two oval navy eyes, a little smile and two round pink cheeks. A small round camera lens badge in ink navy and sky blue is stuck on its side, and three glossy bubbles in pink, mint and sky blue float around it.",
+      "refs": [
+        "raw:icon-master"
+      ],
+      "ship": [
+        {
+          "out": "public/art/brand/logo-emblem.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "splash-hero",
+      "stage": "brand",
+      "priority": 12,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "2K",
+      "background": "transparent",
+      "prompt": "The mascot is a single plump glossy golden-yellow five-point star with soft rounded points, a small happy face with two oval navy eyes, a little smile and two round pink cheeks. The star bounces happily on a soft white cloud, with three small balloons (sky blue, bubblegum pink and mint) floating next to it. A compact group, centered, with empty space around it.",
+      "refs": [
+        "raw:icon-master"
+      ],
+      "post": "splash",
+      "ship": [
+        {
+          "out": "public/art/brand/splash-hero.webp",
+          "size": 768
+        }
+      ]
+    },
+    {
+      "id": "loading-hero",
+      "stage": "brand",
+      "priority": 13,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "The mascot is a single plump glossy golden-yellow five-point star with soft rounded points, a small happy face with two oval navy eyes, a little smile and two round pink cheeks. The star does a happy warm-up stretch with its two top points up like arms, as if it gets ready for a game.",
+      "refs": [
+        "raw:icon-master"
+      ],
+      "ship": [
+        {
+          "out": "public/art/brand/loading-hero.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "menu-bg-portrait",
+      "stage": "brand",
+      "priority": 14,
+      "kind": "scene",
+      "aspect": "9:16",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The same candy landscape as the attached menu background, recomposed for a tall phone screen: mint-green hills with lollipop trees only in the bottom 15 percent, open light sky above with two soft clouds and the pale sun near the top right. Calm and low in detail in the middle.",
+      "refs": [
+        "raw:menu-bg-landscape"
+      ],
+      "ship": [
+        {
+          "out": "public/art/menu/menu-bg-portrait.webp",
+          "w": 1152,
+          "h": 2048,
+          "q": 78
+        }
+      ]
+    },
+    {
+      "id": "card-stars",
+      "stage": "cards",
+      "priority": 20,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a plump golden star falling into two open cupped hands made of soft peach clay, with two small sparkles. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/star.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/stars.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-runner",
+      "stage": "cards",
+      "priority": 21,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a chunky pink running sneaker on a short curved rainbow road, with a gold coin bouncing in front. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/coin.webp",
+        "src/assets/sprites/pu-sneakers.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/runner.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-boxing",
+      "stage": "cards",
+      "priority": 22,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a friendly round mint-green robot with a navy screen face and big red boxing gloves raised. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/boxing-card.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/boxing.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-archery",
+      "stage": "cards",
+      "priority": 23,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a round red, white and yellow archery target with one arrow stuck in the yellow center. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/archery-card.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/archery.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-puppets",
+      "stage": "cards",
+      "priority": 24,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a green sock-puppet dragon with button eyes and a felt mouth, about to eat a cookie. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/puppets-card.webp",
+        "src/assets/sprites/puppets-cookie.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/puppets.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-slice",
+      "stage": "cards",
+      "priority": 25,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a juicy watermelon cut cleanly in two halves that fly apart, with a sparkle and a few drops. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/slice-watermelon.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/slice.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-bowling-solo",
+      "stage": "cards",
+      "priority": 26,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: one blue bowling ball rolling into two white bowling pins with red stripes. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/bowling-card.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/bowling-solo.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-dance",
+      "stage": "cards",
+      "priority": 27,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a shiny disco ball with colorful mirror tiles and four sparkles. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/disco.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/dance.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-freeze",
+      "stage": "cards",
+      "priority": 28,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a frosty light-blue snowflake wearing small pink headphones, with a happy face. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/snowflake.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/freeze.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-duel",
+      "stage": "cards",
+      "priority": 29,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a sky-blue balloon and a bubblegum-pink balloon tied together with curly strings. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/balloon-duo.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/duel.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-volley",
+      "stage": "cards",
+      "priority": 30,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a striped beach ball bouncing above a small volleyball net on a strip of sand. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/volley-card.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/volley.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-mirror",
+      "stage": "cards",
+      "priority": 31,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: two round cat faces, one blue and one pink, making the same silly face with the tongue out. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/mirror-cats.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/mirror.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-race",
+      "stage": "cards",
+      "priority": 32,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: a golden trophy cup with two chunky sneakers, one blue and one pink, next to it. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/race-card.webp",
+        "src/assets/sprites/race-trophy.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/race.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "card-bowling",
+      "stage": "cards",
+      "priority": 33,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "Menu card art for a kids' camera game: two bowling balls, one blue and one pink, rolling side by side into a group of white pins. One clear hero object or a tiny scene that reads at 100 pixels. Use the attached game sprite as the exact design of the main object.",
+      "refs": [
+        "src/assets/sprites/bowling-card.webp"
+      ],
+      "ship": [
+        {
+          "out": "public/art/cards/bowling.webp",
+          "size": 384
+        }
+      ]
+    },
+    {
+      "id": "avatar-robot-parts",
+      "stage": "avatar",
+      "priority": 40,
+      "kind": "parts",
+      "aspect": "1:1",
+      "size": "2K",
+      "background": "transparent",
+      "prompt": "The exact robot from the attached character reference, cut into separate parts for a 2D puppet rig, laid out in a clean grid with wide gaps. Top row, left to right: the head with a short neck stub at the bottom; the torso with a rounded hip block at the bottom. Middle row, left to right: one upper arm, one forearm, one open mitten hand, one hand closed in a fist. Bottom row, left to right: one thigh, one shin, one boot seen from the front. Every limb piece is a straight vertical capsule with a round cap at each end; the top end is the joint where it turns. Same colors, materials and scale as the reference.",
+      "refs": [
+        "raw:avatar-robot-ref"
+      ],
+      "styleRefs": false,
+      "post": "avatarParts",
+      "character": "robot",
+      "parts": [
+        ["head", "torso"],
+        ["upper-arm", "forearm", "hand-open", "hand-fist"],
+        ["thigh", "shin", "foot"]
+      ],
+      "rigNotes": [
+        "Only left limbs are drawn. Draw the right limbs with the same image flipped on x.",
+        "Every limb points straight down at angle 0, the PoseAngles convention. Rotate a part about its pivot.",
+        "pivot is the joint the part turns about; attach is where the next part's pivot goes. Values are fractions of the image width and height.",
+        "Joint caps overlap the next part by about 10 percent of its length; draw the parent first so the cap hides the seam.",
+        "Draw order: back arm, back leg, torso, front leg, head, front arm. Mirror the whole avatar, as drawBody does.",
+        "Torso points (neck, shoulders, hips) are first guesses from the sheet; tune them once in ?sim with the stick-figure poses."
+      ]
+    },
+    {
+      "id": "scene-stars-day",
+      "stage": "scenes",
+      "priority": 50,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A bright morning sky with big puffy round clouds, a warm round sun in the upper right, two birds drawn as simple soft curves, and candy hills along the bottom edge.",
+      "ship": [
+        {
+          "out": "public/art/scenes/stars-day.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-stars-sky",
+      "stage": "scenes",
+      "priority": 51,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A dreamy evening sky in lavender, pink and soft navy with round clouds, a big friendly crescent moon and tiny twinkling stars. Candy hills along the bottom edge.",
+      "ship": [
+        {
+          "out": "public/art/scenes/stars-sky.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-runner-city",
+      "stage": "scenes",
+      "priority": 52,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A far skyline of a candy-colored toy city with rounded towers, a Ferris wheel and two hot air balloons. Buildings only in the upper half, the lower half is soft open sky haze.",
+      "ship": [
+        {
+          "out": "public/art/scenes/runner-city.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-runner-beach",
+      "stage": "scenes",
+      "priority": 53,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A far skyline of a toy beach town with a striped lighthouse, round palm trees and a calm sea, in warm sunset colors. Buildings only in the upper half.",
+      "ship": [
+        {
+          "out": "public/art/scenes/runner-beach.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-runner-snow",
+      "stage": "scenes",
+      "priority": 54,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A far skyline of a snowy toy village with round hills, cone-shaped pine trees and little houses with snowy roofs, under a soft pink sky. Details only in the upper half.",
+      "ship": [
+        {
+          "out": "public/art/scenes/runner-snow.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-boxing-arena",
+      "stage": "scenes",
+      "priority": 55,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The inside of a toy robot boxing arena seen from the ring: round lights hanging above, stands full of small cute round robots with glowing eyes cheering, purple and blue mood. The ring itself is not shown.",
+      "ship": [
+        {
+          "out": "public/art/scenes/boxing-arena.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-archery-field",
+      "stage": "scenes",
+      "priority": 56,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A sunny meadow with a wooden fence far away, round toy trees, a red barn on a small hill, and a blue sky with small clouds. Open grass in the lower middle.",
+      "ship": [
+        {
+          "out": "public/art/scenes/archery-field.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-puppets-backdrop",
+      "stage": "scenes",
+      "priority": 57,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A painted puppet theater backdrop: a cozy forest at night with paper-cut trees, a felt moon and paper stars, in warm stage light. Flat like a theater set.",
+      "ship": [
+        {
+          "out": "public/art/scenes/puppets-backdrop.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-slice-market",
+      "stage": "scenes",
+      "priority": 58,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A bright wooden kitchen counter in a sunny fruit market, baskets of colorful fruit far in the back under soft mint-green awnings. The center is calm.",
+      "ship": [
+        {
+          "out": "public/art/scenes/slice-market.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-dance-stage",
+      "stage": "scenes",
+      "priority": 59,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A disco stage with a glowing floor of colored squares, a mirror ball above, soft spotlights and confetti in the air, purple night colors.",
+      "ship": [
+        {
+          "out": "public/art/scenes/dance-stage.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-freeze-palace",
+      "stage": "scenes",
+      "priority": 60,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A party room in an ice palace with light blue walls, snowflake garlands, warm string lights and a frosty round window.",
+      "ship": [
+        {
+          "out": "public/art/scenes/freeze-palace.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-bowling-hall",
+      "stage": "scenes",
+      "priority": 61,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The back wall of a retro toy bowling alley above the pins: neon stars, round lamps and a big friendly bowling pin sign with no text.",
+      "ship": [
+        {
+          "out": "public/art/scenes/bowling-hall.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-duel-fair",
+      "stage": "scenes",
+      "priority": 62,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A sunny fairground sky with a carousel and striped tents far away on candy hills, with bunting flags across the top.",
+      "ship": [
+        {
+          "out": "public/art/scenes/duel-fair.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-mirror-studio",
+      "stage": "scenes",
+      "priority": 63,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A bright photo studio for cats with a pastel backdrop, round studio lamps, and framed paw-print pictures on the side walls.",
+      "ship": [
+        {
+          "out": "public/art/scenes/mirror-studio.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-race-stadium",
+      "stage": "scenes",
+      "priority": 64,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A toy sports stadium seen from the track: stands full of cute round animal fans waving flags, under a blue sky. The track itself is not shown.",
+      "ship": [
+        {
+          "out": "public/art/scenes/race-stadium.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-stars-day-portrait",
+      "stage": "scenes",
+      "priority": 70,
+      "kind": "scene",
+      "aspect": "9:16",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The same scene as the attached image, recomposed for a tall phone screen held upright. Keep the same place, colors and light.",
+      "refs": [
+        "raw:scene-stars-day"
+      ],
+      "styleRefs": false,
+      "ship": [
+        {
+          "out": "public/art/scenes/stars-day-portrait.webp",
+          "w": 1080,
+          "h": 1920,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-slice-market-portrait",
+      "stage": "scenes",
+      "priority": 71,
+      "kind": "scene",
+      "aspect": "9:16",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The same scene as the attached image, recomposed for a tall phone screen held upright. Keep the same place, colors and light.",
+      "refs": [
+        "raw:scene-slice-market"
+      ],
+      "styleRefs": false,
+      "ship": [
+        {
+          "out": "public/art/scenes/slice-market-portrait.webp",
+          "w": 1080,
+          "h": 1920,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-dance-stage-portrait",
+      "stage": "scenes",
+      "priority": 72,
+      "kind": "scene",
+      "aspect": "9:16",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The same scene as the attached image, recomposed for a tall phone screen held upright. Keep the same place, colors and light.",
+      "refs": [
+        "raw:scene-dance-stage"
+      ],
+      "styleRefs": false,
+      "ship": [
+        {
+          "out": "public/art/scenes/dance-stage-portrait.webp",
+          "w": 1080,
+          "h": 1920,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-freeze-palace-portrait",
+      "stage": "scenes",
+      "priority": 73,
+      "kind": "scene",
+      "aspect": "9:16",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The same scene as the attached image, recomposed for a tall phone screen held upright. Keep the same place, colors and light.",
+      "refs": [
+        "raw:scene-freeze-palace"
+      ],
+      "styleRefs": false,
+      "ship": [
+        {
+          "out": "public/art/scenes/freeze-palace-portrait.webp",
+          "w": 1080,
+          "h": 1920,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "screen-onboarding-phone",
+      "stage": "screens",
+      "priority": 80,
+      "kind": "scene",
+      "aspect": "4:3",
+      "size": "1K",
+      "background": "opaque",
+      "prompt": "A toy clay phone standing upright, turned sideways, on a short stack of colorful books on a low table, its screen facing the viewer. Two big footprint marks on the floor two steps away, with a dotted line from the phone to the footprints. A soft lamp light shines on the footprints. No person. Light sky-blue background.",
+      "ship": [
+        {
+          "out": "public/art/screens/onboarding-phone.webp",
+          "w": 800,
+          "h": 600,
+          "q": 80
+        }
+      ]
+    },
+    {
+      "id": "screen-camera-blocked",
+      "stage": "screens",
+      "priority": 81,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A cute toy camera with sleepy closed eyes and a small padlock hanging on its strap.",
+      "ship": [
+        {
+          "out": "public/art/screens/state-camera-blocked.webp",
+          "size": 400
+        }
+      ]
+    },
+    {
+      "id": "screen-offline",
+      "stage": "screens",
+      "priority": 82,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A small soft white cloud with a sad face, holding an unplugged cable.",
+      "ship": [
+        {
+          "out": "public/art/screens/state-offline.webp",
+          "size": 400
+        }
+      ]
+    },
+    {
+      "id": "screen-new-version",
+      "stage": "screens",
+      "priority": 83,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A gift box in pink and mint that pops open, with stars and confetti flying out.",
+      "ship": [
+        {
+          "out": "public/art/screens/state-new-version.webp",
+          "size": 400
+        }
+      ]
+    },
+    {
+      "id": "screen-win-burst",
+      "stage": "screens",
+      "priority": 84,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A ring of confetti, small golden stars and curly streamers bursting outward from an empty center.",
+      "ship": [
+        {
+          "out": "public/art/screens/win-burst.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "share-image",
+      "stage": "screens",
+      "priority": 85,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "The candy menu landscape from the attached image, with the golden star mascot from the attached icon on the left and five floating game objects on the right: a balloon, a friendly robot, a disco ball, a watermelon half and a beach ball. Leave the top center empty for a title that code adds later.",
+      "refs": [
+        "raw:menu-bg-landscape",
+        "raw:icon-master"
+      ],
+      "ship": [
+        {
+          "out": "public/art/share/og-image.jpg",
+          "w": 1200,
+          "h": 630,
+          "q": 82
+        }
+      ]
+    },
+    {
+      "id": "scene-playroom-snow",
+      "stage": "extras",
+      "priority": 90,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A calm empty snowy park as a stage for a free-play avatar room, the floor in the lower third, nothing in the middle.",
+      "ship": [
+        {
+          "out": "public/art/scenes/playroom-snow.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-playroom-forest",
+      "stage": "extras",
+      "priority": 91,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A calm forest clearing with round trees as a stage for a free-play avatar room, the floor in the lower third, nothing in the middle.",
+      "ship": [
+        {
+          "out": "public/art/scenes/playroom-forest.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "scene-playroom-space",
+      "stage": "extras",
+      "priority": 92,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A calm starry space room with round planets far away as a stage for a free-play avatar room, the floor in the lower third, nothing in the middle.",
+      "ship": [
+        {
+          "out": "public/art/scenes/playroom-space.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 76
+        }
+      ]
+    },
+    {
+      "id": "costume-crown",
+      "stage": "extras",
+      "priority": 93,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A single a golden crown with round gems, for a costume overlay on a person.",
+      "ship": [
+        {
+          "out": "public/art/costumes/crown.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "costume-helmet",
+      "stage": "extras",
+      "priority": 94,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A single a kid astronaut helmet seen from the front with the visor open and the inside empty, for a costume overlay on a person.",
+      "ship": [
+        {
+          "out": "public/art/costumes/helmet.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "costume-cape",
+      "stage": "extras",
+      "priority": 95,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A single a red superhero cape seen from the front, laid flat, with a round collar, for a costume overlay on a person.",
+      "ship": [
+        {
+          "out": "public/art/costumes/cape.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "costume-cat-ears",
+      "stage": "extras",
+      "priority": 96,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A single a pair of soft pink cat ears on a headband, for a costume overlay on a person.",
+      "ship": [
+        {
+          "out": "public/art/costumes/cat-ears.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "object-wall-panel",
+      "stage": "extras",
+      "priority": 97,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A thick soft foam wall panel in mint green with rounded edges, seen straight from the front.",
+      "ship": [
+        {
+          "out": "public/art/objects/wall-panel.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "object-goalie-ball",
+      "stage": "extras",
+      "priority": 98,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A shiny toy soccer ball with white and coral panels.",
+      "ship": [
+        {
+          "out": "public/art/objects/goalie-ball.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-goalie-goal",
+      "stage": "extras",
+      "priority": 99,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A toy soccer goal with a soft net, seen from the front, with white posts.",
+      "ship": [
+        {
+          "out": "public/art/objects/goalie-goal.webp",
+          "size": 512
+        }
+      ]
+    },
+    {
+      "id": "object-bop-hand",
+      "stage": "extras",
+      "priority": 100,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy soap bubble with a simple cartoon hand symbol inside in navy.",
+      "ship": [
+        {
+          "out": "public/art/objects/bop-hand.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-bop-foot",
+      "stage": "extras",
+      "priority": 101,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy soap bubble with a simple cartoon foot symbol inside in navy.",
+      "ship": [
+        {
+          "out": "public/art/objects/bop-foot.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-bop-head",
+      "stage": "extras",
+      "priority": 102,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy soap bubble with a simple round head symbol inside in navy.",
+      "ship": [
+        {
+          "out": "public/art/objects/bop-head.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-bop-knee",
+      "stage": "extras",
+      "priority": 103,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy soap bubble with a simple cartoon bent leg symbol inside in navy.",
+      "ship": [
+        {
+          "out": "public/art/objects/bop-knee.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-bop-elbow",
+      "stage": "extras",
+      "priority": 104,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy soap bubble with a simple cartoon bent arm symbol inside in navy.",
+      "ship": [
+        {
+          "out": "public/art/objects/bop-elbow.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-flap-bird",
+      "stage": "extras",
+      "priority": 105,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A round cute bird wearing a tiny rocket backpack, wings open, side view.",
+      "ship": [
+        {
+          "out": "public/art/objects/flap-bird.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-flap-meteor",
+      "stage": "extras",
+      "priority": 106,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A soft lumpy purple space rock with gentle craters.",
+      "ship": [
+        {
+          "out": "public/art/objects/flap-meteor.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-beat-pink",
+      "stage": "extras",
+      "priority": 107,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy pink jelly cube with a white arrow carved on the front face pointing up.",
+      "ship": [
+        {
+          "out": "public/art/objects/beat-pink.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-beat-blue",
+      "stage": "extras",
+      "priority": 108,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A glossy sky-blue jelly cube with a white arrow carved on the front face pointing up.",
+      "ship": [
+        {
+          "out": "public/art/objects/beat-blue.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-sports-javelin",
+      "stage": "extras",
+      "priority": 109,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A toy javelin with a soft round tip, yellow and coral stripes, lying diagonally.",
+      "ship": [
+        {
+          "out": "public/art/objects/sports-javelin.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-medal-gold",
+      "stage": "extras",
+      "priority": 110,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A round gold medal with a star on it and a short coral ribbon.",
+      "ship": [
+        {
+          "out": "public/art/objects/medal-gold.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-medal-silver",
+      "stage": "extras",
+      "priority": 111,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A round silver medal with a star on it and a short coral ribbon.",
+      "ship": [
+        {
+          "out": "public/art/objects/medal-silver.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-medal-bronze",
+      "stage": "extras",
+      "priority": 112,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A round bronze medal with a star on it and a short coral ribbon.",
+      "ship": [
+        {
+          "out": "public/art/objects/medal-bronze.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "object-wipe-mud",
+      "stage": "extras",
+      "priority": 113,
+      "kind": "object",
+      "aspect": "1:1",
+      "size": "1K",
+      "background": "transparent",
+      "prompt": "A soft brown mud splat shape, cute and not dirty-looking.",
+      "ship": [
+        {
+          "out": "public/art/objects/wipe-mud.webp",
+          "size": 256
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-1",
+      "stage": "extras",
+      "priority": 114,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a farm, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-1.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-2",
+      "stage": "extras",
+      "priority": 115,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: an aquarium, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-2.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-3",
+      "stage": "extras",
+      "priority": 116,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a space station, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-3.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-4",
+      "stage": "extras",
+      "priority": 117,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a jungle, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-4.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-5",
+      "stage": "extras",
+      "priority": 118,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a castle, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-5.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-6",
+      "stage": "extras",
+      "priority": 119,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a dinosaur valley, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-6.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-7",
+      "stage": "extras",
+      "priority": 120,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a toy shop, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-7.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-8",
+      "stage": "extras",
+      "priority": 121,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a train station, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-8.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-9",
+      "stage": "extras",
+      "priority": 122,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a bakery, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-9.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    },
+    {
+      "id": "scene-wipe-10",
+      "stage": "extras",
+      "priority": 123,
+      "kind": "scene",
+      "aspect": "16:9",
+      "size": "2K",
+      "background": "opaque",
+      "prompt": "A happy hidden-picture scene: a pirate island, full frame, lots of small friendly details to discover. For this picture, ignore the calm-middle rule: the whole frame is the picture.",
+      "ship": [
+        {
+          "out": "public/art/scenes/wipe-10.webp",
+          "w": 1920,
+          "h": 1080,
+          "q": 74
+        }
+      ]
+    }
+  ]
+}
