@@ -6,6 +6,7 @@ import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { fitCanvas, getGameContext, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
+import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
 import { SimVision } from '../vision/SimVision'
 import type { VisionSource } from '../vision/VisionSource'
@@ -91,6 +92,11 @@ export class Game {
 
     this.createDom()
     this.vision = new URLSearchParams(location.search).has('sim') ? new SimVision() : new CameraVision(video)
+    // A new version reloads the page only on the menu, never during a game
+    startUpdates({
+      canSwap: () => this.phase === 'READY' && !this.setup,
+      beforeSwap: () => this.showUpdating()
+    })
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'd' || e.key === 'D') this.showDebug = !this.showDebug
@@ -177,6 +183,16 @@ export class Game {
     `)
   }
 
+  /** Shown for a moment before the reload to a new version; LOADING keeps the menu from starting a game. */
+  private showUpdating(): void {
+    this.phase = 'LOADING'
+    this.setOverlay(`
+      <img class="loading-art" src="${spriteUrl('star')}" alt="">
+      <h1 class="title">New games!</h1>
+      <p class="loading-text">Getting the newest version…</p>
+    `)
+  }
+
   private showModeSelect(): void {
     this.phase = 'READY'
     const card = (mode: ModeDefinition): string => {
@@ -229,6 +245,7 @@ export class Game {
     for (const button of this.overlay.querySelectorAll<HTMLButtonElement>('.mode-card')) {
       button.addEventListener('click', () => this.startGame(button.dataset.mode!))
     }
+    swapIfIdle()
   }
 
   private updateVoiceButton(button: HTMLButtonElement): void {
@@ -569,6 +586,7 @@ export class Game {
     this.hint.classList.remove('visible')
     this.backButton.classList.add('hidden')
     this.showModeSelect()
+    checkForUpdate()
   }
 
   private handleResize(): void {
