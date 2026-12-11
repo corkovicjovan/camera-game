@@ -4,6 +4,7 @@ export type VoiceLineId =
   | 'menu.voice_on'
   | 'menu.voice_on.2'
   | 'intro.stars'
+  | 'intro.stars_rush'
   | 'intro.runner'
   | 'intro.boxing'
   | 'intro.archery'
@@ -67,6 +68,8 @@ export type VoiceLineId =
   | 'over.knockout'
   | 'over.knockout.2'
   | 'over.time'
+  | 'over.time_is_up'
+  | 'over.time_is_up.2'
   | 'over.blue_wins'
   | 'over.blue_wins.2'
   | 'over.pink_wins'
@@ -157,6 +160,7 @@ export const VOICE_SETTINGS = {"model": "KittenML/kitten-tts-2-mini", "revision"
 export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "voice on": [{"id": "menu.voice_on", "file": "voice/en/menu.voice_on.f1769f62.mp3", "ms": 592}, {"id": "menu.voice_on.2", "file": "voice/en/menu.voice_on.2.5b764928.mp3", "ms": 1013}],
   "catch the stars. catch stars and hearts. dodge clouds and red xs": [{"id": "intro.stars", "file": "voice/en/intro.stars.29276902.mp3", "ms": 3362}],
+  "star rush. catch as many stars as you can in 90 seconds": [{"id": "intro.stars_rush", "file": "voice/en/intro.stars_rush.dc17e050.mp3", "ms": 3521}],
   "rainbow runner. change lanes, jump and squat to dodge": [{"id": "intro.runner", "file": "voice/en/intro.runner.9c7fe3f4.mp3", "ms": 2855}],
   "robot boxing. punch the glowing spots. block or dodge": [{"id": "intro.boxing", "file": "voice/en/intro.boxing.e1032018.mp3", "ms": 2886}],
   "bow hero. arm out, pull back, let go to shoot": [{"id": "intro.archery", "file": "voice/en/intro.archery.b20860dc.mp3", "ms": 2470}],
@@ -195,6 +199,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "champion": [{"id": "over.champion", "file": "voice/en/over.champion.0cfd0e64.mp3", "ms": 920}],
   "knockout": [{"id": "over.knockout", "file": "voice/en/over.knockout.775d4b45.mp3", "ms": 626}, {"id": "over.knockout.2", "file": "voice/en/over.knockout.2.cb94d31a.mp3", "ms": 844}],
   "time": [{"id": "over.time", "file": "voice/en/over.time.a009121d.mp3", "ms": 586}],
+  "time is up": [{"id": "over.time_is_up", "file": "voice/en/over.time_is_up.55104340.mp3", "ms": 728}, {"id": "over.time_is_up.2", "file": "voice/en/over.time_is_up.2.ed2cd5f1.mp3", "ms": 1285}],
   "blue wins": [{"id": "over.blue_wins", "file": "voice/en/over.blue_wins.e6b98c9c.mp3", "ms": 670}, {"id": "over.blue_wins.2", "file": "voice/en/over.blue_wins.2.c47aad75.mp3", "ms": 1512}],
   "pink wins": [{"id": "over.pink_wins", "file": "voice/en/over.pink_wins.c4a4bbc9.mp3", "ms": 791}, {"id": "over.pink_wins.2", "file": "voice/en/over.pink_wins.2.5a7c4a0e.mp3", "ms": 1623}],
   "green wins": [{"id": "over.green_wins", "file": "voice/en/over.green_wins.ae496278.mp3", "ms": 767}],

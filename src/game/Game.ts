@@ -477,10 +477,10 @@ export class Game {
       big = true
     } else if (this.stage === 'play' && now - this.lastPoseAt > LOST_MS) {
       const waiting = this.waitingFor()
-      text = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
-        : waiting >= 0 ? `Waiting for player ${waiting + 1}`
-          : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
-      void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : text, { repeatAfter: LOST_REPEAT_MS })
+      const comeBack = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
+        : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
+      text = waiting >= 0 && this.mode.needs !== 'hands' ? `Waiting for player ${waiting + 1}` : comeBack
+      void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : comeBack, { repeatAfter: LOST_REPEAT_MS })
     }
 
     if (text === this.hintText) return
