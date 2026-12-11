@@ -10,6 +10,8 @@
 //
 //   npm run build && npx vite preview --port 5231 &
 //   node scripts/games-sim.mjs http://localhost:5231 <screenshot folder> [game ids...]
+//
+// Set DISPLAY_MODE to play in another display mode (camera or shadow; default: Camera, as each run starts with a fresh browser profile).
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 
@@ -19,6 +21,7 @@ const GAMES = ['stars', 'stars-rush', 'windowwipe', 'runner', 'boxing', 'archery
 /** Games played at the same time. */
 const PARALLEL = 4
 const MAX_MS = 8 * 60_000
+const display = process.env.DISPLAY_MODE ? `&display=${process.env.DISPLAY_MODE}` : ''
 
 function steps(entry) {
   const [id, people] = entry.split(':')
@@ -50,7 +53,7 @@ function steps(entry) {
 function play(id) {
   return new Promise((resolve) => {
     const startAt = Date.now()
-    const child = spawn('node', [join(import.meta.dirname, 'shot.mjs'), `${base}/?sim=auto`, ...steps(id)], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn('node', [join(import.meta.dirname, 'shot.mjs'), `${base}/?sim=auto${display}`, ...steps(id)], { stdio: ['ignore', 'pipe', 'pipe'] })
     let log = ''
     child.stdout.on('data', (d) => { log += d })
     child.stderr.on('data', (d) => { log += d })

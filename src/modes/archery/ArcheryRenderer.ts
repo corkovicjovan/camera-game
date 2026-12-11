@@ -1,4 +1,5 @@
-import { drawBody, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
@@ -843,7 +844,7 @@ export class ArcheryRenderer {
     ctx.fillStyle = 'rgba(43, 45, 91, 0.35)'
     ctx.fill()
     ctx.clip()
-    drawBody(ctx, this.body, px + pw / 2, py, ph, 'rgba(255, 255, 255, 0.8)')
+    drawPlayer(ctx, this.body, px + pw / 2, py, ph, 'rgba(255, 255, 255, 0.8)')
     const input = state.input
     if (input.seen && input.phase !== 'idle') {
       const bx = px + input.bowX * pw

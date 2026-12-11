@@ -1,4 +1,5 @@
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FINAL_MS, ROUND_MS, WIN_POINTS, type Ball, type VolleyState } from './VolleyState'
@@ -305,7 +306,7 @@ export class VolleyRenderer {
       ctx.beginPath()
       ctx.rect(i * half - (i === 0 ? 40 : 0), -40, half + 40, height + 80)
       ctx.clip()
-      drawBody(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
+      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
       ctx.restore()
     }
 

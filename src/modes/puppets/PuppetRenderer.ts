@@ -1,5 +1,6 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
+import { displayShowsCamera } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
 import { BUBBLE_MS, POPUP_MS, ROUND_MS, YUCK_MS, type PuppetState } from './PuppetState'
 import type { Character, Puppet, Snack } from './types'
@@ -71,10 +72,13 @@ export class PuppetRenderer {
     if (debug) this.drawDebug(state)
   }
 
-  /** The mirrored camera view, faded, so kids see their hands behind the puppets. */
+  /**
+   * The mirrored camera view, faded, so kids see their hands behind the puppets. Display
+   * modes without the camera picture show only the stage: the puppets follow the hands.
+   */
   private drawCamera(aspect: number): void {
     const canvas = this.body?.bodyCanvas
-    if (!canvas || canvas.width === 0) return
+    if (!canvas || canvas.width === 0 || !displayShowsCamera()) return
     const rect = coverRect(this.width, this.height, aspect)
     const ctx = this.ctx
     ctx.save()

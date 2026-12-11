@@ -5,6 +5,7 @@ import type { GameFrame, ModeDefinition, ModeInstance, RoundResult } from '../mo
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { fitCanvas, getGameContext, ResolutionGovernor, type Viewport } from '../renderer/canvas'
+import { displayInfo, nextDisplayMode, setDisplayMode } from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
@@ -229,11 +230,20 @@ export class Game {
       <h1 class="title">Choose a game</h1>
       <div class="mode-groups" style="--columns: ${columns}">${groups}</div>
       <p class="tip">Stand about two big steps back from the screen.</p>
-      <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷 Room</button>
+      <div class="menu-tools">
+        <button class="corner-button camera-button" aria-label="Room setup: camera zoom">📷<span class="tool-label"> Room</span></button>
+        <button class="corner-button display-button"></button>
+      </div>
       ${this.voice.available ? '<button class="corner-button voice-button"></button>' : ''}
     `, 'menu')
 
     this.overlay.querySelector('.camera-button')!.addEventListener('click', () => this.showRoomSetup())
+    const displayButton = this.overlay.querySelector<HTMLButtonElement>('.display-button')!
+    this.updateDisplayButton(displayButton)
+    displayButton.addEventListener('click', () => {
+      setDisplayMode(nextDisplayMode())
+      this.updateDisplayButton(displayButton)
+    })
     const voiceButton = this.overlay.querySelector<HTMLButtonElement>('.voice-button')
     if (voiceButton) {
       this.updateVoiceButton(voiceButton)
@@ -252,6 +262,13 @@ export class Game {
       })
     }
     swapIfIdle()
+  }
+
+  /** Shows the current display mode; a press switches to the next one. */
+  private updateDisplayButton(button: HTMLButtonElement): void {
+    const { icon, label } = displayInfo()
+    button.innerHTML = `${icon}<span class="tool-label"> ${label}</span>`
+    button.setAttribute('aria-label', `Players show as: ${label}. Switch to ${displayInfo(nextDisplayMode()).label}`)
   }
 
   private updateVoiceButton(button: HTMLButtonElement): void {

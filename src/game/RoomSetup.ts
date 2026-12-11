@@ -1,3 +1,4 @@
+import { displayShowsCamera, drawPlayer } from '../renderer/player'
 import { MAX_ZOOM } from '../vision/Framing'
 import type { VisionSource } from '../vision/VisionSource'
 
@@ -112,13 +113,15 @@ export class RoomSetup {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, cssWidth, cssHeight)
 
-    // The whole camera picture, as large as fits
+    // The whole camera picture, as large as fits. A display mode without the camera
+    // picture shows only the frame and the players in that mode
     const aspect = this.vision.aspect
+    const camera = displayShowsCamera()
     rect.width = Math.min(cssWidth, cssHeight * aspect)
     rect.height = rect.width / aspect
     rect.x = (cssWidth - rect.width) / 2
     rect.y = (cssHeight - rect.height) / 2
-    this.vision.drawWide(ctx, rect.x, rect.y, rect.width, rect.height)
+    if (camera) this.vision.drawWide(ctx, rect.x, rect.y, rect.width, rect.height)
 
     // Dim the picture (more outside the view), then show the cut-out players at full
     // brightness inside the view, so it is clear who the games can see
@@ -135,7 +138,9 @@ export class RoomSetup {
     ctx.rect(vx, vy, vw, vh)
     ctx.fill('evenodd')
     const body = this.vision.layers.bodyCanvas
-    if (body.width > 0) {
+    if (!camera) {
+      drawPlayer(ctx, this.vision.layers, vx + vw / 2, vy, vh, 'white')
+    } else if (body.width > 0) {
       ctx.save()
       ctx.translate(vx + vw, vy)
       ctx.scale(-1, 1)

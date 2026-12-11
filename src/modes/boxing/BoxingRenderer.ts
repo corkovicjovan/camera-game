@@ -1,4 +1,5 @@
-import { coverRect, drawBody, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { GUARD_GLOVES, KO_MS, LEVELS, ROUND_MS, SWING_MS, ZONE_X, ZONE_Y, type BoxingState } from './BoxingState'
@@ -756,7 +757,7 @@ export class BoxingRenderer {
     ctx.fill()
     ctx.clip()
     const rect = coverRect(pw, ph, aspect)
-    drawBody(ctx, this.body, px + rect.x + rect.width / 2, py + rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawPlayer(ctx, this.body, px + rect.x + rect.width / 2, py + rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
     ctx.restore()
     ctx.strokeStyle = '#FFFFFF'
     ctx.lineWidth = 4

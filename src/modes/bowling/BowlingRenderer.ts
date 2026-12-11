@@ -1,5 +1,6 @@
 import { LM } from '../../pose/PoseDetector'
-import { drawBody, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { drawPlayer } from '../../renderer/player'
 import { createGlow, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { getSprite } from '../../renderer/sprites'
 import { RESULT_MS, type BowlingGame, type Outcome } from './BowlingGame'
@@ -669,7 +670,7 @@ export class BowlingRenderer {
         ctx.clip()
       }
       ctx.globalAlpha = active || game.phase === 'over' ? 1 : 0.5
-      drawBody(ctx, this.body, r.x + r.w / 2, r.y, r.h, active || game.phase === 'over' ? COLORS[i] : 'rgba(210, 210, 225, 0.7)')
+      drawPlayer(ctx, this.body, r.x + r.w / 2, r.y, r.h, active || game.phase === 'over' ? COLORS[i] : 'rgba(210, 210, 225, 0.7)')
       ctx.restore()
       ctx.globalAlpha = 1
 
