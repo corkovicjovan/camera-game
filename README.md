@@ -16,7 +16,7 @@ The menu always shows all games. The difficulty does not change the menu. Each p
 
 Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Rainbow Runner, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
+1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -35,7 +35,7 @@ Made for the youngest players, ages 3 to 5. Fog or mud covers the window, and a 
 ### Magic Playroom
 Made for the youngest players, ages 3 to 6. The game has no score, no fail and no end. Three painted scenes play with your body. In the snow park, snow falls and piles up on your head, shoulders and arms. Shake, and the snow flies off. In the forest, leaves fall and your hands blow them away. Your feet kick up the leaves on the floor. Hold a hand still, and a butterfly lands on it. In space, bubbles float up, and each bubble sings a note when you pop it with any part of your body. Your hands leave a trail of stars. A new scene comes every 60 seconds, or when someone holds both hands up over the head. Up to 4 kids can play together. Press Back when you are done.
 
-### Rainbow Runner
+### Metro Dash
 A train-track runner through a 3D candy land. Step left or right to change between three lanes. Jump over hurdles, squat under bars, and run up ramps onto train roofs. Collect coins and power-ups: magnet, 2x score, super sneakers and a shield. The first three obstacles are practice and cost nothing. After that, each bump costs a heart and a friendly puppy chases you for a few seconds. When all three hearts are gone, the puppy catches you and the run ends.
 
 The land changes every 1000 m: the candy city, then the beach, then the snow, then the city again. Each land has its own painted sky and ground color.
@@ -151,9 +151,9 @@ Run `npm run smoke` before you open a pull request. It builds the app and loads 
 |--------|-------------|
 | Catch (Stars) | Move your body left or right under the falling stars |
 | Wipe (Window Wipe) | Move your hands and arms over the window, like with a sponge |
-| Change lane (Runner) | Step left or right. Arms only: lean to the side |
-| Jump (Runner) | Jump up, or raise both hands above your head |
-| Duck (Runner) | Squat down. Arms only: both hands down, or bend down |
+| Change lane (Metro Dash) | Step left or right. Arms only: lean to the side |
+| Jump (Metro Dash) | Jump up, or raise both hands above your head |
+| Duck (Metro Dash) | Squat down. Arms only: both hands down, or bend down |
 | Punch (Robot Boxing) | Punch a glowing spot on the robot |
 | Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
 | Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to your cheek to draw, hold still, then snap it back or drop it to shoot |
@@ -416,7 +416,7 @@ src/
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── windowwipe/ # Window Wipe
 │   ├── playroom/   # Magic Playroom
-│   ├── runner/     # Rainbow Runner
+│   ├── runner/     # Metro Dash
 │   ├── boxing/     # Robot Boxing
 │   ├── archery/    # Bow Hero
 │   ├── puppets/    # Puppet Show
@@ -459,7 +459,7 @@ public/voice/en/    # Recorded voice lines (MP3)
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
-A game needs no Back code: the shell owns the Back button. A game that opens a panel of its own, such as the Rainbow Runner shop, makes the panel a screen (see [Back Navigation](#back-navigation)).
+A game needs no Back code: the shell owns the Back button. A game that opens a panel of its own, such as the Metro Dash shop, makes the panel a screen (see [Back Navigation](#back-navigation)).
 
 The menu loads only the `meta.ts` files. The build puts the code of each game in a file of its own. When a player starts a game, the shell loads that file and decodes the sprites of the game, while the start screen shows. Do not import game code from `meta.ts`, because the menu would then load it too.
 

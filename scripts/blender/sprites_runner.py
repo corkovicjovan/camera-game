@@ -1,4 +1,4 @@
-"""Rainbow Runner art: train fronts, the duck bar, the puppy chaser and the sneakers power-up.
+"""Metro Dash art: train fronts, the duck bar, the puppy chaser and the sneakers power-up.
 
 The train fronts and the duck bar fill their image edge to edge, so the game can draw
 them straight into the front face of a box in the 3D view.

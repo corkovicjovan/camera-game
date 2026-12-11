@@ -2,7 +2,7 @@ import type { ModeInfo } from '../types'
 
 export const meta: ModeInfo = {
   id: 'runner',
-  title: 'Rainbow Runner',
+  title: 'Metro Dash',
   description: 'Change lanes, jump and squat to dodge.',
   art: 'coin',
   card: { color: '#FF5D8F', deep: '#C93367' },

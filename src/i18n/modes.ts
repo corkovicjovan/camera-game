@@ -89,7 +89,7 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
   },
   runner: {
-    title: 'Dugin trkač',
+    title: 'Metro jurnjava',
     description: 'Menjaj staze, skači i čučni da izbegneš prepreke.',
     findHint: 'Odmakni se da te kamera vidi od glave do pete'
   },

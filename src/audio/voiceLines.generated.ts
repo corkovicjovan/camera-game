@@ -418,7 +418,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "is this loud enough": [{"id": "settings.voice_volume", "file": "voice/en/settings.voice_volume.61d4f1f2.mp3", "ms": 962}],
   "catch the stars. catch stars and hearts. dodge clouds and red xs": [{"id": "intro.stars", "file": "voice/en/intro.stars.29276902.mp3", "ms": 3362}],
   "star rush. catch as many stars as you can in 90 seconds": [{"id": "intro.stars_rush", "file": "voice/en/intro.stars_rush.dc17e050.mp3", "ms": 3521}],
-  "rainbow runner. change lanes, jump and squat to dodge": [{"id": "intro.runner", "file": "voice/en/intro.runner.9c7fe3f4.mp3", "ms": 2855}],
+  "metro dash. change lanes, jump and squat to dodge": [{"id": "intro.runner", "file": "voice/en/intro.runner.5cd01c14.mp3", "ms": 2746}],
   "robot boxing. punch the glowing spots. block or dodge": [{"id": "intro.boxing", "file": "voice/en/intro.boxing.e1032018.mp3", "ms": 2886}],
   "bow hero. arm out, pull back, let go to shoot": [{"id": "intro.archery", "file": "voice/en/intro.archery.b20860dc.mp3", "ms": 2470}],
   "puppet show. your hands are puppets. open wide to chomp": [{"id": "intro.puppets", "file": "voice/en/intro.puppets.33e632af.mp3", "ms": 2910}],
