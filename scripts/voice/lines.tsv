@@ -50,6 +50,8 @@ intro.rps	Rock Paper Scissors. Rock, paper, scissors, shoot! Beat the robot.	Roc
 intro.rps_duo	Rock Paper Scissors Duel. Rock, paper, scissors, shoot! Beat your friend.	Rock Paper Scissors Duel! Rock, paper, scissors, shoot! Beat your friend.
 intro.peekaboo	Peekaboo. Hide behind your hands, then peek out!	Peekaboo! Hide behind your hands, then peek out!
 intro.funnyfaces	Funny Faces. Copy the funny faces: smile, puff, open wide!	Funny Faces! Copy the funny faces. Smile, puff, open wide!
+intro.showfind	Show and Find. Find the thing the voice asks for and hold it up!	Show and Find! Find the thing I ask for, and hold it up!
+intro.feedmonster	Feed the Monster. Hold a real banana, apple or orange up to the monster’s mouth!	Feed the Monster! Hold a real banana, apple or orange up to the monster’s mouth!
 intro.spaceflap_puff	Space Flap: Puff. Puff your cheeks to fly. Lean to steer. Pop the stars!	Space Flap Puff! Puff your cheeks to fly. Lean to steer. Pop the stars!
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
@@ -96,6 +98,10 @@ find.peekaboo	Stand where the camera sees your face and your hands. A friend can
 find.peekaboo.2	Stand where the camera sees your face and your hands. A friend can play too!	Where is your face? Show me your face and your hands!
 find.funnyfaces	Stand where the camera sees your face. A friend can play too!	Stand where the camera can see your face. A friend can play too!
 find.funnyfaces.2	Stand where the camera sees your face. A friend can play too!	Where is your funny face? Look at the camera!
+find.showfind	Stand where the camera sees you and your hands. A friend can help!	Stand where the camera can see you and your hands. A friend can help!
+find.showfind.2	Stand where the camera sees you and your hands. A friend can help!	Hello! Stand where I can see you and your hands!
+find.feedmonster	Stand where the camera sees you and your hands	Stand where the camera can see you and your hands.
+find.feedmonster.2	Stand where the camera sees you and your hands	The monster is waiting! Stand where the camera can see you.
 find.spaceflap_puff	Stand where the camera sees your face and your shoulders	Stand where the camera can see your face and your shoulders.
 find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one hand up near the camera.
 find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.
@@ -345,6 +351,56 @@ face.great.3	Great face!	Yes! Great face!
 face.next	Let’s try another face!
 over.funny_faces	What funny faces!
 over.face_champion	You are a funny face champion!
+
+# Show and Find: src/modes/showfind (index.ts, the things in things.ts). A thing held up by mistake
+# is "That is a ball!" and then the ask again. The last two lines are also the game-over panel.
+show.cup	Find a cup!
+show.cup.2	Find a cup!	Can you find a cup?
+show.book	Find a book!
+show.book.2	Find a book!	Can you find a book?
+show.teddy	Find a teddy bear!
+show.teddy.2	Find a teddy bear!	Can you find a teddy bear?
+show.banana	Find a banana!
+show.banana.2	Find a banana!	Can you find a banana?
+show.apple	Find an apple!
+show.apple.2	Find an apple!	Can you find an apple?
+show.orange	Find an orange!
+show.orange.2	Find an orange!	Can you find an orange?
+show.ball	Find a ball!
+show.ball.2	Find a ball!	Can you find a ball?
+show.cup_look	Look around the room for a cup!
+show.book_look	Look around the room for a book!
+show.teddy_look	Look around the room for a teddy bear!
+show.banana_look	Look around the room for a banana!
+show.apple_look	Look around the room for an apple!
+show.orange_look	Look around the room for an orange!
+show.ball_look	Look around the room for a ball!
+show.cup_that	That is a cup!
+show.book_that	That is a book!
+show.teddy_that	That is a teddy bear!
+show.banana_that	That is a banana!
+show.apple_that	That is an apple!
+show.orange_that	That is an orange!
+show.ball_that	That is a ball!
+show.found	You found it!	Yes! You found it!
+show.found.2	You found it!	Hooray! You found it!
+show.found.3	You found it!	Well done! You found it!
+show.else	Let’s find something else!	That’s okay! Let’s find something else!
+show.skip	Okay, let’s find something else!
+over.great_finding	Great finding!
+over.super_finder	You are a super finder!
+
+# Feed the Monster: src/modes/feedmonster/index.ts. The last two lines are also the game-over panel.
+monster.hungry	I am so hungry! Do you have a banana, an apple or an orange?
+monster.more	More, please!	Mmm. More, please!
+monster.more.2	More, please!	More, please! I am still hungry!
+monster.look	Look around the room for a banana, an apple or an orange!
+monster.closer	Bring it to my mouth!	Bring it here, to my mouth!
+monster.yum	Yum yum! Thank you!
+monster.yum.2	Yum yum! Thank you!	Mmm, so tasty! Thank you!
+monster.yum.3	Yum yum! Thank you!	Nom nom nom! Yummy!
+over.tummy_full	My tummy is full!
+over.yummy_food	Thank you for the yummy food!
 
 # Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
 # new bubble, so keep these short. "Your" makes the one-word lines clearer.
@@ -598,6 +654,12 @@ tutorial.peekaboo.tip	A friend can play too. The chick finds you one by one.
 tutorial.funnyfaces.goal	Listen, and make the funny face.
 tutorial.funnyfaces.move	Hold the face for a moment to get a star.
 tutorial.funnyfaces.tip	Look at the camera, so it sees your face. A friend can play too!
+tutorial.showfind.goal	Listen! The voice asks for a thing.	Listen! I will ask you for a thing.
+tutorial.showfind.move	Find it in the room and hold it up to the camera.
+tutorial.showfind.tip	Put your hand on the arrow to skip a thing.
+tutorial.feedmonster.goal	The monster is hungry!	The monster is hungry! Let’s feed it!
+tutorial.feedmonster.move	Hold a banana, an apple or an orange up to its mouth.
+tutorial.feedmonster.tip	The monster eats just for pretend. You keep the fruit!
 tutorial.playroom.goal	Snow, leaves and bubbles play with you.
 tutorial.playroom.move	Wiggle, wave and shake your whole body!
 tutorial.playroom.tip	Put both hands up for a new place.

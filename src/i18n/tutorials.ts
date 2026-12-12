@@ -27,6 +27,14 @@ export const en = {
   'funnyfaces.goal': 'Listen, and make the funny face.',
   'funnyfaces.move': 'Hold the face for a moment to get a star.',
   'funnyfaces.tip': 'Look at the camera, so it sees your face. A friend can play too!',
+  // Show and Find
+  'showfind.goal': 'Listen! The voice asks for a thing.',
+  'showfind.move': 'Find it in the room and hold it up to the camera.',
+  'showfind.tip': 'Put your hand on the arrow to skip a thing.',
+  // Feed the Monster
+  'feedmonster.goal': 'The monster is hungry!',
+  'feedmonster.move': 'Hold a banana, an apple or an orange up to its mouth.',
+  'feedmonster.tip': 'The monster eats just for pretend. You keep the fruit!',
   // Magic Playroom
   'playroom.goal': 'Snow, leaves and bubbles play with you.',
   'playroom.move': 'Wiggle, wave and shake your whole body!',
@@ -181,6 +189,14 @@ export const sr: Translation<typeof en> = {
   'funnyfaces.goal': 'Slušaj, pa napravi smešno lice.',
   'funnyfaces.move': 'Zadrži lice malo, pa dobijaš zvezdu.',
   'funnyfaces.tip': 'Gledaj u kameru da ti vidi lice. I drugar može da se igra!',
+  // Pokaži i nađi
+  'showfind.goal': 'Slušaj! Glas traži jednu stvar.',
+  'showfind.move': 'Nađi je u sobi i podigni je pred kameru.',
+  'showfind.tip': 'Stavi ruku na strelicu da preskočiš stvar.',
+  // Nahrani čudovište
+  'feedmonster.goal': 'Čudovište je gladno!',
+  'feedmonster.move': 'Prinesi mu bananu, jabuku ili pomorandžu ustima.',
+  'feedmonster.tip': 'Čudovište jede samo kao. Voće ostaje tebi!',
   // Magic Playroom
   'playroom.goal': 'Sneg, lišće i mehurići se igraju s tobom.',
   'playroom.move': 'Mrdaj se, mahaj i tresi celo telo!',

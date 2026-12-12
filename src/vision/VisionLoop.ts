@@ -20,6 +20,12 @@ const MAX_BUSY = 0.6
 const MAX_SKIPS = 3
 /** One slow run (the very first one builds GPU programs) must not slow down later runs. */
 const MAX_SAMPLE_MS = 60
+/**
+ * The object model runs on every 3rd model run: about 10 times a second at 30 camera frames a
+ * second. A kid holds a thing up still for a while, and the model takes about as long as the
+ * pose model, so running it on every frame would halve the pose rate.
+ */
+export const OBJECT_EVERY = 3
 
 /**
  * The slow check of the Lite profile (vision/lite): after a warm-up, a pose rate under
@@ -78,6 +84,10 @@ export class VisionLoop {
   maxHands = 0
   /** The face model, to look for the face of each person; null does not run one. */
   faces: FaceKind | null = null
+  /** Look for things with the object model, on every OBJECT_EVERY-th run. */
+  objects = false
+  /** Model runs since the last object run. */
+  private objectWait = 0
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
   /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
@@ -128,8 +138,14 @@ export class VisionLoop {
   }
 
   private job(captured: number, plan: LayerPlan): FrameJob {
+    let objects = false
+    if (this.objects && ++this.objectWait >= OBJECT_EVERY) {
+      this.objectWait = 0
+      objects = true
+    }
     return {
-      timestamp: captured, pose: this.runPose, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0, faces: this.faces
+      timestamp: captured, pose: this.runPose, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0, faces: this.faces,
+      objects
     }
   }
 
@@ -261,11 +277,12 @@ export class VisionLoop {
 
   /** The `?stats` numbers of one delivered frame; `workMs` is the main-thread time it cost. */
   private report(frame: PoseFrame, times: FrameTimes, captured: number, cropMs: number, workMs: number, end: number): void {
-    visionStats.firstDetectMs ||= times.pose + times.hands + times.faces
+    visionStats.firstDetectMs ||= times.pose + times.hands + times.faces + times.objects
     visionStats.delivered(end - captured, captured)
     if (this.runPose) visionStats.pose(times.pose, frame.people.length)
     if (frame.hands) visionStats.hands(times.hands, frame.hands.length)
     if (frame.faces) visionStats.faceDetect.add(times.faces)
+    if (frame.objects) visionStats.objectDetect.add(times.objects)
     visionStats.crop(cropMs, this.framing.view.zoom)
     visionStats.cameraFrame(workMs)
     const first = frame.people[0]

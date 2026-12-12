@@ -140,13 +140,17 @@ export class CameraVision implements VisionSource {
       // The hand model loads the first time a game needs it
       needs.hands > 0 ? models.loadHands(needs.hands).then((delegate) => { visionStats.handModel = delegate }) : null,
       // A face model and its code load the first time a game needs it
-      faces ? models.loadFaces(faces).then((delegate) => { visionStats.faceModel = `${faces} on ${delegate}` }) : null
+      faces ? models.loadFaces(faces).then((delegate) => { visionStats.faceModel = `${faces} on ${delegate}` }) : null,
+      // The object model and its code load the first time a game needs them
+      needs.objects ? models.loadObjects().then((delegate) => { visionStats.objectModel = `on ${delegate}` }) : null
     ])
     if (!faces) visionStats.faceModel = 'off'
+    if (!needs.objects) visionStats.objectModel = 'off'
     visionStats.numPoses = numPoses
     this.loop.runPose = people > 0
     this.loop.maxHands = needs.hands
     this.loop.faces = faces
+    this.loop.objects = needs.objects
     this.loop.masks = masks
     this.loop.lite = lite
     // Too slow for the full profile: Lite from the next game start on, so the camera and the

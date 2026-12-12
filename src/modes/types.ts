@@ -76,6 +76,12 @@ export interface ModeInfo {
    */
   faces?: boolean | 'expressions'
   /**
+   * Look for everyday things that the kid holds up (a cup, a banana; OBJECT_LABELS in
+   * pose/objects); pose frames then have `objects` on every 3rd model run. Only such games load
+   * and run the object model (pose/ObjectDetector). The boxes stay in memory (PRIVACY.md).
+   */
+  objects?: boolean
+  /**
    * Calibration steps this game reads (see pose/calibration). The shell runs them before the
    * first round, once per player and session, and hands the result to `calibrated`.
    */

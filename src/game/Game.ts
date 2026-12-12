@@ -239,7 +239,7 @@ export class Game {
   private loaded = 0
   private loadFailed = false
   /** What the camera looks for in the running game, to start it again after a turn of the phone. */
-  private needs: VisionNeeds = { people: 0, hands: 0, faces: false }
+  private needs: VisionNeeds = { people: 0, hands: 0, faces: false, objects: false }
   /** The camera started in a landscape shape. */
   private cameraWide = true
   private reopening = false
@@ -1009,7 +1009,7 @@ export class Game {
       // Room setup does not know the players: auto fit frames everyone, for the shape of the game screen
       this.vision.framing.observe(frame.people, performance.now(), screenPart(this.vision.aspect, this.view.width / this.view.height))
     }
-    if (!await this.openCamera(run, { people: 2, hands: 0, faces: false }, onFrame, again)) return
+    if (!await this.openCamera(run, { people: 2, hands: 0, faces: false, objects: false }, onFrame, again)) return
     this.phase = 'READY'
     // Frame whoever stands there: one player or two
     this.vision.framing.need = 1
@@ -1274,7 +1274,7 @@ export class Game {
     this.game = game
     this.tutorial = steps && seatedTour(steps, settings.get().seated)
     this.sizeGame(game)
-    this.needs = { people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false }
+    this.needs = { people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false, objects: this.mode.objects ?? false }
     this.lastFrame = null
     this.lastPersonAt = performance.now()
     if (!await this.openCamera(run, this.needs, (frame) => this.handlePose(frame), again)) return

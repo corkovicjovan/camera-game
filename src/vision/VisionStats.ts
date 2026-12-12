@@ -132,6 +132,11 @@ export interface VisionSummary {
   faceModel: string
   faceMs: number
   faceP95: number
+  /** Object model: 'off', or its delegate once a game that finds things loads it. */
+  objectModel: string
+  /** Time of one object model run (it runs on every 3rd frame, see vision/VisionLoop). */
+  objectMs: number
+  objectP95: number
   /** Mean people found per pose frame. */
   people: number
   detectMs: number
@@ -181,6 +186,9 @@ class Stats {
   faceModel = 'off'
   /** Time of the face model per camera frame. */
   readonly faceDetect = new Samples()
+  objectModel = 'off'
+  /** Time of the object model per run. */
+  readonly objectDetect = new Samples()
   /** Camera size, and the zoom range when the camera can zoom itself. */
   camera = '-'
   /** Camera settings the browser accepted (CameraControls.summary). */
@@ -254,7 +262,7 @@ class Stats {
 
   /** Worker path: the model times of one frame, the mask picture time and the message time, ms. */
   worker(times: FrameTimes, maskMs: number, messageMs: number, withMask: boolean): void {
-    this.workerModels.add(times.pose + times.hands + times.faces)
+    this.workerModels.add(times.pose + times.hands + times.faces + times.objects)
     if (withMask) {
       this.maskMake.add(maskMs)
       this.maskMessage.add(messageMs)
@@ -334,6 +342,7 @@ class Stats {
     this.detect.reset()
     this.handDetect.reset()
     this.faceDetect.reset()
+    this.objectDetect.reset()
     this.segment.reset()
     this.work.reset()
     this.latency.reset()
@@ -378,6 +387,9 @@ class Stats {
       faceModel: this.faceModel,
       faceMs: round(this.faceDetect.mean),
       faceP95: round(this.faceDetect.percentile(0.95)),
+      objectModel: this.objectModel,
+      objectMs: round(this.objectDetect.mean),
+      objectP95: round(this.objectDetect.percentile(0.95)),
       people: round(this.peopleSum / Math.max(1, this.poseFrames)),
       detectMs: round(this.detect.mean),
       detectP95: round(this.detect.percentile(0.95)),
@@ -423,6 +435,7 @@ class Stats {
       `hands ${s.handModel === 'off' ? 'off' : `on ${s.handModel} · ${s.handsHz.toFixed(1)} Hz · ` +
         `detect ${s.handMs.toFixed(1)} ms (p95 ${s.handP95.toFixed(1)}) · found ${s.hands.toFixed(2)} of ${s.maxHands}`}\n` +
       `faces ${s.faceModel} · ${s.faceMs.toFixed(1)} ms (p95 ${s.faceP95.toFixed(1)})\n` +
+      `objects ${s.objectModel} · ${s.objectMs.toFixed(1)} ms (p95 ${s.objectP95.toFixed(1)})\n` +
       `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`
     if (performance.now() - this.start > 10000) this.reset()
   }
