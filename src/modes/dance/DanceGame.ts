@@ -6,7 +6,7 @@ import { L_THIGH, LIMB_JOINTS, matchPose, PART_COUNT, PoseAngles, R_THIGH, TORSO
 import type { BodyLayers, Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_RIGHT, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import type { RoundResult } from '../types'
 import {
   HEAD, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, R_AN, R_EL, R_HIP, R_KN, R_SH, R_WR,
@@ -246,7 +246,8 @@ export class DanceGame {
     // Cards big enough for the figure to read from a few steps away
     this.cardSize = Math.round(Math.max(64, Math.min(150, w * 0.19, h * 0.16)))
     this.trackBottom = 32 * s + this.cardSize
-    this.hitX = 32 * s + this.cardSize / 2
+    // The hit ring (drawn 14 px wider than a card, plus its pulse) sits right of the Back button
+    this.hitX = Math.max(32 * s, view.safe.left + BACK_RIGHT + 16 * s) + this.cardSize / 2
     this.hitY = 22 * s + this.cardSize / 2
 
     if (w < h * 0.85) {

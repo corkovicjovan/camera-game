@@ -27,6 +27,12 @@ export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
  */
 export const BACK_BOTTOM = 64
 
+/**
+ * The Back button ends before this many CSS pixels from the safe left edge, in every language
+ * (the Serbian "Nazad" is the widest). A HUD part at the top edge starts right of it.
+ */
+export const BACK_RIGHT = 150
+
 let insetProbe: HTMLDivElement | null = null
 
 /** The safe-area insets of the screen (`env(safe-area-inset-*)`), read from a hidden element. */

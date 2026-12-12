@@ -1,6 +1,6 @@
 import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
 import { GROUND, ROUND_MS, type Bird, type FlapState, type Thing } from './FlapState'
@@ -47,6 +47,8 @@ interface Popup {
 /** Draws space, the player, the stars and rocks, the rocket bird, the effects and the HUD. */
 export class FlapRenderer {
   private width = 0
+  /** The top of the score: below the Back button, in CSS pixels. */
+  private hudTop = BACK_BOTTOM + 8
   private height = 0
   private background: HTMLCanvasElement | null = null
   private readonly birdBody = makeBirdBody()
@@ -77,6 +79,7 @@ export class FlapRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 8
     this.background = createLayer(view, paintSpace, { margin: MARGIN, opaque: true })
   }
 
@@ -351,10 +354,11 @@ export class FlapRenderer {
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
     ctx.font = SCORE_FONT
-    drawOutlinedText(ctx, String(state.score), 20, 14, '#FFE27A', 8)
+    // Top left, below the Back button
+    drawOutlinedText(ctx, String(state.score), 20, this.hudTop, '#FFE27A', 8)
     ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, t('level', { n: state.level }), 20, 76, 'white', 5)
-    if (state.combo >= 5) drawOutlinedText(ctx, t('combo', { n: state.combo }), 20, 102, '#FFE27A', 5)
+    drawOutlinedText(ctx, t('level', { n: state.level }), 20, this.hudTop + 62, 'white', 5)
+    if (state.combo >= 5) drawOutlinedText(ctx, t('combo', { n: state.combo }), 20, this.hudTop + 88, '#FFE27A', 5)
     // Time left, top right
     const seconds = Math.ceil(state.remaining / 1000)
     const barW = narrow ? 70 : 120

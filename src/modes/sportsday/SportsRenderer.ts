@@ -2,7 +2,7 @@ import { artReady, loadArt } from '../../game/art'
 import { MAX_CADENCE } from '../../game/runInput'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { ATTEMPTS, EVENTS, type SportEvent, type SportsState } from './SportsState'
 import { formatNumber } from '../../i18n'
 import { cue, eventName, t } from './text'
@@ -323,16 +323,18 @@ export class SportsRenderer {
     const w = this.width
     const h = this.height
     const narrow = w < 600
+    // The left column (event, try, speed bar) starts below the Back button
+    const top = (this.view?.safe.top ?? 0) + BACK_BOTTOM + 6
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
     ctx.font = BIG_FONT(narrow ? 30 : 40)
-    drawOutlinedText(ctx, eventName(event.id), 20, 16, 'white', 7)
+    drawOutlinedText(ctx, eventName(event.id), 20, top, 'white', 7)
     ctx.font = BIG_FONT(20)
     const tryText = state.phase === 'ceremony' ? t('medals') : t('try', { n: state.attempt + 1, total: ATTEMPTS })
-    drawOutlinedText(ctx, tryText, 20, narrow ? 52 : 62, '#FFD23F', 5)
+    drawOutlinedText(ctx, tryText, 20, top + (narrow ? 36 : 46), '#FFD23F', 5)
     // Speed bar
     const barW = narrow ? 120 : 200
-    const barY = narrow ? 82 : 94
+    const barY = top + (narrow ? 66 : 78)
     ctx.fillStyle = 'rgba(43, 45, 91, 0.5)'
     ctx.beginPath()
     ctx.roundRect(20, barY, barW, 16, 8)
