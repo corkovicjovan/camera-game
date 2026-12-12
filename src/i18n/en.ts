@@ -256,7 +256,7 @@ export const en = {
   'room.reset': 'Reset',
   'room.done': 'Done',
   'room.liteNext': 'This applies from the next game.',
-  'room.liteNote': 'Shadow mode then draws the body from its points, and Camera mode shows the whole picture.',
+  'room.liteNote': 'Shadow mode then draws the body from its points, and Camera mode cuts you out with a softer edge.',
   'lite.toggle': 'Lite: faster on slow phones',
   'lite.auto': 'On by itself: this device is slow ({reason}).',
 
@@ -283,7 +283,7 @@ export const en = {
   'settings.mirror': 'Mirror',
   'settings.mirrorOn': 'Like a mirror: you step right, you move right on the screen.',
   'settings.mirrorOff': 'The picture shows the room as the camera sees it.',
-  'settings.liteNote': 'Lite draws the players from their points and skips the cut-out.',
+  'settings.liteNote': 'Lite draws the players from their points, so the edge is softer.',
   'settings.room': 'Room setup: zoom the camera',
   'settings.games': 'Games',
   'settings.difficulty': 'Difficulty',
