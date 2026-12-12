@@ -2,8 +2,8 @@
 // smoothing and a 200 ms hold like the camera), the shell's player numbers (pose/players) and the
 // real bowling game. 30 pose frames per second. Checks:
 //   1. Bowling Party: Blue and Pink swap places (Pink is hidden behind Blue for a moment while
-//      they cross, so the tracker gives her a new id). Each kid keeps their player number, rolls
-//      and calibration (a small-swing kid and a big-swing kid make the same ±30° swing).
+//      they cross; the tracker knows her again when she comes out). Each kid keeps their player
+//      number, rolls and calibration (a small-swing kid and a big-swing kid make the same ±30° swing).
 //   2. Pink walks out of the picture; Blue still rolls on Blue's turns.
 //   3. Solo Bowling: a second person walks in, passes in front of the player and swings; the
 //      game keeps following the player and does not roll for the newcomer.
@@ -112,7 +112,7 @@ console.log(`  calibration: Blue's swing ${(small.swing / DEG).toFixed(0)}°, Pi
   const game = new BowlingGame(events, 2)
   const SWAP_AT = 9000
   const SWAP_MS = 2000
-  /** When the kids cross, Pink is hidden behind Blue this long: the tracker drops her and gives her a new id. */
+  /** When the kids cross, Pink is hidden behind Blue this long: longer than the hold, so the tracker loses her. */
   const HIDE_MS = 450
   let swingStart = 0
   let lastPhase = ''
@@ -121,6 +121,7 @@ console.log(`  calibration: Blue's swing ${(small.swing / DEG).toFixed(0)}°, Pi
   let wrong = 0
   let oldWrong = 0
   const pinkIds = new Set<number>()
+  const pinkSwapIds = new Set<number>()
   let blueRightAfterSwap = false
   let pinkLeaves = Infinity
   let pinkBack = Infinity
@@ -154,6 +155,7 @@ console.log(`  calibration: Blue's swing ${(small.swing / DEG).toFixed(0)}°, Pi
     if (players[0] && !isKid(players[0], blue)) wrong++
     if (players[1] && !isKid(players[1], pink)) wrong++
     if (players[1]) pinkIds.add(players[1].id!)
+    if (players[1] && t >= SWAP_AT && t <= SWAP_AT + SWAP_MS) pinkSwapIds.add(players[1].id!)
     if (frame.people.length === 2 && (!isKid(frame.people[0], blue) || !isKid(frame.people[1], pink))) oldWrong++
     if (t > SWAP_AT + SWAP_MS && players[0]) blueRightAfterSwap = players[0].bounds.rawCenterX > 0.5
 
@@ -171,7 +173,7 @@ console.log(`  calibration: Blue's swing ${(small.swing / DEG).toFixed(0)}°, Pi
   console.log(`  throws: Blue ${blueThrows.length} (power ${mean(blueThrows).toFixed(2)}), Pink ${pinkThrows.length} (power ${mean(pinkThrows).toFixed(2)})`)
   console.log(`  tracker ids Pink had: ${pinkIds.size}; frames with a player on the wrong kid: new ${wrong}, old (screen order) ${oldWrong}`)
   check(wrong === 0, 'every frame: player 0 is Blue, player 1 is Pink, before, during and after the swap')
-  check(pinkIds.size >= 2, 'Pink was hidden while crossing and came back with a new tracker id')
+  check(pinkSwapIds.size === 1, 'Pink was hidden while crossing and came back with the same tracker id')
   check(blueRightAfterSwap, 'after the swap Blue stands on the right and is still player 0')
   const pinkAfterSwap = pinkThrows.filter((x) => x.t > SWAP_AT + SWAP_MS)
   check(pinkAfterSwap.length > 0, 'Pink rolls on her turn after the swap, from the left side')

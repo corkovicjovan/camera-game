@@ -6,7 +6,7 @@ This test takes about 30 minutes. It checks what the simulator (`?sim`) cannot c
 
 - One iPhone and, if possible, one mid-range Android phone.
 - A laptop, to read this page and to fill in the table.
-- One or two kids. A grown-up for Part 2, step 6.
+- One or two kids. A grown-up for Part 2, step 6. Three or four kids for Part 2, steps 10 and 11, if you can.
 - 3 m of free floor, a tape measure and some tape.
 - A stopwatch (a phone timer is fine) for Part 4.
 
@@ -55,10 +55,12 @@ Use one phone. Write which phone in the table.
 7. In Room setup, set Zoom to 1x and turn on Auto fit.
 8. Two kids: start Balloon Battle. The kids stand 1 m apart, measured from the middle of one kid to the middle of the other. They move 10 cm closer at a time. Write the distance where "Move apart" shows. Also write the distance where the game first mixes them up: the colors swap, one kid goes away, or one cut-out covers both. Measure the shoulder width of one kid (C5).
 9. The two kids change places. Write if each kid keeps their color (C6).
-10. Seated play: open Settings, then Play your way, and turn on "I play sitting down". The kid sits on a chair at 1.5 m.
-11. Start Catch the Stars. The kid leans left and right. Write if the catcher reaches both screen edges, and if the lean must be too big, too small or right (C8).
-12. Start Solo Bowling. The kid makes 5 swings from the lap. Write how many balls roll (C9).
-13. Turn off "I play sitting down".
+10. Close group (C10): start Freeze Dance or Simon Says with 3 or 4 kids. The kids stand in a row at 2.5 m, less than 75 cm apart from middle to middle. They play for 1 minute. During the minute, two kids change places (C6), one kid hides behind another for 2 seconds, and a grown-up walks between the kids and the phone (C7). Count the times that a kid loses their player or their color. Also write the smallest distance at which each kid keeps a player.
+11. Open `https://camera-game.dropapp.net/?presence=0.9` and do step 10 again. The address sets the presence threshold of the pose model to 0.9 for this page. Write the same numbers (C10).
+12. Seated play: open Settings, then Play your way, and turn on "I play sitting down". The kid sits on a chair at 1.5 m.
+13. Start Catch the Stars. The kid leans left and right. Write if the catcher reaches both screen edges, and if the lean must be too big, too small or right (C8).
+14. Start Solo Bowling. The kid makes 5 swings from the lap. Write how many balls roll (C9).
+15. Turn off "I play sitting down".
 
 ## Part 3: the games (10 minutes)
 
@@ -119,8 +121,9 @@ Also write:
 | C3 | "Come closer" starts at ... m, play good up to ... m (2x) | | | `TOO_FAR.body` in `src/game/edgeTuning.ts` |
 | C4 | Half circle: steady, flickers, none. Hands hint (yes/no) | | | `GUESS_MIN_VISIBILITY`, `HAND_OUT` in `src/game/edgeTuning.ts` |
 | C5 | "Move apart" at ... cm, mix-up at ... cm, shoulders ... cm | | | `MOVE_APART` in `src/game/edgeTuning.ts` |
-| C6 | Kids keep their color after a swap (yes/no) | | | `BODY_SHAPE.matchMax` in `src/pose/tracking.ts` |
-| C7 | Grown-up drawn? Kid lost? | | | `SPARE_PEOPLE` in `src/pose/PoseDetector.ts`, `TAKEOVER_MS` in `src/pose/players.ts` |
+| C6 | Kids keep their color after a swap (yes/no) | | | `BODY_SHAPE.matchMax`, `TIE`, `COLOR_WEIGHT` in `src/pose/tracking.ts` |
+| C7 | Grown-up drawn? Kid lost? | | | `SPARE_PEOPLE` in `src/pose/PoseDetector.ts`, `TAKEOVER_MS` in `src/pose/players.ts`, `LOST_MS`, `SURE_DETECTION` in `src/pose/tracking.ts` |
+| C10 | Close group: lost players and swapped colors, smallest distance. Default, then `?presence=0.9` | | | `PRESENCE` in `src/pose/PoseDetector.ts` |
 | C8 | Seated lean reaches both edges? Lean too big, too small, right | | | `EDGE_LEAN` in `src/modes/stars/lean.ts` |
 | C9 | Seated bowling: rolls of 5 | | | `SEATED` in `src/modes/bowling/swing.ts` |
 | G1 | Bow Hero: shots of 5, shots by mistake | | | `MIN_DRAW`, `NOCK_DIST`, `FLICK_SPEED` in `src/modes/archery/BowInput.ts` |
@@ -144,6 +147,7 @@ The person who changes the code reads this part.
 
 - Distance hints (C2, C3): the torso looks smaller on the screen when the kid stands farther away, in proportion to the distance. If a hint starts at distance A but must start at distance B, multiply the constant by A / B. Example: "Step back" starts at 1.5 m, play is still good down to 1.0 m: `TOO_CLOSE.body` becomes 0.38 × 1.5 / 1.0 = 0.57. Use the same factor for `arms` and `jump` unless a test gives them their own number. If C3 is "none", "Come closer" starts past 3 m at 2x, so the test gives no number for it.
 - Move apart (C5): the measured value is the mix-up distance divided by the shoulder width. Set `MOVE_APART` a little above that value, so that the hint shows before the mix-up.
+- Close group (C10): if `?presence=0.9` gives fewer lost players or a smaller distance, and a kid who plays alone is not lost more often with it, set `PRESENCE` to 0.9. If it gives no gain, keep 0.5. If kids in different shirt colors still swap colors after they stand close (C6, C10), raise `COLOR_WEIGHT` in `src/pose/tracking.ts`.
 - Lite (P1 to P6): auto turns Lite on when the pose rate stays under `SLOW_HZ` (15) for `SLOW_WINDOWS` (2) windows of 4 s while the loop skips frames. If a phone plays badly or gets hot in the full profile at 15 Hz or more, raise `SLOW_HZ` above the pose rate of that phone.
 - Game counts (G1 to G8): if a game counts fewer than 4 of 5 real moves, make the named threshold easier by about 10 %. Numbers in a `levels.ts` file have three values: Easy, Normal and Hard. This test played Normal, the middle value.
 - Loop points (E1, E4): change the loop in `scripts/music/tracks.mjs`, then run `npm run music` with the source files (see the PR #59 description).
