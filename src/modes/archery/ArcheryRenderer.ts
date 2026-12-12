@@ -76,6 +76,8 @@ export class ArcheryRenderer {
   private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
   /** A narrow screen: the hint line goes below the left HUD column, in CSS pixels. */
   private compactHudBottom: number | null = null
+  /** The player box of drawSelfView, in CSS pixels; drawHud places it each frame. */
+  private readonly selfBox = { x: 0, y: 0, w: 0, h: 0 }
   private readonly shake = new Shake()
   private readonly sparkle = createGlow('rgba(255, 230, 120, 0.9)', 128)
   private readonly items: Item[] = Array.from({ length: 64 }, () => ({ z: 0, kind: 0, index: 0 }))
@@ -745,8 +747,12 @@ export class ArcheryRenderer {
   private drawHud(state: ArcheryState): void {
     const ctx = this.ctx
     const { width: W, compact, scale } = beginHud(ctx, this.view)
+    const { safe } = this.view
     // The left column (score, time bar, wind) starts below the Back button
     const top = BACK_BOTTOM / scale
+    // A narrow screen: a shorter time bar, so the player box fits right of the column
+    const bw = compact ? 90 : 170
+    this.placeSelfView(compact ? safe.left + (24 + bw + 46) * scale : null)
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     ctx.font = SCORE_FONT
@@ -755,7 +761,6 @@ export class ArcheryRenderer {
     // Time bar
     const left = state.timeLeft
     const frac = left / state.tuning.roundMs
-    const bw = 170
     ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
     ctx.beginPath()
     ctx.roundRect(24, top + 60, bw, 20, 10)
@@ -767,13 +772,20 @@ export class ArcheryRenderer {
     ctx.font = SMALL_FONT
     drawOutlinedText(ctx, `${Math.ceil(left / 1000)}`, 24 + bw + 10, top + 78, 'white', 5)
 
-    // Round and arrows left. A narrow screen shows "3/10": the full words would run into the score
+    // Round and arrows left, in the middle of the top edge. A narrow screen has no room there:
+    // they go under the player box in the top right corner, and show "3/10" for the words
+    const box = this.selfBox
+    const rx = compact ? (box.x + box.w / 2 - safe.left) / scale : W / 2
+    // The round text starts 16 units below its line, so the row starts 8 units under the box
+    const dy = compact ? (box.y + box.h - safe.top) / scale + 8 - 16 : 0
     const round = Math.min(state.round + 1, state.tuning.rounds)
     ctx.textAlign = 'center'
     const { rounds, arrows } = state.tuning
-    drawOutlinedText(ctx, compact ? `${round}/${rounds}` : t('hud.round', { n: round, total: rounds }), W / 2, 34, 'white', 5)
+    drawOutlinedText(ctx, compact ? `${round}/${rounds}` : t('hud.round', { n: round, total: rounds }), rx, 34 + dy, 'white', 5)
+    ctx.save()
+    ctx.translate(0, dy)
     for (let i = 0; i < arrows; i++) {
-      const ax = W / 2 + (i - (arrows - 1) / 2) * 34
+      const ax = rx + (i - (arrows - 1) / 2) * 34
       const on = i < state.arrowsLeft
       ctx.globalAlpha = on ? 1 : 0.3
       ctx.strokeStyle = INK
@@ -802,10 +814,34 @@ export class ArcheryRenderer {
       ctx.closePath()
       ctx.fill()
     }
+    ctx.restore()
     ctx.globalAlpha = 1
     this.drawWind(state, 24 + bw / 2, top + 108)
     ctx.restore()
-    this.compactHudBottom = compact ? this.view.safe.top + (top + 130) * scale : null
+    this.compactHudBottom = compact ? safe.top + Math.max(top + 130, dy + 84) * scale : null
+  }
+
+  /**
+   * The player box in the top right corner. On a narrow screen it gets smaller, so it stays
+   * right of the score, time and wind column, which ends at `columnRight` (CSS pixels).
+   */
+  private placeSelfView(columnRight: number | null): void {
+    const { width, safe } = this.view
+    const aspect = this.cameraAspect()
+    let h = Math.round(this.height * 0.22)
+    let w = Math.round(h * aspect)
+    if (columnRight !== null) {
+      const room = width - safe.right - 16 - (columnRight + 8)
+      if (w > room) {
+        w = Math.round(room)
+        h = Math.round(w / aspect)
+      }
+    }
+    const box = this.selfBox
+    box.w = w
+    box.h = h
+    box.x = width - safe.right - w - 16
+    box.y = safe.top + 16
   }
 
   /** Little flag and an arrow showing which way and how hard the wind pushes. */
@@ -858,10 +894,7 @@ export class ArcheryRenderer {
   /** The player from the camera in a small window, with the bow and pull hands marked. */
   private drawSelfView(state: ArcheryState): void {
     const ctx = this.ctx
-    const ph = Math.round(this.height * 0.22)
-    const pw = Math.round(ph * this.cameraAspect())
-    const px = this.width - pw - 16
-    const py = 16
+    const { x: px, y: py, w: pw, h: ph } = this.selfBox
     ctx.save()
     ctx.beginPath()
     ctx.roundRect(px, py, pw, ph, 16)
@@ -940,9 +973,10 @@ export class ArcheryRenderer {
       ctx.globalAlpha = bigAge > 1300 ? 1 - (bigAge - 1300) / 300 : 1
       ctx.save()
       ctx.translate(W / 2, H * 0.24)
-      ctx.scale(pop, pop)
-      ctx.rotate(-0.05)
       ctx.font = BANNER_FONT
+      const fit = bannerFit(ctx, state.bigHitText, W)
+      ctx.scale(pop * fit, pop * fit)
+      ctx.rotate(-0.05)
       drawOutlinedText(ctx, state.bigHitText, 0, 0, '#FFD23F', 12)
       ctx.restore()
       ctx.globalAlpha = 1
@@ -951,15 +985,22 @@ export class ArcheryRenderer {
     if (state.turn === 'banner') {
       const age = state.clock - state.turnAt
       const pop = age < 220 ? 0.4 + (age / 220) * 0.6 : 1
+      const text = t('banner.round', { n: state.round + 1 })
       ctx.save()
       ctx.translate(W / 2, H * 0.32)
-      ctx.scale(pop, pop)
       ctx.font = BANNER_FONT
-      drawOutlinedText(ctx, t('banner.round', { n: state.round + 1 }), 0, 0, 'white', 12)
+      const fit = bannerFit(ctx, text, W)
+      ctx.scale(pop * fit, pop * fit)
+      drawOutlinedText(ctx, text, 0, 0, 'white', 12)
       ctx.restore()
     } else if (state.turn === 'over') {
+      ctx.save()
+      ctx.translate(W / 2, H * 0.32)
       ctx.font = BANNER_FONT
-      drawOutlinedText(ctx, state.overText, W / 2, H * 0.32, '#FFD23F', 12)
+      const fit = bannerFit(ctx, state.overText, W)
+      ctx.scale(fit, fit)
+      drawOutlinedText(ctx, state.overText, 0, 0, '#FFD23F', 12)
+      ctx.restore()
     }
   }
 
@@ -972,6 +1013,11 @@ export class ArcheryRenderer {
     // i18n-ignore
     drawOutlinedText(ctx, `${i.phase} side ${i.side} draw ${i.draw.toFixed(2)}${i.letGo ? ' let go' : ''} aim ${i.aimX.toFixed(2)},${i.aimY.toFixed(2)}`, 24, this.height - 90, 'white', 4)
   }
+}
+
+/** The scale at which a banner line (BANNER_FONT, set on `ctx`) fits a screen `width` wide (a phone held upright). */
+function bannerFit(ctx: CanvasRenderingContext2D, text: string, width: number): number {
+  return Math.min(1, (width - 40) / ctx.measureText(text).width)
 }
 
 /** A white five-point star with an ink outline around (x, y), `r` to its tips. */

@@ -16,7 +16,8 @@ export const en = {
   runHint: 'Run on the spot!',
   newBest: 'New best!',
   goodTry: 'Good try!',
-  detail: '{name} {d} m',
+  // A no-break space: the "m" never goes alone to the next line on a narrow panel
+  detail: '{name} {d}\u00A0m',
   headline: 'Sports Day!',
   champion: 'What a champion!'
 } satisfies Table
@@ -35,7 +36,8 @@ export const sr: Translation<typeof en> = {
   runHint: 'Trči u mestu!',
   newBest: 'Novi rekord!',
   goodTry: 'Dobar pokušaj!',
-  detail: '{name} {d} m',
+  // A no-break space: the "m" never goes alone to the next line on a narrow panel
+  detail: '{name} {d}\u00A0m',
   headline: 'Sportski dan!',
   champion: 'Svaka čast!'
 }

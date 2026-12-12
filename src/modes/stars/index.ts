@@ -7,6 +7,13 @@ import { t } from './text'
 import { simProgress } from '../progress'
 import { SeatedLean } from './lean'
 
+declare global {
+  interface Window {
+    /** The running Catch the Stars or Star Rush rules, in the simulator (`?sim`), for test scripts. */
+    stars?: GameState
+  }
+}
+
 /** Time constant for smoothing the drawn player between pose updates. */
 const VIEW_SMOOTHING_MS = 70
 /** Star Rush score for 1, 2 and 3 stars on the game-over panel. */
@@ -22,6 +29,7 @@ function create(roundMs: number | null) {
     const renderer = new StarsRenderer(ctx, roundMs === null ? new Scene('stars-day', 'stars-day-portrait') : new Scene('stars-sky'))
     renderer.setBody(body, () => context.cameraAspect())
     const state = new GameState(0, 0, roundMs)
+    if (window.sim) window.stars = state
     const target: PlayerView = { x: 0.5, body: 0.5 }
     const view: PlayerView = { x: 0.5, body: 0.5 }
     /** Seated play (read in reset): the catcher follows a lean of the shoulders. */

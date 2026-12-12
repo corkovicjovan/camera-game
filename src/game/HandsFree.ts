@@ -1,7 +1,7 @@
 import { HAND } from '../pose/HandDetector'
 import { LM, type Landmark, type PoseFrame } from '../pose/PoseDetector'
 import type { Rect } from '../renderer/body'
-import { LOCK_MS, ReadyGate, type GateState } from './readyGate'
+import { HANDS_UP_MS, HandsUpHold, LOCK_MS, overHead, ReadyGate, type GateState, type Point } from './readyGate'
 
 /**
  * Touch-free buttons for a player who stands 2 m from the screen.
@@ -12,11 +12,12 @@ import { LOCK_MS, ReadyGate, type GateState } from './readyGate'
  *   while the hand stays up. Held on a button with `data-dwell` for DWELL_MS, the cursor
  *   presses the button. A ring on the cursor and a fill on the button show the time, and a
  *   soft tick sounds at each quarter.
- * - Hands up: both hands above the head for HANDS_UP_MS press the `handsUp` button
- *   ("Hands up to play again").
+ * - Hands up: both hands straight up over the head, held still for HANDS_UP_MS, press the
+ *   `handsUp` button ("Hands up to play again"). Arms that flap or wave do not
+ *   (readyGate.ts HandsUpHold).
  *
  * Hands-only games (Puppet Show) run no pose model: there the first hand is the cursor, and
- * two hands high in the picture count as hands up.
+ * two hands high in the picture for HANDS_UP_MS count as hands up.
  *
  * - Guard: during play the hands play the game, so the cursor is off. Only the `guard`
  *   button (the quick settings button in the corner) still takes a hold, with stricter
@@ -27,7 +28,6 @@ import { LOCK_MS, ReadyGate, type GateState } from './readyGate'
  */
 
 const DWELL_MS = 1200
-const HANDS_UP_MS = 1500
 /** After a press, the cursor waits this long, so one hold never presses two buttons. */
 const COOLDOWN_MS = 900
 /** A wrist counts from this model visibility; a raised, moving arm gets lower values. */
@@ -46,6 +46,8 @@ const BOX_HEIGHT = 1.2
 const FOLLOW = 0.45
 /** A button counts as hit this many CSS pixels outside its edges. */
 const SLACK = 14
+/** Hands-only games: two hands high, as a hold that never moves (no shoulders to measure with). */
+const HANDS_HIGH: readonly [Point, Point] = [{ x: 0, y: 0 }, { x: 0, y: 0 }]
 
 export type Tick = (quarter: number) => void
 
@@ -58,7 +60,9 @@ export class HandsFree {
   private target: HTMLElement | null = null
   private targetSince = 0
   private quarter = 0
-  private upSince = -1
+  private readonly hold = new HandsUpHold()
+  /** The `handsUp` button shows the fill of a hold. */
+  private upShown = false
   private cooldownUntil = 0
   private upButton: HTMLElement | null = null
   /** The one button a hold can press while the cursor is off, see the guard in the header. */
@@ -137,23 +141,22 @@ export class HandsFree {
       this.reset()
       return
     }
-    const { point, bothUp } = reading
+    const { point, up } = reading
 
-    if (!bothUp) this.upArmed = true
+    if (!up) this.upArmed = true
+    const held = this.hold.update(up, now)
     // Hands up wins over the cursor: both hands are high, so no single hand points
-    if (bothUp && this.upArmed && this.handsUp?.isConnected) {
+    if (held >= 0 && this.upArmed && this.handsUp?.isConnected) {
       this.hideCursor()
       this.leaveTarget()
-      if (this.upSince < 0) this.upSince = now
-      this.fill(this.handsUp, now - this.upSince, HANDS_UP_MS)
-      if (now - this.upSince >= HANDS_UP_MS) this.press(this.handsUp, now)
+      // A new hold (or the hands moved): the fill and its ticks start again
+      if (held === 0) this.quarter = 0
+      this.upShown = true
+      this.fill(this.handsUp, held, HANDS_UP_MS)
+      if (held >= HANDS_UP_MS) this.press(this.handsUp, now)
       return
     }
-    if (this.upSince >= 0) {
-      this.upSince = -1
-      this.handsUp?.style.removeProperty('--dwell')
-      this.handsUp?.classList.remove('dwelling')
-    }
+    this.clearUp()
     if (!point) {
       this.reset()
       return
@@ -247,6 +250,13 @@ export class HandsFree {
     this.quarter = 0
   }
 
+  private clearUp(): void {
+    if (!this.upShown) return
+    this.upShown = false
+    this.handsUp?.classList.remove('dwelling')
+    this.handsUp?.style.removeProperty('--dwell')
+  }
+
   private hideCursor(): void {
     this.shown = false
     this.cursor.classList.remove('visible')
@@ -256,11 +266,8 @@ export class HandsFree {
   private reset(): void {
     this.hideCursor()
     this.leaveTarget()
-    if (this.upSince >= 0) {
-      this.handsUp?.classList.remove('dwelling')
-      this.handsUp?.style.removeProperty('--dwell')
-    }
-    this.upSince = -1
+    this.clearUp()
+    this.hold.reset()
     this.quarter = 0
   }
 }
@@ -268,7 +275,8 @@ export class HandsFree {
 interface Reading {
   /** Where the raised hand points, in screen CSS pixels. */
   point: { x: number; y: number } | null
-  bothUp: boolean
+  /** Both wrists of a person with both hands over the head (readyGate.ts overHead), or null. */
+  up: readonly [Point, Point] | null
   /** Wrists above their shoulders, of all people; 0 for hands-only games (no guard there). */
   raised: number
   /** No hand is raised: no wrist above its shoulder, or (hands only) no hand high. */
@@ -288,12 +296,12 @@ function seen(p: Landmark): boolean {
 
 /**
  * Body poses: a wrist above its shoulder points, through the pointer box of its person; the
- * highest raised wrist wins. Both wrists above the nose are hands up.
+ * highest raised wrist wins. Both wrists straight up over the head are hands up.
  */
 function readPeople(frame: PoseFrame, rect: Rect): Reading {
   let point: Reading['point'] = null
   let highest = -Infinity
-  let bothUp = false
+  let up: Reading['up'] = null
   let raised = 0
   const px = (p: Landmark): number => rect.x + p.x * rect.width
   const py = (p: Landmark): number => rect.y + p.y * rect.height
@@ -304,10 +312,18 @@ function readPeople(frame: PoseFrame, rect: Rect): Reading {
     const right = lm[LM.rightWrist]
     const leftShoulder = lm[LM.leftShoulder]
     const rightShoulder = lm[LM.rightShoulder]
-    if (seen(nose) && seen(left) && seen(right) && left.y < nose.y && right.y < nose.y) bothUp = true
-    const reach = Math.max(1, Math.abs(px(leftShoulder) - px(rightShoulder))) * REACH
+    const shoulders = Math.max(1, Math.abs(px(leftShoulder) - px(rightShoulder)))
+    const reach = shoulders * REACH
     const sx = (px(leftShoulder) + px(rightShoulder)) / 2
     const sy = (py(leftShoulder) + py(rightShoulder)) / 2
+    if (!up && seen(nose) && seen(left) && seen(right)) {
+      // In shoulder widths from the middle of the shoulders
+      const hands: [Point, Point] = [
+        { x: (px(left) - sx) / shoulders, y: (py(left) - sy) / shoulders },
+        { x: (px(right) - sx) / shoulders, y: (py(right) - sy) / shoulders }
+      ]
+      if (overHead(hands[0], hands[1], (py(nose) - sy) / shoulders)) up = hands
+    }
     const boxTop = sy - reach * BOX_HEIGHT
     for (const [wrist, shoulder] of [[left, leftShoulder], [right, rightShoulder]]) {
       if (!seen(wrist) || wrist.y > shoulder.y - RAISE) continue
@@ -321,7 +337,7 @@ function readPeople(frame: PoseFrame, rect: Rect): Reading {
       }
     }
   }
-  return { point, bothUp, raised, down: raised === 0 && !bothUp }
+  return { point, up, raised, down: raised === 0 && !up }
 }
 
 /** Hands only: the first hand's index finger points; two hands high are hands up. */
@@ -334,7 +350,7 @@ function readHands(frame: PoseFrame, rect: Rect): Reading {
   const point = tip
     ? { x: cx + (rect.x + tip.x * rect.width - cx) * GAIN, y: cy + (rect.y + tip.y * rect.height - cy) * GAIN }
     : null
-  return { point, bothUp: high.length >= 2, raised: 0, down: high.length === 0 }
+  return { point, up: high.length >= 2 ? HANDS_HIGH : null, raised: 0, down: high.length === 0 }
 }
 
 function clamp(value: number, min: number, max: number): number {

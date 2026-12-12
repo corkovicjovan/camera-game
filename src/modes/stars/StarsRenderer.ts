@@ -56,6 +56,12 @@ function font(px: number): string {
 const RAINBOW_STEP_MS = 400
 /** The clock turns red and pulses for the last ms of a timed round. */
 const HURRY_MS = 10000
+/**
+ * A screen narrower than this (a phone held upright): the level, the combo and the power-up
+ * move down one line, so the score row (with its "2x") does not run into the level, and the
+ * combo does not cover the best score below the score.
+ */
+const NARROW = 600
 
 const FLASH_DURATION = 200
 const MILESTONE_DURATION = 600
@@ -168,9 +174,11 @@ export class StarsRenderer {
 
     this.drawScore(state.score, power.type === 'double')
     this.drawHighScore(highScore)
-    this.drawLevel(state.level)
-    this.drawCombo(state.combo, now)
-    this.drawActivePowerUp(power, now)
+    // The line of the best score, below the score row
+    const drop = this.width < NARROW ? 68 * textScale() : 0
+    this.drawLevel(state.level, drop)
+    this.drawCombo(state.combo, now, drop)
+    this.drawActivePowerUp(power, now, drop)
     if (state.roundMs !== null) this.drawClock(state.timeLeft, state.roundMs, now)
     this.drawMilestone(now)
 
@@ -369,15 +377,16 @@ export class StarsRenderer {
     drawOutlinedText(ctx, t('best', { n: highScore }), this.width / 2, 18 + 68 * textScale(), 'rgba(255, 255, 255, 0.95)', 4)
   }
 
-  private drawLevel(level: number): void {
+  /** The parts on the right (level, combo, power-up) are `drop` pixels lower on a narrow screen. */
+  private drawLevel(level: number, drop: number): void {
     const ctx = this.ctx
     ctx.font = font(20)
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
-    drawOutlinedText(ctx, t('level', { n: level }), this.width - 20, 26, '#E7D4FF', 5)
+    drawOutlinedText(ctx, t('level', { n: level }), this.width - 20, 26 + drop, '#E7D4FF', 5)
   }
 
-  private drawCombo(combo: number, now: number): void {
+  private drawCombo(combo: number, now: number, drop: number): void {
     if (combo < 2) return
     const ctx = this.ctx
     const scale = 1 + Math.sin(now / 100) * 0.08
@@ -386,17 +395,17 @@ export class StarsRenderer {
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
     ctx.save()
-    ctx.translate(this.width - 20, 60)
+    ctx.translate(this.width - 20, 60 + drop)
     ctx.scale(scale, scale)
     drawOutlinedText(ctx, t('combo', { n: combo }), 0, 0, fill, 6)
     ctx.restore()
   }
 
-  private drawActivePowerUp(power: PowerUpState, now: number): void {
+  private drawActivePowerUp(power: PowerUpState, now: number, drop: number): void {
     if (!power.active || !power.type) return
     const ctx = this.ctx
     const x = this.width - 50
-    const y = 150
+    const y = 150 + drop
     const radius = 32
 
     ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'

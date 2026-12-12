@@ -315,7 +315,9 @@ export class FreezeRenderer {
 
   /**
    * One card per player in a row at the top: name, hearts and points in the player's color,
-   * and during a freeze a shake meter that fills while the player moves. Returns the row bottom.
+   * and during a freeze a shake meter that fills while the player moves. A narrow screen (a
+   * phone held upright) has no room for big cards in one row: the cards go in more rows below
+   * Back, as many as keep them biggest. Returns the bottom of the cards.
    */
   private drawCards(state: FreezeState, now: number): number {
     let top = 10
@@ -341,11 +343,24 @@ export class FreezeRenderer {
       total += w + gap
     }
     const hud = beginHud(ctx, this.view)
+    let perRow = players.length
     let scale = Math.min(1, (hud.width - 24) / total)
     let left = hud.width / 2 - (total * scale) / 2
     // Clear of the Back button: right of it while the cards stay big enough, else below it
     const backRight = BACK_RIGHT / hud.scale
-    if (left < backRight) {
+    if (hud.compact) {
+      // Fewer cards per row while that makes them bigger; the widest row sets the size
+      top = BACK_BOTTOM / hud.scale + 6
+      for (let n = players.length - 1; n >= 1; n--) {
+        let widest = 0
+        for (let from = 0; from < players.length; from += n) widest = Math.max(widest, rowWidth(widths, from, from + n, gap))
+        const fit = Math.min(1, (hud.width - 24) / widest)
+        if (fit > scale + 0.01) {
+          scale = fit
+          perRow = n
+        }
+      }
+    } else if (left < backRight) {
       const room = hud.width - backRight - 12
       if (room / total >= MIN_RIGHT_OF_BACK) {
         scale = Math.min(1, room / total)
@@ -355,11 +370,19 @@ export class FreezeRenderer {
       }
     }
     const judging = state.phase === 'freeze' && now >= state.judgeFrom
-    ctx.save()
-    ctx.translate(left, top)
-    ctx.scale(scale, scale)
+    // One row: the shake meter under the cards; more rows: the next row below it
+    const rowH = h + 20
+    const rows = Math.ceil(players.length / perRow)
     let x = 0
     players.forEach((p, i) => {
+      if (i % perRow === 0) {
+        if (i > 0) ctx.restore()
+        if (hud.compact) left = hud.width / 2 - (rowWidth(widths, i, i + perRow, gap) * scale) / 2
+        ctx.save()
+        ctx.translate(left, top + (i / perRow) * rowH * scale)
+        ctx.scale(scale, scale)
+        x = 0
+      }
       const w = widths[i]
       const out = p.lives === 0
       const caught = p.caught && (state.phase === 'freeze' || state.phase === 'result')
@@ -406,7 +429,7 @@ export class FreezeRenderer {
     ctx.restore()
     ctx.restore()
     ctx.textBaseline = 'alphabetic'
-    return this.view.safe.top + (top + (h + 16) * scale) * hud.scale
+    return this.view.safe.top + (top + ((rows - 1) * rowH + h + 16) * scale) * hud.scale
   }
 
   /**
@@ -701,4 +724,11 @@ function paintFrost(ctx: CanvasRenderingContext2D, width: number, height: number
     const y = edge === 0 ? 18 : edge === 1 ? t * height : edge === 2 ? height - 18 : t * height
     drawSprite(ctx, 'snowflake', x, y, size * 0.35, i)
   }
+}
+
+/** Width of the cards `from` up to `to` (not included, cut at the last card) in one row, with their gaps. */
+function rowWidth(widths: readonly number[], from: number, to: number, gap: number): number {
+  let width = -gap
+  for (let i = from; i < Math.min(to, widths.length); i++) width += widths[i] + gap
+  return width
 }
