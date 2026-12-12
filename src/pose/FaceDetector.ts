@@ -1,5 +1,6 @@
 import type { FaceDetector as FaceModel } from '@mediapipe/tasks-vision'
-import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
+import { createTask, getVisionFileset, loadVisionTasks, type Delegate } from '../vision/fileset'
+import { context2d, imageSize, makeCanvas, type Any2D, type VisionImage } from '../vision/image'
 import { faceInCrop, headCrop, type FaceFinder, type TrackedFace } from './faces'
 import type { TrackedPerson } from './PoseDetector'
 
@@ -25,9 +26,9 @@ const MIN_SCORE = 0.5
 export class FaceDetector implements FaceFinder {
   private model: FaceModel | null = null
   private loading: Promise<void> | null = null
-  private crop: CanvasRenderingContext2D | null = null
+  private crop: Any2D | null = null
   /** 'GPU', 'CPU' when the GPU could not start, '-' before the model loads. */
-  delegate: 'GPU' | 'CPU' | '-' = '-'
+  delegate: Delegate | '-' = '-'
 
   /** Loads the model once; later calls wait for the same load. A failed load can be tried again. */
   load(): Promise<void> {
@@ -40,23 +41,16 @@ export class FaceDetector implements FaceFinder {
 
   private async create(): Promise<void> {
     const [{ FaceDetector: Model }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
-    const create = (delegate: 'GPU' | 'CPU') => Model.createFromOptions(fileset, {
+    const { task, delegate } = await createTask((delegate) => Model.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: import.meta.env.BASE_URL + MODEL_FILE, delegate },
       // One run per head cut, several per camera frame, so each run stands alone
       runningMode: 'IMAGE',
       minDetectionConfidence: MIN_SCORE
-    })
-    try {
-      this.model = await create('GPU')
-      this.delegate = 'GPU'
-    } catch (error) {
-      console.warn('Faces on GPU failed, using CPU', error)
-      this.model = await create('CPU')
-      this.delegate = 'CPU'
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = CROP_PX
-    this.crop = canvas.getContext('2d', { alpha: false })
+    }), 'Faces')
+    this.model = task
+    this.delegate = delegate
+    const canvas = makeCanvas(CROP_PX, CROP_PX)
+    this.crop = context2d(canvas, { alpha: false })
     // One run on an empty picture, so the first real frame does not stall (see PoseDetector)
     this.model.detect(canvas)
   }
@@ -65,12 +59,11 @@ export class FaceDetector implements FaceFinder {
    * The faces of these people in the picture that the pose model got (the view cut out of
    * the video): one face at most per person, none before the model loads.
    */
-  detect(image: HTMLVideoElement | HTMLCanvasElement, people: readonly TrackedPerson[]): TrackedFace[] {
+  detect(image: VisionImage, people: readonly TrackedPerson[]): TrackedFace[] {
     const faces: TrackedFace[] = []
     const { model, crop } = this
     if (!model || !crop) return faces
-    const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width
-    const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height
+    const { width, height } = imageSize(image)
     for (const person of people) {
       if (person.id === undefined) continue
       // The points of this frame: the smoothed ones lag behind a moving head

@@ -1,4 +1,6 @@
 import type { Detection } from '@mediapipe/tasks-vision'
+import type { Delegate } from '../vision/fileset'
+import type { VisionImage } from '../vision/image'
 import { LM, type Landmark, type TrackedPerson } from './PoseDetector'
 
 /**
@@ -14,13 +16,16 @@ import { LM, type Landmark, type TrackedPerson } from './PoseDetector'
  */
 export interface FaceFinder {
   /** 'GPU', 'CPU' when the GPU could not start, '-' before the model loads. */
-  readonly delegate: 'GPU' | 'CPU' | '-'
+  readonly delegate: Delegate | '-'
   /** Loads the model once; later calls wait for the same load. */
   load(): Promise<void>
   /** The faces of these people in the picture that the pose model got, one at most per person. */
-  detect(image: HTMLVideoElement | HTMLCanvasElement, people: readonly TrackedPerson[]): TrackedFace[]
+  detect(image: VisionImage, people: readonly TrackedPerson[]): TrackedFace[]
   destroy(): void
 }
+
+/** The face models: 'boxes' is pose/FaceDetector, 'expressions' is pose/FaceLandmarker. */
+export type FaceKind = 'boxes' | 'expressions'
 
 /**
  * The 6 face points of BlazeFace, in its order. "right" is the person's own right side, as in

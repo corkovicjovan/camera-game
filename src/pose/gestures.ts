@@ -1,5 +1,5 @@
 /**
- * The hand gestures of the MediaPipe gesture model (HandDetector.ts), and a hold timer for a
+ * The hand gestures of the MediaPipe gesture model (GestureRecognizer.ts), and a hold timer for a
  * gesture that must stay for a moment, such as a thumbs up on a button or a rock on "Shoot!".
  * No imports, so `node --test` can load this file as it is (scripts/rps.test.mjs).
  * i18n-ignore-file: the gesture names are names of the model, never shown.

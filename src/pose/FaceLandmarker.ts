@@ -1,5 +1,6 @@
 import type { FaceLandmarker as FaceModel } from '@mediapipe/tasks-vision'
-import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
+import { createTask, getVisionFileset, loadVisionTasks, type Delegate } from '../vision/fileset'
+import { context2d, imageSize, makeCanvas, type Any2D, type VisionImage } from '../vision/image'
 import { faceFromMesh, headCrop, type FaceFinder, type TrackedFace } from './faces'
 import type { TrackedPerson } from './PoseDetector'
 
@@ -18,12 +19,6 @@ const CROP_PX = 256
  */
 const STALE_MS = 250
 /**
- * `?face=cpu` runs the model on the CPU, to compare. The blendshapes can be slow on the GPU of
- * some Android phones (mediapipe-samples issue 510).
- */
-const FORCE_CPU = new URLSearchParams(location.search).get('face') === 'cpu'
-
-/**
  * MediaPipe FaceLandmarker with blendshapes: the face of each person the pose model found,
  * with 52 expression scores (`TrackedFace.blendshapes`, see pose/expressions). It loads only
  * when a game that reads expressions starts (`ModeInfo.faces: 'expressions'`). The faces stay
@@ -32,12 +27,18 @@ const FORCE_CPU = new URLSearchParams(location.search).get('face') === 'cpu'
 export class FaceLandmarker implements FaceFinder {
   private model: FaceModel | null = null
   private loading: Promise<void> | null = null
-  private crop: CanvasRenderingContext2D | null = null
+  private crop: Any2D | null = null
   /** The last face of each person, by TrackedPerson.id, and when the model found it. */
   private readonly last = new Map<number, { face: TrackedFace; at: number }>()
   /** Counts the runs, to pick whose head the model looks at. */
   private turn = 0
-  delegate: 'GPU' | 'CPU' | '-' = '-'
+  delegate: Delegate | '-' = '-'
+
+  /**
+   * `forceCpu` (`?face=cpu` in the address) runs the model on the CPU, to compare. The
+   * blendshapes can be slow on the GPU of some Android phones (mediapipe-samples issue 510).
+   */
+  constructor(private readonly forceCpu = false) {}
 
   load(): Promise<void> {
     this.loading ??= this.create().catch((error: unknown) => {
@@ -49,25 +50,17 @@ export class FaceLandmarker implements FaceFinder {
 
   private async create(): Promise<void> {
     const [{ FaceLandmarker: Model }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
-    const create = (delegate: 'GPU' | 'CPU') => Model.createFromOptions(fileset, {
+    const { task, delegate } = await createTask((delegate) => Model.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: import.meta.env.BASE_URL + MODEL_FILE, delegate },
       // One run per head cut, and the cut changes from person to person, so each run stands alone
       runningMode: 'IMAGE',
       numFaces: 1,
       outputFaceBlendshapes: true
-    })
-    try {
-      if (FORCE_CPU) throw new Error('?face=cpu')
-      this.model = await create('GPU')
-      this.delegate = 'GPU'
-    } catch (error) {
-      console.warn('Face expressions on GPU failed, using CPU', error)
-      this.model = await create('CPU')
-      this.delegate = 'CPU'
-    }
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = CROP_PX
-    this.crop = canvas.getContext('2d', { alpha: false })
+    }), 'Face expressions', this.forceCpu) // i18n-ignore: a console text
+    this.model = task
+    this.delegate = delegate
+    const canvas = makeCanvas(CROP_PX, CROP_PX)
+    this.crop = context2d(canvas, { alpha: false })
     // One run on an empty picture, so the first real frame does not stall (see PoseDetector)
     this.model.detect(canvas)
   }
@@ -77,7 +70,7 @@ export class FaceLandmarker implements FaceFinder {
    * video). The model looks at one head per call, the people in turn; the others keep their
    * face of an earlier call for up to STALE_MS.
    */
-  detect(image: HTMLVideoElement | HTMLCanvasElement, people: readonly TrackedPerson[]): TrackedFace[] {
+  detect(image: VisionImage, people: readonly TrackedPerson[]): TrackedFace[] {
     const faces: TrackedFace[] = []
     const { model, crop, last } = this
     if (!model || !crop) return faces
@@ -90,8 +83,7 @@ export class FaceLandmarker implements FaceFinder {
     const person = seen[this.turn++ % seen.length]
     const id = person.id!
     last.delete(id)
-    const width = image instanceof HTMLVideoElement ? image.videoWidth : image.width
-    const height = image instanceof HTMLVideoElement ? image.videoHeight : image.height
+    const { width, height } = imageSize(image)
     // The points of this frame: the smoothed ones lag behind a moving head
     const head = headCrop(person.rawLandmarks ?? person.landmarks, width, height)
     if (head) {

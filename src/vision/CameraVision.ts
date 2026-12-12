@@ -1,19 +1,26 @@
 import { CameraManager } from '../camera/CameraManager'
-import { HandDetector } from '../pose/HandDetector'
-import type { FaceFinder } from '../pose/faces'
-import { PoseDetector, type PoseFrame, type PoseModel } from '../pose/PoseDetector'
+import { presenceParam, type PoseFrame } from '../pose/PoseDetector'
 import { displayUsesMask } from '../renderer/player'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
+import type { Delegate } from './fileset'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
 import { liteAuto, liteOn, liteState, markSlow } from './lite'
 import { VisionLoop } from './VisionLoop'
+import type { ModelOptions, VisionModels } from './VisionModels'
+import { browserSupport, chooseVisionPath } from './visionPath'
 import type { VisionNeeds, VisionSource } from './VisionSource'
 import { visionStats } from './VisionStats'
+import type { WorkerModels } from './WorkerModels'
 
-// Tuning switches for measuring (see the README): ?model=full, ?people=2, ?camera=1280
+// Tuning switches for measuring (see the README): ?model=full, ?people=2, ?camera=1280,
+// ?presence=0.9, ?face=cpu, ?vision=main (the models on the main thread, see vision/visionPath)
 const params = new URLSearchParams(location.search)
-const MODEL: PoseModel = params.get('model') === 'full' ? 'full' : 'lite'
+const OPTIONS: ModelOptions = {
+  model: params.get('model') === 'full' ? 'full' : 'lite',
+  presence: presenceParam(params),
+  faceCpu: params.get('face') === 'cpu'
+}
 /**
  * Look for at least this many people, to measure two players in a one-player game, or
  * to run the pose model next to the hand model in a hands-only game.
@@ -28,10 +35,8 @@ const LITE_CAMERA_WIDTH = 480
 
 export class CameraVision implements VisionSource {
   private readonly camera: CameraManager
-  private readonly pose = new PoseDetector(MODEL)
-  private readonly hands = new HandDetector()
-  /** The face models by kind (VisionNeeds.faces); each one's code loads with it, the first time a game needs it. */
-  private readonly faces = new Map<'boxes' | 'expressions', FaceFinder>()
+  /** The models, in the worker or on the main thread (vision/visionPath); init picks them. */
+  private models: VisionModels | WorkerModels | null = null
   private readonly segmenter = new BodySegmenter()
   private readonly cropper = new FrameCropper()
   private onFrame: (frame: PoseFrame) => void = () => {}
@@ -43,7 +48,7 @@ export class CameraVision implements VisionSource {
 
   constructor(private readonly video: HTMLVideoElement) {
     this.camera = new CameraManager(video)
-    this.loop = new VisionLoop(video, this.pose, this.hands, this.segmenter, this.framing, this.cropper, (frame) => {
+    this.loop = new VisionLoop(video, this.segmenter, this.framing, this.cropper, (frame) => {
       this.onFrame(frame)
       this.syncCameraZoom()
       this.camera.observe(frame.people, frame.hands)
@@ -62,17 +67,49 @@ export class CameraVision implements VisionSource {
     return this.video.videoWidth / this.video.videoHeight || 4 / 3
   }
 
+  /**
+   * Picks where the models run and loads the pose model there: in the worker when the browser
+   * can (vision/visionPath), else on the main thread. A worker that does not start or cannot
+   * load the model also falls back to the main thread.
+   */
   async init(onProgress?: (fraction: number) => void): Promise<void> {
     const start = performance.now()
-    await this.pose.setMasks(displayUsesMask() && !liteOn())
-    await this.pose.init(onProgress)
+    const masks = displayUsesMask() && !liteOn()
+    const choice = chooseVisionPath(params.get('vision'), browserSupport())
+    let path = choice.path === 'worker' ? 'worker' : `main (${choice.reason})`
+    let delegate: Delegate = 'GPU'
+    // The model code is a chunk of its own: the menu does not wait for it (scripts/size-budget.json)
+    if (choice.path === 'worker') {
+      let worker: WorkerModels | null = null
+      try {
+        worker = new (await import('./WorkerModels')).WorkerModels(OPTIONS)
+        delegate = await worker.init(masks, onProgress)
+        this.models = worker
+      } catch (error) {
+        console.warn('The vision worker did not start, the models run on the main thread', error)
+        worker?.destroy()
+        path = 'main (worker failed)' // i18n-ignore: `?stats` text
+      }
+    }
+    if (!this.models) {
+      const local = new (await import('./VisionModels')).VisionModels(OPTIONS)
+      delegate = await local.init(masks, onProgress)
+      this.models = local
+    }
+    this.loop.setModels(this.models)
     // A phone whose GPU cannot run the model is slow: Lite from the first game on (auto)
     // i18n-ignore: a technical reason, Settings shows it as it is in brackets
-    if (this.pose.delegate === 'CPU') markSlow('pose on CPU')
-    visionStats.delegate = this.pose.delegate
+    if (delegate === 'CPU') markSlow('pose on CPU')
+    visionStats.path = path
+    visionStats.delegate = delegate
     visionStats.lite = liteState()
-    visionStats.model = MODEL
+    visionStats.model = OPTIONS.model
     visionStats.initMs = performance.now() - start
+  }
+
+  private get ready(): VisionModels | WorkerModels {
+    if (!this.models) throw new Error('CameraVision: init first')
+    return this.models
   }
 
   async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
@@ -92,20 +129,24 @@ export class CameraVision implements VisionSource {
     visionStats.lite = liteState()
     // The face model looks in the heads of the people, so it needs the pose model
     const faces = !needs.faces || people === 0 ? null : needs.faces === 'expressions' ? 'expressions' : 'boxes'
+    const models = this.ready
+    let numPoses = 0
     await Promise.all([
       this.camera.start(CAMERA_WIDTH || (lite ? LITE_CAMERA_WIDTH : sharp ? 1280 : 640)),
-      people > 0 ? this.pose.setMaxPeople(people, !lite).then(() => this.pose.setMasks(masks && !lite)) : null,
+      people > 0 ? models.setPeople(people, !lite).then((count) => {
+        numPoses = count
+        return models.setMasks(masks && !lite)
+      }) : null,
       // The hand model loads the first time a game needs it
-      needs.hands > 0 ? this.hands.load().then(() => this.hands.setMaxHands(needs.hands)) : null,
-      faces ? this.loadFaces(faces) : null
+      needs.hands > 0 ? models.loadHands(needs.hands).then((delegate) => { visionStats.handModel = delegate }) : null,
+      // A face model and its code load the first time a game needs it
+      faces ? models.loadFaces(faces).then((delegate) => { visionStats.faceModel = `${faces} on ${delegate}` }) : null
     ])
-    if (needs.hands > 0) visionStats.handModel = this.hands.delegate
-    const face = faces && this.faces.get(faces)
-    visionStats.faceModel = face ? `${faces} on ${face.delegate}` : 'off'
-    visionStats.numPoses = people > 0 ? this.pose.numPoses : 0
+    if (!faces) visionStats.faceModel = 'off'
+    visionStats.numPoses = numPoses
     this.loop.runPose = people > 0
     this.loop.maxHands = needs.hands
-    this.loop.faces = face || null
+    this.loop.faces = faces
     this.loop.masks = masks
     this.loop.lite = lite
     // Too slow for the full profile: Lite from the next game start on, so the camera and the
@@ -118,20 +159,6 @@ export class CameraVision implements VisionSource {
     const zoom = this.camera.zoom
     visionStats.camera = `${this.video.videoWidth}x${this.video.videoHeight}${zoom ? ` zoom ${zoom.min}-${zoom.max}` : ''}`
     this.loop.start()
-  }
-
-  /**
-   * Loads a face model and its code once; later calls wait for the same load. The code is a
-   * chunk of its own, so the first menu does not download it (scripts/size-budget.json).
-   */
-  private async loadFaces(kind: 'boxes' | 'expressions'): Promise<void> {
-    if (!this.faces.has(kind)) {
-      const model = kind === 'expressions'
-        ? new (await import('../pose/FaceLandmarker')).FaceLandmarker()
-        : new (await import('../pose/FaceDetector')).FaceDetector()
-      if (!this.faces.has(kind)) this.faces.set(kind, model)
-    }
-    await this.faces.get(kind)!.load()
   }
 
   /**
@@ -171,7 +198,7 @@ export class CameraVision implements VisionSource {
   close(): void {
     this.loop.stop()
     this.camera.stop()
-    this.pose.forget()
+    this.models?.forget()
   }
 
   pause(): void {
@@ -180,7 +207,7 @@ export class CameraVision implements VisionSource {
 
   async applyDisplayMode(): Promise<void> {
     this.loop.masks = displayUsesMask()
-    await this.pose.setMasks(displayUsesMask() && !this.loop.lite)
+    await this.models?.setMasks(displayUsesMask() && !this.loop.lite)
   }
 
   resume(): void {
@@ -189,8 +216,7 @@ export class CameraVision implements VisionSource {
 
   destroy(): void {
     this.close()
-    this.pose.destroy()
-    this.hands.destroy()
-    for (const face of this.faces.values()) face.destroy()
+    this.models?.destroy()
+    this.models = null
   }
 }

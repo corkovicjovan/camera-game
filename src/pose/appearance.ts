@@ -1,4 +1,5 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
+import { context2d, imageSize, makeCanvas, type Any2D, type VisionImage } from '../vision/image'
 import type { Landmark } from './PoseDetector'
 
 /*
@@ -121,13 +122,13 @@ export function colorDistance(a: Float32Array, b: Float32Array): number {
  * The picture is copied, small, only when the tracker first asks for a color in a frame.
  */
 export class FrameColors {
-  private ctx: CanvasRenderingContext2D | null = null
-  private image: HTMLVideoElement | HTMLCanvasElement | null = null
+  private ctx: Any2D | null = null
+  private image: VisionImage | null = null
   private masks: readonly MPMask[] = []
   private frame: ColorFrame | null = null
   private readonly mask: MaskData = { data: new Float32Array(0), width: 0, height: 0 }
 
-  start(image: HTMLVideoElement | HTMLCanvasElement, masks: readonly MPMask[]): void {
+  start(image: VisionImage, masks: readonly MPMask[]): void {
     this.image = image
     this.masks = masks
     this.frame = null
@@ -162,10 +163,9 @@ export class FrameColors {
   private grab(): ColorFrame | null {
     const image = this.image
     if (!image) return null
-    const w = image instanceof HTMLVideoElement ? image.videoWidth : image.width
-    const h = image instanceof HTMLVideoElement ? image.videoHeight : image.height
+    const { width: w, height: h } = imageSize(image)
     if (!w || !h) return null
-    this.ctx ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    this.ctx ??= context2d(makeCanvas(FRAME_WIDTH, 1), { willReadFrequently: true })
     const ctx = this.ctx
     if (!ctx) return null
     const width = FRAME_WIDTH

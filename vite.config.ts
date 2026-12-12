@@ -1,6 +1,6 @@
 import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, transformWithEsbuild, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const mediapipeVersion: string = JSON.parse(
@@ -12,23 +12,45 @@ const mediapipeVersion: string = JSON.parse(
  * /mediapipe/<version>/wasm/ (src/vision/fileset.ts): the dev server sends them from
  * node_modules, and the build copies them to dist. The lock file pins their content, so they
  * are not in git. No player downloads them from a CDN (PRIVACY.md).
+ *
+ * The JS loaders of the WASM go out without their comments (esbuild, whitespace only: the code
+ * stays the same). Their comments name web pages for the reader of the code, which the
+ * privacy check (scripts/privacy-check.mjs) would count as URLs to other sites.
  */
 function mediapipeWasm(): Plugin {
   const dir = fileURLToPath(new URL('./node_modules/@mediapipe/tasks-vision/wasm/', import.meta.url))
   const base = `mediapipe/${mediapipeVersion}/wasm/`
   const names = readdirSync(dir)
+  const loaders = new Map<string, Promise<string>>()
+  const loader = (name: string): Promise<string> => {
+    let code = loaders.get(name)
+    if (!code) {
+      code = transformWithEsbuild(readFileSync(dir + name, 'utf8'), name, { minifyWhitespace: true, legalComments: 'none' })
+        .then((result) => result.code)
+      loaders.set(name, code)
+    }
+    return code
+  }
   return {
     name: 'mediapipe-wasm',
     configureServer(server) {
       server.middlewares.use(`/${base}`, (req, res, next) => {
         const name = (req.url ?? '').replace(/^\//, '').replace(/[?#].*$/, '')
         if (!names.includes(name)) return next()
-        res.setHeader('Content-Type', name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
-        createReadStream(dir + name).pipe(res)
+        if (name.endsWith('.wasm')) {
+          res.setHeader('Content-Type', 'application/wasm')
+          createReadStream(dir + name).pipe(res)
+          return
+        }
+        res.setHeader('Content-Type', 'text/javascript')
+        loader(name).then((code) => res.end(code), next)
       })
     },
-    generateBundle() {
-      for (const name of names) this.emitFile({ type: 'asset', fileName: base + name, source: readFileSync(dir + name) })
+    async generateBundle() {
+      for (const name of names) {
+        const source = name.endsWith('.js') ? await loader(name) : readFileSync(dir + name)
+        this.emitFile({ type: 'asset', fileName: base + name, source })
+      }
     }
   }
 }
@@ -41,6 +63,11 @@ export default defineConfig({
     // Every sprite URL is in the main chunk (src/renderer/sprites.ts). Inlined as base64, a small
     // sprite would load with the menu instead of with its game, so sprites stay files.
     assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined)
+  },
+  // The vision worker (src/vision/vision.worker.ts) is an ES module worker, as in the dev server:
+  // its MediaPipe code stays a chunk of its own, and the face models load only when needed
+  worker: {
+    format: 'es'
   },
   plugins: [
     mediapipeWasm(),
@@ -90,8 +117,9 @@ export default defineConfig({
         // model files stay out of it, so a code update does not download them again.
         globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
         // Generated art (several MB) loads when a screen needs it, see the art cache below.
-        // The MediaPipe WASM and the models have caches of their own, see below.
-        globIgnores: ['art/**', 'mediapipe/**', 'models/**'],
+        // The MediaPipe WASM, the models and the code that runs them (the MediaPipe bundle and
+        // the vision worker) have caches of their own, see below.
+        globIgnores: ['art/**', 'mediapipe/**', 'models/**', 'assets/vision_bundle-*.js', 'assets/vision.worker-*.js'],
         // The first install also takes control of the page that installed it. Without this, the
         // first visit is not controlled: the models, art, voice and music of a game played in
         // that visit miss the runtime caches below, and the game does not start offline later.
@@ -112,6 +140,19 @@ export default defineConfig({
               cacheName: 'mediapipe-wasm',
               expiration: { maxEntries: 10, purgeOnQuotaError: true },
               // Only real files: an error kept in a cache with no expiry would stay forever
+              cacheableResponse: { statuses: [200] }
+            }
+          },
+          {
+            // The MediaPipe code and the vision worker (src/vision/vision.worker.ts), cached
+            // the first time a camera game starts, with the models. A game needs the models
+            // to start offline anyway, so precaching this code (150 kB) brings nothing. The
+            // hash in each file name changes with the file.
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/assets\/(vision_bundle|vision\.worker)-[^/]+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'vision-code',
+              expiration: { maxEntries: 6, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }
           },

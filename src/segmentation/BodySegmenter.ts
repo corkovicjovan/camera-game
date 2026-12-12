@@ -1,19 +1,14 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
+import { imageSize } from '../vision/image'
+import { maskSize, writeMaskPixels } from './maskPixels'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
 const GLOW_WIDTH = 64
 
-/** Masks are read at every 2nd, 3rd... pixel, keeping at least this width; the upscale smooths them again. */
-const MASK_WIDTH = 256
-
 /** Keep the last cut-out this long when no one is found, so a missed frame does not blink. */
 const HOLD_MS = 200
-
-/** Mask confidence ramp: below LOW is background, above LOW + 1/RAMP is fully the player. */
-const LOW = 0.25
-const RAMP = 2
 
 /**
  * Width of the silhouette drawn from the pose or hand points; the upscale to the camera
@@ -83,13 +78,30 @@ export class BodySegmenter {
    * is the picture the model saw: the video, or the view cut out of it.
    */
   update(masks: readonly MPMask[], image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): void {
-    if (masks.length === 0) {
-      if (timestamp - this.lastMaskAt > HOLD_MS) this.bodyCanvas.width = this.glowCanvas.width = 0
-      return
-    }
-    this.lastMaskAt = timestamp
+    if (this.noMask(masks.length > 0, timestamp)) return
     this.writeMask(masks)
-    this.compose(image)
+    this.compose(image, this.maskCanvas)
+  }
+
+  /**
+   * The same from the worker (vision/visionPath): `mask` is the silhouette picture that the
+   * worker made from this frame's masks (segmentation/maskPixels), null when it found nobody.
+   * The layers take it over; it is closed here.
+   */
+  updateFromWorker(mask: ImageBitmap | null, image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): void {
+    if (this.noMask(mask !== null, timestamp) || !mask) return
+    this.compose(image, mask)
+    mask.close()
+  }
+
+  /** No mask in this frame: keeps the last cut-out for HOLD_MS, then empties the layers. True when there is no mask. */
+  private noMask(found: boolean, timestamp: number): boolean {
+    if (found) {
+      this.lastMaskAt = timestamp
+      return false
+    }
+    if (timestamp - this.lastMaskAt > HOLD_MS) this.bodyCanvas.width = this.glowCanvas.width = 0
+    return true
   }
 
   /**
@@ -116,7 +128,7 @@ export class BodySegmenter {
 
   /** Clears the small mask canvas for a figure drawn from points, at the aspect of `image`. */
   private figureMask(image: HTMLVideoElement | HTMLCanvasElement): CanvasRenderingContext2D {
-    const { width, height } = size(image)
+    const { width, height } = imageSize(image)
     const w = FIGURE_WIDTH
     const h = Math.round((w * height) / width)
     if (this.maskCanvas.width !== w || this.maskCanvas.height !== h) {
@@ -134,10 +146,10 @@ export class BodySegmenter {
   /** The layers from the figure in the mask canvas: the cut-out (Camera mode), or the figure itself. */
   private fromFigure(image: HTMLVideoElement | HTMLCanvasElement, camera: boolean): void {
     if (camera) {
-      this.compose(image)
+      this.compose(image, this.maskCanvas)
       return
     }
-    const { width, height } = size(image)
+    const { width, height } = imageSize(image)
     const { width: w, height: h } = this.maskCanvas
     if (this.bodyCanvas.width !== w || this.bodyCanvas.height !== h) {
       this.bodyCanvas.width = w
@@ -156,7 +168,7 @@ export class BodySegmenter {
 
   /** Sizes the layers to the picture the model saw. */
   private fit(image: HTMLVideoElement | HTMLCanvasElement): { width: number; height: number } {
-    const { width, height } = size(image)
+    const { width, height } = imageSize(image)
     if (this.bodyCanvas.width !== width || this.bodyCanvas.height !== height) {
       this.bodyCanvas.width = width
       this.bodyCanvas.height = height
@@ -169,53 +181,30 @@ export class BodySegmenter {
   /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
   private writeMask(masks: readonly MPMask[]): void {
     const { width, height } = masks[0]
-    const step = Math.max(1, Math.floor(width / MASK_WIDTH))
-    const maskWidth = Math.ceil(width / step)
-    const maskHeight = Math.ceil(height / step)
+    const { step, width: maskWidth, height: maskHeight } = maskSize(width, height)
     if (!this.maskImage || this.maskImage.width !== maskWidth || this.maskImage.height !== maskHeight) {
       this.maskCanvas.width = maskWidth
       this.maskCanvas.height = maskHeight
       this.maskImage = this.maskCtx.createImageData(maskWidth, maskHeight)
       this.maskPixels = new Uint32Array(this.maskImage.data.buffer)
     }
-
-    const pixels = this.maskPixels!
-    const scale = 255 * RAMP
-    for (let m = 0; m < masks.length; m++) {
-      const confidence = masks[m].getAsFloat32Array()
-      let i = 0
-      for (let y = 0; y < height; y += step) {
-        const row = y * width
-        for (let x = 0; x < width; x += step, i++) {
-          const a = (confidence[row + x] - LOW) * scale
-          const alpha = a <= 0 ? 0 : a >= 255 ? 255 : a | 0
-          // RGBA bytes on little-endian: alpha is the high byte, white in the rest
-          if (m === 0 || alpha > pixels[i] >>> 24) pixels[i] = (alpha << 24) | 0xffffff
-        }
-      }
-    }
+    for (let m = 0; m < masks.length; m++) writeMaskPixels(this.maskPixels!, m, masks[m].getAsFloat32Array(), width, height, step)
     this.maskCtx.putImageData(this.maskImage!, 0, 0)
   }
 
-  /** Cuts the players out of the video with the mask, all on the GPU via compositing. */
-  private compose(image: HTMLVideoElement | HTMLCanvasElement): void {
+  /** Cuts the players out of the video with the mask picture, all on the GPU via compositing. */
+  private compose(image: HTMLVideoElement | HTMLCanvasElement, mask: HTMLCanvasElement | ImageBitmap): void {
     const { width, height } = this.fit(image)
 
     const body = this.bodyCtx
     body.globalCompositeOperation = 'copy'
-    body.drawImage(this.maskCanvas, 0, 0, width, height)
+    body.drawImage(mask, 0, 0, width, height)
     body.globalCompositeOperation = 'source-in'
     body.drawImage(image, 0, 0, width, height)
 
     this.glowCtx.globalCompositeOperation = 'copy'
-    this.glowCtx.drawImage(this.maskCanvas, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
+    this.glowCtx.drawImage(mask, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
   }
-}
-
-function size(image: HTMLVideoElement | HTMLCanvasElement): { width: number; height: number } {
-  return image instanceof HTMLVideoElement
-    ? { width: image.videoWidth, height: image.videoHeight }
-    : { width: image.width, height: image.height }
 }
 
 /**

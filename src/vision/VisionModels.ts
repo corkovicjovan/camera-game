@@ -1,0 +1,140 @@
+import type { MPMask } from '@mediapipe/tasks-vision'
+import type { FaceFinder, FaceKind } from '../pose/faces'
+import { HandDetector } from '../pose/GestureRecognizer'
+import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
+import { PoseDetector } from '../pose/PoseLandmarker'
+import type { Delegate } from './fileset'
+import type { VisionImage } from './image'
+
+/**
+ * The camera models of one thread: the pose model, the hand model and the face models, and one
+ * run of them on a camera frame. The main-thread path uses it directly; the worker path runs it
+ * in vision/vision.worker, and the main thread talks to it through vision/WorkerModels. No DOM
+ * and no main-thread state here, so both threads can run it.
+ */
+
+/** The settings of the models, read from the address on the main thread (CameraVision). */
+export interface ModelOptions {
+  model: PoseModel
+  /** `minPosePresenceConfidence`, see PRESENCE in pose/PoseDetector. */
+  presence: number
+  /** Run the Face Landmarker on the CPU (`?face=cpu`), see pose/FaceLandmarker. */
+  faceCpu: boolean
+}
+
+/** What to look for in one camera frame. */
+export interface FrameJob {
+  /** Capture time of the frame, ms; the filters and the trackers use it. */
+  timestamp: number
+  /** Run the pose model; off in hands-only games. */
+  pose: boolean
+  /** Make the silhouettes of the people (layerPlan source 'mask'). */
+  masks: boolean
+  /** Only the silhouette of the person with this tracker id; null: everyone. */
+  only: number | null
+  /** Run the hand model. */
+  hands: boolean
+  /** Run this face model on the heads of the people; null: none. */
+  faces: FaceKind | null
+}
+
+/** Time of each model in one run, ms. */
+export interface FrameTimes {
+  pose: number
+  hands: number
+  faces: number
+}
+
+/** Setup calls that both paths offer; vision/WorkerModels sends them to the worker. */
+export interface ModelHost {
+  readonly path: 'main' | 'worker'
+  /** Loads the pose model, with or without masks; gives its delegate. */
+  init(masks: boolean, onProgress?: (fraction: number) => void): Promise<Delegate>
+  /** How many people to look for (PoseDetector.setMaxPeople); gives the number the model looks for. */
+  setPeople(count: number, spare: boolean): Promise<number>
+  /** Masks on or off (PoseDetector.setMasks). */
+  setMasks(on: boolean): Promise<void>
+  /** Loads the hand model the first time and sets the number of hands; gives its delegate. */
+  loadHands(count: number): Promise<Delegate | '-'>
+  /** Loads a face model the first time; gives its delegate. */
+  loadFaces(kind: FaceKind): Promise<Delegate | '-'>
+  /** Forgets the people and their shirt colors, when the camera closes. */
+  forget(): void
+  destroy(): void
+}
+
+export class VisionModels implements ModelHost {
+  readonly path = 'main'
+  private readonly pose: PoseDetector
+  private readonly hands = new HandDetector()
+  /** The face models by kind; each one's code loads with it, the first time a game needs it. */
+  private readonly faces = new Map<FaceKind, FaceFinder>()
+
+  constructor(private readonly options: ModelOptions) {
+    this.pose = new PoseDetector(options.model, options.presence)
+  }
+
+  async init(masks: boolean, onProgress?: (fraction: number) => void): Promise<Delegate> {
+    await this.pose.setMasks(masks)
+    await this.pose.init(onProgress)
+    return this.pose.delegate
+  }
+
+  async setPeople(count: number, spare: boolean): Promise<number> {
+    await this.pose.setMaxPeople(count, spare)
+    return this.pose.numPoses
+  }
+
+  setMasks(on: boolean): Promise<void> {
+    return this.pose.setMasks(on)
+  }
+
+  async loadHands(count: number): Promise<Delegate | '-'> {
+    await this.hands.load()
+    await this.hands.setMaxHands(count)
+    return this.hands.delegate
+  }
+
+  /**
+   * Loads a face model and its code once; later calls wait for the same load. The code is a
+   * chunk of its own, so the first menu does not download it (scripts/size-budget.json).
+   */
+  async loadFaces(kind: FaceKind): Promise<Delegate | '-'> {
+    if (!this.faces.has(kind)) {
+      const model = kind === 'expressions'
+        ? new (await import('../pose/FaceLandmarker')).FaceLandmarker(this.options.faceCpu)
+        : new (await import('../pose/FaceDetector')).FaceDetector()
+      if (!this.faces.has(kind)) this.faces.set(kind, model)
+    }
+    const face = this.faces.get(kind)!
+    await face.load()
+    return face.delegate
+  }
+
+  /**
+   * Runs the models of `job` on one camera frame (or the view cut out of it). `onMasks` gets
+   * the silhouettes of the people; they are valid only during the call.
+   */
+  run(image: VisionImage, job: FrameJob, onMasks?: (masks: MPMask[]) => void): { frame: PoseFrame; times: FrameTimes } {
+    const start = performance.now()
+    const frame: PoseFrame = job.pose
+      ? this.pose.detect(image, job.timestamp, job.masks ? onMasks : undefined, job.only)
+      : { people: [], timestamp: job.timestamp }
+    const posed = performance.now()
+    if (job.hands) frame.hands = this.hands.detect(image, job.timestamp)
+    const handsAt = performance.now()
+    const face = job.faces && this.faces.get(job.faces)
+    if (face) frame.faces = face.detect(image, frame.people)
+    return { frame, times: { pose: posed - start, hands: handsAt - posed, faces: performance.now() - handsAt } }
+  }
+
+  forget(): void {
+    this.pose.forget()
+  }
+
+  destroy(): void {
+    this.pose.destroy()
+    this.hands.destroy()
+    for (const face of this.faces.values()) face.destroy()
+  }
+}

@@ -21,16 +21,18 @@ export class FrameCropper {
   /**
    * The picture for the models: the video itself when the view is the whole frame and
    * small enough, otherwise the view drawn into the canvas. `cameraZoom` is the zoom the
-   * camera already applied (around the center of its widest picture).
+   * camera already applied (around the center of its widest picture). `keep` always draws
+   * into the canvas: the worker path cuts the players out of this picture when the result
+   * comes back, and by then the video shows a newer frame.
    */
-  frame(video: HTMLVideoElement, crop: Crop, cameraZoom: number): HTMLVideoElement | HTMLCanvasElement {
+  frame(video: HTMLVideoElement, crop: Crop, cameraZoom: number, keep = false): HTMLVideoElement | HTMLCanvasElement {
     const vw = video.videoWidth
     const vh = video.videoHeight
     // The view inside the (maybe zoomed) camera picture, still mirrored
     const w = Math.min(1, crop.w * cameraZoom)
     const x = 0.5 + (crop.x - 0.5) * cameraZoom
     const y = 0.5 + (crop.y - 0.5) * cameraZoom
-    if (w > 0.999 && vw <= MAX_WIDTH) return video
+    if (w > 0.999 && vw <= MAX_WIDTH && !keep) return video
 
     const width = Math.min(MAX_WIDTH, vw)
     const height = Math.round((width * vh) / vw)
