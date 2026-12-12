@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FINAL_MS, WIN_POINTS, type Ball, type VolleyState } from './VolleyState'
 import { t } from './text'
@@ -619,13 +619,18 @@ export class VolleyRenderer {
     const ctx = this.ctx
     const { width } = this
     const badgeR = 38
-    const top = 18 + badgeR
+    // The badges (and the point dots of two players) sit right of the Back button, the right
+    // badge as far in from its edge, while they stay clear of the timer; else below Back
+    const dots = state.solo ? 0 : 22 + WIN_POINTS * 25
+    const beside = BACK_RIGHT + badgeR * 2 + dots + 8 < width / 2 - 40 - 8
+    const inset = beside ? BACK_RIGHT : 20
+    const top = beside ? 18 + badgeR : BACK_BOTTOM + 8 + badgeR
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (let i = 0; i < 2; i++) {
       const p = state.players[i]
-      const x = i === 0 ? 20 + badgeR : width - 20 - badgeR
+      const x = i === 0 ? inset + badgeR : width - inset - badgeR
       // Keep-up: hits in a row on the left, the most in a row this round (gold) on the right
       const value = !state.solo ? p.score : i === 0 ? state.rally : state.bestRally
       const leading = state.solo ? i === 0 && state.rally > 0 : p.score > state.players[1 - i].score

@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { beginHud, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, beginHud, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 import { FINAL_MS, type Balloon, type DuelState } from './DuelState'
 import { playerName } from '../../i18n'
@@ -700,11 +700,19 @@ export class DuelRenderer {
 
   private drawHud(state: DuelState, now: number): void {
     const ctx = this.ctx
-    const { width } = beginHud(ctx, this.view)
+    const { width, scale } = beginHud(ctx, this.view)
     const badgeR = 34
-    const top = 16 + badgeR
+    const tr = 42
+    // The score badges sit right of the Back button (the right badge as far in from its edge)
+    // while the timer, or a tug-of-war bar of 240, still fits between them; else below Back
+    const backRight = BACK_RIGHT / scale
+    const beside = this.solo
+      ? backRight + badgeR * 2 + 8 < width / 2 - tr - 8
+      : width - 2 * (backRight + badgeR * 2 + 14) >= 240
+    const inset = beside ? backRight : 16
+    const top = beside ? 16 + badgeR : BACK_BOTTOM / scale + 8 + badgeR
     const barH = 30
-    const barW = Math.min(width - 2 * (16 + badgeR * 2 + 14), 760)
+    const barW = Math.min(width - 2 * (inset + badgeR * 2 + 14), 760)
     const barX = (width - barW) / 2
 
     // Tug-of-war bar, only with two players
@@ -714,7 +722,7 @@ export class DuelRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (let i = 0; i < this.count; i++) {
-      const x = i === 0 ? 16 + badgeR : width - 16 - badgeR
+      const x = i === 0 ? inset + badgeR : width - inset - badgeR
       const leading = state.players[i].score > state.players[1 - i].score
       const r = badgeR * (leading ? 1 + Math.sin(now / 200) * 0.04 : 1)
       ctx.beginPath()
@@ -734,7 +742,6 @@ export class DuelRenderer {
     }
 
     // Timer bubble under the bar; at the top in solo
-    const tr = 42
     const ty = this.solo ? 16 + tr : top + barH / 2 + 12 + tr
 
     // "Pop blue!" labels while the kids learn the game. On a narrow screen they go below the

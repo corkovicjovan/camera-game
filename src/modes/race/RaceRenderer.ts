@@ -1,7 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
-import { beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_RIGHT, beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { formatNumber } from '../../i18n'
 import { t } from './text'
 import { drawSprite, getSprite } from '../../renderer/sprites'
@@ -37,6 +37,12 @@ const HINT_FONT = `800 34px ${FONT_FAMILY}`
 const TAG_FONT = `800 26px ${FONT_FAMILY}`
 const BANNER_FONT = `800 60px ${FONT_FAMILY}`
 const LANE_BANNER_FONT = `800 40px ${FONT_FAMILY}`
+/** Width of the race time pill in the HUD band, in HUD units. */
+const TIME_W = 130
+/** The mini track needs this width between the Back button and the time; narrower, it gets a row of its own. */
+const MIN_TRACK_W = 200
+/** Height of that own row, in HUD units. */
+const TRACK_ROW = 44
 const DEBUG_FONT = `600 14px ui-monospace, monospace`
 
 const CONFETTI = 0
@@ -71,6 +77,8 @@ export class RaceRenderer {
   private height = 0
   private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
   private hudH = 0
+  /** A narrow screen: the mini track has a row of its own under Back and the time (HUD units), else 0. */
+  private trackRow = 0
   private laneH = 0
   private ppm = 0
   private racerX = 0
@@ -118,7 +126,10 @@ export class RaceRenderer {
     this.view = view
     this.width = view.width
     this.height = view.height
-    this.hudH = view.safe.top + Math.max(64, Math.min(96, view.height * 0.11)) * hudScale(view)
+    const scale = hudScale(view)
+    const hudWidth = (view.width - view.safe.left - view.safe.right) / scale
+    this.trackRow = hudWidth - (BACK_RIGHT / scale + 24) - (TIME_W + 60) < MIN_TRACK_W ? TRACK_ROW : 0
+    this.hudH = view.safe.top + (Math.max(64, Math.min(96, view.height * 0.11)) + this.trackRow) * scale
     this.laneH = (view.height - this.hudH) / this.lanes
     this.ppm = view.width / VIEW_M
     this.racerX = view.width * RACER_AT
@@ -740,15 +751,19 @@ export class RaceRenderer {
   private drawHud(state: RaceState, now: number): void {
     const ctx = this.ctx
     const { width, scale } = beginHud(ctx, this.view)
-    const mid = (this.hudH - this.view.safe.top) / scale / 2
-    const timeW = 130
-    const x0 = 70
-    const x1 = width - timeW - 60
+    const band = (this.hudH - this.view.safe.top) / scale - this.trackRow
+    // The time sits in the middle of the band; the mini track right of the Back button, or in
+    // a row of its own under the band on a narrow screen
+    const mid = band / 2
+    const trackMid = this.trackRow ? band + this.trackRow / 2 - 4 : mid
+    const timeW = TIME_W
+    const x0 = this.trackRow ? 34 : BACK_RIGHT / scale + 24
+    const x1 = this.trackRow ? width - 60 : width - timeW - 60
     const barH = 14
 
     // Mini track: where both racers are on the way to the finish
     ctx.beginPath()
-    ctx.roundRect(x0 - 10, mid - barH / 2 - 3, x1 - x0 + 20, barH + 6, barH)
+    ctx.roundRect(x0 - 10, trackMid - barH / 2 - 3, x1 - x0 + 20, barH + 6, barH)
     ctx.fillStyle = TRACK
     ctx.fill()
     ctx.lineWidth = 3
@@ -757,14 +772,14 @@ export class RaceRenderer {
     ctx.fillStyle = 'white'
     for (const h of state.hurdles) {
       const hx = x0 + (h / TRACK_M) * (x1 - x0)
-      ctx.fillRect(hx - 2, mid - barH / 2, 4, barH)
+      ctx.fillRect(hx - 2, trackMid - barH / 2, 4, barH)
     }
     // Checkered flag at the end
     const cell = 8
     for (let c = 0; c < 3; c++) {
       for (let rr = 0; rr < 4; rr++) {
         ctx.fillStyle = (c + rr) % 2 ? INK : 'white'
-        ctx.fillRect(x1 + 14 + c * cell, mid - cell * 2 + rr * cell, cell, cell)
+        ctx.fillRect(x1 + 14 + c * cell, trackMid - cell * 2 + rr * cell, cell, cell)
       }
     }
     ctx.font = TAG_FONT
@@ -775,7 +790,7 @@ export class RaceRenderer {
       const gx = x0 + Math.min(1, state.ghostDistance / TRACK_M) * (x1 - x0)
       ctx.globalAlpha = 0.6
       ctx.beginPath()
-      ctx.arc(gx, mid + 6, 14, 0, Math.PI * 2)
+      ctx.arc(gx, trackMid + 6, 14, 0, Math.PI * 2)
       ctx.fillStyle = 'white'
       ctx.fill()
       ctx.lineWidth = 3
@@ -786,7 +801,7 @@ export class RaceRenderer {
     for (let i = this.lanes - 1; i >= 0; i--) {
       const r = state.runners[i]
       const mx = x0 + Math.min(1, r.distance / TRACK_M) * (x1 - x0)
-      const my = mid + (i === 0 ? -6 : 6)
+      const my = trackMid + (i === 0 ? -6 : 6)
       const leading = this.solo ? r.distance > state.ghostDistance + 0.5 : r.distance > state.runners[1 - i].distance + 0.5
       const rad = leading ? 19 + Math.sin(now / 150) * 1.5 : 16
       ctx.beginPath()
