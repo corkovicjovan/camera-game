@@ -14,7 +14,7 @@ import type { BodyLayers } from '../../renderer/body'
 import { displayMode, drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
 import { Billboard } from './billboards'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
 import { clamp } from '../../game/math'
@@ -179,6 +179,8 @@ export class RunnerRenderer {
   /** Device pixels per screen unit. */
   private pixel = 1
   private view: Viewport | null = null
+  /** The top of the HUD column on the left (hearts, power-ups, missions): below the Back button. */
+  private hudTop = BACK_BOTTOM + 6
   /** The sky layer of the land, and of the land before it while the new one fades in. */
   private sky: Sky | null = null
   private oldSky: Sky | null = null
@@ -254,6 +256,7 @@ export class RunnerRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 6
     // 65° vertical field of view, narrowed on tall screens so the side lanes stay visible
     this.focal = Math.min(view.height / 2 / Math.tan(FOV_Y / 2), view.width * 0.62)
     // On tall screens, move the view down so the runner is not lost above a sea of track
@@ -1142,14 +1145,15 @@ export class RunnerRenderer {
     ctx.font = hudFont(800, 18)
     drawOutlinedText(ctx, t('best', { n: best }), right, 14 + 94 * s, 'rgba(255, 255, 255, 0.95)', 4)
 
-    // Hearts, top left; a lost heart swells and fades
+    // Hearts, top left under the Back button; a lost heart swells and fades
     if (world.hearts < this.shownHearts) this.heartLostAt = now
     this.shownHearts = world.hearts
     const lost = (now - this.heartLostAt) / 700
+    const top = this.hudTop
     // A soft pill behind the hearts keeps the empty ones readable over bright buildings
     ctx.fillStyle = 'rgba(43, 45, 91, 0.35)'
     ctx.beginPath()
-    ctx.roundRect(8, 14, 144, 48, 24)
+    ctx.roundRect(8, top, 144, 48, 24)
     ctx.fill()
     for (let i = 0; i < 3; i++) {
       let size = 42
@@ -1158,7 +1162,7 @@ export class RunnerRenderer {
         size *= 1 + 0.6 * Math.sin(lost * Math.PI)
         ctx.globalAlpha = 1 - 0.75 * lost
       }
-      drawSprite(ctx, 'heart', 36 + i * 44, 38, size)
+      drawSprite(ctx, 'heart', 36 + i * 44, top + 24, size)
     }
     ctx.globalAlpha = 1
 
@@ -1170,13 +1174,13 @@ export class RunnerRenderer {
       const fraction = left / POWER_SECONDS[kind]
       const ending = left < 2 && Math.floor(now / BLINK_HALF_MS) % 2 === 0
       ctx.globalAlpha = ending ? 0.5 : 1
-      drawSprite(ctx, POWER_SPRITES[kind], x, 102, 50)
+      drawSprite(ctx, POWER_SPRITES[kind], x, top + 88, 50)
       ctx.globalAlpha = 1
       ctx.strokeStyle = '#FFFFFF'
       ctx.lineWidth = 5
       ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.arc(x, 102, 29, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fraction)
+      ctx.arc(x, top + 88, 29, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fraction)
       ctx.stroke()
       x += 62
     }
@@ -1260,7 +1264,7 @@ export class RunnerRenderer {
 
     ctx.font = MISSION_COUNT_FONT
     const s = textScale()
-    let y = 140 + 16 * s
+    let y = this.hudTop + 126 + 16 * s
     for (const mission of missions) {
       this.missionPill(mission, 12, y, s, now)
       y += 40 * s

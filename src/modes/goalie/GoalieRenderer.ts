@@ -1,6 +1,6 @@
 import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/playerMarks'
 import { flashAlpha, particles, textScale } from '../../game/access'
@@ -52,6 +52,8 @@ interface Popup {
 export class GoalieRenderer {
   private width = 0
   private height = 0
+  /** The score and the lines under it start below the Back button. */
+  private hudTop = BACK_BOTTOM + 4
   private background: HTMLCanvasElement | null = null
   /** The Nano Banana ball; the ball drawn in code until it loads. */
   private readonly ballArt = loadArt('objects/goalie-ball.webp')
@@ -74,6 +76,7 @@ export class GoalieRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 4
     this.background = createLayer(view, paintField, { margin: MARGIN, opaque: true })
   }
 
@@ -403,10 +406,10 @@ export class GoalieRenderer {
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
     ctx.font = font(56)
-    drawOutlinedText(ctx, String(state.score), left, 18, 'white', 8)
+    drawOutlinedText(ctx, String(state.score), left, this.hudTop, 'white', 8)
     ctx.font = font(22)
     const scale = textScale()
-    let y = 18 + 62 * scale
+    let y = this.hudTop + 62 * scale
     if (state.combo >= 2) {
       const bonus = state.combo >= COMBO_BONUS_FROM ? ' · 2x' : ''
       drawOutlinedText(ctx, t('hud.combo', { n: state.combo, bonus }), left, y, '#FFD23F', 5)
