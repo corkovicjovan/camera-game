@@ -16,6 +16,11 @@
   --sal: env(safe-area-inset-left, 0px);
   /* Height of the bottom bar with its buttons */
   --bar-h: calc(76px + var(--sab));
+  /* Size of the display mode targets (Game.ts showModeTargets) */
+  --target: 124px;
+  /* The display mode targets stand on the bar, or on the buttons that a game puts there
+     (--panel-foot, the Metro Dash shop) */
+  --targets-bottom: calc(max(var(--bar-h), var(--panel-foot, 0px)) + 8px);
   /* Text size factor: 1.25 with "Bigger text" (game/access); body text sizes use it */
   --text: 1;
 }
@@ -929,7 +934,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 /* The game-over panel (Game.ts endRound): the result, then the buttons. fitPanel.ts makes the
    headline and then the whole panel smaller when they do not fit, so nothing is cut off. */
 .panel.over {
-  /* The room that the display targets (Game.ts showModeTargets) take at each side or at the top */
+  /* Landscape: the room that the display targets (Game.ts showModeTargets) take at each side */
   --target-room: 148px;
 }
 
@@ -949,9 +954,10 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 /* Portrait: the medal hangs over the top right corner; the headline keeps clear of it on both
    sides, so it stays in the middle and wraps (or gets smaller) before the medal covers it */
 @media (orientation: portrait) {
-  /* Below the row of display targets (88 px from the top, 124 px high) and the medal over the panel edge */
+  /* Below Back and the medal over the panel edge, above the row of display targets at the bottom */
   .overlay.scrim:has(> .panel.over) {
-    padding-top: calc(250px + var(--sat));
+    padding-top: calc(110px + var(--sat));
+    padding-bottom: calc(var(--targets-bottom) + var(--target) + 12px);
   }
 
   .panel.over .medal {
@@ -1033,125 +1039,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  /* The targets are smaller, but the Serbian Back ("Nazad") above them is 124 px wide */
-  .panel.over {
-    --target-room: 140px;
-    column-gap: 18px;
-  }
-
-  .panel.over .game-over-buttons {
-    gap: 10px;
-  }
-}
-
-/* The game-over panel (Game.ts endRound): the result, then the buttons. fitPanel.ts makes the
-   headline and then the whole panel smaller when they do not fit, so nothing is cut off. */
-.panel.over {
-  /* The room that the display targets (Game.ts showModeTargets) take at each side or at the top */
-  --target-room: 148px;
-}
-
-.over-result,
-.over-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: inherit;
-  width: 100%;
-}
-
-.panel.over .title {
-  text-wrap: balance;
-}
-
-/* Portrait: the medal hangs over the top right corner; the headline keeps clear of it on both
-   sides, so it stays in the middle and wraps (or gets smaller) before the medal covers it */
-@media (orientation: portrait) {
-  /* Below the row of display targets (88 px from the top, 124 px high) and the medal over the panel edge */
-  .overlay.scrim:has(> .panel.over) {
-    padding-top: calc(250px + var(--sat));
-  }
-
-  .panel.over .medal {
-    width: clamp(64px, 9vh, 84px);
-    height: clamp(64px, 9vh, 84px);
-  }
-
-  .panel.over:has(> .medal) .title {
-    padding-inline: clamp(36px, 9vh - 30px, 50px);
-  }
-}
-
-/* A short phone held upright (375 x 667): smaller result and the buttons in one row, so the
-   panel needs less zoom to fit below the display targets */
-@media (orientation: portrait) and (max-height: 740px) {
-  .overlay.scrim .panel.over .title {
-    font-size: 30px;
-    -webkit-text-stroke-width: 6px;
-  }
-
-  .overlay.scrim .panel.over .final-score {
-    font-size: 42px;
-  }
-
-  .overlay.scrim .panel.over .rating-star {
-    width: 34px;
-    height: 34px;
-  }
-
-  .overlay.scrim .panel.over .game-over-buttons {
-    flex-direction: row;
-    gap: 8px;
-  }
-
-  .overlay.scrim .panel.over .game-over-button {
-    flex: 1;
-    padding: 12px 6px;
-    font-size: 16px;
-  }
-}
-
-/* Landscape (laptops, phones held sideways): the result on the left, the buttons on the right,
-   so the panel is wide and low. The display targets are at the left and right edges. */
-@media (orientation: landscape) {
-  .overlay.scrim:has(> .panel.over) {
-    padding-top: calc(42px + var(--sat));
-  }
-
-  .panel.over {
-    flex-direction: row;
-    column-gap: 28px;
-    width: min(calc(100vw - 2 * var(--target-room)), 760px);
-    max-width: none;
-  }
-
-  /* The medal hangs over the top right corner, above the buttons */
-  .panel.over:has(> .medal) .over-actions {
-    padding-top: calc(clamp(72px, 13vh, 104px) - 40px);
-  }
-
-  .panel.over .over-result {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .panel.over .over-actions {
-    flex: 0 1 300px;
-    min-width: 0;
-  }
-
-  .panel.over .game-over-buttons {
-    flex-direction: column;
-    margin-top: 0;
-  }
-
-  .panel.over .game-over-button {
-    flex: none;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 500px) {
-  /* The targets are smaller, but the Serbian Back ("Nazad") above them is 124 px wide */
+  /* The targets are smaller, but the Serbian Back ("Nazad") in the top left corner is 124 px wide */
   .panel.over {
     --target-room: 140px;
     column-gap: 18px;
@@ -1741,16 +1629,18 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   to { scale: 1.3; }
 }
 
-/* Display mode targets near the top corners (find, game over): at least 120 px, about 2 cm on a
-   phone, so a held hand can hit them from 2 m. They are below the Back button, with a gap, so
-   a held hand does not press Back by accident. */
+/* Display mode targets (find, game over): at least 100 px, about 2 cm on a phone, so a held
+   hand can hit them from 2 m. Every game draws its HUD (score, time, level) along the top
+   edge, so the targets stand at the bottom, on the bar: clear of the HUD in every game, and
+   far from Back. A hand just above the shoulder points at the bottom (HandsFree.ts). */
 .mode-targets {
   position: absolute;
-  top: calc(88px + var(--sat));
+  bottom: var(--targets-bottom);
   left: calc(12px + var(--sal));
   right: calc(12px + var(--sar));
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   pointer-events: none;
   z-index: 25;
 }
@@ -1760,8 +1650,8 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .mode-target {
-  width: 124px;
-  height: 124px;
+  width: var(--target);
+  height: var(--target);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1789,14 +1679,15 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background-color: rgba(35, 135, 79, 0.75);
 }
 
-/* Landscape: the panels (game over, leave) are in the middle of the top edge, so no target may
-   be there. The first targets go down the left edge, the last one is in the top right corner. */
+/* Landscape: the panels (game over, leave) are in the middle, so the targets go to the side
+   edges: the first two up the left edge, the last one in the bottom right corner, above the
+   sound button. Most games have only a short HUD column on the left, below Back. */
 @media (orientation: landscape) {
   .mode-targets {
     display: grid;
     grid-template-columns: auto auto;
     justify-content: space-between;
-    align-content: start;
+    align-items: end;
     gap: 12px;
   }
 
@@ -1806,20 +1697,24 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
   .mode-target:last-child {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 2;
+  }
+
+  /* Game over: the bar has no button on the left (only the sound button on the right), so the
+     left targets go down to the bottom edge, further from the HUD. The bar comes first in #app. */
+  .bar[data-screen="plain"] ~ .mode-targets .mode-target:not(:last-child) {
+    translate: 0 calc(var(--targets-bottom) - 12px - var(--sab));
   }
 }
 
-/* A short landscape screen (a phone): smaller targets, so two fit above the bottom bar */
+/* A short landscape screen (a phone): smaller targets, so two fit on the bottom bar below the HUD */
 @media (orientation: landscape) and (max-height: 500px) {
-  .mode-targets {
-    top: calc(80px + var(--sat));
-    gap: 8px;
+  :root {
+    --target: 104px;
   }
 
-  .mode-target {
-    width: 104px;
-    height: 104px;
+  .mode-targets {
+    gap: 8px;
   }
 }
 
