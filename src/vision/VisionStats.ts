@@ -124,6 +124,8 @@ export interface VisionSummary {
   cropP95: number
   zoom: number
   camera: string
+  /** Camera settings the browser accepted (camera/controls), e.g. "wb continuous · blur off". */
+  cameraSettings: string
   /** Main thread time spent in the vision callback per camera frame. */
   workMs: number
   workP95: number
@@ -157,6 +159,8 @@ class Stats {
   maxHands = 0
   /** Camera size, and the zoom range when the camera can zoom itself. */
   camera = '-'
+  /** Camera settings the browser accepted (CameraControls.summary). */
+  cameraSettings = '-'
   initMs = 0
   firstDetectMs = 0
 
@@ -318,6 +322,7 @@ class Stats {
       cropP95: round(this.cropMs.percentile(0.95)),
       zoom: round(this.zoom),
       camera: this.camera,
+      cameraSettings: this.cameraSettings,
       workMs: round(this.work.mean),
       workP95: round(this.work.percentile(0.95)),
       latencyMs: round(this.latency.mean),
@@ -340,6 +345,7 @@ class Stats {
     this.overlay.textContent =
       `pose ${s.model} on ${s.delegate} · camera ${s.camera} · zoom ${s.zoom.toFixed(2)}x\n` +
       `Lite profile ${s.lite} · numPoses ${s.numPoses}\n` +
+      `camera settings ${s.cameraSettings}\n` +
       `camera ${s.cameraFps.toFixed(1)} fps · pose ${s.poseHz.toFixed(1)} Hz · sil ${s.silhouetteHz.toFixed(1)} Hz\n` +
       `detect ${s.detectMs.toFixed(1)} ms (p95 ${s.detectP95.toFixed(1)}) · seg ${s.segmentMs.toFixed(1)} ms · crop ${s.cropMs.toFixed(2)} ms\n` +
       `work ${s.workMs.toFixed(1)} ms (p95 ${s.workP95.toFixed(1)}) · latency ${s.latencyMs.toFixed(1)} ms · age ${s.poseAgeMs.toFixed(0)} ms\n` +

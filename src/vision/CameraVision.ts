@@ -43,6 +43,7 @@ export class CameraVision implements VisionSource {
     this.loop = new VisionLoop(video, this.pose, this.hands, this.segmenter, this.framing, this.cropper, (frame) => {
       this.onFrame(frame)
       this.syncCameraZoom()
+      this.camera.observe(frame.people, frame.hands)
     })
   }
 

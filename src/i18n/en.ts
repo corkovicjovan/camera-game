@@ -126,6 +126,12 @@ export const en = {
   'camera.missing': 'No camera was found. Connect a camera, then try again.',
   'camera.busy': 'The camera could not start. Close other apps that use the camera, then try again.',
   'camera.failed': 'The camera could not start. Try again.',
+  // The note when the system blurs the background of the camera picture (src/camera/blurNote.ts)
+  'camera.blurNote': 'Your camera blurs the background. The game sees you better without the blur.',
+  'camera.blurOff.ios': 'Open Control Center, tap Video Effects, then turn off Portrait.',
+  'camera.blurOff.mac': 'Click the camera icon in the menu bar, then turn off Portrait.',
+  'camera.blurOff.windows': 'Open Quick Settings, select Studio Effects, then turn off the background blur.',
+  'camera.blurOff.other': 'Turn off the background blur in the camera settings.',
   'rotate.title': 'Turn your phone sideways',
   'rotate.text': 'Then both players fit in the picture.',
   'rotate.textFriends': 'Then your friends fit in the picture too.',
