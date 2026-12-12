@@ -6,7 +6,7 @@
 export type LayerSource =
   /** The silhouettes (masks) of the pose model: the full profile. */
   | 'mask'
-  /** A figure drawn from the 33 body points: the Lite profile, whose pose model makes no masks. */
+  /** A figure drawn from the 33 body points: the Lite profile and Party mode (MoveNet), which make no masks. */
   | 'body-figure'
   /** Hand shapes drawn from the 21 points of each hand: games that run the hand model only. */
   | 'hand-figure'
@@ -25,7 +25,7 @@ export interface LayerPlan {
 export interface LayerNeeds {
   /** The pose model runs; false in games that need the hands only. */
   readonly runPose: boolean
-  /** The Lite profile (vision/lite) is on: the pose model makes no masks. */
+  /** The Lite profile (vision/lite) or Party mode (vision/party) is on: no masks. */
   readonly lite: boolean
   /** The display mode draws the players' silhouettes (renderer/player `usesMask`). */
   readonly masks: boolean

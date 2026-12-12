@@ -157,7 +157,7 @@ export function gameText<T extends Table>(en: T, sr: Translation<T>): TextOf<T &
   return (key, params) => (key in en ? own(key as keyof T & string, params) : t(key as ShellKey, params))
 }
 
-/** The name of player 0 Blue, 1 Pink, 2 Green or 3 Orange. */
+/** The name of player 0 Blue, 1 Pink, 2 Green, 3 Orange, and in Party mode 4 Purple or 5 Yellow. */
 export function playerName(slot: number): string {
   return t(`player.${slot}` as ShellKey)
 }

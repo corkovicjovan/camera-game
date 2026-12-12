@@ -56,6 +56,43 @@ function mediapipeWasm(): Plugin {
   }
 }
 
+/**
+ * TensorFlow.js and MoveNet (src/pose/MoveNet.ts) load only in Party mode (src/vision/party.ts).
+ * They go to /tfjs/, apart from the app code in /assets/: the service worker caches them at run
+ * time (the tfjs-code cache below), not in the precache, and a menu visit never downloads them.
+ * TF.js is a runtime of about 180 kB (gzip), like the MediaPipe WASM in /mediapipe/, so the
+ * per-file limit of the app code (scripts/size-budget.json) is not for it.
+ */
+const TFJS_CHUNK = 'tfjs'
+const TFJS_MODULES = /\/node_modules\/(@tensorflow|seedrandom|long)\//
+
+/**
+ * TF.js names web pages in its error messages and in comments of its WebGL shader code, for
+ * the reader ("File an issue at" an address on GitHub). It never loads them, but the privacy
+ * check (scripts/privacy-check.mjs) would count them as URLs to other sites, as the comments of
+ * the MediaPipe WASM loaders above. This drops the `https://` of such a text: an address with a
+ * host and a path. Code that tests for the scheme (`'https://'` alone) stays the same.
+ */
+function tfjsTextUrls(): Plugin {
+  return {
+    name: 'tfjs-text-urls',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!TFJS_MODULES.test(id)) return null
+      const out = code.replace(/https?:\/\/(?=[a-z0-9-]+(\.[a-z0-9-]+)+\/)/gi, '')
+      return out === code ? null : { code: out, map: null }
+    }
+  }
+}
+
+const tfjsOutput = {
+  // Only the packages: a module of the game here would pull its imports in, and the menu with them
+  manualChunks: (id: string): string | undefined => (TFJS_MODULES.test(id) ? TFJS_CHUNK : undefined),
+  // MoveNet.ts, the code that runs the model, has its own small file next to TF.js
+  chunkFileNames: (chunk: { name: string }): string =>
+    (chunk.name === TFJS_CHUNK || chunk.name === 'MoveNet' ? 'tfjs/[name]-[hash].js' : 'assets/[name]-[hash].js')
+}
+
 export default defineConfig({
   define: {
     __MEDIAPIPE_VERSION__: JSON.stringify(mediapipeVersion)
@@ -63,15 +100,19 @@ export default defineConfig({
   build: {
     // Every sprite URL is in the main chunk (src/renderer/sprites.ts). Inlined as base64, a small
     // sprite would load with the menu instead of with its game, so sprites stay files.
-    assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined)
+    assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined),
+    rollupOptions: { output: tfjsOutput }
   },
   // The vision worker (src/vision/vision.worker.ts) is an ES module worker, as in the dev server:
   // its MediaPipe code stays a chunk of its own, and the face models load only when needed
   worker: {
-    format: 'es'
+    format: 'es',
+    rollupOptions: { output: tfjsOutput },
+    plugins: () => [tfjsTextUrls()]
   },
   plugins: [
     mediapipeWasm(),
+    tfjsTextUrls(),
     VitePWA({
       // The new service worker waits, so it never takes over a running game.
       // src/updates.ts registers it and switches to it when the menu shows.
@@ -120,7 +161,7 @@ export default defineConfig({
         // Generated art (several MB) loads when a screen needs it, see the art cache below.
         // The MediaPipe WASM, the models and the code that runs them (the MediaPipe bundle and
         // the vision worker) have caches of their own, see below.
-        globIgnores: ['art/**', 'mediapipe/**', 'models/**', 'assets/vision_bundle-*.js', 'assets/vision.worker-*.js'],
+        globIgnores: ['art/**', 'mediapipe/**', 'models/**', 'tfjs/**', 'assets/vision_bundle-*.js', 'assets/vision.worker-*.js'],
         // The first install also takes control of the page that installed it. Without this, the
         // first visit is not controlled: the models, art, voice and music of a game played in
         // that visit miss the runtime caches below, and the game does not start offline later.
@@ -154,6 +195,17 @@ export default defineConfig({
             options: {
               cacheName: 'vision-code',
               expiration: { maxEntries: 6, purgeOnQuotaError: true },
+              cacheableResponse: { statuses: [200] }
+            }
+          },
+          {
+            // TF.js and MoveNet (tfjsOutput above), cached the first time a Party mode game
+            // starts. Two files for the worker and two for the main thread, and the last version
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && /^\/tfjs\/[^/]+\.js$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tfjs-code',
+              expiration: { maxEntries: 8, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }
           },

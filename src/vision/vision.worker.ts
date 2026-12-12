@@ -26,7 +26,10 @@ let queue: Promise<void> = Promise.resolve()
 
 scope.onmessage = ({ data }) => {
   const received = performance.now()
-  queue = queue.then(() => handle(data, received))
+  // MoveNet (Party mode) downloads 10 MB the first time: the frames of MediaPipe go on meanwhile.
+  // It rebuilds no model that a frame uses; the frames use it only once it has loaded.
+  if (data.type === 'party') void handle(data, received)
+  else queue = queue.then(() => handle(data, received))
 }
 
 async function handle(message: ToWorker, received: number): Promise<void> {
@@ -56,6 +59,7 @@ function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promis
     case 'objects': return models.loadObjects()
     case 'toy': return models.loadToy()
     case 'clothes': return models.loadClothes()
+    case 'party': return models.loadParty(message.count)
     case 'cut': return models.cutToy(message.bitmap, message.x, message.y).finally(() => message.bitmap.close())
   }
 }

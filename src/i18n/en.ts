@@ -11,6 +11,8 @@ export const en = {
   'player.1': 'Pink',
   'player.2': 'Green',
   'player.3': 'Orange',
+  'player.4': 'Purple',
+  'player.5': 'Yellow',
 
   // Round results: the game-over panel
   'result.gameOver': 'Game over',
@@ -302,6 +304,8 @@ export const en = {
   'settings.mirrorOn': 'Like a mirror: you step right, you move right on the screen.',
   'settings.mirrorOff': 'The picture shows the room as the camera sees it.',
   'settings.liteNote': 'Lite draws the players from their points, so the edge is softer.',
+  'settings.party': 'Party mode (5 or 6 kids, laptop or TV)',
+  'settings.partyOn': 'Up to 6 kids in Simon Says, Freeze Dance and Magic Playroom. The first game downloads 10 MB.',
   'settings.room': 'Room setup: zoom the camera',
   'settings.games': 'Games',
   'settings.difficulty': 'Difficulty',
