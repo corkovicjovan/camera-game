@@ -242,7 +242,7 @@ export const sr: Translation<typeof en> = {
   'room.reset': 'Vrati',
   'room.done': 'Gotovo',
   'room.liteNext': 'Važi od sledeće igre.',
-  'room.liteNote': 'Senka onda crta telo iz tačaka, a Kamera prikazuje celu sliku.',
+  'room.liteNote': 'Senka onda crta telo iz tačaka, a Kamera te iseca iz slike sa mekšom ivicom.',
   'lite.toggle': 'Lite: brže na sporim telefonima',
   'lite.auto': 'Uključeno samo: ovaj uređaj je spor ({reason}).',
 
@@ -268,7 +268,7 @@ export const sr: Translation<typeof en> = {
   'settings.mirror': 'Ogledalo',
   'settings.mirrorOn': 'Kao ogledalo: zakoračiš desno, na ekranu ideš desno.',
   'settings.mirrorOff': 'Slika pokazuje sobu onako kako je kamera vidi.',
-  'settings.liteNote': 'Lite crta igrače iz tačaka i ne iseca ih iz slike.',
+  'settings.liteNote': 'Lite crta igrače iz tačaka, pa je ivica mekša.',
   'settings.room': 'Podešavanje sobe: zum kamere',
   'settings.games': 'Igre',
   'settings.difficulty': 'Težina',
