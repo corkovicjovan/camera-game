@@ -1405,7 +1405,7 @@ html, body {
   text-align: center;
 }
 
-/* Display mode targets in the top corners (find, game over): at least 120 px, about 2 cm on a
+/* Display mode targets near the top corners (find, game over): at least 120 px, about 2 cm on a
    phone, so a held hand can hit them from 2 m. They are below the Back button, with a gap, so
    a held hand does not press Back by accident. */
 .mode-targets {
@@ -1451,6 +1451,40 @@ html, body {
 .mode-target.current {
   border-color: var(--sun);
   background-color: rgba(35, 135, 79, 0.75);
+}
+
+/* Landscape: the panels (game over, leave) are in the middle of the top edge, so no target may
+   be there. The first targets go down the left edge, the last one is in the top right corner. */
+@media (orientation: landscape) {
+  .mode-targets {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    align-content: start;
+    gap: 12px;
+  }
+
+  .mode-target {
+    grid-column: 1;
+  }
+
+  .mode-target:last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* A short landscape screen (a phone): smaller targets, so two fit above the bottom bar */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mode-targets {
+    top: calc(80px + var(--sat));
+    gap: 8px;
+  }
+
+  .mode-target {
+    width: 104px;
+    height: 104px;
+  }
 }
 
 /* First start: the display mode as two big buttons */

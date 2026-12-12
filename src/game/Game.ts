@@ -523,7 +523,7 @@ export class Game {
       this.audio.setMusicVolume(music)
       this.voice.setVolume(voice)
     })
-    // One target per display mode: the first in the top left corner, the next in the top right
+    // One target per display mode, near the top corners, never above the middle panel (styles.css)
     this.modeTargets = document.createElement('div')
     this.modeTargets.className = 'mode-targets hidden'
     this.modeTargets.innerHTML = DISPLAY_MODES.map((mode) => `<button class="mode-target" data-display="${mode}" data-dwell>
