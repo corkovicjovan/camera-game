@@ -13,7 +13,7 @@ export const LEVELS = {
   /** Pause after a ball is saved or missed, at the start and at the end of the round, ms. */
   gapStartMs:    [1100,     800,   600],
   gapEndMs:      [600,      350,   250],
-  /** Ball and ring size at the player, times the normal size (drawn and hit alike). */
+  /** Ball and ring size at the goal, times the normal size (drawn and hit alike). */
   ballSize:      [1.3,      1,     0.85],
   /** A body part on the ring from this part of the flight on blocks the ball. */
   blockFrom:     [0.65,     0.8,   0.88],

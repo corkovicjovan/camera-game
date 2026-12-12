@@ -4,15 +4,22 @@ import { easeHitPoints } from '../../game/hitPoints'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
-import { coverRect } from '../../renderer/body'
+import type { Rect } from '../../renderer/body'
 import { LEVELS, type Tuning } from './levels'
 import { MAX_PLAYERS } from './meta'
 
 /*
- * Goalie rules. A kicker far away on the field shoots one ball at a time toward the player. A
- * ring shows where the ball will arrive before the kick (the aim hint). The ball counts as saved
- * when a hand, the head, an elbow, a knee, a foot or the body of any player is on the ring while
- * the ball arrives. A friend can join: the balls then take turns between the two kids.
+ * Goalie rules. We look over the shoulder of a kicker at a goal in the middle of the field. The
+ * kid stands in that goal and faces us, as the camera sees them. The kicker shoots one ball at a
+ * time toward the goal. A ring on the goal shows where the ball will arrive (the aim hint). The
+ * ball counts as saved when a hand, the head, an elbow, a knee, a foot or the body of the kid in
+ * the goal is on the ring while the ball arrives. A friend can join: the kids then take turns
+ * in the goal.
+ *
+ * The camera picture is scaled and moved so that the kid in the goal stands on the goal line in
+ * the middle of the goal (`view`). It is placed between the shots and held still during a shot,
+ * so during a shot the drawn kid moves only when the real kid moves, and in the same direction
+ * as in a mirror.
  */
 
 export const ROUND_MS = 60_000
@@ -21,8 +28,6 @@ export { MAX_PLAYERS }
 const TICK_FROM_S = 5
 /** How long a saved or missed ball stays on screen. */
 export const AFTER_MS = 750
-/** Perspective: the ball at the kick spot is 1 / (1 + DEPTH) of its size at the player. */
-export const DEPTH = 5
 /** The voice says "Faster!" at these game ms. */
 const FASTER_AT = [20_000, 40_000]
 /** From this many saves in a row on, a save gives 2 points. */
@@ -31,16 +36,61 @@ export const COMBO_BONUS_FROM = 5
 const LOST_MS = 500
 /** Where the head point sits: on the forehead, bigger than a hand. */
 const HEAD = { lift: 0.03, size: 1.5 }
-/** Room for the score at the top and the Back button at the bottom, px. */
-const HUD_TOP = 96
-const HUD_BOTTOM = 70
-/** The horizon of the field, in screen heights from the top. */
-export const HORIZON = 0.34
+/** Shoulders to hips of the kid in the goal, in goal heights: the kid's head is at about 3/4 of the goal. */
+export const KID_TORSO = 0.22
+/** Between the shots the camera picture moves to its new place with this time constant, ms. */
+const VIEW_EASE_MS = 150
+/** The kick waits this long at most for the kid in the goal to come to the middle, ms. */
+const SETTLE_MS = 1000
+/** Without seen ankles, the feet are this many torsos below the hips. */
+const LEGS = 1.7
 
 /** What blocked the ball: for the popup and the voice. */
 export type SavePart = 'hand' | 'head' | 'body' | 'leg'
 
 export type ShotKind = 'easy' | 'high' | 'side' | 'low' | 'wide' | 'curve'
+
+/**
+ * The field seen from behind the kicker, in screen px. A world point has a sideways place
+ * (px at the goal, from the middle), a height above the grass (px at the goal) and a scale:
+ * 1 on the goal line, `near` at the kick spot. See `onScreen`.
+ */
+export interface Pitch {
+  /** The middle of the goal, and the vanishing point of the field. */
+  cx: number
+  horizon: number
+  /** The grass at the goal: the bottom of the posts. */
+  line: number
+  goalWidth: number
+  goalHeight: number
+  /** The ball at the kick spot is this many times bigger than at the goal. */
+  near: number
+}
+
+/** Where things are on a screen of `width` x `height` px. */
+export function pitchLayout(width: number, height: number): Pitch {
+  // On a phone held upright the goal comes down a little, below the score
+  const low = clamp((height / Math.max(1, width) - 1) * 0.07, 0, 0.08)
+  const horizon = height * (0.27 + low)
+  const line = height * (0.5 + low)
+  const room = width * 0.94
+  // A wide goal on a wide screen; on a phone held upright the goal fills the width
+  const goalHeight = Math.min(height * 0.4, room / 1.3)
+  const goalWidth = Math.min(goalHeight * 2.2, room)
+  // The ball lies at the kick spot with its grass 9/10 down the screen
+  const near = (height * 0.9 - horizon) / (line - horizon)
+  return { cx: width / 2, horizon, line, goalWidth, goalHeight, near }
+}
+
+/** Screen x of a world point `x` px across at scale `s`. */
+export function screenX(pitch: Pitch, x: number, s: number): number {
+  return pitch.cx + x * s
+}
+
+/** Screen y of a world point `height` px above the grass at scale `s`. */
+export function screenY(pitch: Pitch, height: number, s: number): number {
+  return pitch.horizon + (pitch.line - pitch.horizon - height) * s
+}
 
 export interface Ball {
   /** aim: the ring shows; fly: on its way; saved / goal: the end of the shot; idle: no ball. */
@@ -49,22 +99,20 @@ export interface Ball {
   at: number
   flight: number
   kind: ShotKind
-  /** Player number the ball is aimed at. */
+  /** Player number the ball is aimed at: the kid in the goal. */
   target: number
-  /** Kick spot and arrival spot on screen, px; radius at the player. */
-  kickX: number
-  kickY: number
+  /** Arrival spot on the goal, px, and the ball radius there. The kick spot is in front of the middle of the goal. */
   tx: number
   ty: number
   radius: number
   /** Arc height and sideways curve in world px at the middle of the flight. */
   arc: number
   curve: number
-  /** Drawn position, size (px) and 0 (at the player) to 1 (at the kick spot) depth. */
+  /** Drawn position and size, and the grass under it (y), px. */
   x: number
   y: number
   r: number
-  depth: number
+  ground: number
   spin: number
   /** A body part was on the ring during the block window. */
   blocked: boolean
@@ -87,7 +135,7 @@ export interface GoalieEvents {
   tick(secondsLeft: number): void
 }
 
-/** Where a body is on screen, px, from the last pose. */
+/** Where a body is on screen, px, from the last pose, as drawn in the goal. */
 interface Anchors {
   shoulderX: number
   shoulderY: number
@@ -99,9 +147,17 @@ interface Anchors {
   torso: number
 }
 
+/** Where a body is in the camera picture: x in picture widths, feet and torso in picture heights. */
+interface Seen {
+  x: number
+  feet: number
+  torso: number
+}
+
 export interface Keeper {
   readonly points: BodyPoints
   readonly anchors: Anchors
+  readonly seen: Seen
   seenAt: number
   saves: number
 }
@@ -110,6 +166,7 @@ function newKeeper(): Keeper {
   return {
     points: newBodyPoints(),
     anchors: { shoulderX: 0, shoulderY: 0, hipX: 0, hipY: 0, noseX: 0, noseY: 0, torso: 0 },
+    seen: { x: 0.5, feet: 1, torso: 0 },
     seenAt: -Infinity,
     saves: 0
   }
@@ -118,6 +175,9 @@ function newKeeper(): Keeper {
 export class GoalieState {
   width = 0
   height = 0
+  pitch: Pitch = pitchLayout(0, 0)
+  /** The camera picture on screen: the kid in the goal stands on the goal line, in the middle. */
+  readonly view: Rect = { x: 0, y: 0, width: 0, height: 0 }
   /** Game time of this round in ms; stops while every player is gone. */
   clock = 0
   score = 0
@@ -126,10 +186,12 @@ export class GoalieState {
   bestCombo = 0
   /** Players who were in view during this round. */
   joined = 0
+  /** The kid who stands in the goal now (the next ball is theirs). */
+  goalie = 0
   readonly keepers: Keeper[] = Array.from({ length: MAX_PLAYERS }, newKeeper)
   readonly ball: Ball = {
-    phase: 'idle', at: 0, flight: 0, kind: 'easy', target: 0, kickX: 0, kickY: 0, tx: 0, ty: 0, radius: 0,
-    arc: 0, curve: 0, x: 0, y: 0, r: 0, depth: 1, spin: 0, blocked: false, savedBy: 0, part: 'hand', vx: 0, vy: 0
+    phase: 'idle', at: 0, flight: 0, kind: 'easy', target: 0, tx: 0, ty: 0, radius: 0,
+    arc: 0, curve: 0, x: 0, y: 0, r: 0, ground: 0, spin: 0, blocked: false, savedBy: 0, part: 'hand', vx: 0, vy: 0
   }
   /** 1 while a player is in view, eases to 0 while all are gone. */
   presence = 1
@@ -139,6 +201,12 @@ export class GoalieState {
   seated = false
 
   private nextShotAt = 0
+  /** Players in view at the last update, as a bit mask. */
+  private present = 0
+  /** The kid in the goal stands in the middle of it. */
+  private settled = false
+  /** Width / height of the camera picture. */
+  private aspect = 4 / 3
   /** Side (-1 left, 1 right) and random spread (0-1) of the shot in the air. */
   private side = 1
   private spreadA = 0
@@ -164,38 +232,43 @@ export class GoalieState {
     return Math.min(1, this.clock / ROUND_MS)
   }
 
-  /** The vanishing point of the field: the middle of the horizon. */
-  get vanishX(): number {
-    return this.width / 2
-  }
-
-  get vanishY(): number {
-    return this.height * HORIZON
+  /** The picture holds still from the run-up to the end of the flight. */
+  get viewHeld(): boolean {
+    return this.ball.phase === 'aim' || this.ball.phase === 'fly'
   }
 
   isPresent(i: number, now: number): boolean {
     return now - this.keepers[i].seenAt < LOST_MS
   }
 
-  /** Hand radius in px of one player: grows with the body on screen. */
+  /** Hand radius in px of one player: grows with the body in the goal. */
   handRadius(keeper: Keeper): number {
-    return Math.max(20, keeper.anchors.torso * 0.17)
+    return Math.max(this.pitch.goalHeight * 0.03, keeper.anchors.torso * 0.17)
   }
 
   resize(width: number, height: number): void {
-    if (this.width > 0 && this.height > 0 && this.ball.phase !== 'idle') {
-      const sx = width / this.width
-      const sy = height / this.height
-      const b = this.ball
-      b.kickX *= sx
-      b.kickY *= sy
-      b.tx *= sx
-      b.ty *= sy
-      b.x *= sx
-      b.y *= sy
+    const old = this.pitch
+    const pitch = pitchLayout(width, height)
+    const b = this.ball
+    if (old.goalHeight > 0 && b.phase !== 'idle') {
+      // Keep the shot where it was on the goal
+      const k = pitch.goalHeight / old.goalHeight
+      const x = (v: number) => pitch.cx + (v - old.cx) * k
+      const y = (v: number) => pitch.line - (old.line - v) * k
+      b.tx = x(b.tx)
+      b.ty = y(b.ty)
+      b.x = x(b.x)
+      b.y = y(b.y)
+      b.radius *= k
+      b.r *= k
+      b.arc *= k
+      b.curve *= k
     }
     this.width = width
     this.height = height
+    this.pitch = pitch
+    // The picture finds its new place at the next pose
+    this.view.height = 0
     for (const k of this.keepers) for (const pt of k.points) pt.visible = false
   }
 
@@ -209,6 +282,7 @@ export class GoalieState {
     this.combo = 0
     this.bestCombo = 0
     this.joined = 0
+    this.goalie = 0
     this.presence = 1
     this.nextShotAt = 1200
     this.fasterSaid = 0
@@ -216,12 +290,20 @@ export class GoalieState {
     this.wideSaid = false
     this.lastSecond = Math.ceil(ROUND_MS / 1000)
     this.ball.phase = 'idle'
+    this.ball.target = 0
     for (const k of this.keepers) k.saves = 0
   }
 
-  /** New body points from the camera, by player number. */
+  /** New body points from the camera, by player number; `aspect` is width / height of the picture. */
   setPlayers(players: readonly (TrackedPerson | null)[], aspect: number, now: number): void {
-    const rect = coverRect(this.width, this.height, aspect)
+    this.aspect = aspect
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      const person = players[i]
+      if (person) this.see(this.keepers[i].seen, person, aspect)
+    }
+    if (this.view.height === 0) this.placeView(1)
+    const rect = this.view
+    if (rect.height === 0) return
     const sx = (x: number) => rect.x + x * rect.width
     const sy = (y: number) => rect.y + y * rect.height
     for (let i = 0; i < MAX_PLAYERS; i++) {
@@ -236,12 +318,50 @@ export class GoalieState {
       a.hipY = sy((lm[LM.leftHip].y + lm[LM.rightHip].y) / 2)
       a.noseX = sx(lm[LM.nose].x)
       a.noseY = sy(lm[LM.nose].y)
-      a.torso = Math.max(40, Math.hypot(a.hipX - a.shoulderX, a.hipY - a.shoulderY))
+      a.torso = Math.max(this.pitch.goalHeight * 0.1, Math.hypot(a.hipX - a.shoulderX, a.hipY - a.shoulderY))
       if (aimBodyPoints(k.points, person, rect, this.handRadius(k), HEAD)) {
         k.seenAt = now
         this.joined |= 1 << i
       }
     }
+  }
+
+  /** Where a body is in the camera picture. */
+  private see(seen: Seen, person: TrackedPerson, aspect: number): void {
+    const lm = person.landmarks
+    const shoulderX = (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2
+    const shoulderY = (lm[LM.leftShoulder].y + lm[LM.rightShoulder].y) / 2
+    const hipX = (lm[LM.leftHip].x + lm[LM.rightHip].x) / 2
+    const hipY = (lm[LM.leftHip].y + lm[LM.rightHip].y) / 2
+    const torso = Math.hypot((hipX - shoulderX) * aspect, hipY - shoulderY)
+    if (!(torso > 0.01)) return
+    seen.x = (shoulderX + hipX) / 2
+    seen.torso = torso
+    const left = lm[LM.leftAnkle]
+    const right = lm[LM.rightAnkle]
+    seen.feet = left.visibility > 0.5 && right.visibility > 0.5 ? Math.max(left.y, right.y) + 0.02 : hipY + torso * LEGS
+  }
+
+  /**
+   * Moves the camera picture toward its place for the kid in the goal: their body in the middle
+   * of the goal, their feet on the goal line, their torso KID_TORSO goal heights long. `k` is
+   * how far to move: 1 jumps there.
+   */
+  private placeView(k: number): void {
+    // Before the kid in the goal was ever seen, the picture follows a kid who was
+    let seen = this.keepers[this.goalie].seen
+    if (seen.torso === 0) seen = this.keepers.find((keeper) => keeper.seen.torso > 0)?.seen ?? seen
+    const p = this.pitch
+    if (seen.torso === 0 || p.goalHeight === 0) return
+    const height = (p.goalHeight * KID_TORSO) / seen.torso
+    const width = height * this.aspect
+    const v = this.view
+    if (v.height === 0) k = 1
+    v.x += (p.cx - seen.x * width - v.x) * k
+    v.y += (p.line - seen.feet * height - v.y) * k
+    v.width += (width - v.width) * k
+    v.height += (height - v.height) * k
+    this.settled = Math.abs(v.x + seen.x * v.width - p.cx) < p.goalWidth * 0.03
   }
 
   /** Eases the drawn points toward the camera positions; runs every display frame. */
@@ -261,6 +381,7 @@ export class GoalieState {
   update(deltaTime: number, now: number): void {
     const f = deltaTime / FRAME_MS
     const present = this.presentMask(now)
+    this.present = present
     // With nobody in view the round pauses; the shell asks the kids to come back
     const target = present ? 1 : 0
     this.presence += (target - this.presence) * Math.min(1, 0.15 * f)
@@ -279,16 +400,26 @@ export class GoalieState {
     }
 
     const b = this.ball
+    if (!this.viewHeld) {
+      // The kid in the goal left: the other kid takes the goal
+      if (!(present & (1 << this.goalie))) this.goalie = this.turn(this.goalie)
+      this.placeView(1 - Math.exp(-deltaTime / VIEW_EASE_MS))
+    }
     const age = this.clock - b.at
     switch (b.phase) {
       case 'idle':
-        if (this.clock >= this.nextShotAt && present && this.presence === 1 && this.remaining > this.tuning.aimMs + this.flightMs()) {
-          this.aim(present)
+        // After a change of kids, the kick waits until the new kid stands in the middle of the goal
+        if (
+          this.clock >= this.nextShotAt && (this.settled || this.clock >= this.nextShotAt + SETTLE_MS) &&
+          present && this.presence === 1 && this.remaining > this.tuning.aimMs + this.flightMs()
+        ) {
+          this.aim()
         }
         break
       case 'aim':
         // The ring follows the kid until the kick, so the aim is fair also when they step
         this.placeTarget(b)
+        this.project(b, 0)
         if (age >= this.tuning.aimMs) {
           b.phase = 'fly'
           b.at = this.clock
@@ -304,18 +435,18 @@ export class GoalieState {
         break
       }
       case 'saved':
-        // Bounces back to the field, smaller and smaller
+        // Bounces back off the kid toward us, to the side
         b.x += b.vx * f
         b.y += b.vy * f
-        b.vy += 0.5 * f
-        b.r *= Math.pow(0.975, f)
+        b.vy += 0.6 * f
+        b.r *= Math.pow(1.012, f)
         b.spin += 0.3 * f
         if (age >= AFTER_MS) this.endShot()
         break
       case 'goal':
-        // Flies past the player into the net, bigger and bigger
-        b.r *= Math.pow(1.03, f)
-        b.y += 1.5 * f
+        // Into the net behind the kid, smaller and smaller
+        b.r *= Math.pow(0.985, f)
+        b.y += 0.4 * f
         if (age >= AFTER_MS) this.endShot()
         break
     }
@@ -333,18 +464,26 @@ export class GoalieState {
     return flightStartMs + (flightEndMs - flightStartMs) * this.progress
   }
 
+  /** The kid in view who should be in the goal: `want` when in view, else the other one. */
+  private turn(want: number): number {
+    const other = (want + 1) % MAX_PLAYERS
+    return this.present & (1 << want) || !(this.present & (1 << other)) ? want : other
+  }
+
   private endShot(): void {
-    this.ball.phase = 'idle'
+    const b = this.ball
+    b.phase = 'idle'
+    b.at = this.clock
+    // Two kids take turns in the goal
+    this.goalie = this.turn((b.target + 1) % MAX_PLAYERS)
     const { gapStartMs, gapEndMs } = this.tuning
     this.nextShotAt = this.clock + gapStartMs + (gapEndMs - gapStartMs) * this.progress
   }
 
-  /** Picks the next kid and the kind of shot, and shows the ring. */
-  private aim(present: number): void {
+  /** Picks the kind of shot for the kid in the goal, and shows the ring. */
+  private aim(): void {
     const b = this.ball
-    // Take turns when two kids play; else the one in view
-    const next = (b.target + 1) % MAX_PLAYERS
-    b.target = present & (1 << next) ? next : present & (1 << b.target) ? b.target : (present & 1 ? 0 : 1)
+    b.target = this.goalie
     if (this.keepers[b.target].anchors.torso === 0) return
     this.shots++
     b.kind = this.pickKind()
@@ -352,13 +491,11 @@ export class GoalieState {
     b.at = this.clock
     b.flight = this.flightMs() * (b.kind === 'wide' ? 1.1 : 1)
     b.blocked = false
-    b.depth = 1
     b.spin = Math.random() * Math.PI * 2
     const side = this.side
-    b.kickX = this.width / 2 + (Math.random() - 0.5) * Math.min(this.width * 0.3, this.height * 0.4)
-    b.kickY = this.vanishY + this.height * 0.08
+    const goal = this.pitch.goalHeight
     b.curve = b.kind === 'curve' ? -side * this.keepers[b.target].anchors.torso * (2 + Math.random()) : 0
-    b.arc = (b.kind === 'high' ? 0.45 : b.kind === 'low' ? 0.1 : 0.25) * this.height
+    b.arc = (b.kind === 'high' ? 0.5 : b.kind === 'low' ? 0.1 : 0.28) * goal
     this.placeTarget(b)
     this.project(b, 0)
     this.events.aim(b, this.shots === 1)
@@ -388,7 +525,7 @@ export class GoalieState {
     return kinds[Math.floor(Math.random() * kinds.length)]
   }
 
-  /** The arrival spot of the ball, from the body of the target kid, in torso units. */
+  /** The arrival spot of the ball on the goal, from the body of the kid in it, in torso units. */
   private placeTarget(b: Ball): void {
     const k = this.keepers[b.target]
     const a = k.anchors
@@ -429,56 +566,52 @@ export class GoalieState {
         y = a.shoulderY + t * (0.05 + v * 0.3)
         break
     }
-    const r = clamp(t * 0.34 * this.tuning.ballSize, 26, Math.min(this.width, this.height) * 0.1 * this.tuning.ballSize)
+    const p = this.pitch
+    const size = this.tuning.ballSize
+    const r = clamp(t * 0.34 * size, p.goalHeight * 0.05 * size, p.goalHeight * 0.13 * size)
     b.radius = r
-    b.tx = clamp(x, r + 8, this.width - r - 8)
-    b.ty = clamp(y, HUD_TOP + r, this.height - HUD_BOTTOM - r)
+    // Inside the goal mouth
+    const half = p.goalWidth / 2
+    b.tx = clamp(x, p.cx - half + r, p.cx + half - r)
+    b.ty = clamp(y, p.line - p.goalHeight + r, p.line - r)
   }
 
-  /** Ball position at flight part p (0 kick, 1 at the player), with perspective. */
+  /**
+   * Ball position at flight part p: 0 on the grass at the kick spot, 1 on the goal at (tx, ty).
+   * The ball goes at an even speed in depth, so it shrinks fast at first, then slower.
+   */
   private project(b: Ball, p: number): void {
-    const vx = this.vanishX
-    const vy = this.vanishY
-    const scale = (d: number) => 1 / (1 + d * DEPTH)
-    // World start: where the kick spot is when seen from the depth of the kicker
-    const s1 = scale(1)
-    const wx0 = vx + (b.kickX - vx) / s1
-    const wy0 = vy + (b.kickY - vy) / s1
+    const pitch = this.pitch
+    const s = 1 / (1 / pitch.near + (1 - 1 / pitch.near) * p)
     const hump = Math.sin(Math.PI * p)
-    const wx = wx0 + (b.tx - wx0) * p + b.curve * hump
-    const wy = wy0 + (b.ty - wy0) * p - b.arc * hump
-    const d = 1 - p
-    const s = scale(d)
-    b.depth = d
-    b.x = vx + (wx - vx) * s
-    b.y = vy + (wy - vy) * s
+    const x = (b.tx - pitch.cx) * p + b.curve * hump
+    const height = b.radius + ((pitch.line - b.ty) - b.radius) * p + b.arc * hump
+    b.x = screenX(pitch, x, s)
+    b.y = screenY(pitch, height, s)
     b.r = b.radius * s
+    b.ground = screenY(pitch, 0, s)
   }
 
-  /** A body part on the ring (or moving through it) blocks the ball. */
+  /** A body part of the kid in the goal on the ring (or moving through it) blocks the ball. */
   private checkBlock(b: Ball, present: number): void {
-    for (let i = 0; i < MAX_PLAYERS; i++) {
-      const k = this.keepers[i]
-      for (let n = 0; n < k.points.length; n++) {
-        const pt = k.points[n]
-        if (!pt.visible) continue
-        const reach = b.radius + pt.radius
-        if (segmentDistanceSq(b.tx, b.ty, pt.lastX, pt.lastY, pt.x, pt.y) > reach * reach) continue
-        const part = POINT_PARTS[n]
-        this.block(b, i, part === 'hand' || part === 'elbow' ? 'hand' : part === 'head' ? 'head' : 'leg')
-        return
-      }
-      // The body: a big circle in the middle of the shoulders and hips
-      const a = k.anchors
-      if (!(present & (1 << i)) || a.torso === 0) continue
-      const cx = (a.shoulderX + a.hipX) / 2
-      const cy = (a.shoulderY + a.hipY) / 2
-      const reach = b.radius + a.torso * 0.45
-      if ((cx - b.tx) ** 2 + (cy - b.ty) ** 2 <= reach * reach) {
-        this.block(b, i, 'body')
-        return
-      }
+    const i = b.target
+    const k = this.keepers[i]
+    for (let n = 0; n < k.points.length; n++) {
+      const pt = k.points[n]
+      if (!pt.visible) continue
+      const reach = b.radius + pt.radius
+      if (segmentDistanceSq(b.tx, b.ty, pt.lastX, pt.lastY, pt.x, pt.y) > reach * reach) continue
+      const part = POINT_PARTS[n]
+      this.block(b, i, part === 'hand' || part === 'elbow' ? 'hand' : part === 'head' ? 'head' : 'leg')
+      return
     }
+    // The body: a big circle in the middle of the shoulders and hips
+    const a = k.anchors
+    if (!(present & (1 << i)) || a.torso === 0) return
+    const cx = (a.shoulderX + a.hipX) / 2
+    const cy = (a.shoulderY + a.hipY) / 2
+    const reach = b.radius + a.torso * 0.45
+    if ((cx - b.tx) ** 2 + (cy - b.ty) ** 2 <= reach * reach) this.block(b, i, 'body')
   }
 
   private block(b: Ball, player: number, part: SavePart): void {
@@ -487,7 +620,7 @@ export class GoalieState {
     b.part = part
   }
 
-  /** The ball reaches the player: saved when blocked, else into the net. */
+  /** The ball reaches the goal: saved when blocked, else into the net. */
   private arrive(b: Ball): void {
     b.at = this.clock
     if (b.blocked) {
@@ -497,10 +630,10 @@ export class GoalieState {
       this.keepers[b.savedBy].saves++
       const points = this.combo >= COMBO_BONUS_FROM ? 2 : 1
       this.score += points
-      // Bounce back toward the field, away from the middle of the body
-      const out = b.tx < this.width / 2 ? -1 : 1
-      b.vx = out * (2 + Math.random() * 3)
-      b.vy = -9 - Math.random() * 3
+      // Bounce back toward us, away from the middle of the goal
+      const out = b.tx < this.pitch.cx ? -1 : 1
+      b.vx = out * (3 + Math.random() * 3)
+      b.vy = -8 - Math.random() * 3
       this.events.save(b, points, this.combo)
     } else {
       b.phase = 'goal'
