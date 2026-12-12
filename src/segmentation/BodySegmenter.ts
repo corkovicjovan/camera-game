@@ -2,6 +2,7 @@ import type { MPMask } from '@mediapipe/tasks-vision'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
 import { imageSize } from '../vision/image'
+import type { ClothesPainter } from './ClothesPainter'
 import { maskSize, writeMaskPixels } from './maskPixels'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
@@ -66,6 +67,8 @@ export class BodySegmenter {
   private maskImage: ImageData | null = null
   private maskPixels: Uint32Array | null = null
   private lastMaskAt = 0
+  /** "Paint my shirt" and "Team shirts" (segmentation/clothes); set while a game paints clothes. */
+  painter: ClothesPainter | null = null
 
   constructor() {
     // Empty until the first mask arrives, so nothing is drawn before then
@@ -201,6 +204,7 @@ export class BodySegmenter {
     body.drawImage(mask, 0, 0, width, height)
     body.globalCompositeOperation = 'source-in'
     body.drawImage(image, 0, 0, width, height)
+    this.painter?.draw(body, width, height, this.lastMaskAt)
 
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(mask, 0, 0, this.glowCanvas.width, this.glowCanvas.height)

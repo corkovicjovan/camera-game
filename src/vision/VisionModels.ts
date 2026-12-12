@@ -4,16 +4,18 @@ import { HandDetector } from '../pose/GestureRecognizer'
 import type { ObjectDetector } from '../pose/ObjectDetector'
 import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
 import { PoseDetector } from '../pose/PoseLandmarker'
+import type { ClothesSegmenter } from '../segmentation/ClothesSegmenter'
+import { splitClothes, type ClothesMap } from '../segmentation/clothesSplit'
 import type { ToyMask, ToySegmenter } from '../segmentation/ToySegmenter'
 import type { Delegate } from './fileset'
 import type { VisionImage } from './image'
 
 /**
- * The camera models of one thread: the pose model, the hand model, the face models and the
- * object model, and one
- * run of them on a camera frame. The main-thread path uses it directly; the worker path runs it
- * in vision/vision.worker, and the main thread talks to it through vision/WorkerModels. No DOM
- * and no main-thread state here, so both threads can run it.
+ * The camera models of one thread: the pose model, the hand model, the face models, the
+ * object model and the clothes model, and one run of them on a camera frame. The main-thread
+ * path uses it directly; the worker path runs it in vision/vision.worker, and the main thread
+ * talks to it through vision/WorkerModels. No DOM and no main-thread state here, so both
+ * threads can run it.
  */
 
 /** The settings of the models, read from the address on the main thread (CameraVision). */
@@ -41,6 +43,8 @@ export interface FrameJob {
   faces: FaceKind | null
   /** Run the object model on the whole picture. */
   objects: boolean
+  /** Run the clothes model and split its clothes with the masks of the people (needs `masks`). */
+  clothes: boolean
 }
 
 /** Time of each model in one run, ms. */
@@ -49,6 +53,15 @@ export interface FrameTimes {
   hands: number
   faces: number
   objects: number
+  clothes: number
+}
+
+/** The result of one run on a camera frame. */
+export interface FrameRun {
+  frame: PoseFrame
+  times: FrameTimes
+  /** The clothes of each person, when the job ran the clothes model and found people. */
+  clothes: ClothesMap | null
 }
 
 /** Setup calls that both paths offer; vision/WorkerModels sends them to the worker. */
@@ -68,6 +81,8 @@ export interface ModelHost {
   loadObjects(): Promise<Delegate | '-'>
   /** Loads the toy model of Toy Hero the first time (ToySegmenter); gives its delegate. */
   loadToy(): Promise<Delegate | '-'>
+  /** Loads the clothes model the first time (ClothesSegmenter); gives its delegate. */
+  loadClothes(): Promise<Delegate | '-'>
   /**
    * Toy Hero: the mask of the thing at (x, y) of this picture of the view (normalized, not
    * mirrored), or null. Loads the toy model first when it has not loaded.
@@ -88,6 +103,8 @@ export class VisionModels implements ModelHost {
   private objects: ObjectDetector | null = null
   /** The toy model and its code, loaded the first time Toy Hero needs it. */
   private toy: Promise<ToySegmenter> | null = null
+  /** The clothes model; its code loads with it, the first time a game paints clothes. */
+  private clothes: ClothesSegmenter | null = null
 
   constructor(private readonly options: ModelOptions) {
     this.pose = new PoseDetector(options.model, options.presence)
@@ -140,6 +157,19 @@ export class VisionModels implements ModelHost {
     return this.objects.delegate
   }
 
+  /**
+   * Loads the clothes model and its code once. A dynamic import on purpose: a chunk of its
+   * own, like the object model, so games without paint never download it.
+   */
+  async loadClothes(): Promise<Delegate | '-'> {
+    if (!this.clothes) {
+      const model = new (await import('../segmentation/ClothesSegmenter')).ClothesSegmenter()
+      this.clothes ??= model
+    }
+    await this.clothes.load()
+    return this.clothes.delegate
+  }
+
   async loadToy(): Promise<Delegate | '-'> {
     this.toy ??= import('../segmentation/ToySegmenter').then(({ ToySegmenter }) => new ToySegmenter())
     // Code that did not load (offline) loads again at the next call
@@ -161,10 +191,20 @@ export class VisionModels implements ModelHost {
    * Runs the models of `job` on one camera frame (or the view cut out of it). `onMasks` gets
    * the silhouettes of the people; they are valid only during the call.
    */
-  run(image: VisionImage, job: FrameJob, onMasks?: (masks: MPMask[]) => void): { frame: PoseFrame; times: FrameTimes } {
+  run(image: VisionImage, job: FrameJob, onMasks?: (masks: MPMask[]) => void): FrameRun {
     const start = performance.now()
+    // Before the pose model: its masks are valid only during its call, where the split runs
+    const category = job.clothes && job.masks ? this.clothes?.segment(image) ?? null : null
+    const clothesAt = performance.now()
+    let clothes: ClothesMap | null = null
+    const masked = (masks: MPMask[]): void => {
+      if (category && masks.length > 0) {
+        clothes = splitClothes(category, masks.map((mask) => mask.getAsFloat32Array()), masks[0].width, masks[0].height)
+      }
+      onMasks?.(masks)
+    }
     const frame: PoseFrame = job.pose
-      ? this.pose.detect(image, job.timestamp, job.masks ? onMasks : undefined, job.only)
+      ? this.pose.detect(image, job.timestamp, job.masks ? masked : undefined, job.only)
       : { people: [], timestamp: job.timestamp }
     const posed = performance.now()
     if (job.hands) frame.hands = this.hands.detect(image, job.timestamp)
@@ -173,12 +213,16 @@ export class VisionModels implements ModelHost {
     if (face) frame.faces = face.detect(image, frame.people)
     const facesAt = performance.now()
     if (job.objects && this.objects) frame.objects = this.objects.detect(image)
-    const times = { pose: posed - start, hands: handsAt - posed, faces: facesAt - handsAt, objects: performance.now() - facesAt }
-    return { frame, times }
+    const times = {
+      pose: posed - clothesAt, hands: handsAt - posed, faces: facesAt - handsAt, objects: performance.now() - facesAt,
+      clothes: clothesAt - start
+    }
+    return { frame, times, clothes }
   }
 
   forget(): void {
     this.pose.forget()
+    this.clothes?.forget()
   }
 
   destroy(): void {
@@ -186,6 +230,7 @@ export class VisionModels implements ModelHost {
     this.hands.destroy()
     for (const face of this.faces.values()) face.destroy()
     this.objects?.destroy()
+    this.clothes?.destroy()
     void this.toy?.then((toy) => toy.destroy())
   }
 }

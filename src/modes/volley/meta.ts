@@ -12,6 +12,7 @@ export const meta: ModeInfo = {
   body: 'body',
   seated: 'chair',
   order: 51,
+  teamShirts: true,
   findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   sprites: ['volley-ball', 'volley-ball-party', 'volley-palm']
 }

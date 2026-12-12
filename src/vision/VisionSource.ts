@@ -1,5 +1,6 @@
 import type { PoseFrame } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
+import type { ShirtPaint } from '../segmentation/clothes'
 import type { ToyMask } from '../segmentation/ToySegmenter'
 import type { ViewPoint } from '../pose/objects'
 import type { Framing } from './Framing'
@@ -19,6 +20,11 @@ export interface VisionNeeds {
   objects: boolean
   /** Toy Hero: load the toy model (segmentation/ToySegmenter) with the game, for `cutOut`. */
   toy?: boolean
+  /**
+   * "Paint my shirt" and "Team shirts" (Settings): paint the clothes of the players in Camera
+   * mode (segmentation/clothes). Unset or null: the clothes model does not load or run.
+   */
+  clothes?: ShirtPaint | null
 }
 
 /** One toy cut (VisionSource.cutOut): the picture of the view (not mirrored) and the mask of the toy in it. */

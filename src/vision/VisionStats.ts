@@ -137,6 +137,10 @@ export interface VisionSummary {
   /** Time of one object model run (it runs on every 3rd frame, see vision/VisionLoop). */
   objectMs: number
   objectP95: number
+  /** Clothes model ("Paint my shirt", "Team shirts"): 'off', or its delegate once a game paints clothes. */
+  clothesModel: string
+  /** Time of one clothes model run (a few times a second, see segmentation/clothes). */
+  clothesMs: number
   /** Mean people found per pose frame. */
   people: number
   detectMs: number
@@ -189,6 +193,8 @@ class Stats {
   objectModel = 'off'
   /** Time of the object model per run. */
   readonly objectDetect = new Samples()
+  clothesModel = 'off'
+  readonly clothesDetect = new Samples()
   /** Camera size, and the zoom range when the camera can zoom itself. */
   camera = '-'
   /** Camera settings the browser accepted (CameraControls.summary). */
@@ -262,7 +268,7 @@ class Stats {
 
   /** Worker path: the model times of one frame, the mask picture time and the message time, ms. */
   worker(times: FrameTimes, maskMs: number, messageMs: number, withMask: boolean): void {
-    this.workerModels.add(times.pose + times.hands + times.faces + times.objects)
+    this.workerModels.add(times.pose + times.hands + times.faces + times.objects + times.clothes)
     if (withMask) {
       this.maskMake.add(maskMs)
       this.maskMessage.add(messageMs)
@@ -343,6 +349,7 @@ class Stats {
     this.handDetect.reset()
     this.faceDetect.reset()
     this.objectDetect.reset()
+    this.clothesDetect.reset()
     this.segment.reset()
     this.work.reset()
     this.latency.reset()
@@ -390,6 +397,8 @@ class Stats {
       objectModel: this.objectModel,
       objectMs: round(this.objectDetect.mean),
       objectP95: round(this.objectDetect.percentile(0.95)),
+      clothesModel: this.clothesModel,
+      clothesMs: round(this.clothesDetect.mean),
       people: round(this.peopleSum / Math.max(1, this.poseFrames)),
       detectMs: round(this.detect.mean),
       detectP95: round(this.detect.percentile(0.95)),
@@ -436,6 +445,7 @@ class Stats {
         `detect ${s.handMs.toFixed(1)} ms (p95 ${s.handP95.toFixed(1)}) · found ${s.hands.toFixed(2)} of ${s.maxHands}`}\n` +
       `faces ${s.faceModel} · ${s.faceMs.toFixed(1)} ms (p95 ${s.faceP95.toFixed(1)})\n` +
       `objects ${s.objectModel} · ${s.objectMs.toFixed(1)} ms (p95 ${s.objectP95.toFixed(1)})\n` +
+      `clothes ${s.clothesModel} · ${s.clothesMs.toFixed(1)} ms\n` +
       `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`
     if (performance.now() - this.start > 10000) this.reset()
   }

@@ -3,9 +3,12 @@ import type { FaceKind } from '../pose/faces'
 import type { PoseFrame } from '../pose/PoseDetector'
 import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
+import { ClothesRate } from '../segmentation/clothes'
+import type { ClothesMap } from '../segmentation/clothesSplit'
 import type { FrameCropper } from './FrameCropper'
 import type { Framing } from './Framing'
 import { layerPlan, type LayerPlan } from './layerPlan'
+import { imageSize } from './image'
 import type { FrameJob, FrameTimes, VisionModels } from './VisionModels'
 import { FrameGate } from './visionPath'
 import { visionStats } from './VisionStats'
@@ -41,6 +44,8 @@ const SLOW_WINDOWS = 2
 interface InFlight {
   plan: LayerPlan
   captured: number
+  /** The job runs the clothes model. */
+  clothes: boolean
   /** Time to cut the view out of the camera frame, ms (0 when the whole frame is used). */
   cropMs: number
   /** Main-thread time to send it, ms. */
@@ -88,6 +93,13 @@ export class VisionLoop {
   objects = false
   /** Model runs since the last object run. */
   private objectWait = 0
+  /**
+   * Run the clothes model ("Paint my shirt", "Team shirts"), a few times a second
+   * (ClothesRate), in Camera mode with the masks of the full profile; CameraVision turns it
+   * on once the model and the painter (segmenter.painter) loaded.
+   */
+  clothes = false
+  private readonly clothesRate = new ClothesRate()
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
   /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
@@ -118,6 +130,7 @@ export class VisionLoop {
     if (this.running) return
     this.running = true
     this.generation++
+    this.clothesRate.reset()
     Object.assign(this.rate, { start: performance.now() + SLOW_WARM_UP_MS, runs: 0, skips: 0, slowWindows: 0 })
     this.handle = this.video.requestVideoFrameCallback(this.step)
   }
@@ -143,10 +156,22 @@ export class VisionLoop {
       this.objectWait = 0
       objects = true
     }
+    // The clothes paint goes on the cut-out of Camera mode only, and needs the masks of the people
+    const clothes = this.clothes && plan.camera && plan.source === 'mask' && this.clothesRate.take(captured)
     return {
       timestamp: captured, pose: this.runPose, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0, faces: this.faces,
-      objects
+      objects, clothes
     }
+  }
+
+  /** After a run: the clothes rate learns the time of the model, and the painter gets the new clothes. */
+  private paintClothes(frame: PoseFrame, ran: boolean, times: FrameTimes, map: ClothesMap | null, captured: number): void {
+    if (!ran) return
+    this.clothesRate.ran(times.clothes)
+    if (visionStats.enabled) visionStats.clothesDetect.add(times.clothes)
+    if (!map) return
+    const { width, height } = imageSize(this.image)
+    this.segmenter.painter?.update(map, frame.people, captured, width, height)
   }
 
   private step = (now: number, meta: VideoFrameCallbackMetadata): void => {
@@ -185,8 +210,11 @@ export class VisionLoop {
     this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
     const cropped = performance.now()
     const plan = this.plan()
-    const { frame, times } = models.run(this.image, this.job(captured, plan), this.onMasks)
+    const job = this.job(captured, plan)
+    const { frame, times, clothes } = models.run(this.image, job, this.onMasks)
     this.fillLayers(frame, plan, captured)
+    // The cut-out of this frame is made: the new clothes paint from the next frame on
+    this.paintClothes(frame, job.clothes, times, clothes, captured)
     const end = performance.now()
     // The shell picks the players among the people and lets auto fit frame them (Framing.observe)
     this.onPose(frame)
@@ -227,7 +255,9 @@ export class VisionLoop {
       console.warn('Camera frame for the vision worker failed', error)
       this.gate.done()
     })
-    this.inFlight = { plan, captured, cropMs: this.image === this.video ? 0 : cropped - start, sendMs: performance.now() - start }
+    this.inFlight = {
+      plan, captured, clothes: job.clothes, cropMs: this.image === this.video ? 0 : cropped - start, sendMs: performance.now() - start
+    }
   }
 
   /** A result of the worker path. */
@@ -243,6 +273,7 @@ export class VisionLoop {
     }
     const start = performance.now()
     this.lastTimestamp = sent.captured
+    this.paintClothes(frame, sent.clothes, result.times, result.clothes, sent.captured)
     this.fillLayers(frame, sent.plan, sent.captured, mask)
     const end = performance.now()
     this.onPose(frame)
@@ -277,7 +308,7 @@ export class VisionLoop {
 
   /** The `?stats` numbers of one delivered frame; `workMs` is the main-thread time it cost. */
   private report(frame: PoseFrame, times: FrameTimes, captured: number, cropMs: number, workMs: number, end: number): void {
-    visionStats.firstDetectMs ||= times.pose + times.hands + times.faces + times.objects
+    visionStats.firstDetectMs ||= times.pose + times.hands + times.faces + times.objects + times.clothes
     visionStats.delivered(end - captured, captured)
     if (this.runPose) visionStats.pose(times.pose, frame.people.length)
     if (frame.hands) visionStats.hands(times.hands, frame.hands.length)

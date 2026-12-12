@@ -55,23 +55,26 @@ function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promis
     case 'faces': return models.loadFaces(message.kind)
     case 'objects': return models.loadObjects()
     case 'toy': return models.loadToy()
+    case 'clothes': return models.loadClothes()
     case 'cut': return models.cutToy(message.bitmap, message.x, message.y).finally(() => message.bitmap.close())
   }
 }
 
 function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame' }>, received: number): void {
   const result: WorkerFrame = {
-    type: 'frame', generation, frame: null, mask: null, times: { pose: 0, hands: 0, faces: 0, objects: 0 }, maskMs: 0, workerMs: 0
+    type: 'frame', generation, frame: null, mask: null, clothes: null,
+    times: { pose: 0, hands: 0, faces: 0, objects: 0, clothes: 0 }, maskMs: 0, workerMs: 0
   }
   try {
     if (!models) throw new Error('Vision worker: init first')
-    const { frame, times } = models.run(bitmap, job, (masks) => {
+    const { frame, times, clothes } = models.run(bitmap, job, (masks) => {
       const start = performance.now()
       result.mask = maskPicture(masks)
       result.maskMs = performance.now() - start
     })
     result.frame = frame
     result.times = times
+    result.clothes = clothes
   } catch (error) {
     result.error = String(error)
   } finally {
@@ -79,7 +82,9 @@ function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame'
     bitmap.close()
   }
   result.workerMs = performance.now() - received
-  scope.postMessage(result, result.mask ? [result.mask] : [])
+  const transfer: Transferable[] = result.mask ? [result.mask] : []
+  if (result.clothes) transfer.push(result.clothes.owner.buffer)
+  scope.postMessage(result, transfer)
 }
 
 /** The silhouette picture; one canvas and one pixel buffer for all frames. */

@@ -83,6 +83,17 @@ export const MODELS = [
     sha256: 'e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25',
     license: 'Apache-2.0',
     retrieved: '2026-12-12'
+  },
+  {
+    // The clothes model of "Paint my shirt" and "Team shirts": the MediaPipe Image Segmenter
+    // with Selfie Multiclass, 256 x 256 (16 MB): background, hair, body skin, face skin, clothes
+    // and others per pixel (src/segmentation/ClothesSegmenter.ts). It loads only when one of
+    // the two options is on, and runs a few times a second, not on every frame.
+    file: 'models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite',
+    source: `${MEDIAPIPE}image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite`,
+    sha256: 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
   }
 ]
 
