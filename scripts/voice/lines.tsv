@@ -29,6 +29,7 @@ intro.puppets	Puppet Show. Your hands are puppets. Open wide to chomp!	Puppet Sh
 intro.slice	Super Slice. Swipe to slice fruit. Miss the bombs!	Super Slice! Swipe to slice fruit. Miss the bombs!
 intro.dance	Dance Party. Copy the dancer’s moves on the beat.	Dance Party! Copy the dancer’s moves on the beat.
 intro.freeze	Freeze Dance. Dance to the music. When it stops, freeze!	Freeze Dance! Dance to the music. When it stops, freeze!
+intro.simon	Simon Says. Do the move, but only when Simon says!	Simon Says! Do the move, but only when Simon says!
 intro.bowling_solo	Solo Bowling. Step to aim, swing your arm low to roll!	Solo Bowling! Step to aim, swing your arm low to roll!
 intro.duel	Balloon Battle. Pop balloons in your color. Beat your friend!	Balloon Battle! Pop balloons in your color. Beat your friend!
 intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump the beach ball over the net!
@@ -81,6 +82,8 @@ find.dance	Step back until the camera sees you from head to knees	Step back unti
 find.dance.2	Step back until the camera sees you from head to knees	Back up a little! I want to see you from your head to your knees.
 find.freeze	Step back so the camera sees you. Friends can dance too!	Step back, so the camera sees you. Friends can dance too!
 find.freeze.2	Step back so the camera sees you. Friends can dance too!	Step back a bit! And bring your friends, they can dance too!
+find.simon	Step back so the camera sees you from head to feet. Friends can play too!	Step back, so the camera sees you from your head to your feet. Friends can play too!
+find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!
 find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.
 find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!
 find.runner	Step back so the camera sees all of you	Step back, so the camera sees all of you.
@@ -169,6 +172,9 @@ over.dance_star	Dance star!	You’re a dance star!
 over.made_it	You made it!
 over.ice_cold	Ice cold freezing!
 over.best_freezer	Best freezer on the floor!
+over.super_listening	Super listening!
+over.great_listening	Great listening, everyone!
+over.best_listener	Best listener in the room!
 over.dancing_everyone	Great dancing, everyone!
 over.super_close	Super close! Play again?
 over.great_bowling	Great bowling, both of you!
@@ -239,6 +245,31 @@ freeze.blue_keep_dancing	Blue, keep dancing!
 freeze.pink_keep_dancing	Pink, keep dancing!
 freeze.green_keep_dancing	Green, keep dancing!
 freeze.orange_keep_dancing	Orange, keep dancing!
+
+# Simon Says: src/modes/simon/index.ts. A Simon move is "Simon says." and then the move line, two
+# recordings in a row; a trick is the move line alone. Keep the move lines short.
+# "Faster!", "Oops! Next one!" and "<color> is out!" are the lines of other games.
+simon.says	Simon says	Simon says,
+simon.hands_up	Hands up!
+simon.head	Hands on your head!
+simon.plane	Arms out like a plane!
+simon.victory	Make a V with your arms!
+simon.knees	Touch your knees!
+simon.squat	Squat down low!
+simon.step_left	Step to the left!
+simon.step_right	Step to the right!
+simon.jump	Jump!
+simon.tree	Tree pose!	Tree pose! Stand on one leg, hands together up high!
+simon.didnt_say	Simon didn’t say!	Oops! Simon didn’t say!
+simon.didnt_say.2	Simon didn’t say!	Uh oh! Simon didn’t say that!
+simon.got_it	You got it!
+simon.got_it.2	You got it!	Yes! You got it!
+simon.got_it.3	You got it!	Super! You got it!
+simon.everybody	Everybody got it!
+simon.everybody.2	Everybody got it!	Wow! Everybody got it!
+simon.good_listening	Good listening!
+simon.good_listening.2	Good listening!	Good listening! Simon didn’t say it!
+simon.last	Last move!
 
 # Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
 # new bubble, so keep these short. "Your" makes the one-word lines clearer.
@@ -522,6 +553,9 @@ tutorial.dance.tip	Some moves are holds, so keep still!
 tutorial.freeze.goal	Dance while the music plays.
 tutorial.freeze.move	When the music stops, freeze like a statue!
 tutorial.freeze.tip	If you move in the freeze, you lose a heart.
+tutorial.simon.goal	Simon says a move. Do it and hold it!
+tutorial.simon.move	Hold the move until you get a green tick.
+tutorial.simon.tip	If Simon did not say it, do not move!
 tutorial.shapewall.goal	A wall with a hole comes toward you.
 tutorial.shapewall.move	Make the same shape with your body to fit through.
 tutorial.shapewall.tip	Parts that turn green fit, so fix the rest.

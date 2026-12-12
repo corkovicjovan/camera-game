@@ -18,7 +18,7 @@ export interface MenuGroup {
 
 export const MENU_GROUPS: readonly MenuGroup[] = [
   { id: 'catch', get label() { return t('row.catch') }, icon: '⭐', games: ['stars-rush', 'slice', 'duel-solo', 'bodybop', 'boxing'] },
-  { id: 'dance', get label() { return t('row.dance') }, icon: '🎵', games: ['dance', 'freeze', 'beatblocks', 'mirror-solo'] },
+  { id: 'dance', get label() { return t('row.dance') }, icon: '🎵', games: ['dance', 'freeze', 'simon', 'beatblocks', 'mirror-solo'] },
   { id: 'sports', get label() { return t('row.sports') }, icon: '🏅', games: ['sportsday', 'goalie', 'archery', 'volley-solo', 'race-solo', 'bowling-solo'] },
   { id: 'adventure', get label() { return t('row.adventure') }, icon: '🚀', games: ['runner', 'spaceflap', 'shapewall'] },
   { id: 'together', get label() { return t('row.together') }, icon: '👫', games: ['duel', 'volley', 'mirror', 'race', 'bowling'] },

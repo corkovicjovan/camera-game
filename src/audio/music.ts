@@ -22,6 +22,7 @@ export const GAME_TRACKS: Readonly<Record<string, MusicTrack | null>> = {
   windowwipe: 'calm',
   'mirror-solo': 'calm',
   mirror: 'calm',
+  simon: 'calm',
   // Upbeat: a march for aiming, rolling and running games
   archery: 'upbeat',
   'bowling-solo': 'upbeat',

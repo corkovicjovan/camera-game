@@ -15,6 +15,7 @@ export type VoiceLineId =
   | 'intro.slice'
   | 'intro.dance'
   | 'intro.freeze'
+  | 'intro.simon'
   | 'intro.bowling_solo'
   | 'intro.duel'
   | 'intro.volley'
@@ -59,6 +60,8 @@ export type VoiceLineId =
   | 'find.dance.2'
   | 'find.freeze'
   | 'find.freeze.2'
+  | 'find.simon'
+  | 'find.simon.2'
   | 'find.puppets'
   | 'find.puppets.2'
   | 'find.runner'
@@ -139,6 +142,9 @@ export type VoiceLineId =
   | 'over.made_it'
   | 'over.ice_cold'
   | 'over.best_freezer'
+  | 'over.super_listening'
+  | 'over.great_listening'
+  | 'over.best_listener'
   | 'over.dancing_everyone'
   | 'over.super_close'
   | 'over.great_bowling'
@@ -205,6 +211,27 @@ export type VoiceLineId =
   | 'freeze.pink_keep_dancing'
   | 'freeze.green_keep_dancing'
   | 'freeze.orange_keep_dancing'
+  | 'simon.says'
+  | 'simon.hands_up'
+  | 'simon.head'
+  | 'simon.plane'
+  | 'simon.victory'
+  | 'simon.knees'
+  | 'simon.squat'
+  | 'simon.step_left'
+  | 'simon.step_right'
+  | 'simon.jump'
+  | 'simon.tree'
+  | 'simon.didnt_say'
+  | 'simon.didnt_say.2'
+  | 'simon.got_it'
+  | 'simon.got_it.2'
+  | 'simon.got_it.3'
+  | 'simon.everybody'
+  | 'simon.everybody.2'
+  | 'simon.good_listening'
+  | 'simon.good_listening.2'
+  | 'simon.last'
   | 'bop.hand'
   | 'bop.hands'
   | 'bop.head'
@@ -461,6 +488,9 @@ export type VoiceLineId =
   | 'tutorial.freeze.goal'
   | 'tutorial.freeze.move'
   | 'tutorial.freeze.tip'
+  | 'tutorial.simon.goal'
+  | 'tutorial.simon.move'
+  | 'tutorial.simon.tip'
   | 'tutorial.shapewall.goal'
   | 'tutorial.shapewall.move'
   | 'tutorial.shapewall.tip'
@@ -536,6 +566,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "super slice. swipe to slice fruit. miss the bombs": [{"id": "intro.slice", "file": "voice/en/intro.slice.0dd5c396.mp3", "ms": 2561}],
   "dance party. copy the dancer's moves on the beat": [{"id": "intro.dance", "file": "voice/en/intro.dance.bc675269.mp3", "ms": 2482}],
   "freeze dance. dance to the music. when it stops, freeze": [{"id": "intro.freeze", "file": "voice/en/intro.freeze.ee35996e.mp3", "ms": 2764}],
+  "simon says. do the move, but only when simon says": [{"id": "intro.simon", "file": "voice/en/intro.simon.a421ac17.mp3", "ms": 2697}],
   "solo bowling. step to aim, swing your arm low to roll": [{"id": "intro.bowling_solo", "file": "voice/en/intro.bowling_solo.e7e01e11.mp3", "ms": 2718}],
   "balloon battle. pop balloons in your color. beat your friend": [{"id": "intro.duel", "file": "voice/en/intro.duel.55ce407d.mp3", "ms": 2884}],
   "beach volley. bump the beach ball over the net": [{"id": "intro.volley", "file": "voice/en/intro.volley.879d7c7f.mp3", "ms": 2271}],
@@ -572,6 +603,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera sees your hands and head": [{"id": "find.boxing", "file": "voice/en/find.boxing.9c346d35.mp3", "ms": 2490}, {"id": "find.boxing.2", "file": "voice/en/find.boxing.2.0b73aee2.mp3", "ms": 2812}],
   "step back until the camera sees you from head to knees": [{"id": "find.dance", "file": "voice/en/find.dance.e2fea4af.mp3", "ms": 2837}, {"id": "find.dance.2", "file": "voice/en/find.dance.2.24076d07.mp3", "ms": 2999}],
   "step back so the camera sees you. friends can dance too": [{"id": "find.freeze", "file": "voice/en/find.freeze.c1ec19ad.mp3", "ms": 2916}, {"id": "find.freeze.2", "file": "voice/en/find.freeze.2.a7bf5aec.mp3", "ms": 3108}],
+  "step back so the camera sees you from head to feet. friends can play too": [{"id": "find.simon", "file": "voice/en/find.simon.b2c9ec2d.mp3", "ms": 4086}, {"id": "find.simon.2", "file": "voice/en/find.simon.2.f2f167ed.mp3", "ms": 3114}],
   "hold up your hands so the camera can see them": [{"id": "find.puppets", "file": "voice/en/find.puppets.df89cb5c.mp3", "ms": 2346}, {"id": "find.puppets.2", "file": "voice/en/find.puppets.2.2c145435.mp3", "ms": 2236}],
   "step back so the camera sees all of you": [{"id": "find.runner", "file": "voice/en/find.runner.eaa494c9.mp3", "ms": 2170}, {"id": "find.runner.2", "file": "voice/en/find.runner.2.2816d833.mp3", "ms": 2403}],
   "step back so the camera can see your hands": [{"id": "find.slice", "file": "voice/en/find.slice.18665a9c.mp3", "ms": 2366}, {"id": "find.slice.2", "file": "voice/en/find.slice.2.82cfc783.mp3", "ms": 1643}],
@@ -622,6 +654,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "you made it": [{"id": "over.made_it", "file": "voice/en/over.made_it.ac84b7f3.mp3", "ms": 666}],
   "ice cold freezing": [{"id": "over.ice_cold", "file": "voice/en/over.ice_cold.602935bf.mp3", "ms": 1058}],
   "best freezer on the floor": [{"id": "over.best_freezer", "file": "voice/en/over.best_freezer.d8e341cb.mp3", "ms": 1287}],
+  "super listening": [{"id": "over.super_listening", "file": "voice/en/over.super_listening.5615fc4d.mp3", "ms": 892}],
+  "great listening, everyone": [{"id": "over.great_listening", "file": "voice/en/over.great_listening.ef743c3c.mp3", "ms": 1323}],
+  "best listener in the room": [{"id": "over.best_listener", "file": "voice/en/over.best_listener.961f3528.mp3", "ms": 1303}],
   "great dancing, everyone": [{"id": "over.dancing_everyone", "file": "voice/en/over.dancing_everyone.f781c85b.mp3", "ms": 1291}],
   "super close! play again": [{"id": "over.super_close", "file": "voice/en/over.super_close.b62f31bd.mp3", "ms": 1385}],
   "great bowling, both of you": [{"id": "over.great_bowling", "file": "voice/en/over.great_bowling.63296bd7.mp3", "ms": 1270}],
@@ -668,6 +703,22 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "pink, keep dancing": [{"id": "freeze.pink_keep_dancing", "file": "voice/en/freeze.pink_keep_dancing.e1107651.mp3", "ms": 1027}],
   "green, keep dancing": [{"id": "freeze.green_keep_dancing", "file": "voice/en/freeze.green_keep_dancing.3f1ded04.mp3", "ms": 1082}],
   "orange, keep dancing": [{"id": "freeze.orange_keep_dancing", "file": "voice/en/freeze.orange_keep_dancing.c253ba49.mp3", "ms": 1109}],
+  "simon says": [{"id": "simon.says", "file": "voice/en/simon.says.62f60c7f.mp3", "ms": 760}],
+  "hands up": [{"id": "simon.hands_up", "file": "voice/en/simon.hands_up.18e4363a.mp3", "ms": 585}, {"id": "sports.hands_up", "file": "voice/en/sports.hands_up.374bb0d8.mp3", "ms": 573}],
+  "hands on your head": [{"id": "simon.head", "file": "voice/en/simon.head.74827313.mp3", "ms": 927}],
+  "arms out like a plane": [{"id": "simon.plane", "file": "voice/en/simon.plane.2202b5ac.mp3", "ms": 1180}],
+  "make a v with your arms": [{"id": "simon.victory", "file": "voice/en/simon.victory.eeb1b77c.mp3", "ms": 1311}],
+  "touch your knees": [{"id": "simon.knees", "file": "voice/en/simon.knees.a6bf04e1.mp3", "ms": 911}],
+  "squat down low": [{"id": "simon.squat", "file": "voice/en/simon.squat.124cd46b.mp3", "ms": 929}],
+  "step to the left": [{"id": "simon.step_left", "file": "voice/en/simon.step_left.e0d033ac.mp3", "ms": 944}],
+  "step to the right": [{"id": "simon.step_right", "file": "voice/en/simon.step_right.fdfb9952.mp3", "ms": 986}],
+  "jump": [{"id": "simon.jump", "file": "voice/en/simon.jump.53d004d8.mp3", "ms": 413}, {"id": "sports.jump", "file": "voice/en/sports.jump.841f3f05.mp3", "ms": 397}],
+  "tree pose": [{"id": "simon.tree", "file": "voice/en/simon.tree.7c9afbde.mp3", "ms": 2799}],
+  "simon didn't say": [{"id": "simon.didnt_say", "file": "voice/en/simon.didnt_say.23aefb55.mp3", "ms": 1298}, {"id": "simon.didnt_say.2", "file": "voice/en/simon.didnt_say.2.1fd866d6.mp3", "ms": 1412}],
+  "you got it": [{"id": "simon.got_it", "file": "voice/en/simon.got_it.e043cf76.mp3", "ms": 598}, {"id": "simon.got_it.2", "file": "voice/en/simon.got_it.2.bbb1447e.mp3", "ms": 890}, {"id": "simon.got_it.3", "file": "voice/en/simon.got_it.3.f12ebfbf.mp3", "ms": 995}],
+  "everybody got it": [{"id": "simon.everybody", "file": "voice/en/simon.everybody.2fedbc19.mp3", "ms": 963}, {"id": "simon.everybody.2", "file": "voice/en/simon.everybody.2.68bb3444.mp3", "ms": 1154}],
+  "good listening": [{"id": "simon.good_listening", "file": "voice/en/simon.good_listening.daa5775b.mp3", "ms": 834}, {"id": "simon.good_listening.2", "file": "voice/en/simon.good_listening.2.fcb674eb.mp3", "ms": 1767}],
+  "last move": [{"id": "simon.last", "file": "voice/en/simon.last.7aec87f3.mp3", "ms": 718}],
   "hand": [{"id": "bop.hand", "file": "voice/en/bop.hand.cda23a15.mp3", "ms": 628}],
   "hands": [{"id": "bop.hands", "file": "voice/en/bop.hands.f9eb94b2.mp3", "ms": 694}],
   "head": [{"id": "bop.head", "file": "voice/en/bop.head.56ac478d.mp3", "ms": 580}],
@@ -783,7 +834,6 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "long jump! run on the spot, then jump in the yellow zone": [{"id": "sports.longjump", "file": "voice/en/sports.longjump.548926da.mp3", "ms": 2882}],
   "javelin! run on the spot, then throw your arm up high": [{"id": "sports.javelin", "file": "voice/en/sports.javelin.84062dd9.mp3", "ms": 2666}],
   "try two! run fast": [{"id": "sports.again", "file": "voice/en/sports.again.89f85960.mp3", "ms": 1375}],
-  "jump": [{"id": "sports.jump", "file": "voice/en/sports.jump.841f3f05.mp3", "ms": 397}],
   "throw": [{"id": "sports.throw", "file": "voice/en/sports.throw.d82d7da1.mp3", "ms": 396}],
   "bronze medal": [{"id": "sports.bronze", "file": "voice/en/sports.bronze.1f64c530.mp3", "ms": 890}],
   "silver medal": [{"id": "sports.silver", "file": "voice/en/sports.silver.fabea9b5.mp3", "ms": 952}],
@@ -899,6 +949,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "dance while the music plays": [{"id": "tutorial.freeze.goal", "file": "voice/en/tutorial.freeze.goal.c31b7628.mp3", "ms": 1421}],
   "when the music stops, freeze like a statue": [{"id": "tutorial.freeze.move", "file": "voice/en/tutorial.freeze.move.d734d211.mp3", "ms": 2186}],
   "if you move in the freeze, you lose a heart": [{"id": "tutorial.freeze.tip", "file": "voice/en/tutorial.freeze.tip.43044b4d.mp3", "ms": 1978}],
+  "simon says a move. do it and hold it": [{"id": "tutorial.simon.goal", "file": "voice/en/tutorial.simon.goal.30521e55.mp3", "ms": 2058}],
+  "hold the move until you get a green tick": [{"id": "tutorial.simon.move", "file": "voice/en/tutorial.simon.move.1168506f.mp3", "ms": 2081}],
+  "if simon did not say it, do not move": [{"id": "tutorial.simon.tip", "file": "voice/en/tutorial.simon.tip.78b11606.mp3", "ms": 2104}],
   "a wall with a hole comes toward you": [{"id": "tutorial.shapewall.goal", "file": "voice/en/tutorial.shapewall.goal.df91ae41.mp3", "ms": 1640}],
   "make the same shape with your body to fit through": [{"id": "tutorial.shapewall.move", "file": "voice/en/tutorial.shapewall.move.3f61dffa.mp3", "ms": 2342}],
   "parts that turn green fit, so fix the rest": [{"id": "tutorial.shapewall.tip", "file": "voice/en/tutorial.shapewall.tip.66cb906e.mp3", "ms": 2455}],
@@ -943,6 +996,5 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "pump your arms fast to run": [{"id": "tutorial.race.move_seated", "file": "voice/en/tutorial.race.move_seated.d6bdc739.mp3", "ms": 1485}],
   "put both hands up to jump the hurdles": [{"id": "tutorial.race.tip_seated", "file": "voice/en/tutorial.race.tip_seated.8b6d6b3f.mp3", "ms": 2033}],
   "long jump! pump your arms, then put both hands up in the yellow zone": [{"id": "sports.longjump_seated", "file": "voice/en/sports.longjump_seated.f4bfbea3.mp3", "ms": 3448}],
-  "javelin! pump your arms, then throw your arm up high": [{"id": "sports.javelin_seated", "file": "voice/en/sports.javelin_seated.7b925733.mp3", "ms": 2590}],
-  "hands up": [{"id": "sports.hands_up", "file": "voice/en/sports.hands_up.374bb0d8.mp3", "ms": 573}]
+  "javelin! pump your arms, then throw your arm up high": [{"id": "sports.javelin_seated", "file": "voice/en/sports.javelin_seated.7b925733.mp3", "ms": 2590}]
 }

@@ -59,6 +59,11 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     description: 'Pleši uz muziku. Kad stane, budi kip!',
     findHint: 'Odmakni se da te kamera vidi. I drugari mogu da plešu!'
   },
+  simon: {
+    title: 'Jakov kaže',
+    description: 'Uradi pokret, ali samo kad Jakov kaže!',
+    findHint: 'Odmakni se da te kamera vidi od glave do pete. I drugari mogu da igraju!'
+  },
   goalie: {
     title: 'Golman',
     description: 'Brani lopte rukama, glavom ili telom!',
