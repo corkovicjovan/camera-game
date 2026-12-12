@@ -2,6 +2,7 @@ import { createReadStream, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, transformWithEsbuild, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { MODELS } from './scripts/models.mjs'
 
 const mediapipeVersion: string = JSON.parse(
   readFileSync(new URL('./node_modules/@mediapipe/tasks-vision/package.json', import.meta.url), 'utf8')
@@ -157,13 +158,14 @@ export default defineConfig({
             }
           },
           {
-            // Pose and hand models (public/models), so the games also start offline. A model
-            // is cached the first time a game that uses it starts.
+            // The models (public/models), so the games also start offline. A model is cached
+            // the first time a game that uses it starts. Room for every model file of
+            // scripts/models.mjs, so a new model never pushes an older one out of the cache
             urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/models/'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'models',
-              expiration: { maxEntries: 6, purgeOnQuotaError: true },
+              expiration: { maxEntries: MODELS.length, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }
           },
