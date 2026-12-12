@@ -36,11 +36,11 @@ intro.dance	Dance Party. Copy the dancer’s moves on the beat.	Dance Party! Cop
 intro.freeze	Freeze Dance. Dance to the music. When it stops, freeze!	Freeze Dance! Dance to the music. When it stops, freeze!	excited
 intro.simon	Simon Says. Do the move, but only when Simon says!	Simon Says! Do the move, but only when Simon says!	excited
 intro.bowling_solo	Solo Bowling. Step to aim, swing your arm low to roll!	Solo Bowling! Step to aim, swing your arm low to roll!	excited
-intro.duel	Balloon Battle. Pop balloons in your color. Beat your friend!	Balloon Battle! Pop balloons in your color. Beat your friend!	excited
-intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump the beach ball over the net!	excited
+intro.duel	Balloon Battle. Pop balloons in your color. Beat your friend!	Balloon Battle! Pop balloons in your color. Beat your friend!	excited	1
+intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump the beach ball over the net!	excited	1
 intro.mirror	Copy Cat. Strike a pose. Your friend has to copy it!	Copy Cat! Strike a pose. Your friend has to copy it!	excited
 intro.race	Sprint Race. Run on the spot. Jump over the hurdles!	Sprint Race! Run on the spot. Jump over the hurdles!	excited
-intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!	excited
+intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!	excited	1
 intro.bodybop	Body Bop. Pop each bubble with the body part it shows!	Body Bop! Pop each bubble with the body part it shows!	excited
 intro.windowwipe	Window Wipe. Wipe the window clean with your hands. What is hiding?	Window Wipe! Wipe the window clean with your hands. What is hiding?	excited
 intro.shapewall	Shape Wall. A wall with a hole is coming! Make the same shape to fit through.	Shape Wall! A wall with a hole is coming! Make the same shape to fit through.	excited
@@ -100,7 +100,7 @@ find.simon	Step back so the camera sees you from head to feet. Friends can play 
 find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!	gentle
 find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.	gentle
 find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!	gentle
-find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!	gentle
+find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!	gentle	1
 find.peekaboo.2	Stand where the camera sees your face and your hands. A friend can play too!	Where is your face? Show me your face and your hands!	gentle
 find.funnyfaces	Stand where the camera sees your face. A friend can play too!	Stand where the camera can see your face. A friend can play too!	gentle
 find.funnyfaces.2	Stand where the camera sees your face. A friend can play too!	Where is your funny face? Look at the camera!	gentle
@@ -186,7 +186,7 @@ over.all_clean.2	All clean!	Squeaky clean!	happy
 over.found_all	You found them all!		happy
 over.blue_wins	Blue wins!		excited
 over.blue_wins.2	Blue wins!	Hooray for Blue! Blue wins!	excited
-over.pink_wins	Pink wins!		excited
+over.pink_wins	Pink wins!		excited	1
 over.pink_wins.2	Pink wins!	Hooray for Pink! Pink wins!	excited
 over.green_wins	Green wins!		excited
 over.orange_wins	Orange wins!		excited
@@ -210,7 +210,7 @@ over.great_bowling	Great bowling, both of you!		happy
 over.great_battle	Great battle, both of you!		happy
 over.copy_cats	Perfect copy cats!		happy
 over.great_posing	Great posing, both of you!		happy
-over.photo_finish	What a photo finish!		excited
+over.photo_finish	What a photo finish!		excited	1
 over.great_race	Great race, both of you!		happy
 over.great_game	Great game, both of you!		happy
 over.dodging	Great dodging: {n} saves!	Wow, great dodging!	happy
@@ -318,7 +318,7 @@ rps.robot_wins	The robot wins!		encouraging
 rps.robot_wins.2	The robot wins!	Beep boop! The robot wins!	encouraging
 rps.point_blue	Point for Blue!		happy
 rps.point_pink	Point for Pink!		happy
-rps.rock_beats	Rock breaks scissors!		excited
+rps.rock_beats	Rock breaks scissors!		excited	1
 rps.paper_beats	Paper covers rock!		excited
 rps.scissors_beats	Scissors cut paper!		excited
 over.beat_robot	You beat the robot!	Wow! You beat the robot!	excited
@@ -400,7 +400,7 @@ over.super_finder	You are a super finder!		excited
 
 # Feed the Monster: src/modes/feedmonster/index.ts. The last two lines are also the game-over panel.
 monster.hungry	I am so hungry! Do you have a banana, an apple or an orange?		happy
-monster.more	More, please!	Mmm. More, please!	happy
+monster.more	More, please!	Mmm. More, please!	happy	1
 monster.more.2	More, please!	More, please! I am still hungry!	happy
 monster.look	Look around the room for a banana, an apple or an orange!		gentle
 monster.closer	Bring it to my mouth!	Bring it here, to my mouth!	gentle
@@ -450,14 +450,14 @@ wipe.balloons	Balloons! Up, up, up!		surprised
 wipe.disco	A disco ball! Let’s dance!		surprised
 wipe.treats	Yummy treats!		surprised
 wipe.rainbow	A rainbow and a star!		surprised
-wipe.farm	A farm! Moo! Oink!		surprised
+wipe.farm	A farm! Moo! Oink!		surprised	1
 wipe.aquarium	An aquarium! So many fish!		surprised
 wipe.space	A space station! Blast off!		surprised
 wipe.jungle	A jungle! Look at the monkeys!		surprised
-wipe.castle	A castle! Wow!		surprised
+wipe.castle	A castle! Wow!		surprised	1
 wipe.dinosaurs	Dinosaurs! Roar!		surprised
 wipe.toyshop	A toy shop! So many toys!		surprised
-wipe.train	A train station! Choo choo!		surprised
+wipe.train	A train station! Choo choo!		surprised	1
 wipe.bakery	A bakery! Yummy treats!		surprised
 wipe.pirates	A pirate island! Ahoy!		surprised
 # Shape Wall: src/modes/shapewall (index.ts, the shapes in shapes.ts, the tips in ShapeWallState.ts)
@@ -537,12 +537,12 @@ spaceflap.ten	Ten stars in a row!		excited
 spaceflap.twenty	Twenty stars in a row! Wow!		excited
 spaceflap.puff_start	Puff your cheeks to fly up!		excited
 spaceflap.puff_start.2	Puff your cheeks to fly up!	Puff up your cheeks, and fly up!	excited
-spaceflap.puff	Puff, puff, puff!		excited
+spaceflap.puff	Puff, puff, puff!		excited	1
 spaceflap.puff.2	Puff, puff, puff!	Puff your cheeks! Up, up, up!	excited
 over.star_catcher	Star catcher!	You’re a star catcher!	excited
 
 # Toy Hero: src/modes/toyhero/index.ts, and the keep panel in src/game/Game.ts SAY_KEEP_TOY
-toyhero.raise	Hold your toy up high!		excited
+toyhero.raise	Hold your toy up high!		excited	1
 toyhero.raise.2	Hold your toy up high!	Show me your toy! Hold it up high!	excited
 toyhero.still	Hold still!		gentle
 toyhero.wow	Wow! What a cool toy!		excited

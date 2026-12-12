@@ -17,7 +17,7 @@ zonos_code=77a3bafdeb2eb2b99d1c15d2bf3339b6062bfc74      # github.com/Zyphra/ZON
 zonos_files=2921b8821772b0bd10a04456863d21abf9d2f283     # huggingface.co/Zyphra/ZONOS3-Mini
 styletts_files=5b451e8a938f94b4c38b6158fc72be74c67a0a09  # huggingface.co/adlinga/styletts2-76m-serbian
 mkdir -p "$cache"
-export UV_CACHE_DIR="${UV_CACHE_DIR:-$cache/uv-cache}"
+export UV_CACHE_DIR="${UV_CACHE_DIR:-$cache/uv-cache}" HF_HOME="${HF_HOME:-$cache/hf}"
 unset VIRTUAL_ENV
 
 hf() { uvx --from "huggingface-hub[cli]==2.7.0" hf "$@"; }
@@ -28,7 +28,7 @@ english() {
         git clone https://github.com/Zyphra/ZONOS3-Mini "$src"
     fi
     git -C "$src" checkout --quiet "$zonos_code"
-    (cd "$src" && uv sync --locked --package zonos3-mlx)
+    (cd "$src" && uv sync --locked --package zonos3-mlx --group phonemize)
     # The quantized edit backbone (pause rows for one-word lines), the codec decoder, the speaker
     # encoder, the steering controls and the default voices
     hf download Zyphra/ZONOS3-Mini --revision "$zonos_files" --local-dir "$src/servers/ggml" \

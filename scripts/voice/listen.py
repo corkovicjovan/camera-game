@@ -74,6 +74,7 @@ def main() -> None:
         if not python.exists():
             sys.exit(f"{python} is missing. Run scripts/voice/setup.sh asr")
         os.execv(python, [str(python), __file__, *sys.argv[1:]])
+    os.environ.setdefault("HF_HOME", str(CACHE / "hf"))  # where setup.sh asr put the model
     import mlx_whisper
 
     wanted = set(args.ids.split(",")) if args.ids else None

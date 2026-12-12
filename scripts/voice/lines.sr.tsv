@@ -154,7 +154,7 @@ edge.move_apart	Napravite mesta! Razmaknite se malo.
 over.game_over	Kraj igre!
 over.game_over.2	I to je kraj igre!
 over.great_try	Dobar pokušaj!
-over.great_try.2	Lep pokušaj!
+over.great_try.2	Lepo pokušano!
 over.great_try.3	Skoro! Dobar pokušaj!
 over.high_score	Novi rekord!
 over.high_score.2	Juhu! Novi rekord!
@@ -185,11 +185,11 @@ over.tie	Nerešeno!
 over.tie.2	Opa, nerešeno!
 over.bravo	Bravo!
 over.bravo.2	Bravo! Kakva predstava!
-over.puppy	Av! Kuče te je uhvatilo!
+over.puppy	Vau! Kuče te je uhvatilo!
 over.nice_moves	Lepi pokreti!
 over.great_dancing	Super ples!
 over.dance_star	Ti si zvezda plesa!
-over.made_it	Uspeh!
+over.made_it	Uspelo je!
 over.ice_cold	Ledeni kip!
 over.best_freezer	Najbolji kip na podijumu!
 over.super_listening	Super slušaš!
@@ -229,7 +229,7 @@ cal.welcome	Opet si tu!
 cal.welcome.2	Hej, opet si tu!
 cal.great	Super!
 cal.great.2	Odlično!
-cal.great.3	Sjajno!
+cal.great.3	Divno!
 cal.all_set	Sve je spremno!
 cal.all_set.2	Sve je spremno! Hajde da igramo!
 
@@ -317,9 +317,9 @@ peek.hide.2	Možeš li da sakriješ lice? Koristi ruke!
 peek.hide_blue	Plavi, sakrij lice!
 peek.hide_pink	Roze, sakrij lice!
 peek.where	Oj! Gde se kriješ?
-peek.where.2	Hmm. Gde se kriješ?
-peek.where_blue	Hmm. Gde je Plavi?
-peek.where_pink	Hmm. Gde je Roze?
+peek.where.2	Hm, gde se kriješ?
+peek.where_blue	Hm, gde je Plavi?
+peek.where_pink	Hm, gde je Roze?
 peek.found	Ku-ku! Vidim te!
 peek.found.2	Ku-ku! Tu si!
 peek.found.3	Ha ha! Ku-ku! Vidim te!
@@ -377,14 +377,14 @@ wipe.mud	Oh ne, blato! Obriši ga!
 wipe.fog	Zamagljen prozor! Briši, briši, briši!
 wipe.see	Nešto vidim!
 wipe.see.2	Oho! Nešto vidim!
-wipe.puppy	Kuče! Av, av!
+wipe.puppy	Kuče! Vau, vau!
 wipe.kitties	Dve mace! Mjau!
 wipe.robot	Robot! Bip bup!
 wipe.fish	Riba! Blub, blub!
-wipe.fruit	Njam, voće!
+wipe.fruit	Voće! Njam, njam!
 wipe.balloons	Baloni! Gore, gore, gore!
 wipe.disco	Disko kugla! Hajde da plešemo!
-wipe.treats	Njam, slatkiši!
+wipe.treats	Slatkiši! Njam, njam!
 wipe.rainbow	Duga i zvezda!
 wipe.farm	Farma! Muu! Kvik, kvik!
 wipe.aquarium	Akvarijum! Toliko riba!
@@ -394,7 +394,7 @@ wipe.castle	Zamak! Opa!
 wipe.dinosaurs	Dinosaurusi! Rrrr!
 wipe.toyshop	Prodavnica igračaka! Toliko igračaka!
 wipe.train	Železnička stanica! Ću, ću!
-wipe.bakery	Pekara! Njam, slatkiši!
+wipe.bakery	Pekara! Slatkiši, njam!
 wipe.pirates	Gusarsko ostrvo! Ahoj!
 
 # Shape Wall (Zid oblika)

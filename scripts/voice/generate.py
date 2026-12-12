@@ -72,6 +72,9 @@ SERBIAN = {
     "model": "adlinga/styletts2-76m-serbian",
     "revision": "5b451e8a938f94b4c38b6158fc72be74c67a0a09",
     "voice": "dragana",
+    # The model ends a line on a vowel with an "m" sound when the line ends in . ! or ?: the text
+    # goes to the model without its end mark
+    "dropEndMark": True,
     "bitrate": "48k",
 }
 # -------------------------------------------------------------------------------------------------
@@ -189,9 +192,10 @@ def clip_hash(lang: str, row: dict) -> str:
     return hashlib.sha1(source.encode("utf-8")).hexdigest()[:8]
 
 
-def seed_of(line_id: str, take: int) -> int:
-    """Fixed seed of a row: the first 8 hex digits of sha1(id), plus the take."""
-    return int(hashlib.sha1(line_id.encode()).hexdigest()[:8], 16) + take
+def seed_of(line_id: str, step: int) -> int:
+    """Seed of a row: the first 8 hex digits of sha1(id), plus the step. Take t of a row tries the
+    steps t * TAKES to t * TAKES + TAKES - 1, so a new take never repeats a seed of an old one."""
+    return int(hashlib.sha1(line_id.encode()).hexdigest()[:8], 16) + step
 
 
 # ---- Engines --------------------------------------------------------------------------------------
@@ -257,6 +261,8 @@ class StyleTTS2:
         import torch
 
         torch.manual_seed(seed)
+        if SERBIAN["dropEndMark"]:
+            text = re.sub(r"[.!?]+$", "", text.strip())
         return self.tts.synthesize(text, SERBIAN["voice"]).numpy(), self.tts.sample_rate
 
     def close(self) -> None:
@@ -468,7 +474,7 @@ def main() -> None:
                     engine = Zonos() if lang == "en" else StyleTTS2()
                 best = None
                 for attempt in range(TAKES):
-                    audio, rate = engine.say(spoken(line["text"]), row["emotion"], seed_of(row["id"], line["take"] + attempt))
+                    audio, rate = engine.say(spoken(line["text"]), row["emotion"], seed_of(row["id"], line["take"] * TAKES + attempt))
                     problems = problems_of(audio, rate, line["text"])
                     if best is None or len(problems) < len(best[2]):
                         best = (audio, rate, problems, attempt)
@@ -476,11 +482,11 @@ def main() -> None:
                         break
                 audio, rate, problems, attempt = best
                 if attempt or problems:
-                    retakes.append(f"{row['id']}: take {line['take'] + attempt}"
+                    retakes.append(f"{row['id']}: take {line['take']}, seed +{line['take'] * TAKES + attempt}"
                                    + (f", still {'; '.join(problems)}" if problems else ""))
                 encode(tidy(audio, rate), rate, target, settings["bitrate"])
                 made += 1
-                print(f"  {target.name}  {line['text']}" + (f"  (take {line['take'] + attempt})" if attempt else ""))
+                print(f"  {target.name}  {line['text']}" + (f"  (seed +{line['take'] * TAKES + attempt})" if attempt else ""))
             hashes[row["id"]] = digest
             lengths[row["id"]] = mp3_ms(target)
     finally:
