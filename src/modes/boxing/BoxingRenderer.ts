@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { beginHud, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, beginHud, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { GUARD_GLOVES, KO_MS, LEVELS, ROUND_MS, SWING_MS, ZONE_X, ZONE_Y, type BoxingState } from './BoxingState'
 import type { Hand, PunchInput } from './PunchInput'
@@ -680,11 +680,11 @@ export class BoxingRenderer {
     const ctx = this.ctx
     const { width, scale, compact } = beginHud(ctx, this.view)
     const pad = 16
-    // Timer: a ring that runs down
+    // Timer: a ring that runs down, below the Back button
     const left = state.remainingMs / ROUND_MS
     const tr = 40
     const tx = pad + tr
-    const ty = pad + tr
+    const ty = BACK_BOTTOM / scale + 8 + tr
     ctx.fillStyle = '#FFFFFF'
     ctx.strokeStyle = INK
     ctx.lineWidth = 5

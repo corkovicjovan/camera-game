@@ -2,7 +2,7 @@ import { LM } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
   BEAT_MS, FREEZE_MS, RESULT_MS, type Grade, type MirrorState
@@ -686,13 +686,17 @@ export class MirrorRenderer {
     const ctx = this.ctx
     const { width } = this
     const badgeR = 38
-    const top = 16 + badgeR
+    // The badges sit right of the Back button (the right badge as far in from its edge) while a
+    // ribbon of 240 still fits between them; else the badges and the ribbon go below Back
+    const beside = BACK_RIGHT + badgeR * 2 + 16 + 120 < width / 2
+    const side = beside ? BACK_RIGHT : 16
+    const top = beside ? 16 + badgeR : BACK_BOTTOM + 8 + badgeR
 
     // Score badges
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (let i = 0; i < (this.solo ? 1 : 2); i++) {
-      const x = i === 0 ? 16 + badgeR : width - 16 - badgeR
+      const x = i === 0 ? side + badgeR : width - side - badgeR
       const leading = state.players[i].score > state.players[1 - i].score
       const r = badgeR * (leading ? 1 + Math.sin(now / 200) * 0.04 : 1)
       ctx.beginPath()
@@ -722,11 +726,11 @@ export class MirrorRenderer {
     const color = this.solo && leaderMoves ? COACH : COLORS[who]
     const deep = this.solo && leaderMoves ? COACH_DEEP : DEEP[who]
     ctx.font = BANNER_FONT
-    const w = Math.min(width - 2 * (16 + badgeR * 2 + 16), ctx.measureText(text).width + 130)
+    const w = Math.min(width - 2 * (side + badgeR * 2 + 16), ctx.measureText(text).width + 130)
     const h = 64
     const x = (width - w) / 2
     const bounce = state.phase === 'show' ? Math.max(0, 1 - state.phaseTime / 300) : 0
-    const y = 14 - bounce * 90
+    const y = (beside ? 14 : BACK_BOTTOM + 8) - bounce * 90
     roundRect(ctx, x, y, w, h, h / 2)
     ctx.fillStyle = color
     ctx.fill()

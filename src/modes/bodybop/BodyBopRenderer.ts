@@ -2,7 +2,7 @@ import { POINT_PARTS, type BodyPart } from '../../game/bodyPoints'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { COMBO_BONUS_FROM, GROW_MS, ROUND_MS, WOBBLE_MS, type BodyBopState, type Bubble } from './BodyBopState'
 import { lang } from '../../i18n'
 import { t } from './text'
@@ -65,6 +65,8 @@ function easeOutBack(k: number): number {
 /** Draws the sky, the player, the rings on the called part, the bubbles, the effects and the HUD. */
 export class BodyBopRenderer {
   private width = 0
+  /** The top of the score: below the Back button, in CSS pixels. */
+  private hudTop = BACK_BOTTOM + 8
   private height = 0
   private background: HTMLCanvasElement | null = null
   private readonly bubbles = new Map<BodyPart, HTMLCanvasElement>()
@@ -99,6 +101,7 @@ export class BodyBopRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 8
     this.background = createLayer(view, paintSky, { margin: MARGIN, opaque: true })
     preloadArt(...PARTS.map(bubbleArt))
   }
@@ -340,14 +343,14 @@ export class BodyBopRenderer {
     const ctx = this.ctx
     const narrow = this.width < 600
     ctx.textBaseline = 'top'
-    // Score, top left
+    // Score, top left below the Back button
     ctx.font = SCORE_FONT
     ctx.textAlign = 'left'
-    drawOutlinedText(ctx, String(state.score), 20, 14, 'white', 8)
+    drawOutlinedText(ctx, String(state.score), 20, this.hudTop, 'white', 8)
     if (state.combo >= 3) {
       ctx.font = SMALL_FONT
       const bonus = state.combo >= COMBO_BONUS_FROM ? ' · 2x' : ''
-      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${bonus}`, 20, 76, '#FFD23F', 5)
+      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${bonus}`, 20, this.hudTop + 62, '#FFD23F', 5)
     }
     // Time left, top right: a shrinking bar under the seconds
     const seconds = Math.ceil(state.remaining / 1000)

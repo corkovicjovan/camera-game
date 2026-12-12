@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
 import { playerName } from '../../i18n'
@@ -23,6 +23,8 @@ const MARK_FOLLOW = 0.35
 /** Size of the hearts on the player cards, and the card and marker text. */
 const CARD_HEART = 30
 const CARD_FONT = `800 24px ${FONT_FAMILY}`
+/** The player cards go right of the Back button while they keep this share of their size; smaller, they go below it. */
+const MIN_RIGHT_OF_BACK = 0.7
 const MARK_FONT = `800 20px ${FONT_FAMILY}`
 
 type ParticleKind = 'confetti' | 'flake' | 'spark'
@@ -313,7 +315,7 @@ export class FreezeRenderer {
    * and during a freeze a shake meter that fills while the player moves. Returns the row bottom.
    */
   private drawCards(state: FreezeState, now: number): number {
-    const top = 10
+    let top = 10
     const players = state.players
     if (players.length === 0) return top
     const ctx = this.ctx
@@ -335,10 +337,22 @@ export class FreezeRenderer {
       total += w + gap
     }
     const hud = beginHud(ctx, this.view)
-    const scale = Math.min(1, (hud.width - 24) / total)
+    let scale = Math.min(1, (hud.width - 24) / total)
+    let left = hud.width / 2 - (total * scale) / 2
+    // Clear of the Back button: right of it while the cards stay big enough, else below it
+    const backRight = BACK_RIGHT / hud.scale
+    if (left < backRight) {
+      const room = hud.width - backRight - 12
+      if (room / total >= MIN_RIGHT_OF_BACK) {
+        scale = Math.min(1, room / total)
+        left = backRight + (room - total * scale) / 2
+      } else {
+        top = BACK_BOTTOM / hud.scale + 6
+      }
+    }
     const judging = state.phase === 'freeze' && now >= state.judgeFrom
     ctx.save()
-    ctx.translate(hud.width / 2 - (total * scale) / 2, top)
+    ctx.translate(left, top)
     ctx.scale(scale, scale)
     let x = 0
     players.forEach((p, i) => {

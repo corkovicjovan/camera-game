@@ -21,6 +21,18 @@ export interface Viewport {
 
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
 
+/**
+ * The Back button (styles.css `.back-button`: 12 px below the safe top, 52 px high) ends this
+ * many CSS pixels below the safe top. A HUD part in the top left corner starts below it.
+ */
+export const BACK_BOTTOM = 64
+
+/**
+ * The Back button ends before this many CSS pixels from the safe left edge, in every language
+ * (the Serbian "Nazad" is the widest). A HUD part at the top edge starts right of it.
+ */
+export const BACK_RIGHT = 150
+
 let insetProbe: HTMLDivElement | null = null
 
 /** The safe-area insets of the screen (`env(safe-area-inset-*)`), read from a hidden element. */

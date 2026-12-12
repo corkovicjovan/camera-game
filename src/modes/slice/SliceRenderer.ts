@@ -1,7 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FREE_MS, LIVES, POWER_MS, type SliceState } from './SliceState'
 import { FRUITS, TRAIL_POINTS, type Blade, type Thing } from './types'
@@ -25,6 +25,8 @@ const BIG_FONT = `800 44px ${FONT_FAMILY}`
 
 export class SliceRenderer {
   private width = 0
+  /** The top of the hearts: below the Back button, in CSS pixels. */
+  private hudTop = BACK_BOTTOM + 8
   private height = 0
   private body: BodyLayers | null = null
   private aspect = 4 / 3
@@ -65,6 +67,7 @@ export class SliceRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.hudTop = view.safe.top + BACK_BOTTOM + 8
     this.scene.setLayer(view, (ctx, width, height) => {
       if (!this.scene.paint(ctx, 0, 0, width, height)) paintBoard(ctx, width, height)
     }, { margin: 20, opaque: true })
@@ -484,14 +487,14 @@ export class SliceRenderer {
     ctx.font = SMALL_FONT
     drawOutlinedText(ctx, t('best', { n: best }), cx, 84, 'rgba(255, 255, 255, 0.95)', 4)
 
-    // Hearts, top left. A lost heart swells and fades out; a heart won back pops in.
+    // Hearts, top left below the Back button. A lost heart swells and fades out; a heart won back pops in.
     // Right after a loss the other hearts glow: they are safe for a moment.
     const safe = state.time < state.graceUntil && !state.isOver
     // Smaller on a narrow phone screen, so they stay clear of the score
     const hs = Math.min(1, this.width / 760)
     for (let i = 0; i < LIVES; i++) {
       const x = 16 + 28 * hs + i * 58 * hs
-      const y = 46
+      const y = this.hudTop + 28 * hs
       if (i < state.lives) {
         if (safe) {
           const g = (50 + Math.sin(now / 100) * 6) * hs
@@ -515,7 +518,7 @@ export class SliceRenderer {
       ctx.font = SMALL_FONT
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
-      drawOutlinedText(ctx, t('warmUp', { n: Math.ceil((FREE_MS - state.time) / 1000) }), 20, 82, '#B8F5CF', 4)
+      drawOutlinedText(ctx, t('warmUp', { n: Math.ceil((FREE_MS - state.time) / 1000) }), 20, this.hudTop + 64 * hs, '#B8F5CF', 4)
     }
 
     if (state.power) this.drawPowerTimer(state, now)

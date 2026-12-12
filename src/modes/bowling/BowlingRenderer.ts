@@ -2,7 +2,7 @@ import { LM } from '../../pose/PoseDetector'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Insets, type Viewport } from '../../renderer/canvas'
 import { getSprite } from '../../renderer/sprites'
 import { RESULT_MS, type BowlingGame, type Outcome } from './BowlingGame'
 import {
@@ -42,6 +42,8 @@ const HINT_MS = 1700
 /** Swing hint arm angles from hanging down, radians: back, and forward at the release. */
 const HINT_BACK = 1.0
 const HINT_FORWARD = 1.15
+/** The score sheet needs this width for 5 frames (the last one has 3 boxes); narrower, it goes below Back. */
+const MIN_SHEET_WIDTH = 520
 
 const WOOD = '#F3C98C'
 const WOOD_DARK = '#E2B072'
@@ -92,6 +94,7 @@ interface Banner {
 export class BowlingRenderer {
   private width = 0
   private height = 0
+  private safe: Insets = NO_INSETS
   private readonly scene = new Scene('bowling-hall')
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
@@ -136,6 +139,7 @@ export class BowlingRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.safe = view.safe
     this.focal = Math.min(view.height * 1.4, view.width * 1.1)
     this.cx = view.width / 2
     this.cy = view.height * 0.52
@@ -809,14 +813,25 @@ export class BowlingRenderer {
 
   private drawScoreSheet(game: BowlingGame, now: number): void {
     const ctx = this.ctx
-    const width = Math.min(this.width - 20, 860)
-    const x0 = (this.width - width) / 2
+    let width = Math.min(this.width - 20, 860)
+    let x0 = (this.width - width) / 2
+    let top = 8
+    // Clear of the Back button: right of it while the sheet still fits there, else below it
+    const left = this.safe.left + BACK_RIGHT
+    if (x0 < left) {
+      const room = this.width - left - 10
+      if (room >= MIN_SHEET_WIDTH) {
+        x0 = left
+        width = room
+      } else {
+        top = this.safe.top + BACK_BOTTOM + 8
+      }
+    }
     const nameW = 92
     const totalW = 86
     const { frames } = game.tuning
     const cellW = (width - nameW - totalW) / frames
     const rowH = 46
-    const top = 8
     const scores = game.scores()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
