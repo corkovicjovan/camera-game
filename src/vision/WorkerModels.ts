@@ -26,8 +26,8 @@ export interface WorkerFrame {
   times: FrameTimes
   /** Time in the worker to make the silhouette picture from the masks, ms. */
   maskMs: number
-  /** When the worker posted the message: performance.timeOrigin + performance.now(), ms. */
-  postedAt: number
+  /** Time in the worker from the frame message to this message, ms. */
+  workerMs: number
   error?: string
 }
 
@@ -48,9 +48,14 @@ type Spread<T> = T extends unknown ? Omit<T, 'id'> : never
  */
 export class WorkerModels implements ModelHost {
   readonly path = 'worker'
-  /** Gets each frame result, with the time the message took to arrive, ms. */
+  /**
+   * Gets each frame result, with the time the two messages took (the frame to the worker and
+   * the result back): the round trip on this thread's clock minus the time in the worker, ms.
+   */
   onFrame: (result: WorkerFrame, messageMs: number) => void = (result) => result.mask?.close()
   private readonly worker: Worker
+  /** When the frame in the worker was sent (one at a time, see visionPath.FrameGate). */
+  private sentAt = 0
   private nextId = 1
   private readonly pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
   private onProgress?: (fraction: number) => void
@@ -60,7 +65,7 @@ export class WorkerModels implements ModelHost {
     this.worker = new Worker(new URL('./vision.worker.ts', import.meta.url), { type: 'module' })
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === 'frame') {
-        this.onFrame(data, performance.timeOrigin + performance.now() - data.postedAt)
+        this.onFrame(data, performance.now() - this.sentAt - data.workerMs)
       } else if (data.type === 'progress') {
         this.onProgress?.(data.fraction)
       } else {
@@ -117,6 +122,7 @@ export class WorkerModels implements ModelHost {
   /** Moves the camera frame to the worker; the result comes back to `onFrame`. */
   send(bitmap: ImageBitmap, job: FrameJob, generation: number): void {
     const message: ToWorker = { type: 'frame', bitmap, job, generation }
+    this.sentAt = performance.now()
     this.worker.postMessage(message, [bitmap])
   }
 

@@ -25,11 +25,12 @@ let models: VisionModels | null = null
 let queue: Promise<void> = Promise.resolve()
 
 scope.onmessage = ({ data }) => {
-  queue = queue.then(() => handle(data))
+  const received = performance.now()
+  queue = queue.then(() => handle(data, received))
 }
 
-async function handle(message: ToWorker): Promise<void> {
-  if (message.type === 'frame') return runFrame(message)
+async function handle(message: ToWorker, received: number): Promise<void> {
+  if (message.type === 'frame') return runFrame(message, received)
   if (message.type === 'forget') return models?.forget()
   try {
     scope.postMessage({ type: 'done', id: message.id, value: await setup(message) })
@@ -55,9 +56,9 @@ function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promis
   }
 }
 
-function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame' }>): void {
+function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame' }>, received: number): void {
   const result: WorkerFrame = {
-    type: 'frame', generation, frame: null, mask: null, times: { pose: 0, hands: 0, faces: 0 }, maskMs: 0, postedAt: 0
+    type: 'frame', generation, frame: null, mask: null, times: { pose: 0, hands: 0, faces: 0 }, maskMs: 0, workerMs: 0
   }
   try {
     if (!models) throw new Error('Vision worker: init first')
@@ -74,7 +75,7 @@ function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame'
     // The color reader and the face crops are done with the frame
     bitmap.close()
   }
-  result.postedAt = performance.timeOrigin + performance.now()
+  result.workerMs = performance.now() - received
   scope.postMessage(result, result.mask ? [result.mask] : [])
 }
 

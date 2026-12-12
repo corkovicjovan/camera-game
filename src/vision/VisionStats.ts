@@ -107,7 +107,7 @@ export interface VisionSummary {
   dropShare: number
   /** Worker path: time in the worker to make the silhouette picture from the masks. */
   maskMakeMs: number
-  /** Worker path: time a result message takes to arrive, with the silhouette picture and without. */
+  /** Worker path: time of the frame message and the result message together, with the silhouette picture and without. */
   maskMessageMs: number
   messageMs: number
   delegate: string
