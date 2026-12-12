@@ -17,7 +17,7 @@ export const mode: ModeDefinition = {
     return {
       resize: (view) => game.resize(view),
       reset: () => {
-        game.reset(context.level)
+        game.reset(context.level, context.seated)
         simProgress('moves danced Good or Perfect', 1, () => game.goodMoves)
       },
       onPose: ({ players: [person] }) => { if (person) game.onPose(person.landmarks) },

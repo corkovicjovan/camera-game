@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 1,
   body: 'arms',
+  seated: 'chair',
   customView: true,
   order: 25,
   findHint: 'Step back so the camera sees your hands and head',

@@ -23,6 +23,8 @@
 // tutorial, <id>.png after 3 s of play, <id>-slow.png after the slow frames, and <id>-main.png
 // once the main action happened.
 // Set LOOK to camera, shadow or avatar to play in that display mode (default: the first one).
+// Set SEATED=1, CALM=1 or BIG=1 to play with "I play sitting down", "Calm effects" or "Bigger
+// text" on (Settings, src/game/access.ts).
 // Set CHROME to use another browser binary (default: Google Chrome in /Applications).
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -216,6 +218,11 @@ try {
   // The page never speaks
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'speechSynthesis.speak = (u) => setTimeout(() => u.onend?.(new Event("end")), 10); speechSynthesis.cancel = () => {}'
+  })
+  // The "Play your way" switches of Settings, before the app reads them
+  const access = { seated: !!process.env.SEATED, calm: !!process.env.CALM, bigText: !!process.env.BIG }
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => { const key = 'camera-game-settings'; const saved = JSON.parse(localStorage.getItem(key) || '{}'); localStorage.setItem(key, JSON.stringify({ ...saved, ...${JSON.stringify(access)} })) })()`
   })
 
   for (const id of games) {

@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 2,
   body: 'body',
+  seated: 'chair',
   order: 50,
   findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   sprites: [

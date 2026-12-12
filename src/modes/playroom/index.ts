@@ -21,7 +21,7 @@ const LAND_CHEER = 'A butterfly! Hold still!'
 const LAND_CHEER_MS = 20000
 /** What the voice says when each scene starts, in the order of the scenes. */
 const INTROS = [
-  'Let it snow! Stand still and catch the snow. Then shake it off!',
+  'Let it snow! Hold still and catch the snow. Then shake it off!',
   'Hold out your hand and stay still. A butterfly may land on it!',
   'Pop the space bubbles! Every bubble sings a note.'
 ] as const

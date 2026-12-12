@@ -1,6 +1,7 @@
 /**
  * The choices of the Settings screen that have no store of their own: music and voice
- * volume, which camera to use, the mirror and the menu filter. One JSON value in
+ * volume, which camera to use, the mirror, the menu filter and the "Play your way" switches
+ * (seated play, calm effects, bigger text; see game/access). One JSON value in
  * localStorage. The other choices keep their own stores: display mode and costume
  * (renderer/player), difficulty (level.ts), mute (Game.ts), voice on or off (audio/Voice),
  * Lite (vision/lite).
@@ -26,10 +27,17 @@ export interface Settings {
   readonly filter: boolean
   readonly filterAge: GameAge
   readonly filterPlayers: 1 | 2
+  /** "I play sitting down": games read the upper body only, see game/seated. */
+  readonly seated: boolean
+  /** "Calm effects": less screen shake, flashes, confetti and fast moves. The device setting for less motion turns them on too. */
+  readonly calm: boolean
+  /** "Bigger text": the menu, the panels and the game HUD. */
+  readonly bigText: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  music: 1, voice: 1, camera: 'front', mirror: true, filter: false, filterAge: 5, filterPlayers: 1
+  music: 1, voice: 1, camera: 'front', mirror: true, filter: false, filterAge: 5, filterPlayers: 1,
+  seated: false, calm: false, bigText: false
 }
 
 /** The menu filter that applies now; null while it is off. */
@@ -71,7 +79,10 @@ export function parseSettings(raw: string | null): Settings {
     mirror: typeof stored.mirror === 'boolean' ? stored.mirror : DEFAULT_SETTINGS.mirror,
     filter: stored.filter === true,
     filterAge: stored.filterAge === 3 || stored.filterAge === 5 || stored.filterAge === 7 ? stored.filterAge : DEFAULT_SETTINGS.filterAge,
-    filterPlayers: stored.filterPlayers === 2 ? 2 : 1
+    filterPlayers: stored.filterPlayers === 2 ? 2 : 1,
+    seated: stored.seated === true,
+    calm: stored.calm === true,
+    bigText: stored.bigText === true
   }
 }
 

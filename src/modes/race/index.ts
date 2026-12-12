@@ -132,7 +132,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
     },
 
     reset() {
-      state.reset(context.level)
+      state.reset(context.level, context.seated)
       renderer.clearEffects()
       simHurdle[0] = simHurdle[1] = -1
       if (solo) state.ghost = loadGhost(context.level)

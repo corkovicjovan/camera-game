@@ -1,7 +1,8 @@
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoint, type HitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
-import type { TrackedPerson } from '../../pose/PoseDetector'
+import { LM, type TrackedPerson } from '../../pose/PoseDetector'
+import { bodyCenter } from '../../pose/players'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
 import { LEVELS, type Tuning } from './levels'
@@ -40,6 +41,12 @@ const MAX_BALLS = 2
 const LOST_MS = 500
 /** Where the head point sits for hitting: the middle of the head, a bit above the nose. */
 const HEAD = { lift: 0.03, size: 1.5 }
+/**
+ * Seated play: a hand reaches this many shoulder widths to the side of the body middle (half
+ * the shoulders and an arm, a little less to be comfortable). A seated kid cannot run under
+ * the ball, so serves and hits come down within this reach.
+ */
+const SEATED_REACH = 1.7
 
 export type Phase = 'serve' | 'play' | 'point'
 
@@ -73,6 +80,9 @@ export interface Player {
   presence: number
   /** Left hand, right hand, head. */
   points: HitPoints
+  /** Body middle on screen in px, NaN before the first pose, and how far a hand reaches to its side, px. */
+  centerX: number
+  reach: number
 }
 
 /** What happened during an update, for sounds and effects. */
@@ -92,7 +102,7 @@ export interface VolleyEvents {
 }
 
 function player(): Player {
-  return { score: 0, seenAt: -Infinity, presence: 1, points: newHitPoints() }
+  return { score: 0, seenAt: -Infinity, presence: 1, points: newHitPoints(), centerX: NaN, reach: 0 }
 }
 
 function ball(): Ball {
@@ -137,6 +147,8 @@ export class VolleyState {
   private readonly count: number
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
+  /** Seated play (set in reset): the ball comes down within arm reach of the kid. */
+  private seated = false
 
   constructor(private readonly events: VolleyEvents, readonly solo = false) {
     for (let i = 0; i < MAX_BALLS; i++) this.balls.push(ball())
@@ -212,8 +224,9 @@ export class VolleyState {
   }
 
   /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
     this.clock = 0
     this.lastSecond = Math.ceil(this.roundMs / 1000)
     this.final = false
@@ -247,7 +260,12 @@ export class VolleyState {
     const r = this.handRadius
     for (let i = 0; i < this.count; i++) {
       const person = bySide[i]
-      if (person && aimHitPoints(this.players[i].points, person, rect, r, HEAD)) this.players[i].seenAt = now
+      if (!person) continue
+      const p = this.players[i]
+      if (aimHitPoints(p.points, person, rect, r, HEAD)) p.seenAt = now
+      const lm = person.landmarks
+      p.centerX = rect.x + bodyCenter(person) * rect.width
+      p.reach = Math.abs(lm[LM.leftShoulder].x - lm[LM.rightShoulder].x) * rect.width * SEATED_REACH
     }
   }
 
@@ -325,7 +343,7 @@ export class VolleyState {
     const b = this.balls[0]
     // Keep-up: the ball floats over the middle, where the kid stands
     const x = this.solo ? this.width * (0.4 + Math.random() * 0.2) : this.server === 0 ? this.width * 0.25 : this.width * 0.75
-    this.launch(b, false, x, this.height * 0.32)
+    this.launch(b, false, this.withinReach(this.server, 0.5, x), this.height * 0.32)
     b.hoverUntil = this.clock + this.tuning.serveHoverMs
     this.events.serve(this.server, b)
   }
@@ -479,9 +497,16 @@ export class VolleyState {
     const flight = up / g + Math.sqrt(2 * Math.max(0, this.groundY - top) / g)
     // Aim for the middle of the other half; the swing moves the aim a bit
     const swing = clamp(pt.vx * 8, -this.width * 0.1, this.width * 0.1)
-    const targetX = this.solo
+    let targetX = this.solo
       ? clamp(b.x + toward * this.width * (0.05 + Math.random() * 0.12) + swing, this.width * 0.2, this.width * 0.8)
       : mid + toward * this.width * (0.2 + Math.random() * 0.1) + swing
+    // Seated: down within reach of the kid who plays it next (the same kid in keep-up)
+    if (this.seated) {
+      const next = this.solo ? 0 : ((1 - i) as 0 | 1)
+      const p = this.players[next]
+      const offset = Number.isNaN(p.centerX) ? 0 : clamp(targetX - p.centerX, -p.reach, p.reach) / Math.max(1, p.reach)
+      targetX = this.withinReach(next, (offset + 1) / 2, targetX)
+    }
     let vx = ((targetX - b.x) / flight) * (this.solo ? 1 : 1.15)
 
     // Near the net and low: go up first, so the arc clears the net top
@@ -527,10 +552,24 @@ export class VolleyState {
     this.partyDone = true
     // The party ball drops on the side the main ball is leaving
     const x = main.vx > 0 ? this.width * 0.25 : this.width * 0.75
-    this.launch(b, true, x, this.height * 0.18)
+    this.launch(b, true, this.withinReach(main.vx > 0 ? 0 : 1, 0.5, x), this.height * 0.18)
     b.touched = true
     b.hoverUntil = this.clock + 700
     this.events.party(b)
+  }
+
+  /**
+   * Seated: x at `u` (0 left end, 1 right end) of the reach of player `i`, on their side of
+   * the net; `fallback` when not seated or before the first pose.
+   */
+  private withinReach(i: 0 | 1, u: number, fallback: number): number {
+    const p = this.players[i]
+    if (!this.seated || Number.isNaN(p.centerX) || p.reach <= 0) return fallback
+    const r = this.ballRadius
+    const mid = this.width / 2
+    const lo = this.solo || i === 0 ? r : mid + this.netHalf + r
+    const hi = this.solo || i === 1 ? this.width - r : mid - this.netHalf - r
+    return clamp(p.centerX + (u * 2 - 1) * p.reach, lo, Math.max(lo, hi))
   }
 
   /** True when the ball touched the sand: the rally is over. */

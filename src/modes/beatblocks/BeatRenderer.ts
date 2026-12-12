@@ -1,6 +1,8 @@
+import { calm, flashAlpha, particles, textScale } from '../../game/access'
 import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawPlayerMark } from '../../renderer/playerMarks'
 import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import type { BeatState, Block, BlockSpot } from './BeatState'
 import type { Dir, Hand } from './chart'
@@ -21,8 +23,8 @@ const MAX_POPUPS = 8
 /** A block wobbles this long after a wrong touch, ms of song time. */
 const BUMP_MS = 450
 
-const SCORE_FONT = `800 52px ${FONT_FAMILY}`
-const SMALL_FONT = `800 22px ${FONT_FAMILY}`
+const SCORE_SIZE = 52
+const SMALL_SIZE = 22
 
 /** One half of a cut block, flying apart. */
 interface Piece {
@@ -122,7 +124,7 @@ export class BeatRenderer {
         spin: half * 0.06
       })
     }
-    const count = perfect ? 22 : 14
+    const count = particles(perfect ? 22 : 14)
     for (let i = 0; i < count; i++) {
       const p = this.particles.find((p) => !p.active)
       if (!p) break
@@ -145,8 +147,9 @@ export class BeatRenderer {
     const f = this.clock.tick(now)
     const ctx = this.ctx
     const beat = state.started ? state.beat : now / 536
-    // 1 on the beat, falling to 0 before the next one
-    const pulse = Math.pow(1 - (((beat % 1) + 1) % 1), 3)
+    // 1 on the beat, falling to 0 before the next one (the music beats under 3 times a second);
+    // calm effects keep a quarter of the pulse
+    const pulse = flashAlpha(Math.pow(1 - (((beat % 1) + 1) % 1), 3))
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
@@ -223,8 +226,8 @@ export class BeatRenderer {
         const t = beat - b.note.beat
         y += t * t * s.size * 0.8
         alpha = Math.max(0, 1 - t / 2.5) * 0.6
-      } else if (beat > b.note.beat) {
-        // Late: a small shiver says "now!"
+      } else if (beat > b.note.beat && !calm()) {
+        // Late: a small shiver says "now!" (not with calm effects)
         x += Math.sin(beat * 40) * s.size * 0.03
       }
       const bump = (state.songMs - b.bumpAt) / BUMP_MS
@@ -235,8 +238,19 @@ export class BeatRenderer {
       }
       ctx.globalAlpha = alpha
       this.drawBlock(b.note.hand, b.note.dir, x, y, s.size * scale, 0)
+      this.drawHandMark(b.note.hand, x, y, s.size * scale)
     }
     ctx.globalAlpha = 1
+  }
+
+  /**
+   * The hand's shape on a block, upright in its outer top corner: a circle for the left hand,
+   * a triangle for the right (the shapes of drawPlayerMark). The hand points show the same
+   * shape, so the hands do not tell apart by blue and pink alone.
+   */
+  private drawHandMark(hand: Hand, x: number, y: number, size: number): void {
+    const side = hand === 0 ? -1 : 1
+    drawPlayerMark(this.ctx, hand, x + side * size * 0.3, y - size * 0.3, size * 0.15, 'white', HAND_DEEP[hand])
   }
 
   /** The block picture, turned so its arrow points the way to swipe; `clip` -1/1 draws one half. */
@@ -313,6 +327,7 @@ export class BeatRenderer {
       ctx.arc(pt.x, pt.y, r * 0.55, 0, Math.PI * 2)
       ctx.fill()
       ctx.stroke()
+      drawPlayerMark(ctx, h, pt.x, pt.y, r * 0.32, HAND_COLORS[h as Hand], HAND_DEEP[h as Hand])
     }
   }
 
@@ -334,7 +349,7 @@ export class BeatRenderer {
       ctx.arc(p.x, p.y, p.size * (0.4 + p.life * 0.6), 0, Math.PI * 2)
       ctx.fill()
     }
-    ctx.font = `800 ${Math.round(Math.min(40, this.width * 0.08))}px ${FONT_FAMILY}`
+    ctx.font = `800 ${Math.round(Math.min(40, this.width * 0.08) * textScale())}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of this.popups) {
@@ -354,15 +369,16 @@ export class BeatRenderer {
   private drawHud(state: BeatState): void {
     const ctx = this.ctx
     const narrow = this.width < 600
+    const big = textScale()
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
-    ctx.font = SCORE_FONT
+    ctx.font = `800 ${Math.round(SCORE_SIZE * big)}px ${FONT_FAMILY}`
     // Top left, below the Back button
     drawOutlinedText(ctx, String(state.score), 20, this.hudTop, 'white', 8)
     if (state.combo >= 2) {
-      ctx.font = SMALL_FONT
+      ctx.font = `800 ${Math.round(SMALL_SIZE * big)}px ${FONT_FAMILY}`
       const mult = state.multiplier > 1 ? ` · ${state.multiplier}x` : ''
-      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${mult}`, 20, this.hudTop + 58, '#FFD23F', 5)
+      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${mult}`, 20, this.hudTop + 58 * big, '#FFD23F', 5)
     }
     // Song progress, top right
     const barW = narrow ? 80 : 140
@@ -389,7 +405,7 @@ export class BeatRenderer {
       ctx.translate(this.width / 2, this.height * 0.3)
       ctx.scale(0.6 + 0.4 * k, 0.6 + 0.4 * k)
       const text = t(PART_KEYS[part.id])
-      const size = Math.round(Math.min(64, this.width * 0.11))
+      const size = Math.round(Math.min(64, this.width * 0.11) * textScale())
       ctx.font = `800 ${size}px ${FONT_FAMILY}`
       // A longer translation shrinks to fit the screen
       const fit = (this.width * 0.92) / ctx.measureText(text).width

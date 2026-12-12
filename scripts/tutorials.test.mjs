@@ -55,7 +55,9 @@ test('each step has its sentence in English and Serbian, and the voice says the 
 
 test('each step shows a move, a picture or emojis that exist', () => {
   for (const { folder, tour } of tutorials) {
-    for (const { text, demo } of tour.steps) {
+    // The seated variant of a step (game/seated) shows its own demo, or the one of its step
+    const seated = tour.steps.flatMap((step) => (step.seated ? [{ ...step, ...step.seated }] : []))
+    for (const { text, demo } of [...tour.steps, ...seated]) {
       assert.ok(demo, `${folder} ${text}: no demo; kids who cannot read need a picture or a move`)
       if ('poses' in demo) {
         assert.ok(demo.poses.length > 0, `${folder} ${text}: no poses`)

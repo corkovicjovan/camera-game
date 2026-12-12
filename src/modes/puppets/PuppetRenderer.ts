@@ -1,5 +1,6 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { Scene } from '../../game/art'
+import { textScale } from '../../game/access'
 import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
 import { displayShowsCamera } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
@@ -21,9 +22,14 @@ const HINGE_X = -0.55
 const HINGE_Y = 0.2
 const MOUTH_COLOR = '#5A0F2A'
 
-const SCORE_FONT = `800 48px ${FONT_FAMILY}`
-const COMBO_FONT = `800 30px ${FONT_FAMILY}`
-const TIME_FONT = `800 22px ${FONT_FAMILY}`
+/** Text sizes, px, before "Bigger text" (textScale). */
+const SCORE_SIZE = 48
+const COMBO_SIZE = 30
+const TIME_SIZE = 22
+
+function font(size: number): string {
+  return `800 ${Math.round(size * textScale())}px ${FONT_FAMILY}`
+}
 
 /** Mixes two '#rrggbb' colors; t = 0 gives a. */
 function mix(a: string, b: string, t: number): string {
@@ -410,7 +416,7 @@ export class PuppetRenderer {
     const r = p.r * p.grow
     const pop = Math.min(1, age / 140)
     const fade = Math.min(1, (BUBBLE_MS - age) / 200)
-    const size = Math.max(20, Math.min(34, r * 0.4)) * (0.6 + 0.4 * pop)
+    const size = Math.max(20, Math.min(34, r * 0.4)) * (0.6 + 0.4 * pop) * textScale()
     // Above the head, toward the snout
     const x = Math.min(this.width - 120, Math.max(120, p.x + p.ax * r * 0.4))
     const y = Math.max(this.height * VALANCE + size * 1.5, p.y - r * 1.55 - size)
@@ -503,7 +509,7 @@ export class PuppetRenderer {
     ctx.textBaseline = 'middle'
     for (const popup of state.popups) {
       const t = (now - popup.at) / POPUP_MS
-      const size = (popup.big ? 52 : 38) * (t < 0.15 ? 0.6 + t / 0.15 * 0.4 : 1)
+      const size = (popup.big ? 52 : 38) * (t < 0.15 ? 0.6 + t / 0.15 * 0.4 : 1) * textScale()
       ctx.globalAlpha = t < 0.7 ? 1 : (1 - t) / 0.3
       ctx.font = `800 ${size}px ${FONT_FAMILY}`
       drawOutlinedText(ctx, popup.text, popup.x, popup.y - t * 60, popup.color, 7)
@@ -519,16 +525,16 @@ export class PuppetRenderer {
     // Below the Back button, which is wider in Serbian ("Nazad")
     const top = this.hudTop
     drawSprite(ctx, 'puppets-cookie', left + 24, top + 28, 52)
-    ctx.font = SCORE_FONT
+    ctx.font = font(SCORE_SIZE)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, String(state.score), left + 56, top + 30, 'white', 8)
 
     if (state.multiplier > 1) {
       const pop = Math.max(0, 1 - (now - state.comboAt) / 300)
-      ctx.font = COMBO_FONT
+      ctx.font = font(COMBO_SIZE)
       ctx.save()
-      ctx.translate(left + 8, top + 78)
+      ctx.translate(left + 8, top + 30 + 48 * textScale())
       ctx.scale(1 + pop * 0.4, 1 + pop * 0.4)
       drawOutlinedText(ctx, `x${state.multiplier}`, 0, 0, '#FFD23F', 6)
       ctx.restore()
@@ -550,7 +556,7 @@ export class PuppetRenderer {
     ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + (remaining / ROUND_MS) * Math.PI * 2)
     ctx.closePath()
     ctx.fill()
-    ctx.font = TIME_FONT
+    ctx.font = font(TIME_SIZE)
     ctx.textAlign = 'center'
     drawOutlinedText(ctx, String(Math.ceil(remaining / 1000)), x, y + 1, 'white', 5)
   }

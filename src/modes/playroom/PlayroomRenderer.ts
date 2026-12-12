@@ -1,3 +1,4 @@
+import { textScale } from '../../game/access'
 import { artReady, drawCover, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
@@ -109,7 +110,7 @@ export class PlayroomRenderer {
     const alpha = cycle < 6 ? Math.min(1, cycle, 6 - cycle) : 0
     if (alpha <= 0) return
     ctx.globalAlpha = alpha
-    ctx.font = `800 ${Math.round(Math.min(22, width * 0.045))}px ${FONT_FAMILY}`
+    ctx.font = `800 ${Math.round(Math.min(22, width * 0.045) * textScale())}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
     drawOutlinedText(ctx, t('hint'), width / 2, y + 26, 'white', 5)

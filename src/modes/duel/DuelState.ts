@@ -1,7 +1,7 @@
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
 import { segmentDistanceSq } from '../../game/math'
-import type { TrackedPerson } from '../../pose/PoseDetector'
+import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { bodyCenter } from '../../pose/players'
 import { coverRect } from '../../renderer/body'
 import { FRAME_MS } from '../../game/types'
@@ -28,6 +28,12 @@ const LOST_MS = 500
 const HEAD = { lift: 0, size: 1.4 }
 /** Solo: share of the 2-player spawn gap; one balloon at a time instead of a pair. */
 const SOLO_INTERVAL = 0.65
+/**
+ * Seated play: a hand reaches this many shoulder widths to the side of the body middle (half
+ * the shoulders and an arm, a little less to be comfortable). A seated kid cannot step to a
+ * balloon at the edge, so the balloons rise within this reach.
+ */
+const SEATED_REACH = 1.7
 
 export interface Balloon {
   active: boolean
@@ -54,6 +60,8 @@ export interface Player {
   presence: number
   /** Body middle on screen in px, NaN before the first pose. */
   centerX: number
+  /** How far a hand reaches to the side of the body middle, px; 0 before the first pose. */
+  reach: number
   /** Left hand, right hand, head. */
   points: HitPoints
 }
@@ -69,7 +77,7 @@ export interface DuelEvents {
 
 function player(): Player {
   return {
-    score: 0, pops: 0, seenAt: -Infinity, frozenUntil: 0, stunnedUntil: 0, presence: 1, centerX: NaN,
+    score: 0, pops: 0, seenAt: -Infinity, frozenUntil: 0, stunnedUntil: 0, presence: 1, centerX: NaN, reach: 0,
     points: newHitPoints()
   }
 }
@@ -96,6 +104,8 @@ export class DuelState {
   private readonly count: number
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
+  /** Seated play (set in reset): the balloons rise within arm reach of each kid. */
+  private seated = false
 
   constructor(private readonly events: DuelEvents, readonly solo = false) {
     this.count = solo ? 1 : 2
@@ -148,8 +158,9 @@ export class DuelState {
   }
 
   /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
     this.clock = 0
     this.spawnTimer = 0
     this.lastSecond = Math.ceil(this.roundMs / 1000)
@@ -203,6 +214,8 @@ export class DuelState {
       if (!person) continue
       const p = this.players[i]
       p.centerX = rect.x + bodyCenter(person) * rect.width
+      const lm = person.landmarks
+      p.reach = Math.abs(lm[LM.leftShoulder].x - lm[LM.rightShoulder].x) * rect.width * SEATED_REACH
       if (aimHitPoints(p.points, person, rect, r, HEAD)) p.seenAt = now
     }
   }
@@ -337,13 +350,28 @@ export class DuelState {
     const r = Math.min(this.height * 0.068, span * 0.2) * big
     const wobble = r * (0.25 + Math.random() * 0.5)
     const margin = r + wobble + 8
-    const x = margin + Math.random() * Math.max(0, span - margin * 2)
+    const u = Math.random()
+    const x = margin + u * Math.max(0, span - margin * 2)
     const speed = (kind === 'gold' ? 0.0058 : 0.0034 + Math.random() * 0.0022) * (1.15 - big * 0.2) *
       this.tuning.riseSpeed
     const variant = Math.floor(Math.random() * 2)
     const phase = Math.random() * Math.PI * 2
-    this.spawn(0, kind, variant, x, r, speed, phase, wobble)
-    if (!this.solo) this.spawn(1, kind, variant, this.width - x, r, speed, phase + Math.PI, wobble)
+    // Seated: around each kid instead, mirrored, so both sides still get the same chances
+    const x0 = this.seated ? this.withinReach(0, u, margin, x) : x
+    const x1 = this.seated ? this.withinReach(1, 1 - u, margin, this.width - x) : this.width - x
+    this.spawn(0, kind, variant, x0, r, speed, phase, wobble)
+    if (!this.solo) this.spawn(1, kind, variant, x1, r, speed, phase + Math.PI, wobble)
+  }
+
+  /** Seated: x of a balloon for side `i` at `u` (0-1) of the kid's reach, on that side; `fallback` before the first pose. */
+  private withinReach(i: 0 | 1, u: number, margin: number, fallback: number): number {
+    const p = this.players[i]
+    if (Number.isNaN(p.centerX) || p.reach <= 0) return fallback
+    const half = this.width / 2
+    const lo = this.solo || i === 0 ? margin : half + margin
+    const hi = this.solo || i === 1 ? this.width - margin : half - margin
+    const x = p.centerX + (u * 2 - 1) * p.reach
+    return Math.min(Math.max(x, lo), Math.max(lo, hi))
   }
 
   private spawn(side: 0 | 1, kind: BalloonKind, variant: number, x: number, r: number,

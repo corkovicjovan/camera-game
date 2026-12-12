@@ -485,6 +485,28 @@ export type VoiceLineId =
   | 'tutorial.mirror.tip'
   | 'tutorial.race.goal'
   | 'tutorial.bowling.goal'
+  | 'seated.find_one'
+  | 'seated.find_two'
+  | 'seated.nobody'
+  | 'seated.move_left'
+  | 'seated.move_right'
+  | 'seated.move_back'
+  | 'seated.cal_tpose'
+  | 'tutorial.stars.move_seated'
+  | 'tutorial.runner.move_seated'
+  | 'tutorial.runner.tip_seated'
+  | 'tutorial.bodybop.move_seated'
+  | 'tutorial.goalie.tip_seated'
+  | 'tutorial.bowling.move_seated'
+  | 'tutorial.sportsday.move_seated'
+  | 'tutorial.sportsday.tip_seated'
+  | 'tutorial.dance.move_seated'
+  | 'tutorial.shapewall.move_seated'
+  | 'tutorial.race.move_seated'
+  | 'tutorial.race.tip_seated'
+  | 'sports.longjump_seated'
+  | 'sports.javelin_seated'
+  | 'sports.hands_up'
 
 export interface VoiceClip {
   readonly id: VoiceLineId
@@ -747,13 +769,13 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "ten in a row": [{"id": "beat.ten", "file": "voice/en/beat.ten.0ee45298.mp3", "ms": 1063}],
   "twenty in a row": [{"id": "beat.twenty", "file": "voice/en/beat.twenty.ab63e693.mp3", "ms": 1485}],
   "beat master": [{"id": "beat.master", "file": "voice/en/beat.master.d400015a.mp3", "ms": 1059}],
-  "blue blocks: left hand": [{"id": "beat.blue_left", "file": "voice/en/beat.blue_left.893dc230.mp3", "ms": 1269}],
-  "pink blocks: right hand": [{"id": "beat.pink_right", "file": "voice/en/beat.pink_right.18850be7.mp3", "ms": 1256}],
+  "blue circles: left hand": [{"id": "beat.blue_left", "file": "voice/en/beat.blue_left.438b9df6.mp3", "ms": 1350}],
+  "pink triangles: right hand": [{"id": "beat.pink_right", "file": "voice/en/beat.pink_right.aa0b595d.mp3", "ms": 1541}],
   "swipe the way the arrow points": [{"id": "beat.arrow", "file": "voice/en/beat.arrow.9a10a4e5.mp3", "ms": 1495}, {"id": "beat.arrow.2", "file": "voice/en/beat.arrow.2.b4e09240.mp3", "ms": 1592}],
   "now every way": [{"id": "beat.every_way", "file": "voice/en/beat.every_way.a56a45e7.mp3", "ms": 2159}],
   "faster": [{"id": "beat.faster", "file": "voice/en/beat.faster.085d018f.mp3", "ms": 744}],
   "both hands": [{"id": "beat.both", "file": "voice/en/beat.both.a4300207.mp3", "ms": 1078}],
-  "let it snow! stand still and catch the snow. then shake it off": [{"id": "playroom.snow", "file": "voice/en/playroom.snow.4e2fd137.mp3", "ms": 3046}],
+  "let it snow! hold still and catch the snow. then shake it off": [{"id": "playroom.snow", "file": "voice/en/playroom.snow.31b94994.mp3", "ms": 3072}],
   "hold out your hand and stay still. a butterfly may land on it": [{"id": "playroom.forest", "file": "voice/en/playroom.forest.3ba158b5.mp3", "ms": 3292}],
   "pop the space bubbles! every bubble sings a note": [{"id": "playroom.space", "file": "voice/en/playroom.space.2b47ee24.mp3", "ms": 2684}],
   "whoosh! shake, shake, shake": [{"id": "playroom.shake", "file": "voice/en/playroom.shake.fae4d45e.mp3", "ms": 1248}],
@@ -856,7 +878,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "swipe fast, like a sword": [{"id": "tutorial.slice.move", "file": "voice/en/tutorial.slice.move.04543641.mp3", "ms": 1380}],
   "do not touch the bombs": [{"id": "tutorial.slice.tip", "file": "voice/en/tutorial.slice.tip.9268f280.mp3", "ms": 1322}],
   "cut the blocks on the beat of the music": [{"id": "tutorial.beatblocks.goal", "file": "voice/en/tutorial.beatblocks.goal.8f02f56c.mp3", "ms": 2032}],
-  "blue blocks with your left hand, pink with your right": [{"id": "tutorial.beatblocks.move", "file": "voice/en/tutorial.beatblocks.move.671f29f3.mp3", "ms": 2412}],
+  "blue circles with your left hand, pink triangles with your right": [{"id": "tutorial.beatblocks.move", "file": "voice/en/tutorial.beatblocks.move.62eb9084.mp3", "ms": 3122}],
   "pop the bubbles with the body part they show": [{"id": "tutorial.bodybop.goal", "file": "voice/en/tutorial.bodybop.goal.3ba4aefa.mp3", "ms": 2186}],
   "listen: hand, head, elbow, knee or foot": [{"id": "tutorial.bodybop.move", "file": "voice/en/tutorial.bodybop.move.fd571662.mp3", "ms": 2172}],
   "pop many in a row for double points": [{"id": "tutorial.bodybop.tip", "file": "voice/en/tutorial.bodybop.tip.bd99ea8b.mp3", "ms": 2004}],
@@ -900,5 +922,27 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "the other player copies it, fast": [{"id": "tutorial.mirror.move", "file": "voice/en/tutorial.mirror.move.73f2ea25.mp3", "ms": 1719}],
   "a bold pose gives the leader a bonus point": [{"id": "tutorial.mirror.tip", "file": "voice/en/tutorial.mirror.tip.9ef13184.mp3", "ms": 2223}],
   "race your friend to the finish line": [{"id": "tutorial.race.goal", "file": "voice/en/tutorial.race.goal.4ae10a2a.mp3", "ms": 1686}],
-  "take turns, and knock down all the pins": [{"id": "tutorial.bowling.goal", "file": "voice/en/tutorial.bowling.goal.16b361e1.mp3", "ms": 2025}]
+  "take turns, and knock down all the pins": [{"id": "tutorial.bowling.goal", "file": "voice/en/tutorial.bowling.goal.16b361e1.mp3", "ms": 2025}],
+  "sit where the camera can see your head, arms and hands": [{"id": "seated.find_one", "file": "voice/en/seated.find_one.f6c70a13.mp3", "ms": 3282}],
+  "two players: sit side by side, blue on the left, pink on the right": [{"id": "seated.find_two", "file": "voice/en/seated.find_two.a4c6181b.mp3", "ms": 3194}],
+  "i can't see you yet. sit in front of the camera": [{"id": "seated.nobody", "file": "voice/en/seated.nobody.c93cc663.mp3", "ms": 2319}],
+  "move left": [{"id": "seated.move_left", "file": "voice/en/seated.move_left.fdaed2b0.mp3", "ms": 1322}],
+  "move right": [{"id": "seated.move_right", "file": "voice/en/seated.move_right.20194984.mp3", "ms": 1269}],
+  "move back": [{"id": "seated.move_back", "file": "voice/en/seated.move_back.b5677f72.mp3", "ms": 892}],
+  "sit tall and hold your arms out like a t": [{"id": "seated.cal_tpose", "file": "voice/en/seated.cal_tpose.d346cf92.mp3", "ms": 2114}],
+  "lean left and right to get under them": [{"id": "tutorial.stars.move_seated", "file": "voice/en/tutorial.stars.move_seated.0f83d826.mp3", "ms": 1874}],
+  "lean left or right to change lanes": [{"id": "tutorial.runner.move_seated", "file": "voice/en/tutorial.runner.move_seated.afb5adb6.mp3", "ms": 1823}],
+  "put both hands up to jump, and both hands down to duck": [{"id": "tutorial.runner.tip_seated", "file": "voice/en/tutorial.runner.tip_seated.4f0add55.mp3", "ms": 3044}],
+  "listen: hand, head or elbow": [{"id": "tutorial.bodybop.move_seated", "file": "voice/en/tutorial.bodybop.move_seated.9810ce85.mp3", "ms": 1586}],
+  "some balls go wide, so reach out far": [{"id": "tutorial.goalie.tip_seated", "file": "voice/en/tutorial.goalie.tip_seated.4e927b02.mp3", "ms": 2082}],
+  "lean left or right to aim": [{"id": "tutorial.bowling.move_seated", "file": "voice/en/tutorial.bowling.move_seated.fa6eb52c.mp3", "ms": 1351}],
+  "pump your arms as fast as you can": [{"id": "tutorial.sportsday.move_seated", "file": "voice/en/tutorial.sportsday.move_seated.729969ad.mp3", "ms": 1812}],
+  "in the yellow zone, throw both hands up high": [{"id": "tutorial.sportsday.tip_seated", "file": "voice/en/tutorial.sportsday.tip_seated.a6cf6d4e.mp3", "ms": 2099}],
+  "use your arms, just like the dancer": [{"id": "tutorial.dance.move_seated", "file": "voice/en/tutorial.dance.move_seated.edadbb68.mp3", "ms": 1875}],
+  "make the same shape with your arms to fit through": [{"id": "tutorial.shapewall.move_seated", "file": "voice/en/tutorial.shapewall.move_seated.4c4ec40a.mp3", "ms": 2342}],
+  "pump your arms fast to run": [{"id": "tutorial.race.move_seated", "file": "voice/en/tutorial.race.move_seated.d6bdc739.mp3", "ms": 1485}],
+  "put both hands up to jump the hurdles": [{"id": "tutorial.race.tip_seated", "file": "voice/en/tutorial.race.tip_seated.8b6d6b3f.mp3", "ms": 2033}],
+  "long jump! pump your arms, then put both hands up in the yellow zone": [{"id": "sports.longjump_seated", "file": "voice/en/sports.longjump_seated.f4bfbea3.mp3", "ms": 3448}],
+  "javelin! pump your arms, then throw your arm up high": [{"id": "sports.javelin_seated", "file": "voice/en/sports.javelin_seated.7b925733.mp3", "ms": 2590}],
+  "hands up": [{"id": "sports.hands_up", "file": "voice/en/sports.hands_up.374bb0d8.mp3", "ms": 573}]
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_SWING, SwingArm, type BodyProfile } from '../../pose/calibration'
+import { DEFAULT_SWING, elbowAngle, SwingArm, type BodyProfile } from '../../pose/calibration'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 
 // Angles in radians, from the hanging arm. See SwingArm in pose/calibration for how the angle
@@ -36,6 +36,23 @@ const MIN_RATE = 0.9
 const FULL_RATE_PER_RANGE = 3.5
 /** After a throw, no new swing starts for this long: the follow-through is not a swing back. */
 const COOLDOWN_MS = 700
+
+/**
+ * Seated play: the chair and the armrests keep the swing small, the hand may not hang far
+ * below the hips, and an arm that swings past a wheel bends a little. So a smaller swing,
+ * a slower arm and a slightly bent elbow count, and the arm may start from the lap.
+ */
+const SEATED = {
+  windShare: 0.35,
+  windMin: 10 * DEG,
+  windMax: 15 * DEG,
+  fromHangMs: 1500,
+  minRate: 0.6,
+  /** Elbow angle on screen that counts as straight enough. */
+  elbow: 110 * DEG,
+  /** The wrist must be seen at least this well. */
+  visibility: 0.5
+}
 
 const enum Stage { Ready, Wound, Bottom }
 
@@ -93,11 +110,17 @@ export class SwingDetector {
   private hand = 1
   private cooldownUntil = 0
   private range = DEFAULT_SWING
+  /** Seated play: see SEATED. */
+  seated = false
 
   /** Sets the player who bowls next: their widest swing and hanging arms, or the defaults. */
   configure(body: BodyProfile | null): void {
-    this.range = body?.steps.includes('swing') ? body.swing : DEFAULT_SWING
-    this.arms.forEach((arm, i) => arm.angle.reset(body?.steps.includes('swing') ? body.hang[i] : 0))
+    const swung = body?.steps.includes('swing') ?? false
+    this.range = swung ? body!.swing : DEFAULT_SWING
+    // Seated, the swing is never wider than an average standing one, and the hang is learned
+    // live: a calibration from standing would make the hanging arm look swung back
+    if (this.seated) this.range = Math.min(this.range, DEFAULT_SWING)
+    this.arms.forEach((arm, i) => arm.angle.reset(swung && !this.seated ? body!.hang[i] : 0))
   }
 
   reset(): void {
@@ -112,7 +135,12 @@ export class SwingDetector {
   update(lm: readonly Landmark[], aspect: number, now: number): Throw | null {
     let result: Throw | null = null
     this.wound = false
-    const wind = Math.min(WIND_MAX, Math.max(WIND_MIN, WIND_SHARE * this.range))
+    const seated = this.seated
+    const wind = seated
+      ? Math.min(SEATED.windMax, Math.max(SEATED.windMin, SEATED.windShare * this.range))
+      : Math.min(WIND_MAX, Math.max(WIND_MIN, WIND_SHARE * this.range))
+    const fromHang = seated ? SEATED.fromHangMs : FROM_HANG_MS
+    const minRate = seated ? SEATED.minRate : MIN_RATE
 
     for (const arm of this.arms) {
       let dt = (now - arm.lastT) / 1000
@@ -124,12 +152,13 @@ export class SwingDetector {
       const a = arm.angle
       a.update(lm, aspect, dt)
       arm.drop = lm[arm.wrist].y - lm[arm.shoulder].y
-      if (!a.straight) arm.stage = Stage.Ready
+      const straight = a.straight || (seated && this.straightEnough(lm, aspect, arm))
+      if (!straight) arm.stage = Stage.Ready
       else if (a.size < BOTTOM_MIN) arm.hangAt = now
 
       switch (arm.stage) {
         case Stage.Ready:
-          if (a.straight && a.size > wind && now - arm.hangAt < FROM_HANG_MS) this.wind(arm, a.size, now)
+          if (straight && a.size > wind && now - arm.hangAt < fromHang) this.wind(arm, a.size, now)
           break
         case Stage.Wound: {
           if (a.size > arm.peak) {
@@ -154,7 +183,7 @@ export class SwingDetector {
             if (a.angle < BACK_ANGLE) {
               // Going back, not forward: that was a push away, this is the back swing
               this.wind(arm, a.size, now)
-            } else if (arm.rate >= MIN_RATE) {
+            } else if (arm.rate >= minRate) {
               const full = FULL_RATE_PER_RANGE * this.range
               const power = Math.min(1, Math.max(0, (arm.rate - 0.25 * full) / (0.75 * full)))
               result ??= { power, angle: arm.peak, rate: arm.rate }
@@ -181,6 +210,13 @@ export class SwingDetector {
     this.handX = w.x
     this.handY = w.y
     return result
+  }
+
+  /** Seated: a slightly bent arm below the shoulder, with the wrist in view. */
+  private straightEnough(lm: readonly Landmark[], aspect: number, arm: Arm): boolean {
+    const w = lm[arm.wrist]
+    return w.visibility >= SEATED.visibility && w.y > lm[arm.shoulder].y &&
+      elbowAngle(lm, aspect, arm.angle.side) >= SEATED.elbow
   }
 
   private wind(arm: Arm, angle: number, now: number): void {

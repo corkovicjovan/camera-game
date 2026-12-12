@@ -1,3 +1,4 @@
+import { flashAlpha, particles } from '../../game/access'
 import { BP } from '../../game/bodyPoints'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { displayMode, drawPlayer } from '../../renderer/player'
@@ -76,13 +77,13 @@ export class WipeRenderer {
 
   /** Confetti from the top and sparkles around the middle: the picture is found. */
   celebrate(): void {
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0, n = particles(70); i < n; i++) {
       this.spawn('confetti', Math.random() * this.width, -20 - Math.random() * this.height * 0.3,
         (Math.random() - 0.5) * 3, 2 + Math.random() * 3, 7 + Math.random() * 7, CONFETTI[i % CONFETTI.length], 1)
     }
     const r = Math.min(this.width, this.height) * 0.35
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2
+    for (let i = 0, n = particles(16); i < n; i++) {
+      const a = (i / n) * Math.PI * 2
       this.spawn('sparkle', this.width / 2 + Math.cos(a) * r, this.height * 0.5 + Math.sin(a) * r * 0.8,
         Math.cos(a) * 1.2, Math.sin(a) * 1.2, 22 + Math.random() * 18, 'white', 1)
     }
@@ -107,7 +108,7 @@ export class WipeRenderer {
     // A little zoom bounce on the picture when it is found
     const reveal = state.revealProgress
     if (reveal > 0 && reveal < 0.3) {
-      ctx.globalAlpha = 0.5 * (1 - reveal / 0.3)
+      ctx.globalAlpha = flashAlpha(0.5 * (1 - reveal / 0.3))
       ctx.fillStyle = 'white'
       ctx.fillRect(0, 0, this.width, this.height)
       ctx.globalAlpha = 1

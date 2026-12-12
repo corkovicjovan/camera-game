@@ -24,7 +24,7 @@ import { ProfilePanel } from './ProfilePanel'
 import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
 import { MEDALS, quitStars, stickerBookHtml } from './stickers'
 import { bestKey, loadLevel, saveLevel, type Level } from './level'
-import { ageBadge, BODY_BADGES, filterText, menuRows, PLAYER_BADGES, type Badge } from './menuGroups'
+import { ageBadge, BODY_BADGES, filterText, menuRows, PLAYER_BADGES, STANDING_BADGE, type Badge } from './menuGroups'
 import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
@@ -37,8 +37,11 @@ import { PersistenceManager } from './PersistenceManager'
 import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import { RoomSetup } from './RoomSetup'
 import { rotateReason, type RotateReason } from './rotate'
+import { hintBody, needsStanding, SEATED_HINTS, seatedTour } from './seated'
 import { menuFilter, settings } from './settings'
+import { startAccess } from './access'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
+import { parentsHtml } from './ParentsScreen'
 import { APP_TOUR } from './appTour'
 import { firstVisit, type Tour } from './tour'
 import { openTour } from './TourView'
@@ -95,6 +98,12 @@ const FIND_HINTS: Record<1 | 2, string> = {
   1: 'Step back until the camera can see you',
   2: 'Two players: stand side by side so the camera sees you both'
 }
+/** The find hints of every game (except hands-only ones) with "I play sitting down" on (game/seated). */
+const SEATED_FIND_TEXT: Record<1 | 2, ShellKey> = { 1: 'find.seated.one', 2: 'find.seated.two' }
+const SEATED_FIND_HINTS: Record<1 | 2, string> = {
+  1: 'Sit where the camera can see your head, arms and hands',
+  2: 'Two players: sit side by side, Blue on the left, Pink on the right'
+}
 const COUNT_WORDS = ['Go!', 'One', 'Two', 'Three']
 /** The "Turn your phone sideways" card, by the reason to turn (game/rotate): spoken line and text. */
 const SAY_ROTATE: Record<RotateReason, string> = {
@@ -138,6 +147,7 @@ const TOAST_MS = 3000
 /** The display mode key of renderer/player; unset until the player picked a mode once. */
 const DISPLAY_KEY = 'camera-game-display'
 const NOBODY_HINT = 'I can’t see you yet. Stand in front of the camera.'
+const SEATED_NOBODY_HINT = 'I can’t see you yet. Sit in front of the camera.'
 /**
  * When a game could not load, the page reloads once to get the newest version. Another
  * failure within this time shows the error panel, so a page never reloads in a loop.
@@ -307,6 +317,8 @@ export class Game {
       throw new Error('Required elements not found')
     }
 
+    // Seated play, calm effects and bigger text follow the settings (game/access)
+    startAccess()
     if (loadSetting(MUTE_KEY) === 'on') this.audio.setMuted(true)
     // The first tap opens the sound: the menu music loads and starts, unless the tap starts a
     // game (startGame sets the phase before the microtask runs)
@@ -381,6 +393,7 @@ export class Game {
       body: this.vision.layers,
       cameraAspect: () => this.vision.aspect,
       get level() { return shell.level },
+      get seated() { return settings.get().seated },
       best: () => this.persistence.getBest(this.bestKey(mode))
     }))
     this.instances.set(mode.id, game)
@@ -623,9 +636,20 @@ export class Game {
       },
       player: () => ({ name: escapeHtml(displayName(this.profiles.active)), color: this.profiles.active.color }),
       players: () => this.openProfiles(),
+      parents: () => this.openParents(),
       toggleSound: () => this.toggleSound(),
       roomSetup: () => this.openRoomSetup()
     })
+  }
+
+  /** The "For parents" screen (ParentsScreen.ts), on top of Settings; Back goes to Settings. */
+  private openParents(): void {
+    const show = (): void => {
+      this.setOverlay(parentsHtml(), 'settings')
+      this.setBar('none')
+    }
+    show()
+    nav.push({ name: 'parents', show })
   }
 
   private showLoading(): void {
@@ -652,11 +676,14 @@ export class Game {
     // A poster on the stage per game, with badges for the age, the players and the body need
     const badge = ({ icon, text, label }: Badge, kind: string): string =>
       `<span class="poster-badge badge-${kind}" title="${label}"><span aria-hidden="true">${icon}</span>${text}</span>`
+    const seatedOn = settings.get().seated
     const card = (mode: ModeInfo): string => {
       const best = this.persistence.getBest(this.bestKey(mode))
       const age = ageBadge(mode.age)
       const players = PLAYER_BADGES[mode.playerCount]
       const body = BODY_BADGES[mode.body]
+      // "I play sitting down": a game made for standing says so; it still plays, with easier moves
+      const standing = needsStanding(mode, seatedOn)
       return `
         <button class="mode-card poster" data-mode="${mode.id}" data-dwell
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
@@ -666,8 +693,8 @@ export class Game {
             <span class="mode-desc">${modePoster(mode)}</span>
             ${best > 0 ? `<span class="mode-best">${t('menu.best', { score: showScore(mode, best) })}</span>` : ''}
           </span>
-          <span class="poster-badges" role="img" aria-label="${age.label}, ${players.label}, ${body.label}">
-            ${badge(age, 'age')}${badge(players, 'players')}${badge(body, 'body')}
+          <span class="poster-badges" role="img" aria-label="${age.label}, ${players.label}, ${body.label}${standing ? `, ${STANDING_BADGE.label}` : ''}">
+            ${badge(age, 'age')}${badge(players, 'players')}${standing ? badge(STANDING_BADGE, 'standing') : badge(body, 'body')}
           </span>
         </button>
       `
@@ -691,7 +718,7 @@ export class Game {
       </div>
       <p class="ready-pill hidden" role="status"></p>
       <div class="shelves">${shelves}</div>
-      <p class="tip">${t('menu.tip')}</p>
+      <p class="tip">${t(seatedOn ? 'menu.tip.seated' : 'menu.tip')}</p>
       <button class="tip-button">${t('menu.setupPhone')}</button>
     `, 'menu')
     this.setBar('menu')
@@ -1212,7 +1239,7 @@ export class Game {
     const steps = await tutorial
     if (run !== this.run) return
     this.game = game
-    this.tutorial = steps
+    this.tutorial = steps && seatedTour(steps, settings.get().seated)
     this.sizeGame(game)
     this.needs = { people, hands: this.mode.hands ?? 0 }
     this.lastFrame = null
@@ -1336,7 +1363,7 @@ export class Game {
     this.vision.showOnly = round && !handsOnly && (this.mode.maxPeople ?? this.mode.players) === 1 ? players[0]?.id ?? -1 : null
     // Never during the countdown or "Go!"; "come back" (nobody seen) goes first
     const hint = this.stage === 'play' && seen && !handsOnly && now - this.playStart >= GO_MS
-      ? edgeHint({ players: players.map((p) => p?.landmarks ?? null), part: this.part, body: this.mode.body, mirror: settings.get().mirror })
+      ? edgeHint({ players: players.map((p) => p?.landmarks ?? null), part: this.part, body: hintBody(this.mode.body, settings.get().seated), mirror: settings.get().mirror })
       : null
     this.edge = this.hintTimer.update(hint, now)
     // Auto fit frames the players first; the view then stays put for the round
@@ -1445,13 +1472,20 @@ export class Game {
     }
   }
 
+  /** The find hint asks a seated kid to sit, not to step back; hands-only games keep their own. */
+  private seatedFind(): boolean {
+    return settings.get().seated && this.mode.needs !== 'hands'
+  }
+
   /** Spoken while the shell waits for the players (English, see findText for the screen). */
   private findHint(): string {
+    if (this.seatedFind()) return SEATED_FIND_HINTS[this.mode.players]
     return this.mode.findHint ?? FIND_HINTS[this.mode.players]
   }
 
   /** Shown while the shell waits for the players. */
   private findText(): string {
+    if (this.seatedFind()) return t(SEATED_FIND_TEXT[this.mode.players])
     return modeFindHint(this.mode) ?? t(FIND_TEXT[this.mode.players])
   }
 
@@ -1462,8 +1496,9 @@ export class Game {
     if (this.stage === 'find' && !this.tutorialOpen) {
       // Nobody at all in the picture: maybe the camera points the wrong way, or the room is dark
       const nobody = now - this.lastPersonAt > NOBODY_MS
-      text = nobody ? t('find.nobody') : this.findText()
-      if (nobody && !this.introPending) void this.voice.say(NOBODY_HINT, { repeatAfter: FIND_REPEAT_MS })
+      const seatedOn = settings.get().seated
+      text = nobody ? t(seatedOn ? 'find.seated.nobody' : 'find.nobody') : this.findText()
+      if (nobody && !this.introPending) void this.voice.say(seatedOn ? SEATED_NOBODY_HINT : NOBODY_HINT, { repeatAfter: FIND_REPEAT_MS })
     } else if (this.stage === 'countdown') {
       text = String(this.lastCount)
       big = true
@@ -1479,8 +1514,10 @@ export class Game {
       text = waiting >= 0 && this.mode.needs !== 'hands' ? t('play.waitingFor', { n: waiting + 1 }) : comeBackText
       void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : comeBack, { repeatAfter: LOST_REPEAT_MS })
     } else if (this.stage === 'play' && this.edge) {
-      text = t(HINT_TEXT[this.edge])
-      if (this.edge !== this.spokenEdge) void this.voice.say(HINT_SAY[this.edge])
+      // A seated kid moves, and does not step
+      const seatedHint = settings.get().seated ? SEATED_HINTS[this.edge] : undefined
+      text = t(seatedHint ? seatedHint.text as ShellKey : HINT_TEXT[this.edge])
+      if (this.edge !== this.spokenEdge) void this.voice.say(seatedHint?.say ?? HINT_SAY[this.edge])
     }
     this.spokenEdge = text === '' ? null : this.edge
 
@@ -1514,7 +1551,7 @@ export class Game {
     this.game.render(now, this.showDebug)
     if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
     if ((this.stage === 'countdown' || this.stage === 'play') && this.mode.needs !== 'hands' && !this.mode.customView) {
-      drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, this.mode.body)
+      drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, hintBody(this.mode.body, settings.get().seated))
     }
     this.updateHint(now)
 

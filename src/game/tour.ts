@@ -49,7 +49,13 @@ export const COACH_MOVES: Readonly<Record<string, {
   'draw-bow': { color: '#F2A93B', arms: [90, 90, 75, -100] },
   // A bowling swing: the arm back, then low across in front of the body
   'swing-back': { color: '#FF9F4A', arms: [10, 10, 50, 50] },
-  'swing-low': { color: '#FF9F4A', arms: [10, 10, -30, -30] }
+  'swing-low': { color: '#FF9F4A', arms: [10, 10, -30, -30] },
+  // Seated play (game/seated): a lean of the upper body, the legs stay still
+  'lean-l': { color: '#3DCB8C', arms: [25, 10, 25, 10], lean: -18 },
+  'lean-r': { color: '#3DCB8C', arms: [25, 10, 25, 10], lean: 18 },
+  // Running with the arms only: one fist up in front, the other down, then the other way
+  'pump-l': { color: '#FF5D8F', arms: [150, -110, 20, 40] },
+  'pump-r': { color: '#FF5D8F', arms: [20, 40, 150, -110] }
 }
 
 /**
@@ -76,6 +82,12 @@ export interface TourStep<K extends string = string> {
    */
   readonly target?: string
   readonly demo?: TourDemo
+  /**
+   * What the step shows and says instead with "I play sitting down" on (game/seated): for a
+   * step about steps, jumps or the legs. Its text is a key of the same table; a demo or a
+   * target it leaves out comes from the step.
+   */
+  readonly seated?: TourStep<K>
 }
 
 export interface Tour<K extends string = string> {

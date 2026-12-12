@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: '1-2',
   body: 'hands',
+  seated: 'chair',
   order: 27,
   findHint: 'Hold up your hands so the camera can see them',
   // Every hand is a puppet, so friends can join in

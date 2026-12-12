@@ -1,3 +1,4 @@
+import { calm, textScale } from '../game/access'
 import { FRAME_MS } from '../game/types'
 
 /** Above 2x the extra pixels cost fill rate but are not visible at arm's length from the screen. */
@@ -62,11 +63,14 @@ const PHONE_HUD = 1.2
 /** A HUD narrower than this (in HUD units) puts its parts in a compact layout. */
 const COMPACT_HUD = 600
 
-/** HUD size factor: 1 on a laptop, bigger on a phone (seen from 2 m) and on a big TV. */
+/**
+ * HUD size factor: 1 on a laptop, bigger on a phone (seen from 2 m) and on a big TV, and
+ * bigger again with "Bigger text" (game/access).
+ */
 export function hudScale(view: Viewport): number {
   const short = Math.min(view.width, view.height)
-  if (short < PHONE_SHORT) return PHONE_HUD
-  return Math.min(2.5, Math.max(1, short / 800))
+  const base = short < PHONE_SHORT ? PHONE_HUD : Math.min(2.5, Math.max(1, short / 800))
+  return base * textScale()
 }
 
 /** The space a HUD draws in, in HUD units: CSS pixels divided by `scale`. */
@@ -230,7 +234,7 @@ export function drawOutlinedText(
   ctx.fillText(text, x, y)
 }
 
-/** Screen shake that decays linearly over its duration. */
+/** Screen shake that decays linearly over its duration. With calm effects (game/access) the screen stays still. */
 export class Shake {
   x = 0
   y = 0
@@ -239,6 +243,7 @@ export class Shake {
   private startTime = 0
 
   trigger(intensity: number, duration: number): void {
+    if (calm()) return
     this.intensity = intensity
     this.duration = duration
     this.startTime = performance.now()

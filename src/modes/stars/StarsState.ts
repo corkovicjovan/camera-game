@@ -1,6 +1,7 @@
 import type { FallingObject, GameConfig, ObjectType, Particle, PlayerState, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
+import { particles } from '../../game/access'
 import { LEVELS, type Tuning } from './levels'
 
 /** Length of a Star Rush round. */
@@ -306,7 +307,7 @@ export class GameState {
         : ['#FF69B4', '#FF1493', '#FFB6C1']
 
     // More particles for combos
-    const particleCount = 12 + Math.min(this.combo, 10) * 2
+    const particleCount = particles(12 + Math.min(this.combo, 10) * 2)
 
     for (let i = 0; i < particleCount; i++) {
       const angle = (Math.PI * 2 * i) / particleCount

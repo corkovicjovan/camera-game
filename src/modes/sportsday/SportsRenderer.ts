@@ -6,6 +6,7 @@ import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, Fra
 import { ATTEMPTS, EVENTS, type SportEvent, type SportsState } from './SportsState'
 import { formatNumber } from '../../i18n'
 import { cue, eventName, t } from './text'
+import { particles, textScale } from '../../game/access'
 
 const TRACK = '#E8693F'
 const TRACK_DARK = '#C9502C'
@@ -67,7 +68,7 @@ export class SportsRenderer {
 
   /** Sand flies up where the jumper lands. */
   splash(x: number, color: string): void {
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0, n = particles(18); i < n; i++) {
       this.particles.push({
         x, y: 0, vx: (Math.random() - 0.3) * 0.12, vy: -(0.05 + Math.random() * 0.12), life: 1, color
       })
@@ -323,18 +324,21 @@ export class SportsRenderer {
     const w = this.width
     const h = this.height
     const narrow = w < 600
+    // "Bigger text": the HUD fonts grow, and the rows under them move down to match
+    const s = textScale()
+    const font = (size: number) => BIG_FONT(size * s)
     // The left column (event, try, speed bar) starts below the Back button
     const top = (this.view?.safe.top ?? 0) + BACK_BOTTOM + 6
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
-    ctx.font = BIG_FONT(narrow ? 30 : 40)
+    ctx.font = font(narrow ? 30 : 40)
     drawOutlinedText(ctx, eventName(event.id), 20, top, 'white', 7)
-    ctx.font = BIG_FONT(20)
+    ctx.font = font(20)
     const tryText = state.phase === 'ceremony' ? t('medals') : t('try', { n: state.attempt + 1, total: ATTEMPTS })
-    drawOutlinedText(ctx, tryText, 20, top + (narrow ? 36 : 46), '#FFD23F', 5)
+    drawOutlinedText(ctx, tryText, 20, top + (narrow ? 36 : 46) * s, '#FFD23F', 5)
     // Speed bar
     const barW = narrow ? 120 : 200
-    const barY = top + (narrow ? 66 : 78)
+    const barY = top + (narrow ? 66 : 78) * s
     ctx.fillStyle = 'rgba(43, 45, 91, 0.5)'
     ctx.beginPath()
     ctx.roundRect(20, barY, barW, 16, 8)
@@ -349,25 +353,33 @@ export class SportsRenderer {
     const best = state.bests[event.id]
     if (best > 0) {
       ctx.textAlign = 'right'
-      ctx.font = BIG_FONT(22)
+      ctx.font = font(22)
       drawOutlinedText(ctx, t('best', { d: formatNumber(best, event.digits) }), w - 20, 20, 'white', 5)
     }
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    const big = Math.min(72, w * 0.13)
+    const big = Math.min(72, w * 0.13) * s
     if (state.phase === 'ready') {
       ctx.font = BIG_FONT(big)
       drawOutlinedText(ctx, eventName(event.id), w / 2, h * 0.32, 'white', 10)
       ctx.font = BIG_FONT(big * 0.5)
-      drawOutlinedText(ctx, t('runHint'), w / 2, h * 0.32 + big * 0.85, '#FFD23F', 7)
+      // Seated: the arms do the running
+      const hint = t(state.seated ? 'runHintSeated' : 'runHint')
+      // A long hint (seated, Serbian, bigger text) shrinks to stay on a narrow screen
+      const fit = Math.min(1, (w - 24) / ctx.measureText(hint).width)
+      if (fit < 1) ctx.font = BIG_FONT(big * 0.5 * fit)
+      drawOutlinedText(ctx, hint, w / 2, h * 0.32 + big * 0.85, '#FFD23F', 7)
     } else if (state.phase === 'run' && state.inZone) {
       const pulse = 1 + Math.sin(now / 90) * 0.06
       ctx.save()
       ctx.translate(w / 2, h * 0.3)
       ctx.scale(pulse, pulse)
       ctx.font = BIG_FONT(big * 1.2)
-      drawOutlinedText(ctx, cue(event.id), 0, 0, '#FFE15A', 12)
+      const word = cue(event.id, state.seated)
+      const fit = Math.min(1, (w - 24) / ctx.measureText(word).width)
+      ctx.scale(fit, fit)
+      drawOutlinedText(ctx, word, 0, 0, '#FFE15A', 12)
       ctx.restore()
     } else if (state.phase === 'result') {
       const e = state.event
@@ -387,14 +399,18 @@ export class SportsRenderer {
         const x = w / 2 + (i - 0.5) * gap
         const distance = state.roundBest(i)
         const medal = state.medal(i, distance)
-        ctx.font = BIG_FONT(Math.min(30, w * 0.055))
-        drawOutlinedText(ctx, eventName(ev.id), x, h * 0.2, 'white', 6)
+        // Names stay apart under bigger text: each fits its column
+        const name = eventName(ev.id)
+        ctx.font = font(Math.min(30, w * 0.055))
+        const fit = Math.min(1, (gap - 12) / ctx.measureText(name).width)
+        if (fit < 1) ctx.font = font(Math.min(30, w * 0.055) * fit)
+        drawOutlinedText(ctx, name, x, h * 0.2, 'white', 6)
         this.drawMedal(medal, x, h * 0.2 + big * 1.2, big * 1.6)
         if (medal === 0) {
           ctx.font = BIG_FONT(big * 0.4)
           drawOutlinedText(ctx, t('goodTry'), x, h * 0.2 + big * 1.2, '#FFD23F', 5)
         }
-        ctx.font = BIG_FONT(Math.min(34, w * 0.065))
+        ctx.font = font(Math.min(34, w * 0.065))
         drawOutlinedText(ctx, t('meters', { d: formatNumber(distance, ev.digits) }), x, h * 0.2 + big * 2.3, 'white', 6)
       })
     }

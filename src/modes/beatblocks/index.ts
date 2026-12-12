@@ -8,7 +8,7 @@ import { simProgress } from '../progress'
 /** Stars on the game-over panel, by the share of blocks cut. */
 const RATING_SHARES = [0.35, 0.6, 0.85]
 const COMBO_CHEERS = new Map([[10, 'Ten in a row!'], [20, 'Twenty in a row!'], [40, 'Beat master!']])
-const HAND_LINES = ['Blue blocks: left hand!', 'Pink blocks: right hand!'] as const
+const HAND_LINES = ['Blue circles: left hand!', 'Pink triangles: right hand!'] as const
 const WRONG_WAY_LINE = 'Swipe the way the arrow points!'
 /** The voice repeats a hint no sooner than this. */
 const HINT_REPEAT_MS = 6000
@@ -69,7 +69,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset(context.level)
+        state.reset(context.level, context.seated)
         renderer.clearEffects()
         simProgress('blocks cut', 1, () => state.cuts)
       },

@@ -1,6 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
+import { flashAlpha } from '../../game/access'
 import { BACK_BOTTOM, beginHud, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { GUARD_GLOVES, KO_MS, LEVELS, ROUND_MS, SWING_MS, ZONE_X, ZONE_Y, type BoxingState } from './BoxingState'
@@ -15,6 +16,8 @@ const ROBOT = { faceY: -0.2, faceW: 0.276, faceH: 0.208, shoulderX: 0.24, should
 const GLOVE_SIZE = 0.24 // robot gloves, in robot sizes
 const PLAYER_GLOVE = 0.29 // player gloves, in screen heights
 const PUNCH_ANIM_MS = 280
+/** A new hit flash of the robot starts no sooner than this after the last one, ms. */
+const FLASH_GAP_MS = 400
 const EYE = '#7FF5FF'
 const ANGRY = '#FF8A5C'
 
@@ -44,6 +47,8 @@ export class BoxingRenderer {
   private readonly eyeGlow = createGlow('rgba(127, 245, 255, 0.55)', 64)
   /** White silhouettes of the robots, for the hit flash. */
   private readonly flashes = new Map<string, HTMLCanvasElement>()
+  /** Game clock of the hit that started the last hit flash. */
+  private flashFrom = -Infinity
   /** Robot gloves: drawn position (robot sizes from the sprite center) and scale. */
   private readonly gloveX = [-0.12, 0.12]
   private readonly gloveY = [-0.2, -0.2]
@@ -148,9 +153,12 @@ export class BoxingRenderer {
     ctx.translate(0, -ROBOT.waistY * s)
 
     ctx.drawImage(getSprite(level.sprite), -s / 2, -s / 2, s, s)
-    const flash = state.clock - state.hurtAt
+    // Fast punches hit up to 8 times a second: a new flash starts no sooner than FLASH_GAP_MS
+    // after the last one, so the robot never flashes more than 3 times a second
+    if (state.hurtAt < this.flashFrom || state.hurtAt - this.flashFrom >= FLASH_GAP_MS) this.flashFrom = state.hurtAt
+    const flash = state.clock - this.flashFrom
     if (flash < 140) {
-      ctx.globalAlpha = alpha * (1 - flash / 140) * 0.8
+      ctx.globalAlpha = alpha * flashAlpha((1 - flash / 140) * 0.8)
       ctx.drawImage(this.flash(level.sprite), -s / 2, -s / 2, s, s)
       ctx.globalAlpha = alpha
     }
@@ -371,7 +379,8 @@ export class BoxingRenderer {
 
       if (state.phase === 'windup' && i === attacker) {
         const p = Math.min(1, t / state.windupMs)
-        const r = s * (0.18 + 0.08 * p) * (0.9 + 0.1 * Math.sin(state.clock / 60))
+        // One pulse in 440 ms: slower than 3 a second
+        const r = s * (0.18 + 0.08 * p) * (0.9 + 0.1 * Math.sin(state.clock / 70))
         ctx.globalAlpha = 0.5 + 0.5 * p
         ctx.drawImage(this.dangerGlow, gx - r, gy - r, r * 2, r * 2)
         ctx.globalAlpha = 1
@@ -425,7 +434,8 @@ export class BoxingRenderer {
     const w = this.width * 0.35
     const x0 = fromLeft ? 0 : this.width
     const g = ctx.createLinearGradient(x0, 0, fromLeft ? w : this.width - w, 0)
-    g.addColorStop(0, `rgba(255, 110, 40, ${0.45 * p * pulse})`)
+    // A wide orange glow that pulses 2.3 times a second: a flash for calm effects
+    g.addColorStop(0, `rgba(255, 110, 40, ${flashAlpha(0.45 * p * pulse)})`)
     g.addColorStop(1, 'rgba(255, 110, 40, 0)')
     ctx.fillStyle = g
     ctx.fillRect(fromLeft ? 0 : this.width - w, 0, w, this.height)
@@ -550,7 +560,7 @@ export class BoxingRenderer {
     if (t > 1100) return
     const ctx = this.ctx
     if (t < 400) {
-      ctx.globalAlpha = (1 - t / 400) * 0.55
+      ctx.globalAlpha = flashAlpha((1 - t / 400) * 0.55)
       ctx.fillStyle = '#FFFFFF'
       ctx.fillRect(-20, -20, this.width + 40, this.height + 40)
       ctx.globalAlpha = 1

@@ -71,7 +71,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset(context.level)
+        state.reset(context.level, context.seated)
         renderer.clearEffects()
         simProgress('stars caught', 1, () => state.stars)
       },

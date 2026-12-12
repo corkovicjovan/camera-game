@@ -43,6 +43,11 @@ export const mode: ModeDefinition = {
     /** Arms only turned on by itself; a tap on the switch turns the automatic switch off for this visit. */
     let autoArms = false
     let autoBlocked = false
+    /**
+     * "I play sitting down": arms only for the whole round, without the automatic switch. A
+     * seated kid cannot step, jump or squat, and the camera sees no moving feet.
+     */
+    let seated = false
     /** The coins of this run are in the shop bank. */
     let banked = false
     let land = 0
@@ -53,7 +58,7 @@ export const mode: ModeDefinition = {
 
     /** Uses the arms-only choice of the menu or the automatic switch, and says when it changes. */
     const applyArms = (now: number): void => {
-      const on = save.data.armsOnly || autoArms
+      const on = seated || save.data.armsOnly || autoArms
       menu.refresh(on)
       if (on === input.armsOnly) return
       input.armsOnly = on
@@ -61,6 +66,8 @@ export const mode: ModeDefinition = {
       renderer.banner(t(on ? 'banner.arms' : 'banner.body'), t(on ? 'banner.armsHow' : 'banner.bodyHow'), '#5EC8F2', now)
     }
     const menu = new RunnerMenu(ctx.canvas.parentElement!, save, voice, audio, () => {
+      // Seated: the switch is locked on (RunnerMenu disables it)
+      if (seated) return
       if (input.armsOnly) {
         save.data.armsOnly = false
         autoArms = false
@@ -88,7 +95,13 @@ export const mode: ModeDefinition = {
       reset() {
         world.reset(context.level)
         input.reset()
-        input.armsOnly = save.data.armsOnly || autoArms
+        seated = context.seated
+        renderer.seated = seated
+        menu.armsLocked = seated
+        input.armsOnly = seated || save.data.armsOnly || autoArms
+        menu.refresh(input.armsOnly)
+        // Seated: show the arms moves during the countdown, as the switch to arms only does
+        if (seated) renderer.banner(t('banner.arms'), t('banner.armsHow'), '#5EC8F2', performance.now())
         missions.start(context.level, world.tuning)
         banked = false
         land = 0
@@ -103,7 +116,7 @@ export const mode: ModeDefinition = {
         input.update(person, timestamp)
         lastPose = performance.now()
         // The camera does not see the feet (a small room, a phone): arms only, by itself
-        if (save.data.armsOnly || autoBlocked) return
+        if (seated || save.data.armsOnly || autoBlocked) return
         if (!autoArms && input.feetHiddenMs > FEET_HIDDEN_MS) {
           autoArms = true
           applyArms(now)
@@ -154,7 +167,7 @@ export const mode: ModeDefinition = {
             sounds.mission()
             void voice.say(all ? ALL_MISSIONS_DONE : MISSION_DONE)
             renderer.banner(t(all ? 'banner.allMissionsDone' : 'banner.missionDone'),
-              `${missionText(done.saved)} · ${t('banner.reward', { n: done.saved.reward })}`, '#3DBE7A', now)
+              `${missionText(done.saved, seated)} · ${t('banner.reward', { n: done.saved.reward })}`, '#3DBE7A', now)
           }
           // A new land every 1000 m
           const next = themeAt(world.distance)

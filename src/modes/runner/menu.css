@@ -33,6 +33,11 @@
   cursor: pointer;
 }
 
+/* Seated play locks the arms-only switch on */
+.rr-chip:disabled {
+  opacity: 0.7;
+}
+
 .rr-chip[aria-pressed="true"] {
   background: var(--mint);
   box-shadow: 0 4px 0 var(--mint-deep);

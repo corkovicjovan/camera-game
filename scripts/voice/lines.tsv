@@ -371,8 +371,8 @@ over.star_catcher	Star catcher!	You’re a star catcher!
 beat.ten	Ten in a row!	Ten in a row! Nice!
 beat.twenty	Twenty in a row!	Twenty in a row! Amazing!
 beat.master	Beat master!	You’re a beat master!
-beat.blue_left	Blue blocks: left hand!	Blue blocks, left hand!
-beat.pink_right	Pink blocks: right hand!	Pink blocks, right hand!
+beat.blue_left	Blue circles: left hand!	Blue circles, left hand!
+beat.pink_right	Pink triangles: right hand!	Pink triangles, right hand!
 beat.arrow	Swipe the way the arrow points!
 beat.arrow.2	Swipe the way the arrow points!	Follow the arrow! Swipe that way!
 beat.every_way	Now every way!	Now every way! Up, down, left and right!
@@ -380,7 +380,7 @@ beat.faster	Faster!	Faster now!
 beat.both	Both hands!	Both hands at once!
 
 # Magic Playroom: src/modes/playroom (index.ts, the intro of each scene in snow.ts, forest.ts, space.ts)
-playroom.snow	Let it snow! Stand still and catch the snow. Then shake it off!
+playroom.snow	Let it snow! Hold still and catch the snow. Then shake it off!
 playroom.forest	Hold out your hand and stay still. A butterfly may land on it!
 playroom.space	Pop the space bubbles! Every bubble sings a note.
 playroom.shake	Whoosh! Shake, shake, shake!
@@ -501,7 +501,7 @@ tutorial.slice.goal	Slice the flying fruit with your hands.
 tutorial.slice.move	Swipe fast, like a sword!
 tutorial.slice.tip	Do not touch the bombs!
 tutorial.beatblocks.goal	Cut the blocks on the beat of the music.
-tutorial.beatblocks.move	Blue blocks with your left hand, pink with your right.
+tutorial.beatblocks.move	Blue circles with your left hand, pink triangles with your right.
 tutorial.bodybop.goal	Pop the bubbles with the body part they show.
 tutorial.bodybop.move	Listen: hand, head, elbow, knee or foot!
 tutorial.bodybop.tip	Pop many in a row for double points.
@@ -546,3 +546,32 @@ tutorial.mirror.move	The other player copies it, fast!
 tutorial.mirror.tip	A bold pose gives the leader a bonus point.
 tutorial.race.goal	Race your friend to the finish line.
 tutorial.bowling.goal	Take turns, and knock down all the pins.
+
+# "I play sitting down" (src/game/seated.ts): the hints and tutorial steps for a seated kid.
+# Find hints and the "nobody" line: src/game/Game.ts SEATED_FIND_HINTS, SEATED_NOBODY_HINT
+seated.find_one	Sit where the camera can see your head, arms and hands	Sit where the camera can see your head, your arms and your hands.
+seated.find_two	Two players: sit side by side, Blue on the left, Pink on the right	Two players! Sit side by side. Blue on the left, Pink on the right.
+seated.nobody	I can’t see you yet. Sit in front of the camera.	I can't see you yet! Sit in front of the camera.
+# Edge hints: SEATED_HINTS in src/game/seated.ts
+seated.move_left	Move left	Move a little to the left!
+seated.move_right	Move right	Move a little to the right!
+seated.move_back	Move back	Move back a little!
+# Calibration: src/game/CalibrationWizard.ts SEATED_TPOSE
+seated.cal_tpose	Sit tall and hold your arms out like a T.
+# Tutorial steps: the `seated` variant of a step in src/modes/<id>/tutorial.ts
+tutorial.stars.move_seated	Lean left and right to get under them.
+tutorial.runner.move_seated	Lean left or right to change lanes.
+tutorial.runner.tip_seated	Put both hands up to jump, and both hands down to duck.
+tutorial.bodybop.move_seated	Listen: hand, head or elbow!
+tutorial.goalie.tip_seated	Some balls go wide, so reach out far!
+tutorial.bowling.move_seated	Lean left or right to aim.
+tutorial.sportsday.move_seated	Pump your arms as fast as you can.
+tutorial.sportsday.tip_seated	In the yellow zone, throw both hands up high.
+tutorial.dance.move_seated	Use your arms, just like the dancer.
+tutorial.shapewall.move_seated	Make the same shape with your arms to fit through.
+tutorial.race.move_seated	Pump your arms fast to run.
+tutorial.race.tip_seated	Put both hands up to jump the hurdles!
+# Sports Day seated: SEATED_INTROS and SEATED_CUES in src/modes/sportsday/index.ts
+sports.longjump_seated	Long jump! Pump your arms, then put both hands up in the yellow zone!
+sports.javelin_seated	Javelin! Pump your arms, then throw your arm up high!
+sports.hands_up	Hands up!		1.15

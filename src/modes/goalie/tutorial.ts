@@ -9,6 +9,9 @@ export const TUTORIAL: Tour<TutorialKey> = {
   steps: [
     { text: 'goalie.goal', say: 'Stop the balls before they reach the goal.', demo: { art: 'cards/goalie.webp', icon: '⚽' } },
     { text: 'goalie.move', say: 'Put a hand, your head or your body on the ring.', demo: { poses: ['reach-l', 'reach-r'] } },
-    { text: 'goalie.tip', say: 'Some balls go far, so take a big step!', demo: { poses: ['step-l', 'step-r'] } }
+    {
+      text: 'goalie.tip', say: 'Some balls go far, so take a big step!', demo: { poses: ['step-l', 'step-r'] },
+      seated: { text: 'goalie.tip.seated', say: 'Some balls go wide, so reach out far!', demo: { poses: ['reach-l', 'reach-r'] } }
+    }
   ]
 }

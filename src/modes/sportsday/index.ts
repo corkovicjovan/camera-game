@@ -12,6 +12,12 @@ const INTROS: Record<EventId, string> = {
 }
 const AGAIN = 'Try two! Run fast!'
 const CUES: Record<EventId, string> = { longjump: 'Jump!', javelin: 'Throw!' }
+/** "I play sitting down" (game/seated): run with the arms, both hands up for the long jump. */
+const SEATED_INTROS: Record<EventId, string> = {
+  longjump: 'Long jump! Pump your arms, then put both hands up in the yellow zone!',
+  javelin: 'Javelin! Pump your arms, then throw your arm up high!'
+}
+const SEATED_CUES: Record<EventId, string> = { longjump: 'Hands up!', javelin: 'Throw!' }
 const MEDAL_LINES = ['Bronze medal!', 'Silver medal!', 'Gold medal!'] as const
 const NO_MEDAL: Record<EventId, string> = { longjump: 'Good jump!', javelin: 'Good throw!' }
 const CEREMONY = 'Medal time!'
@@ -30,12 +36,16 @@ export const mode: ModeDefinition = {
 
     const events: SportsEvents = {
       phase(phase, event, attempt) {
-        if (phase === 'ready') void voice.say(attempt === 0 ? INTROS[event.id] : AGAIN, { interrupt: true })
-        else if (phase === 'ceremony') void voice.say(CEREMONY, { interrupt: true })
+        if (phase !== 'ready') {
+          if (phase === 'ceremony') void voice.say(CEREMONY, { interrupt: true })
+          return
+        }
+        const intro = state.seated ? SEATED_INTROS[event.id] : INTROS[event.id]
+        void voice.say(attempt === 0 ? intro : AGAIN, { interrupt: true })
       },
       zone(event) {
         playWhistle(audio)
-        void voice.say(CUES[event.id], { interrupt: true })
+        void voice.say(state.seated ? SEATED_CUES[event.id] : CUES[event.id], { interrupt: true })
       },
       step() {
         playStep(audio)
@@ -60,7 +70,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset(context.level)
+        state.reset(context.level, context.seated)
         // A run-up and a jump at the board, not the hop of a kid who only jogs
         simProgress('long jump (m)', EVENTS[0].medals[0], () => state.roundBest(0))
       },

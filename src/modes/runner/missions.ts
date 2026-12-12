@@ -33,9 +33,16 @@ export const MISSIONS: Record<MissionKind, MissionInfo> = {
   powers: { goals: [1, 2, 3, 4, 5], text: 'mission.powers', icon: 'pu-magnet', count: (w) => w.powersGrabbed }
 }
 
+/** Seated play: missions that name a jump or a squat say what the arms do instead. */
+const SEATED_TEXT: Partial<Record<MissionKind, TextKey>> = {
+  hurdles: 'mission.hurdlesSeated',
+  bars: 'mission.barsSeated'
+}
+
 /** The text of a mission, such as "Collect 50 coins", in the language of the player. */
-export function missionText(mission: SavedMission): string {
-  return t(MISSIONS[mission.kind].text, { n: mission.goal })
+export function missionText(mission: SavedMission, seated = false): string {
+  const key = seated ? SEATED_TEXT[mission.kind] ?? MISSIONS[mission.kind].text : MISSIONS[mission.kind].text
+  return t(key, { n: mission.goal })
 }
 const KINDS = Object.keys(MISSIONS) as MissionKind[]
 const TIERS = MISSIONS.coins.goals.length

@@ -27,6 +27,8 @@ export class RunnerMenu {
   private readonly tiles = new Map<ShopItem | 'no-hat' | 'white', HTMLButtonElement>()
   private shown = false
   private armsOnly = false
+  /** Seated play: arms only is on for the whole round, so the switch shows on and does nothing. */
+  armsLocked = false
   /** The language of the text in the menu now; the text changes when the player picks another. */
   private shownLang: Lang | null = null
   private hideTimer = 0
@@ -120,6 +122,7 @@ export class RunnerMenu {
     this.shopButton.setAttribute('aria-label', t('menu.shopLabel', { n: bank }))
     this.armsButton.innerHTML = `🙌<span class="rr-chip-label"> ${t('menu.arms')}</span>`
     this.armsButton.setAttribute('aria-pressed', String(armsOnly))
+    this.armsButton.disabled = this.armsLocked
     this.armsButton.setAttribute('aria-label', t(armsOnly ? 'menu.armsOn' : 'menu.armsOff'))
     this.bank.textContent = `🪙 ${bank}`
     const panel = this.shop.querySelector('.rr-shop-panel')!

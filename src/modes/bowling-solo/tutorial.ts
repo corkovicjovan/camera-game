@@ -8,7 +8,10 @@ export const TUTORIAL: Tour<TutorialKey> = {
   auto: true,
   steps: [
     { text: 'bowling-solo.goal', say: 'Roll the ball and knock down all the pins.', demo: { art: 'cards/bowling-solo.webp', icon: '🎳' } },
-    { text: 'bowling-solo.move', say: 'Step left or right to aim.', demo: { poses: ['step-l', 'step-r'] } },
+    {
+      text: 'bowling-solo.move', say: 'Step left or right to aim.', demo: { poses: ['step-l', 'step-r'] },
+      seated: { text: 'bowling-solo.move.seated', say: 'Lean left or right to aim.', demo: { poses: ['lean-l', 'lean-r'] } }
+    },
     { text: 'bowling-solo.tip', say: 'Swing your arm back and forward to roll.', demo: { poses: ['swing-back', 'swing-low'] } }
   ]
 }

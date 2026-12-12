@@ -103,7 +103,7 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
     },
 
     reset() {
-      state.reset(context.level)
+      state.reset(context.level, context.seated)
       renderer.clearEffects()
       hits = 0
       simProgress('ball hits', 1, () => hits)

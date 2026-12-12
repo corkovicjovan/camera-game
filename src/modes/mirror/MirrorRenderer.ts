@@ -2,12 +2,14 @@ import { LM } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
+import { flashAlpha, particles, textScale } from '../../game/access'
+import { drawPlayerMark } from '../../renderer/playerMarks'
 import { BACK_BOTTOM, BACK_RIGHT, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
   BEAT_MS, FREEZE_MS, RESULT_MS, type Grade, type MirrorState
 } from './MirrorState'
-import { LIMB_JOINTS, PART_COUNT } from '../../pose/poseMatch'
+import { L_THIGH, LIMB_JOINTS, PART_COUNT, R_SHIN } from '../../pose/poseMatch'
 import { drawDancer, JOINT_COUNT as FIGURE_JOINTS, layoutFigure } from '../dance/figure'
 import { MID_HIP, MID_SHOULDER } from './pose'
 import { playerName } from '../../i18n'
@@ -45,15 +47,16 @@ const PART_MATCHED = 0.6
 const MAX_PARTICLES = 220
 const MAX_POPUPS = 8
 
-const SCORE_FONT = `800 36px ${FONT_FAMILY}`
-const BANNER_FONT = `800 38px ${FONT_FAMILY}`
 /** A turn ribbon narrower than this between the badges gets a row of its own under them. */
 const MIN_RIBBON = 300
+/** A HUD font of `size` px, bigger with "Bigger text". */
+function hudFont(size: number): string {
+  return `800 ${Math.round(size * textScale())}px ${FONT_FAMILY}`
+}
+
 const COUNT_FONT = `900 170px ${FONT_FAMILY}`
 const FREEZE_FONT = `900 120px ${FONT_FAMILY}`
 const GRADE_FONT = `900 84px ${FONT_FAMILY}`
-const POPUP_FONT = `800 54px ${FONT_FAMILY}`
-const AWAY_FONT = `800 44px ${FONT_FAMILY}`
 
 interface Particle {
   active: boolean
@@ -205,6 +208,7 @@ export class MirrorRenderer {
   confetti(side: 0 | 1, count: number): void {
     const x = this.sideCenter(side)
     const y = this.height * 0.36
+    count = particles(count)
     for (let i = 0; i < count; i++) {
       const p = this.particles.find((p) => !p.active)
       if (!p) return
@@ -383,7 +387,8 @@ export class MirrorRenderer {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
 
-    const torsoScore = state.partScores[PART_COUNT - 1]
+    // Sitting down the torso does not count (it would score as free, so always green): keep it white
+    const torsoScore = state.seated ? -1 : state.partScores[PART_COUNT - 1]
     const count = PART_COUNT - 1 + EXTRA_BONES.length
     for (let pass = 0; pass < 2; pass++) {
       for (let k = 0; k < count; k++) {
@@ -396,6 +401,8 @@ export class MirrorRenderer {
           score = torsoScore
         }
         if (!seen[a] || !seen[b]) continue
+        // Sitting down, the legs do not count, so the ghost leaves them out
+        if (state.seated && k >= L_THIGH && k <= R_SHIN) continue
         if (pass === 0) {
           // Ease each part toward green or white, so the colors do not flicker
           const target = score >= PART_MATCHED ? 1 : 0
@@ -614,7 +621,7 @@ export class MirrorRenderer {
     const ctx = this.ctx
     const since = now - this.flashStart
     if (since < 350) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * (1 - since / 350)})`
+      ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha(0.85 * (1 - since / 350))})`
       ctx.fillRect(0, 0, this.width, this.height)
     }
     if (state.phase !== 'freeze' || state.finished) return
@@ -660,7 +667,7 @@ export class MirrorRenderer {
 
   private drawPopups(now: number): void {
     const ctx = this.ctx
-    ctx.font = POPUP_FONT
+    ctx.font = hudFont(54)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of this.popups) {
@@ -687,7 +694,8 @@ export class MirrorRenderer {
   private drawHud(state: MirrorState, now: number): void {
     const ctx = this.ctx
     const { width } = this
-    const badgeR = 38
+    const ts = textScale()
+    const badgeR = 38 * ts
     // The badges sit right of the Back button (the right badge as far in from its edge) while a
     // ribbon of 240 still fits between them; else the badges and the ribbon go below Back
     const beside = BACK_RIGHT + badgeR * 2 + 16 + 120 < width / 2
@@ -713,8 +721,10 @@ export class MirrorRenderer {
       ctx.beginPath()
       ctx.arc(x, top, r + 4, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.font = SCORE_FONT
+      ctx.font = hudFont(36)
       drawOutlinedText(ctx, String(state.players[i].score), x, top + 2, 'white', 6)
+      // The player's shape at the inner bottom of the badge, so the sides do not rely on color
+      if (!this.solo) drawPlayerMark(ctx, i, x + (i === 0 ? 1 : -1) * badgeR * 0.85, top + badgeR * 0.75, badgeR * 0.42, COLORS[i], INK)
     }
 
     if (!state.running || state.finished) return
@@ -727,13 +737,13 @@ export class MirrorRenderer {
       : state.phase === 'show' ? t('banner.watch') : leaderMoves ? danceText(state.coachPose.label) : t('banner.yourTurn')
     const color = this.solo && leaderMoves ? COACH : COLORS[who]
     const deep = this.solo && leaderMoves ? COACH_DEEP : DEEP[who]
-    ctx.font = BANNER_FONT
+    ctx.font = hudFont(38)
     // A narrow screen (a phone held upright): the ribbon gets a row of its own under the badges,
     // as wide as the screen, so its text stays big enough to read
     const between = width - 2 * (side + badgeR * 2 + 16)
     const ownRow = between < MIN_RIBBON
     const w = Math.min(ownRow ? width - 32 : between, ctx.measureText(text).width + 130)
-    const h = 64
+    const h = 64 * ts
     const x = (width - w) / 2
     const bounce = state.phase === 'show' ? Math.max(0, 1 - state.phaseTime / 300) : 0
     const y = (ownRow ? top + badgeR + 14 : beside ? 14 : BACK_BOTTOM + 8) - bounce * 90
@@ -779,6 +789,12 @@ export class MirrorRenderer {
     const dotsY = y + h + 22
     for (let t = 0; t < turns; t++) {
       const current = t === state.turn
+      if (!this.solo) {
+        // Copy Cat: each dot has the shape of that turn's leader too
+        const fill = t < state.turn || current ? COLORS[t % 2] : 'rgba(255, 255, 255, 0.7)'
+        drawPlayerMark(ctx, t % 2, dotsX + t * gap, dotsY, (current ? dotR * 1.5 : dotR) * 1.25, fill, INK)
+        continue
+      }
       ctx.beginPath()
       ctx.arc(dotsX + t * gap, dotsY, current ? dotR * 1.5 : dotR, 0, Math.PI * 2)
       ctx.fillStyle = t < state.turn || current ? (this.solo ? COACH : COLORS[t % 2]) : 'rgba(255, 255, 255, 0.7)'
@@ -795,7 +811,7 @@ export class MirrorRenderer {
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
     ctx.fillRect(0, 0, this.width, this.height)
-    ctx.font = AWAY_FONT
+    ctx.font = hudFont(44)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const text = this.solo ? t('away.solo') : t('away.turn', { name: playerName(waiting) })

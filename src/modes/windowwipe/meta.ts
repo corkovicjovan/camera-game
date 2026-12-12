@@ -13,6 +13,7 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: '1-2',
   body: 'arms',
+  seated: 'chair',
   maxPeople: MAX_PEOPLE,
   order: 12,
   findHint: 'Step back so the camera sees you. A grown-up can help wipe!',

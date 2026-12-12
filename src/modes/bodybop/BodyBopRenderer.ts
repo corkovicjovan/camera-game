@@ -1,4 +1,5 @@
 import { POINT_PARTS, type BodyPart } from '../../game/bodyPoints'
+import { particles, textScale } from '../../game/access'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
@@ -23,10 +24,13 @@ const MAX_RINGS = 8
 const MAX_POPUPS = 8
 /** A bubble blinks in its last ms. */
 const BLINK_MS = 900
+/** One blink of a bubble lasts PI times this, ms: over 400 ms, so it blinks less than 3 times a second. */
+const BLINK_STEP_MS = 135
 
-const SCORE_FONT = `800 56px ${FONT_FAMILY}`
-const SMALL_FONT = `800 22px ${FONT_FAMILY}`
-const POPUP_FONT = `800 36px ${FONT_FAMILY}`
+/** A HUD font of `size` px, bigger with "Bigger text". */
+function hudFont(size: number): string {
+  return `800 ${Math.round(size * textScale())}px ${FONT_FAMILY}`
+}
 
 interface Particle {
   active: boolean
@@ -141,7 +145,7 @@ export class BodyBopRenderer {
   /** Droplets and a ring where a bubble popped. */
   burst(b: Bubble, big: boolean): void {
     const color = PART_COLORS[b.part]
-    const count = big ? 22 : 14
+    const count = particles(big ? 22 : 14)
     for (let i = 0; i < count; i++) {
       const p = this.particles.find((p) => !p.active)
       if (!p) break
@@ -245,7 +249,7 @@ export class BodyBopRenderer {
       sx *= 1 + breathe
       sy *= 1 - breathe
       const bob = Math.sin(now / 520 + b.phase) * b.r * 0.06
-      if (left < BLINK_MS) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.cos(left / 90))
+      if (left < BLINK_MS) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.cos(left / BLINK_STEP_MS))
       const sprite = this.bubble(b.part)
       const w = b.r * 2 * sx
       const h = b.r * 2 * sy
@@ -295,7 +299,7 @@ export class BodyBopRenderer {
       ctx.arc(r.x, r.y, r.r * (1.6 - r.life * 0.6), 0, Math.PI * 2)
       ctx.stroke()
     }
-    ctx.font = POPUP_FONT
+    ctx.font = hudFont(36)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of this.popups) {
@@ -321,7 +325,7 @@ export class BodyBopRenderer {
     // On a phone only the word fits between the score and the time; the bubbles show the icon
     const narrow = this.width < 600
     const size = narrow ? 0 : Math.min(110, this.height * 0.13)
-    let fontSize = Math.round(Math.min(64, this.width * 0.1))
+    let fontSize = Math.round(Math.min(64, this.width * 0.1) * textScale())
     ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`
     const text = `${t(PART_KEYS[state.called])}!`
     let textWidth = ctx.measureText(text).width
@@ -349,19 +353,19 @@ export class BodyBopRenderer {
     const narrow = this.width < 600
     ctx.textBaseline = 'top'
     // Score, top left below the Back button
-    ctx.font = SCORE_FONT
+    ctx.font = hudFont(56)
     ctx.textAlign = 'left'
     drawOutlinedText(ctx, String(state.score), 20, this.hudTop, 'white', 8)
     if (state.combo >= 3) {
-      ctx.font = SMALL_FONT
+      ctx.font = hudFont(22)
       const bonus = state.combo >= COMBO_BONUS_FROM ? ' · 2x' : ''
-      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${bonus}`, 20, this.hudTop + 62, '#FFD23F', 5)
+      drawOutlinedText(ctx, `${t('combo', { n: state.combo })}${bonus}`, 20, this.hudTop + 62 * textScale(), '#FFD23F', 5)
     }
     // Time left, top right: a shrinking bar under the seconds
     const seconds = Math.ceil(state.remaining / 1000)
     const barW = narrow ? 70 : 120
     const x = this.width - 20 - barW
-    ctx.font = SMALL_FONT
+    ctx.font = hudFont(22)
     ctx.textAlign = 'right'
     drawOutlinedText(ctx, `${seconds}s`, this.width - 20, 18, seconds <= 5 ? '#FF7A59' : 'white', 5)
     ctx.fillStyle = 'rgba(43, 45, 91, 0.45)'

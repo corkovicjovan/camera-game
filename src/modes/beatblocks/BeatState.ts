@@ -2,7 +2,7 @@ import { aimHitPoints, easeHitPoints, newHitPoints, type HitPoints } from '../..
 import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import { FRAME_MS } from '../../game/types'
-import { LM, type TrackedPerson } from '../../pose/PoseDetector'
+import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
 import { DIR_VECTORS, makeChart, type Chart, type Note, type Part } from './chart'
 import { LEVELS, type Tuning } from './levels'
@@ -22,6 +22,11 @@ const ROW_LIFT = -0.1
 /** Room for the score at the top and the Back button at the bottom, px. */
 const HUD_TOP = 90
 const HUD_BOTTOM = 70
+/**
+ * Seated, the hips can hide behind a table or the wheelchair, and a guessed hip makes a wrong
+ * torso length. Then the torso is this many shoulder widths (a child's torso is about 1.5).
+ */
+const TORSO_PER_SHOULDER = 1.5
 /** Hands as on the head spot of hitPoints; the head is not used. */
 const HEAD = { lift: 0, size: 1 }
 
@@ -90,6 +95,8 @@ export class BeatState {
   private readonly at: BlockSpot = { x: 0, y: 0, size: 0, progress: 0 }
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
+  /** "I play sitting down", for this round; set in reset(). */
+  private seated = false
 
   constructor(private readonly events: BeatEvents, private readonly beatMs: number, private readonly startDelay: number) {
     this.reset(1)
@@ -122,9 +129,10 @@ export class BeatState {
     for (const pt of this.hands) pt.visible = false
   }
 
-  /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  /** A new round at the age preset `level`; `seated` for a kid who plays sitting down. */
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
     this.chart = makeChart()
     this.blocks = this.chart.notes.map((note) => ({ note, state: 'coming', judgement: null, bumpAt: -Infinity, touching: 0 }))
     this.score = 0
@@ -152,7 +160,11 @@ export class BeatState {
     const hy = rect.y + ((lh.y + rh.y) / 2) * rect.height
     this.targetX = sx
     this.targetY = sy
-    this.targetTorso = Math.max(40, Math.hypot(hx - sx, hy - sy))
+    const hipsSeen = lh.visibility >= MIN_VISIBILITY && rh.visibility >= MIN_VISIBILITY
+    const torso = this.seated && !hipsSeen
+      ? Math.hypot((rs.x - ls.x) * rect.width, (rs.y - ls.y) * rect.height) * TORSO_PER_SHOULDER
+      : Math.hypot(hx - sx, hy - sy)
+    this.targetTorso = Math.max(40, torso)
     if (this.torso === 0) {
       this.shoulderX = sx
       this.shoulderY = sy

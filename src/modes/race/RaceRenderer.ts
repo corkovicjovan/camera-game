@@ -3,7 +3,9 @@ import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
 import { BACK_RIGHT, beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { formatNumber } from '../../i18n'
-import { t } from './text'
+import { t, type TextKey } from './text'
+import { flashAlpha, particles, textScale } from '../../game/access'
+import { drawPlayerMark } from '../../renderer/playerMarks'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { L_FORE, L_SHIN, L_THIGH, L_UPPER, PART_COUNT, R_FORE, R_SHIN, R_THIGH, R_UPPER, TORSO } from '../../pose/poseMatch'
 import { drawStickFigure, HEAD, JOINT_COUNT, layoutFigure } from '../dance/figure'
@@ -12,7 +14,6 @@ import { TRACK_M, TRIP_MS, type RaceState, type Runner } from './RaceState'
 export const BLUE = '#4FA3FF'
 export const PINK = '#FF7EB6'
 export const COLORS = [BLUE, PINK] as const
-const DEEP = ['#2569C9', '#D9407F'] as const
 const SKIES = [['#8CCBFF', '#E3F3FF'], ['#FFB8D6', '#FFEFF6']] as const
 const TRACK = '#E8693F'
 const TRACK_DARK = '#C9502C'
@@ -33,10 +34,19 @@ const MAX_PARTICLES = 300
 
 const HUD_FONT = `800 30px ${FONT_FAMILY}`
 const BADGE_FONT = `800 30px ${FONT_FAMILY}`
-const HINT_FONT = `800 34px ${FONT_FAMILY}`
 const TAG_FONT = `800 26px ${FONT_FAMILY}`
-const BANNER_FONT = `800 60px ${FONT_FAMILY}`
-const LANE_BANNER_FONT = `800 40px ${FONT_FAMILY}`
+/** Sizes of the text in the lanes, drawn outside beginHud, so they grow with "Bigger text" here. */
+const HINT_SIZE = 34
+const TAG_SIZE = 26
+const BADGE_SIZE = 30
+const BANNER_SIZE = 60
+const LANE_BANNER_SIZE = 40
+/** Seated play: lane texts that tell the kid to run on the spot, lift the knees or jump. */
+const SEATED_TEXT: Partial<Record<TextKey, TextKey>> = {
+  'hint.run': 'hint.runSeated',
+  'hint.knees': 'hint.pump',
+  jump: 'handsUp'
+}
 /** Width of the race time pill in the HUD band, in HUD units. */
 const TIME_W = 130
 /** The mini track needs this width between the Back button and the time; narrower, it gets a row of its own. */
@@ -44,6 +54,11 @@ const MIN_TRACK_W = 200
 /** Height of that own row, in HUD units. */
 const TRACK_ROW = 44
 const DEBUG_FONT = `600 14px ui-monospace, monospace`
+
+/** A lane font of `size` px, times the "Bigger text" factor. */
+function laneFont(size: number): string {
+  return `800 ${size * textScale()}px ${FONT_FAMILY}`
+}
 
 const CONFETTI = 0
 const DUST = 1
@@ -245,14 +260,14 @@ export class RaceRenderer {
   dust(lane: number, speed: number): void {
     const x = this.racerX
     const y = this.ground(lane)
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0, n = particles(3); k < n; k++) {
       this.emit(DUST, lane, x - 10 + Math.random() * 20, y - 4, -1.5 - speed * 0.8 - Math.random() * 2,
         -0.6 - Math.random() * 1.4, 8 + Math.random() * 8, 'rgba(255, 240, 220, 0.8)', 24 + Math.random() * 10)
     }
   }
 
   sparkle(lane: number, x: number, y: number, count: number, color: string): void {
-    for (let k = 0; k < count; k++) {
+    for (let k = 0, n = particles(count); k < n; k++) {
       const a = Math.random() * Math.PI * 2
       const v = 2 + Math.random() * 6
       this.emit(SPARKLE, lane, x, y, Math.cos(a) * v, Math.sin(a) * v, 10 + Math.random() * 8, k % 2 ? 'white' : color, 40)
@@ -261,7 +276,7 @@ export class RaceRenderer {
 
   /** Confetti raining over a lane, or both (lane -1). */
   confetti(lane: number, count: number): void {
-    for (let k = 0; k < count; k++) {
+    for (let k = 0, n = particles(count); k < n; k++) {
       const l = lane < 0 ? k % 2 : lane
       this.emit(CONFETTI, -1, Math.random() * this.width, this.laneTop(l) - 20 - Math.random() * this.laneH * 0.5,
         (Math.random() - 0.5) * 3, 1 + Math.random() * 3, 8 + Math.random() * 6, RAINBOW[k % RAINBOW.length],
@@ -332,7 +347,7 @@ export class RaceRenderer {
     this.drawBanners(now)
     const flash = (now - this.flashAt) / 450
     if (flash >= 0 && flash < 1) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.9 * (1 - flash)})`
+      ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha(0.9 * (1 - flash))})`
       ctx.fillRect(0, 0, this.width, this.height)
     }
   }
@@ -409,7 +424,7 @@ export class RaceRenderer {
       // The next hurdle shows a bouncing "jump" arrow while it comes close
       const ahead = state.hurdles[h] - r.distance
       if (h === r.nextHurdle && ahead > 0 && ahead < 6 && r.airDur === 0 && Number.isNaN(r.finishTime)) {
-        this.drawJumpArrow(x, footY - size * 1.05, size, i, now, ahead)
+        this.drawJumpArrow(state, x, footY - size * 1.05, size, i, now, ahead)
       }
     }
 
@@ -421,16 +436,20 @@ export class RaceRenderer {
     else if (state.started && r.cadence === 0 && r.presence > 0.9) {
       // Standing still: tell them how to run
       const pulse = 1 + Math.sin(now / 160) * 0.06
+      const cx = this.width * 0.62
       ctx.save()
-      ctx.translate(this.width * 0.62, top + this.laneH * 0.42)
-      ctx.scale(pulse, pulse)
-      ctx.font = HINT_FONT
+      ctx.translate(cx, top + this.laneH * 0.42)
+      ctx.font = laneFont(HINT_SIZE)
+      const hint = this.text(state, state.clock < 4000 ? 'hint.run' : 'hint.knees')
+      // A long hint (bigger text, seated, Serbian) shrinks to stay on the screen
+      const fit = Math.min(1, (2 * (this.width - cx) - 24) / ctx.measureText(hint).width)
+      ctx.scale(pulse * fit, pulse * fit)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, t(state.clock < 4000 ? 'hint.run' : 'hint.knees'), 0, 0, COLORS[i], 7)
+      drawOutlinedText(ctx, hint, 0, 0, COLORS[i], 7)
       ctx.restore()
     } else if (!state.started) {
-      ctx.font = HINT_FONT
+      ctx.font = laneFont(HINT_SIZE)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       drawOutlinedText(ctx, t('hint.ready'), this.width * 0.74, top + this.laneH * 0.42, COLORS[i], 7)
@@ -482,7 +501,12 @@ export class RaceRenderer {
     }
   }
 
-  private drawJumpArrow(x: number, y: number, size: number, lane: number, now: number, ahead: number): void {
+  /** The text of `key`, or its seated variant in seated play. */
+  private text(state: RaceState, key: TextKey): string {
+    return t((state.seated && SEATED_TEXT[key]) || key)
+  }
+
+  private drawJumpArrow(state: RaceState, x: number, y: number, size: number, lane: number, now: number, ahead: number): void {
     const ctx = this.ctx
     const near = ahead < 3
     const bounce = Math.abs(Math.sin(now / (near ? 110 : 200))) * size * 0.14
@@ -504,10 +528,10 @@ export class RaceRenderer {
     ctx.strokeStyle = 'white'
     ctx.stroke()
     if (near) {
-      ctx.font = TAG_FONT
+      ctx.font = laneFont(TAG_SIZE)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, t('jump'), x, ay - s - 22, 'white', 6)
+      drawOutlinedText(ctx, this.text(state, 'jump'), x, ay - s - 22 * textScale(), 'white', 6)
     }
   }
 
@@ -610,7 +634,7 @@ export class RaceRenderer {
     ctx.globalAlpha = 0.5 + Math.sin(now / 300) * 0.08
     drawStickFigure(ctx, this.ghostJoints, size, 'white')
     ctx.globalAlpha = 1
-    ctx.font = TAG_FONT
+    ctx.font = laneFont(TAG_SIZE)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, t('ghost'), x, this.ghostJoints[HEAD * 2 + 1] - size * 0.2, 'white', 5)
@@ -644,12 +668,12 @@ export class RaceRenderer {
       ctx.strokeStyle = 'white'
       ctx.stroke()
     }
-    ctx.font = BADGE_FONT
+    ctx.font = laneFont(BADGE_SIZE)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, t(this.solo ? 'done' : winner ? 'first' : 'second'), x, y + 2, 'white', 6)
-    ctx.font = TAG_FONT
-    drawOutlinedText(ctx, t('seconds', { t: formatNumber(r.finishTime, 1) }), x, y + rad + 24, COLORS[i], 6)
+    ctx.font = laneFont(TAG_SIZE)
+    drawOutlinedText(ctx, t('seconds', { t: formatNumber(r.finishTime, 1) }), x, y + rad + 24 * textScale(), COLORS[i], 6)
   }
 
   private drawLaneBadge(state: RaceState, i: number): void {
@@ -659,17 +683,12 @@ export class RaceRenderer {
     const right = i === 1
     const x = right ? this.width - 40 : 40
     const y = this.laneTop(i) + 40
-    ctx.beginPath()
-    ctx.arc(x, y, 26, 0, Math.PI * 2)
-    ctx.fillStyle = COLORS[i]
-    ctx.fill()
-    ctx.lineWidth = 5
-    ctx.strokeStyle = 'white'
-    ctx.stroke()
+    // The player's shape (Blue circle, Pink triangle), so the lanes differ without color too
+    drawPlayerMark(ctx, i, x, y, i === 0 ? 31 : 36)
     ctx.font = BADGE_FONT
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, String(i + 1), x, y + 2, 'white', 5)
+    drawOutlinedText(ctx, String(i + 1), x, y + (i === 0 ? 2 : 8), 'white', 5)
     // "Left" or "Right" with an arrow to that side, under the badge; nobody to tell apart in the time trial
     const ly = y + 50
     if (!this.solo) {
@@ -685,7 +704,7 @@ export class RaceRenderer {
       ctx.lineWidth = 3
       ctx.strokeStyle = 'white'
       ctx.stroke()
-      ctx.font = TAG_FONT
+      ctx.font = laneFont(TAG_SIZE)
       ctx.textAlign = right ? 'right' : 'left'
       drawOutlinedText(ctx, t(right ? 'right' : 'left'), right ? back - 6 : back + 6, ly + 1, COLORS[i], 5)
     }
@@ -804,19 +823,10 @@ export class RaceRenderer {
       const my = trackMid + (i === 0 ? -6 : 6)
       const leading = this.solo ? r.distance > state.ghostDistance + 0.5 : r.distance > state.runners[1 - i].distance + 0.5
       const rad = leading ? 19 + Math.sin(now / 150) * 1.5 : 16
-      ctx.beginPath()
-      ctx.arc(mx, my, rad, 0, Math.PI * 2)
-      ctx.fillStyle = COLORS[i]
-      ctx.fill()
-      ctx.lineWidth = 4
-      ctx.strokeStyle = 'white'
-      ctx.stroke()
-      ctx.lineWidth = 2
-      ctx.strokeStyle = DEEP[i]
-      ctx.beginPath()
-      ctx.arc(mx, my, rad + 3, 0, Math.PI * 2)
-      ctx.stroke()
-      drawOutlinedText(ctx, String(i + 1), mx, my + 1, 'white', 4)
+      // The player's shape (Blue circle, Pink triangle) with its number
+      const pink = i === 1
+      drawPlayerMark(ctx, i, mx, my, pink ? rad * 1.35 : rad * 1.2, COLORS[i], 'white')
+      drawOutlinedText(ctx, String(i + 1), mx, my + (pink ? rad * 0.3 : 1), 'white', 4)
     }
 
     // Race time
@@ -842,7 +852,7 @@ export class RaceRenderer {
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
     ctx.fillRect(0, this.laneTop(i), this.width, this.laneH)
-    ctx.font = LANE_BANNER_FONT
+    ctx.font = laneFont(LANE_BANNER_SIZE)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, t('comeBack'), this.width / 2, this.laneTop(i) + this.laneH / 2, COLORS[i], 7)
@@ -856,9 +866,10 @@ export class RaceRenderer {
     ctx.fillStyle = 'rgba(20, 20, 40, 0.85)'
     ctx.fillRect(0, this.hudH, this.width, bar)
     ctx.fillRect(0, this.height - bar, this.width, bar)
-    ctx.font = TAG_FONT
+    ctx.font = laneFont(TAG_SIZE)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
+    // One gold/white and red-dot cycle lasts 2π × 120 ≈ 750 ms, under 3 blinks a second
     const blink = Math.sin(now / 120) > 0
     drawOutlinedText(ctx, t('photoFinish'), this.width / 2, this.hudH + bar / 2, blink ? GOLD : 'white', 5)
     ctx.fillStyle = '#FF4D4D'
@@ -881,7 +892,7 @@ export class RaceRenderer {
       const y = slot === 2 ? this.hudH + this.laneH : this.laneTop(slot) + this.laneH * 0.3
       const grow = k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1
       ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25
-      ctx.font = slot === 2 ? BANNER_FONT : LANE_BANNER_FONT
+      ctx.font = laneFont(slot === 2 ? BANNER_SIZE : LANE_BANNER_SIZE)
       ctx.save()
       ctx.translate(x, y)
       ctx.scale(grow, grow)

@@ -4,12 +4,15 @@ import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import type { Scene } from '../../game/art'
 import { t } from './text'
+import { calm, flashAlpha, textScale } from '../../game/access'
 import { BACK_RIGHT, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /** Where the player is drawn; smoothed every display frame by the game loop. */
 export interface PlayerView {
   x: number // body middle, 0-1 of the view; drawn at this part of the screen width, like the catch zone
+  /** Where the body middle is in the camera view, 0-1; `x` too, except in seated play (a lean moves `x` farther). */
+  body: number
 }
 
 const OBJECT_SPRITES: Record<ObjectType, SpriteName> = {
@@ -45,12 +48,12 @@ const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF
 /** The sprites have transparent padding; this makes them match the old hitbox size. */
 const SPRITE_SCALE = 1.25
 
-const SCORE_FONT = `800 60px ${FONT_FAMILY}`
-const SMALL_FONT = `800 20px ${FONT_FAMILY}`
-const POPUP_FONT = `800 32px ${FONT_FAMILY}`
-const COMBO_FONT = `800 40px ${FONT_FAMILY}`
-const MILESTONE_FONT = `800 120px ${FONT_FAMILY}`
-const CLOCK_FONT = `800 24px ${FONT_FAMILY}`
+/** A HUD font of `px` pixels, bigger with "Bigger text" (this HUD does not use beginHud). */
+function font(px: number): string {
+  return `800 ${Math.round(px * textScale())}px ${FONT_FAMILY}`
+}
+/** Rainbow text steps to the next color this often: slower than 3 changes a second. */
+const RAINBOW_STEP_MS = 400
 /** The clock turns red and pulses for the last ms of a timed round. */
 const HURRY_MS = 10000
 
@@ -233,7 +236,7 @@ export class StarsRenderer {
   private drawPlayer(view: PlayerView, power: PowerUpState): void {
     if (!this.body) return
     const glow = power.type ? POWER_UP_COLORS[power.type] : 'rgba(255, 255, 255, 0.85)'
-    const centerX = view.x * this.width - (view.x - 0.5) * this.aspect() * this.height
+    const centerX = view.x * this.width - (view.body - 0.5) * this.aspect() * this.height
     drawPlayer(this.ctx, this.body, centerX, 0, this.height, glow)
   }
 
@@ -296,7 +299,7 @@ export class StarsRenderer {
         this.catchFlashes.splice(i, 1)
         continue
       }
-      ctx.globalAlpha = (1 - progress) * 0.7
+      ctx.globalAlpha = flashAlpha((1 - progress) * 0.7)
       ctx.strokeStyle = flash.color
       ctx.lineWidth = 6 * (1 - progress)
       ctx.beginPath()
@@ -321,7 +324,7 @@ export class StarsRenderer {
 
   private drawScorePopups(popups: ScorePopup[], now: number): void {
     const ctx = this.ctx
-    ctx.font = POPUP_FONT
+    ctx.font = font(32)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const popup of popups) {
@@ -329,7 +332,7 @@ export class StarsRenderer {
       ctx.save()
       ctx.translate(popup.x, popup.y)
       ctx.scale(popup.scale, popup.scale)
-      const fill = popup.rainbow ? RAINBOW[Math.floor(now / 100) % RAINBOW.length] : '#FFD23F'
+      const fill = popup.rainbow ? RAINBOW[Math.floor(now / RAINBOW_STEP_MS) % RAINBOW.length] : '#FFD23F'
       drawOutlinedText(ctx, `+${popup.value}`, 0, 0, fill, 5)
       ctx.restore()
     }
@@ -339,20 +342,20 @@ export class StarsRenderer {
   private drawScore(score: number, isDoublePoints: boolean): void {
     const ctx = this.ctx
     const text = score.toString()
-    ctx.font = SCORE_FONT
+    ctx.font = font(60)
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     // Star and number as one group, centered on the screen, but right of the Back button (a phone)
-    const iconSize = 56
+    const iconSize = 56 * textScale()
     const gap = 8
     const width = ctx.measureText(text).width
     const left = Math.max(this.width / 2 - (iconSize + gap + width) / 2, this.safeLeft + BACK_RIGHT)
-    drawSprite(ctx, 'star', left + iconSize / 2, 48, iconSize)
+    drawSprite(ctx, 'star', left + iconSize / 2, 18 + iconSize * 0.54, iconSize)
     drawOutlinedText(ctx, text, left + iconSize + gap, 18, isDoublePoints ? '#FFD23F' : 'white', 8)
 
     if (isDoublePoints) {
-      ctx.font = SMALL_FONT
-      drawOutlinedText(ctx, '2x', left + iconSize + gap * 2 + width, 30, '#FFB020', 5)
+      ctx.font = font(20)
+      drawOutlinedText(ctx, '2x', left + iconSize + gap * 2 + width, 18 + 12 * textScale(), '#FFB020', 5)
     }
   }
 
@@ -360,15 +363,15 @@ export class StarsRenderer {
     // Nothing to beat yet on the first round
     if (highScore <= 0) return
     const ctx = this.ctx
-    ctx.font = SMALL_FONT
+    ctx.font = font(20)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
-    drawOutlinedText(ctx, t('best', { n: highScore }), this.width / 2, 86, 'rgba(255, 255, 255, 0.95)', 4)
+    drawOutlinedText(ctx, t('best', { n: highScore }), this.width / 2, 18 + 68 * textScale(), 'rgba(255, 255, 255, 0.95)', 4)
   }
 
   private drawLevel(level: number): void {
     const ctx = this.ctx
-    ctx.font = SMALL_FONT
+    ctx.font = font(20)
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
     drawOutlinedText(ctx, t('level', { n: level }), this.width - 20, 26, '#E7D4FF', 5)
@@ -378,8 +381,8 @@ export class StarsRenderer {
     if (combo < 2) return
     const ctx = this.ctx
     const scale = 1 + Math.sin(now / 100) * 0.08
-    const fill = combo >= 5 ? RAINBOW[Math.floor(now / 100) % RAINBOW.length] : '#FF8FB1'
-    ctx.font = COMBO_FONT
+    const fill = combo >= 5 ? RAINBOW[Math.floor(now / RAINBOW_STEP_MS) % RAINBOW.length] : '#FF8FB1'
+    ctx.font = font(40)
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
     ctx.save()
@@ -431,7 +434,7 @@ export class StarsRenderer {
     ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + (remaining / roundMs) * Math.PI * 2)
     ctx.closePath()
     ctx.fill()
-    ctx.font = CLOCK_FONT
+    ctx.font = font(24)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, String(Math.ceil(remaining / 1000)), x, y + 1, 'white', 5)
@@ -441,14 +444,16 @@ export class StarsRenderer {
     const progress = (now - this.milestone.startTime) / MILESTONE_DURATION
     if (progress < 0 || progress >= 1) return
     const ctx = this.ctx
-    ctx.globalAlpha = 1 - progress
+    ctx.globalAlpha = flashAlpha(1 - progress)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
     ctx.fillRect(0, 0, this.width, this.height)
+    ctx.globalAlpha = 1 - progress
     ctx.save()
     ctx.translate(this.width / 2, this.height / 2)
-    const scale = 0.6 + Math.min(1, progress * 4) * 0.6
+    // The number grows in; with calm effects it stays at its size
+    const scale = calm() ? 1.2 : 0.6 + Math.min(1, progress * 4) * 0.6
     ctx.scale(scale, scale)
-    ctx.font = MILESTONE_FONT
+    ctx.font = font(120)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, this.milestone.score.toString(), 0, 0, '#FFD23F', 12)

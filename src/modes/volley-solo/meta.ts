@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 1,
   body: 'body',
+  seated: 'chair',
   wideArms: true,
   order: 46,
   sprites: ['volley-ball', 'volley-ball-party', 'volley-palm']

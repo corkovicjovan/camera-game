@@ -8,7 +8,7 @@ export const TUTORIAL: Tour<TutorialKey> = {
   auto: true,
   steps: [
     { text: 'beatblocks.goal', say: 'Cut the blocks on the beat of the music.', demo: { art: 'cards/beatblocks.webp', icon: '🎵' } },
-    { text: 'beatblocks.move', say: 'Blue blocks with your left hand, pink with your right.', demo: { poses: ['reach-l', 'reach-r'] } },
+    { text: 'beatblocks.move', say: 'Blue circles with your left hand, pink triangles with your right.', demo: { poses: ['reach-l', 'reach-r'] } },
     { text: 'beatblocks.tip', say: 'Swipe the way the arrow points.', demo: { icons: ['⬇️', '⬆️', '⬅️', '➡️'] } }
   ]
 }
