@@ -160,8 +160,8 @@ try {
 
   // Checks the card that shows and saves its screenshot; returns which card it is
   const checkCard = async (lang, size) => {
-    await waitFor(`document.querySelector('${CARD}:not([data-checked])')`, 'card')
-    await sleep(400) // fonts and pictures
+    await waitFor(`[...document.querySelector('${CARD}:not([data-checked])')?.querySelectorAll('img') ?? [null]].every(img => img?.complete)`, 'card')
+    await sleep(400) // fonts
     const { name, problems } = await evaluate(MEASURE)
     await evaluate(`document.querySelector('${CARD}').dataset.checked = ''`)
     const { data } = await send('Page.captureScreenshot', { format: 'png' })

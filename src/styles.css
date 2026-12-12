@@ -1669,9 +1669,10 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   pointer-events: auto;
 }
 
-.mode-target-icon {
-  font-size: 44px;
-  line-height: 1;
+.mode-target-art {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 12px;
 }
 
 .mode-target.current {
@@ -1759,9 +1760,12 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   box-shadow: 0 6px 0 var(--mint-deep);
 }
 
-.display-choice-icon {
-  font-size: 48px;
-  line-height: 1.1;
+/* The picture of the look (the same as in Settings): as wide as the button allows, square */
+.display-choice-art {
+  width: min(72%, 104px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 14px;
 }
 
 /* Too narrow for three side by side (a phone held upright): one under the other, each with the
@@ -1779,8 +1783,9 @@ body:has(.back-button:not([hidden])) .overlay.menu {
     font-size: calc(20px * var(--text));
   }
 
-  .display-choice-icon {
-    font-size: 30px;
+  .display-choice-art {
+    width: 44px;
+    border-radius: 10px;
   }
 }
 
@@ -1932,8 +1937,9 @@ body:has(.back-button:not([hidden])) .overlay.menu {
     padding-block: 8px;
   }
 
-  .display-choice-icon {
-    font-size: 34px;
+  .display-choice-art {
+    width: min(40%, 56px);
+    border-radius: 10px;
   }
 
   .hands-hint {

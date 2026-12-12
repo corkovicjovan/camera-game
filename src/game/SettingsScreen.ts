@@ -30,12 +30,6 @@ const MUSIC_SAMPLE_MS = 1600
 /** Who made the music, and the license of each file. */
 const MUSIC_CREDITS_URL = 'https://github.com/corkovicjovan/camera-game/blob/main/MUSIC-CREDITS.md'
 
-/** A preview picture of each display mode (public/art/settings, see ART.md). */
-const LOOK_ART: Record<DisplayMode, string> = {
-  camera: 'settings/look-camera.webp',
-  shadow: 'settings/look-shadow.webp',
-  avatar: 'settings/look-avatar.webp'
-}
 const SECTION_ART = {
   look: 'settings/section-look.webp',
   sound: 'settings/section-sound.webp',
@@ -74,9 +68,9 @@ export interface SettingsActions {
 export function lookTiles(): string {
   const current = displayMode()
   return DISPLAY_MODES.map((mode) => {
-    const { label } = displayInfo(mode)
+    const { label, art } = displayInfo(mode)
     return `<button class="look-tile" data-display="${mode}" data-dwell aria-pressed="${mode === current}">
-      <img class="settings-art" src="${artUrl(LOOK_ART[mode])}" alt=""><span class="look-label">${label}</span></button>`
+      <img class="settings-art" src="${artUrl(art)}" alt=""><span class="look-label">${label}</span></button>`
   }).join('')
 }
 
