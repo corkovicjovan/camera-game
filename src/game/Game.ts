@@ -31,6 +31,7 @@ import {
 } from './device'
 import { edgeHint, HintTimer, type EdgeHint } from './edgeHints'
 import { drawFindGuide } from './FindGuide'
+import { fitPanel } from './fitPanel'
 import { HandsFree } from './HandsFree'
 import { PersistenceManager } from './PersistenceManager'
 import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
@@ -44,7 +45,7 @@ import { openTour } from './TourView'
 import { loadTutorial } from './tutorials'
 import type { GamePhase } from './types'
 import { formatNumber, lang, onLangChange, t, type ShellKey } from '../i18n'
-import { modeDescription, modeFindHint, modeTitle } from '../i18n/modes'
+import { modeDescription, modeFindHint, modePoster, modeTitle } from '../i18n/modes'
 import type { TutorialKey } from '../i18n/tutorials'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
@@ -347,6 +348,8 @@ export class Game {
     })
 
     window.addEventListener('resize', () => this.handleResize())
+    // A new screen size, or new padding (a game's own buttons at the bottom edge): the panel fits again
+    new ResizeObserver(() => this.fitOverlay()).observe(this.overlay)
     this.handleResize()
     this.showModeSelect()
     nav.start(window, this.menuScreen, (screen) => {
@@ -660,7 +663,7 @@ export class Game {
           <span class="poster-art">${this.modeArt(mode, 'mode-art')}</span>
           <span class="mode-text">
             <span class="mode-name">${modeTitle(mode)}</span>
-            <span class="mode-desc">${modeDescription(mode)}</span>
+            <span class="mode-desc">${modePoster(mode)}</span>
             ${best > 0 ? `<span class="mode-best">${t('menu.best', { score: showScore(mode, best) })}</span>` : ''}
           </span>
           <span class="poster-badges" role="img" aria-label="${age.label}, ${players.label}, ${body.label}">
@@ -833,6 +836,7 @@ export class Game {
         this.overlay.replaceChildren(...saved)
         this.overlay.className = savedClass
         this.overlay.scrollTop = 0
+        this.fitOverlay()
         this.setBar(savedBar)
         this.handsFree.handsUp = upButton
         this.showModeTargets(targets)
@@ -1081,6 +1085,13 @@ export class Game {
       })
     }
     if (kind !== 'menu') this.setBar('plain')
+    this.fitOverlay()
+  }
+
+  /** A panel over a game (game over, quick settings, leave, picker) fits the screen (fitPanel.ts). */
+  private fitOverlay(): void {
+    const { classList } = this.overlay
+    if (classList.contains('scrim') && !classList.contains('book-screen') && !classList.contains('hidden')) fitPanel(this.overlay)
   }
 
   /**
@@ -1677,22 +1688,26 @@ export class Game {
     void this.voice.say(daily ? sentences(SAY_DAILY, SAY_HANDS_UP) : sticker ? sentences(SAY_STICKER, SAY_HANDS_UP) : SAY_HANDS_UP)
     const reward = daily ? { medal: 3, text: t('over.dailyDone') } : sticker ? { medal: result.rating, text: t('over.sticker') } : null
     this.setOverlay(`
-      <div class="panel${isBest ? ' new-best' : ''}">
+      <div class="panel over${isBest ? ' new-best' : ''}">
         ${celebrate ? `<img class="win-burst" src="${artUrl(SCREEN_ART.winBurst)}" alt="">` : ''}
         ${result.rating > 0 ? `<img class="medal" src="${artUrl(MEDALS[result.rating])}" alt="">` : ''}
-        <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline.text}</h1>
-        <p class="final-score">${showScore(this.mode, result.score)}</p>
-        <p class="final-level">${result.detail}</p>
-        <div class="rating" role="img" aria-label="${t('over.stars', { n: result.rating })}">${stars}</div>
-        <p class="cheer">${cheer.text}</p>
-        ${record && !isBest && best > 0 ? `<p class="final-best">${t('menu.best', { score: showScore(this.mode, best) })}</p>` : ''}
-        ${reward ? `<p class="reward"><img class="reward-medal" src="${artUrl(MEDALS[reward.medal])}" alt="">${reward.text}</p>` : ''}
-        <div class="game-over-buttons">
-          <button class="game-over-button play-again-button" data-dwell>${t('over.playAgain')}</button>
-          <button class="game-over-button change-game-button" data-dwell>${t('over.moreGames')}</button>
-          <button class="game-over-button stickers-panel-button" data-dwell>${t('panel.stickers')}</button>
+        <div class="over-result">
+          <h1 class="title"${result.headlineColor ? ` style="--headline: ${result.headlineColor}"` : ''}>${headline.text}</h1>
+          <p class="final-score">${showScore(this.mode, result.score)}</p>
+          <p class="final-level">${result.detail}</p>
+          <div class="rating" role="img" aria-label="${t('over.stars', { n: result.rating })}">${stars}</div>
+          <p class="cheer">${cheer.text}</p>
+          ${record && !isBest && best > 0 ? `<p class="final-best">${t('menu.best', { score: showScore(this.mode, best) })}</p>` : ''}
+          ${reward ? `<p class="reward"><img class="reward-medal" src="${artUrl(MEDALS[reward.medal])}" alt="">${reward.text}</p>` : ''}
         </div>
-        <p class="hands-hint">${t('over.hint')}</p>
+        <div class="over-actions">
+          <div class="game-over-buttons">
+            <button class="game-over-button play-again-button" data-dwell>${t('over.playAgain')}</button>
+            <button class="game-over-button change-game-button" data-dwell>${t('over.moreGames')}</button>
+            <button class="game-over-button stickers-panel-button" data-dwell>${t('panel.stickers')}</button>
+          </div>
+          <p class="hands-hint"><span class="ready-ring" aria-hidden="true"></span>${t('over.hint')}</p>
+        </div>
       </div>
     `, 'scrim')
 
@@ -1702,6 +1717,8 @@ export class Game {
     this.overlay.querySelector('.stickers-panel-button')!.addEventListener('click', () => this.openStickerBook())
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = playAgain
+    // Kids who still flap or cheer do not start the next round at once (readyGate.ts)
+    this.handsFree.holdOff(this.overlay.querySelector<HTMLElement>('.ready-ring')!, performance.now())
     this.backButton.toggleAttribute('data-dwell', true)
     this.showModeTargets(true)
   }

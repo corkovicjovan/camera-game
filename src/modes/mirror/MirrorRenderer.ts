@@ -47,6 +47,8 @@ const MAX_POPUPS = 8
 
 const SCORE_FONT = `800 36px ${FONT_FAMILY}`
 const BANNER_FONT = `800 38px ${FONT_FAMILY}`
+/** A turn ribbon narrower than this between the badges gets a row of its own under them. */
+const MIN_RIBBON = 300
 const COUNT_FONT = `900 170px ${FONT_FAMILY}`
 const FREEZE_FONT = `900 120px ${FONT_FAMILY}`
 const GRADE_FONT = `900 84px ${FONT_FAMILY}`
@@ -726,11 +728,15 @@ export class MirrorRenderer {
     const color = this.solo && leaderMoves ? COACH : COLORS[who]
     const deep = this.solo && leaderMoves ? COACH_DEEP : DEEP[who]
     ctx.font = BANNER_FONT
-    const w = Math.min(width - 2 * (side + badgeR * 2 + 16), ctx.measureText(text).width + 130)
+    // A narrow screen (a phone held upright): the ribbon gets a row of its own under the badges,
+    // as wide as the screen, so its text stays big enough to read
+    const between = width - 2 * (side + badgeR * 2 + 16)
+    const ownRow = between < MIN_RIBBON
+    const w = Math.min(ownRow ? width - 32 : between, ctx.measureText(text).width + 130)
     const h = 64
     const x = (width - w) / 2
     const bounce = state.phase === 'show' ? Math.max(0, 1 - state.phaseTime / 300) : 0
-    const y = (beside ? 14 : BACK_BOTTOM + 8) - bounce * 90
+    const y = (ownRow ? top + badgeR + 14 : beside ? 14 : BACK_BOTTOM + 8) - bounce * 90
     roundRect(ctx, x, y, w, h, h / 2)
     ctx.fillStyle = color
     ctx.fill()
