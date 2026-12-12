@@ -166,6 +166,18 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     description: 'Ponovi smešna lica: osmeh, obrazi, usta!',
     findHint: 'Stani tako da ti kamera vidi lice. I drugar može da se igra!'
   },
+  showfind: {
+    title: 'Pokaži i nađi',
+    description: 'Nađi stvar koju glas traži i podigni je!',
+    poster: 'Nađi šta glas traži i podigni!',
+    findHint: 'Stani tako da ti kamera vidi tebe i ruke. I drugar može da pomogne!'
+  },
+  feedmonster: {
+    title: 'Nahrani čudovište',
+    description: 'Prinesi pravu bananu, jabuku ili pomorandžu ustima čudovišta!',
+    poster: 'Prinesi voće ustima čudovišta!',
+    findHint: 'Stani tako da ti kamera vidi tebe i ruke'
+  },
   'spaceflap-puff': {
     title: 'Svemirski let: duvaj',
     description: 'Naduvaj obraze da letiš. Nagni se da skreneš. Skupljaj zvezde!',
@@ -195,8 +207,10 @@ export function modeDescription(mode: Pick<ModeInfo, 'id' | 'description'>): str
  */
 const POSTER_EN: Readonly<Record<string, string>> = {
   beatblocks: 'Swipe with the arrows. Left blue, right pink!',
+  feedmonster: 'Hold a real fruit up to the monster’s mouth!',
   playroom: 'Snow, leaves and bubbles play with you!',
   shapewall: 'Make the shape of the hole in the wall!',
+  showfind: 'Find what the voice asks for. Hold it up!',
   spaceflap: 'Flap to fly, lean to steer. Pop the stars!',
   'spaceflap-puff': 'Puff to fly, lean to steer. Pop the stars!',
   sportsday: 'Run on the spot, then jump or throw far!',

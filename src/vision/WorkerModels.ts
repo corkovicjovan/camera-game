@@ -10,6 +10,7 @@ export type ToWorker =
   | { type: 'masks'; id: number; on: boolean }
   | { type: 'hands'; id: number; count: number }
   | { type: 'faces'; id: number; kind: FaceKind }
+  | { type: 'objects'; id: number }
   | { type: 'forget' }
   /** One camera frame; the bitmap is moved to the worker, not copied. */
   | { type: 'frame'; bitmap: ImageBitmap; job: FrameJob; generation: number }
@@ -117,6 +118,10 @@ export class WorkerModels implements ModelHost {
 
   loadFaces(kind: FaceKind): Promise<Delegate | '-'> {
     return this.call({ type: 'faces', kind })
+  }
+
+  loadObjects(): Promise<Delegate | '-'> {
+    return this.call({ type: 'objects' })
   }
 
   /** Moves the camera frame to the worker; the result comes back to `onFrame`. */

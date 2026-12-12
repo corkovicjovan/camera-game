@@ -13,6 +13,8 @@ export interface VisionNeeds {
    * 'expressions' also its expression (pose/FaceLandmarker). False: no face model loads or runs.
    */
   faces: boolean | 'expressions'
+  /** Look for everyday things that a kid holds up (pose/ObjectDetector). False: the object model does not load or run. */
+  objects: boolean
 }
 
 /**

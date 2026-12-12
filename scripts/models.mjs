@@ -63,6 +63,16 @@ export const MODELS = [
     sha256: '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff',
     license: 'Apache-2.0',
     retrieved: '2026-12-12'
+  },
+  {
+    // The object model of the game: EfficientDet-Lite0, int8, the 80 COCO labels (4.6 MB). The
+    // game asks it only for a few everyday things (OBJECT_LABELS in src/pose/objects.ts), on the
+    // whole view, only in the games that find things (Show and Find, Feed the Monster).
+    file: 'models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite',
+    source: `${MEDIAPIPE}object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite`,
+    sha256: '0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
   }
 ]
 

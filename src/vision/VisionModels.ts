@@ -1,13 +1,15 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { FaceFinder, FaceKind } from '../pose/faces'
 import { HandDetector } from '../pose/GestureRecognizer'
+import type { ObjectDetector } from '../pose/ObjectDetector'
 import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
 import { PoseDetector } from '../pose/PoseLandmarker'
 import type { Delegate } from './fileset'
 import type { VisionImage } from './image'
 
 /**
- * The camera models of one thread: the pose model, the hand model and the face models, and one
+ * The camera models of one thread: the pose model, the hand model, the face models and the
+ * object model, and one
  * run of them on a camera frame. The main-thread path uses it directly; the worker path runs it
  * in vision/vision.worker, and the main thread talks to it through vision/WorkerModels. No DOM
  * and no main-thread state here, so both threads can run it.
@@ -36,6 +38,8 @@ export interface FrameJob {
   hands: boolean
   /** Run this face model on the heads of the people; null: none. */
   faces: FaceKind | null
+  /** Run the object model on the whole picture. */
+  objects: boolean
 }
 
 /** Time of each model in one run, ms. */
@@ -43,6 +47,7 @@ export interface FrameTimes {
   pose: number
   hands: number
   faces: number
+  objects: number
 }
 
 /** Setup calls that both paths offer; vision/WorkerModels sends them to the worker. */
@@ -58,6 +63,8 @@ export interface ModelHost {
   loadHands(count: number): Promise<Delegate | '-'>
   /** Loads a face model the first time; gives its delegate. */
   loadFaces(kind: FaceKind): Promise<Delegate | '-'>
+  /** Loads the object model the first time; gives its delegate. */
+  loadObjects(): Promise<Delegate | '-'>
   /** Forgets the people and their shirt colors, when the camera closes. */
   forget(): void
   destroy(): void
@@ -69,6 +76,8 @@ export class VisionModels implements ModelHost {
   private readonly hands = new HandDetector()
   /** The face models by kind; each one's code loads with it, the first time a game needs it. */
   private readonly faces = new Map<FaceKind, FaceFinder>()
+  /** The object model; its code loads with it, the first time a game needs it. */
+  private objects: ObjectDetector | null = null
 
   constructor(private readonly options: ModelOptions) {
     this.pose = new PoseDetector(options.model, options.presence)
@@ -111,6 +120,16 @@ export class VisionModels implements ModelHost {
     return face.delegate
   }
 
+  /** Loads the object model and its code once, a chunk of its own like the face models. */
+  async loadObjects(): Promise<Delegate | '-'> {
+    if (!this.objects) {
+      const model = new (await import('../pose/ObjectDetector')).ObjectDetector()
+      this.objects ??= model
+    }
+    await this.objects.load()
+    return this.objects.delegate
+  }
+
   /**
    * Runs the models of `job` on one camera frame (or the view cut out of it). `onMasks` gets
    * the silhouettes of the people; they are valid only during the call.
@@ -125,7 +144,10 @@ export class VisionModels implements ModelHost {
     const handsAt = performance.now()
     const face = job.faces && this.faces.get(job.faces)
     if (face) frame.faces = face.detect(image, frame.people)
-    return { frame, times: { pose: posed - start, hands: handsAt - posed, faces: performance.now() - handsAt } }
+    const facesAt = performance.now()
+    if (job.objects && this.objects) frame.objects = this.objects.detect(image)
+    const times = { pose: posed - start, hands: handsAt - posed, faces: facesAt - handsAt, objects: performance.now() - facesAt }
+    return { frame, times }
   }
 
   forget(): void {
@@ -136,5 +158,6 @@ export class VisionModels implements ModelHost {
     this.pose.destroy()
     this.hands.destroy()
     for (const face of this.faces.values()) face.destroy()
+    this.objects?.destroy()
   }
 }

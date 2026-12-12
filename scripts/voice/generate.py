@@ -145,12 +145,15 @@ def mp3_ms(path: Path) -> int:
 
 
 def write_manifest(rows: list[dict], files: dict[str, str], lengths: dict[str, int]) -> None:
-    groups: dict[str, list[dict]] = {}
+    # Each clip as clip(id, hash, ms): the file path repeats the id, and the manifest is in the
+    # first JS that the menu loads (scripts/size-budget.json), so the path is built in the code.
+    groups: dict[str, list[str]] = {}
     for row in rows:
+        digest = files[row["id"]].rsplit(".", 2)[1]
         groups.setdefault(normalize_key(row["key"]), []).append(
-            {"id": row["id"], "file": files[row["id"]], "ms": lengths[row["id"]]})
+            f"clip({json.dumps(row['id'])}, \"{digest}\", {lengths[row['id']]})")
     ids = "\n".join(f"  | '{row['id']}'" for row in rows)
-    body = ",\n".join(f"  {json.dumps(key, ensure_ascii=False)}: {json.dumps(clips, ensure_ascii=False)}"
+    body = ",\n".join(f"  {json.dumps(key, ensure_ascii=False)}: [{', '.join(clips)}]"
                       for key, clips in groups.items())
     settings = json.dumps({"model": MODEL, "revision": MODEL_REVISION, "voice": VOICE, "speed": SPEED,
                            "pitch": PITCH, "bitrate": BITRATE})
@@ -168,6 +171,11 @@ export interface VoiceClip {{
 
 /** The settings that recorded the clips. */
 export const VOICE_SETTINGS = {settings} as const
+
+/** One clip: the file name holds the line id and a hash of its text and the voice settings. */
+function clip(id: VoiceLineId, hash: string, ms: number): VoiceClip {{
+  return {{ id, file: `{URL_DIR}/${{id}}.${{hash}}.mp3`, ms }}
+}}
 
 /**
  * Clips by line key: the text the game says, lower case, curly quotes made straight and the end

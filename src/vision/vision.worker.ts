@@ -53,12 +53,13 @@ function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promis
     case 'masks': return models.setMasks(message.on)
     case 'hands': return models.loadHands(message.count)
     case 'faces': return models.loadFaces(message.kind)
+    case 'objects': return models.loadObjects()
   }
 }
 
 function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame' }>, received: number): void {
   const result: WorkerFrame = {
-    type: 'frame', generation, frame: null, mask: null, times: { pose: 0, hands: 0, faces: 0 }, maskMs: 0, workerMs: 0
+    type: 'frame', generation, frame: null, mask: null, times: { pose: 0, hands: 0, faces: 0, objects: 0 }, maskMs: 0, workerMs: 0
   }
   try {
     if (!models) throw new Error('Vision worker: init first')

@@ -2,6 +2,7 @@ import { HAND_POINT_COUNT, HandFrameBuilder, type RawHand } from '../pose/HandDe
 import type { Gesture } from '../pose/gestures'
 import type { Blendshape } from '../pose/expressions'
 import type { TrackedFace } from '../pose/faces'
+import type { ObjectLabel, SeenObject, ViewPoint } from '../pose/objects'
 import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
 import { PART_COUNT } from '../pose/poseMatch'
 import { coverRect } from '../renderer/body'
@@ -30,6 +31,11 @@ import type { VisionNeeds, VisionSource } from './VisionSource'
  * Games that need faces get a face on each stick figure. Both wrists at the face hide it, as
  * hands in front of a real face do: hold H to put the hands of player 1 on the face.
  *   `?sim=auto`: in Peekaboo, each player hides the face and peeks out in turn.
+ *
+ * Games that find things (Show and Find, Feed the Monster) get the thing the game wants
+ * (`window.simWanted`) in the right hand of player 1 while O is held, or at the place the game
+ * names (the mouth of the monster). Move the hand with the mouse.
+ *   `?sim=auto`: the thing shows for 3 s of every 6 s.
  *
  * Games that read expressions (Funny Faces, Space Flap: Puff) also get blendshape scores on
  * each face: SimPerson.face. Hold 5 (mouth open), 6 (smile), 7 (puff), 8 (eyes closed) or 9
@@ -94,10 +100,20 @@ const GESTURE_KEYS: Readonly<Record<string, Gesture>> = { 1: 'Closed_Fist', 2: '
 const AUTO_GESTURES: readonly Gesture[] = ['Closed_Fist', 'Open_Palm', 'Victory'] // i18n-ignore: gesture names
 const AUTO_GESTURE_MS = 2000
 
+/** The size of a simulated thing, in view heights. */
+const THING_SIZE = 0.12
+/** `?sim=auto`: the thing shows for the second half of each period. */
+const AUTO_THING_MS = 6000
+
 declare global {
   interface Window {
     /** The simulator, when the game runs with `?sim`. */
     sim?: SimVision
+    /**
+     * The thing the running game wants, set by the game in the simulator, so a stick figure can
+     * hold it up: its label, and where to hold it (null: in the right hand of player 1).
+     */
+    simWanted?: () => { label: ObjectLabel; at: ViewPoint | null } | null
   }
 }
 
@@ -184,7 +200,7 @@ export class SimVision implements VisionSource {
   private readonly glowCtx = context2d(this.layers.glowCanvas)
   private readonly frames = new PoseFrameBuilder()
   private readonly handFrames = new HandFrameBuilder(false)
-  private needs: VisionNeeds = { people: 1, hands: 0, faces: false }
+  private needs: VisionNeeds = { people: 1, hands: 0, faces: false, objects: false }
   private readonly keys = new Set<string>()
   private readonly jumpStart: number[] = []
   private readonly auto: boolean
@@ -371,7 +387,19 @@ export class SimVision implements VisionSource {
         return face
       })
     }
+    if (this.needs.objects) frame.objects = this.simObjects(frame, now)
     this.onFrame(frame)
+  }
+
+  /** The thing the game wants, held up by player 1 while O is held (`?sim=auto`: now and then). */
+  private simObjects(frame: PoseFrame, now: number): SeenObject[] {
+    const wanted = window.simWanted?.()
+    const person = frame.people[0]
+    const holding = this.auto ? now % AUTO_THING_MS >= AUTO_THING_MS / 2 : this.keys.has('o')
+    if (!wanted || !person || !holding) return []
+    const at = wanted.at ?? person.landmarks[LM.rightWrist]
+    const width = THING_SIZE / ASPECT
+    return [{ label: wanted.label, score: 0.8, box: { x: at.x - width / 2, y: at.y - THING_SIZE / 2, width, height: THING_SIZE } }]
   }
 
   /** Keys and `?sim=auto` move the hands; arms reach for them; mouths move toward `open`. */

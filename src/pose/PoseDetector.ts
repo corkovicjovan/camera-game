@@ -1,6 +1,7 @@
 import type { ColorReader } from './appearance'
 import type { TrackedHand } from './HandDetector'
 import type { TrackedFace } from './faces'
+import type { SeenObject } from './objects'
 import { Tracker } from './tracking'
 
 /**
@@ -96,6 +97,12 @@ export interface PoseFrame {
   hands?: TrackedHand[]
   /** The faces seen in this frame, one at most per person, only for games that ask for faces (ModeInfo.faces). */
   faces?: TrackedFace[]
+  /**
+   * The things the object model found in this frame, only for games that ask for them
+   * (ModeInfo.objects), and only in the frames that ran the model (see OBJECT_EVERY in
+   * vision/VisionLoop): no field means no news, an empty list means nothing found.
+   */
+  objects?: SeenObject[]
 }
 
 const JUMP_COOLDOWN_MS = 500
