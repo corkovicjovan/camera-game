@@ -85,7 +85,7 @@ function createMirror(context: ModeContext, solo: boolean): ModeInstance {
     },
 
     reset() {
-      state.reset(context.level)
+      state.reset(context.level, context.seated)
       renderer.clearEffects()
       greats = 0
       // Both mirror modes exist from the start; the handle points at the one that runs

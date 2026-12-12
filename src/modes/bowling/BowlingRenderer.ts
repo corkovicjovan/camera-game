@@ -1,6 +1,8 @@
 import { LM } from '../../pose/PoseDetector'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawPlayerMark } from '../../renderer/playerMarks'
+import { calm, flashAlpha, particles, textScale } from '../../game/access'
 import { Scene } from '../../game/art'
 import { BACK_BOTTOM, BACK_RIGHT, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Insets, type Viewport } from '../../renderer/canvas'
 import { getSprite } from '../../renderer/sprites'
@@ -55,13 +57,10 @@ const DIVIDER = '#8E7BE8'
 const PIT = '#2A2250'
 const WALL = '#3C2F86'
 
-const BANNER_FONT = `900 86px ${FONT_FAMILY}`
-const SMALL_BANNER_FONT = `900 54px ${FONT_FAMILY}`
-const NAME_FONT = `800 22px ${FONT_FAMILY}`
-const MARK_FONT = `800 17px ${FONT_FAMILY}`
-const TOTAL_FONT = `800 22px ${FONT_FAMILY}`
-const BIG_TOTAL_FONT = `900 28px ${FONT_FAMILY}`
-const POPUP_FONT = `800 30px ${FONT_FAMILY}`
+/** A HUD font, bigger with "Bigger text" (this HUD does not use beginHud). */
+function font(weight: number, px: number): string {
+  return `${weight} ${Math.round(px * textScale())}px ${FONT_FAMILY}`
+}
 const DASH = [14, 12]
 const NO_DASH: number[] = []
 
@@ -234,7 +233,8 @@ export class BowlingRenderer {
   }
 
   private confetti(x: number, y: number, count: number, power: number): void {
-    for (let i = 0; i < count; i++) {
+    const n = particles(count)
+    for (let i = 0; i < n; i++) {
       const p = this.particles.find((q) => !q.active)
       if (!p) return
       const a = Math.random() * Math.PI * 2
@@ -260,7 +260,9 @@ export class BowlingRenderer {
     let z = AIM_VIEW.z
     let y = AIM_VIEW.y
     let look = AIM_VIEW.look
-    if (game.phase === 'roll' && ball.z < LANE_LENGTH - FOLLOW - 1.2 && !ball.inPit) {
+    // Calm effects: no chase down the lane, one slow move to the pins instead
+    const gentle = calm()
+    if (game.phase === 'roll' && ball.z < LANE_LENGTH - FOLLOW - 1.2 && !ball.inPit && !gentle) {
       z = Math.max(AIM_VIEW.z, ball.z - FOLLOW)
       const t = Math.min(1, ball.z / LANE_LENGTH)
       y = AIM_VIEW.y + (DECK_VIEW.y - AIM_VIEW.y) * t
@@ -270,7 +272,7 @@ export class BowlingRenderer {
       y = DECK_VIEW.y
       look = DECK_VIEW.look
     }
-    const k = 1 - Math.pow(1 - CAMERA_RATE, f)
+    const k = 1 - Math.pow(1 - CAMERA_RATE * (gentle ? 0.5 : 1), f)
     this.camZ += (z - this.camZ) * k
     this.camY += (y - this.camY) * k
     this.lookZ += (look - this.lookZ) * k
@@ -358,7 +360,7 @@ export class BowlingRenderer {
 
     const flash = (now - this.flashStart) / 500
     if (flash < 1) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${(0.7 * (1 - flash)).toFixed(3)})`
+      ctx.fillStyle = `rgba(255, 255, 255, ${flashAlpha(0.7 * (1 - flash)).toFixed(3)})`
       ctx.fillRect(0, 0, this.width, this.height)
     }
     this.drawScoreSheet(game, now)
@@ -690,26 +692,30 @@ export class BowlingRenderer {
       if (active && lm) {
         const hx = r.x + lm[LM.nose].x * r.w
         const hy = r.y + lm[LM.nose].y * r.h - r.h * 0.16 + Math.sin(now / 220) * 5
-        ctx.font = NAME_FONT
+        ctx.font = font(800, 22)
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         const label = solo ? t('turn.you') : t('turn.name', { name: playerName(i) })
-        const tw = ctx.measureText(label).width + 28
+        // Two kids: the shape of the player before the name, so the tag is not told by color alone
+        const markR = solo ? 0 : 10 * textScale()
+        const tagH = 40 * textScale()
+        const tw = ctx.measureText(label).width + 28 + markR * 2.4
         ctx.fillStyle = COLORS[i]
         ctx.strokeStyle = 'white'
         ctx.lineWidth = 4
         ctx.beginPath()
-        ctx.roundRect(hx - tw / 2, hy - 20, tw, 40, 20)
+        ctx.roundRect(hx - tw / 2, hy - tagH / 2, tw, tagH, tagH / 2)
         ctx.fill()
         ctx.stroke()
         ctx.beginPath()
-        ctx.moveTo(hx - 10, hy + 20)
-        ctx.lineTo(hx + 10, hy + 20)
-        ctx.lineTo(hx, hy + 32)
+        ctx.moveTo(hx - 10, hy + tagH / 2)
+        ctx.lineTo(hx + 10, hy + tagH / 2)
+        ctx.lineTo(hx, hy + tagH / 2 + 12)
         ctx.closePath()
         ctx.fill()
         ctx.fillStyle = 'white'
-        ctx.fillText(label, hx, hy + 1)
+        ctx.fillText(label, hx + markR * 1.2, hy + 1)
+        if (markR > 0) drawPlayerMark(ctx, i, hx - tw / 2 + 14 + markR, hy, markR, 'white', COLORS[i])
       }
     }
   }
@@ -827,11 +833,18 @@ export class BowlingRenderer {
         top = this.safe.top + BACK_BOTTOM + 8
       }
     }
-    const nameW = 92
-    const totalW = 86
+    const scale = textScale()
+    const solo = game.players.length === 1
+    // Two kids: the shape of each player before the name
+    const markR = solo ? 0 : 8 * scale
+    const nameW = 92 * scale + markR * 2.2
+    const totalW = 86 * scale
     const { frames } = game.tuning
     const cellW = (width - nameW - totalW) / frames
-    const rowH = 46
+    const rowH = 46 * scale
+    // The boxes of the last frame (3) must fit in a cell
+    const bw = Math.min(20 * scale, (cellW - 8) / 3)
+    const markFont = font(800, 17 * (bw / 20))
     const scores = game.scores()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -852,9 +865,10 @@ export class BowlingRenderer {
       ctx.beginPath()
       ctx.roundRect(x0 + 4, y + 4, nameW - 8, rowH - 8, 10)
       ctx.fill()
-      ctx.font = NAME_FONT
+      ctx.font = font(800, 22)
       ctx.fillStyle = 'white'
-      ctx.fillText(game.players.length === 1 ? t('you') : playerName(i), x0 + nameW / 2, y + rowH / 2 + 1)
+      ctx.fillText(solo ? t('you') : playerName(i), x0 + (nameW + markR * 2.2) / 2, y + rowH / 2 + 1)
+      if (markR > 0) drawPlayerMark(ctx, i, x0 + 8 + markR, y + rowH / 2, markR, 'white', DEEP[i])
 
       for (let fIdx = 0; fIdx < frames; fIdx++) {
         const cx = x0 + nameW + fIdx * cellW
@@ -871,23 +885,22 @@ export class BowlingRenderer {
         ctx.stroke()
         const frame = sheet[fIdx]
         const boxes = fIdx === frames - 1 ? 3 : 2
-        const bw = 20
         for (let k = 0; k < boxes; k++) {
           const bx = cx + cellW - 4 - (boxes - k) * bw
           ctx.strokeStyle = 'rgba(43, 45, 91, 0.3)'
-          ctx.strokeRect(bx, y + 5, bw, 20)
+          ctx.strokeRect(bx, y + 5, bw, bw)
           const mark = frame.marks[k]
           if (!mark) continue
           const strike = mark === 'X'
           const spare = mark === '/'
-          ctx.font = MARK_FONT
+          ctx.font = markFont
           ctx.fillStyle = strike ? '#E0405A' : spare ? DEEP[i] : INK
-          ctx.fillText(mark, bx + bw / 2, y + 16)
+          ctx.fillText(mark, bx + bw / 2, y + 5 + bw / 2 + 1)
         }
         if (frame.total !== null) {
-          ctx.font = TOTAL_FONT
+          ctx.font = font(800, 22)
           ctx.fillStyle = INK
-          ctx.fillText(String(frame.total), cx + cellW * 0.32, y + rowH - 14)
+          ctx.fillText(String(frame.total), cx + cellW * 0.32, y + rowH - 14 * scale)
         }
       }
       const tx = x0 + nameW + frames * cellW
@@ -895,7 +908,7 @@ export class BowlingRenderer {
       ctx.beginPath()
       ctx.roundRect(tx + 4, y + 4, totalW - 8, rowH - 8, 10)
       ctx.fill()
-      ctx.font = BIG_TOTAL_FONT
+      ctx.font = font(900, 28)
       ctx.fillStyle = 'white'
       ctx.fillText(String(scores[i]), tx + totalW / 2, y + rowH / 2 + 1)
     }
@@ -923,7 +936,7 @@ export class BowlingRenderer {
     ctx.globalAlpha = k > 0.8 ? (1 - k) / 0.2 : 1
     ctx.translate(this.width / 2, this.height * 0.27)
     ctx.scale(scale, scale)
-    ctx.font = SMALL_BANNER_FONT
+    ctx.font = font(900, 54)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const last = game.frame === game.tuning.frames - 1
@@ -942,7 +955,7 @@ export class BowlingRenderer {
     ctx.translate(this.width / 2, y)
     ctx.scale(pop, pop)
     if (b.rainbow) ctx.rotate(Math.sin(now / 120) * 0.04)
-    ctx.font = b.big ? BANNER_FONT : b === this.popup ? POPUP_FONT : SMALL_BANNER_FONT
+    ctx.font = b.big ? font(900, 86) : b === this.popup ? font(800, 30) : font(900, 54)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     let fill: string | CanvasGradient = b.color

@@ -2,12 +2,18 @@ import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
+import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/playerMarks'
+import { flashAlpha, particles, textScale } from '../../game/access'
 import { AFTER_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
 import { playerName } from '../../i18n'
 import { t } from './text'
 
-/** Blue and Pink, as in the other games. One kid gets the gold ring. */
-export const PLAYER_COLORS = ['#4FA3FF', '#FF7EB6'] as const
+/**
+ * Blue and Pink, as in the other games. One kid gets the gold ring. Two kids also get their
+ * shape (circle, triangle) on the ring, over the head and by the score, so color is not the
+ * only clue for whose ball it is.
+ */
+const PLAYER_COLORS = MARK_COLORS
 const SOLO_COLOR = '#FFC93C'
 const MARGIN = 20
 /** The ball sprite is drawn this big and scaled down. */
@@ -17,9 +23,10 @@ const MAX_POPUPS = 6
 /** The net shakes this long after a goal. */
 const NET_MS = 700
 
-const SCORE_FONT = `800 56px ${FONT_FAMILY}`
-const SMALL_FONT = `800 22px ${FONT_FAMILY}`
-const POPUP_FONT = `800 40px ${FONT_FAMILY}`
+/** A HUD font of `px` pixels, bigger with "Bigger text" (this HUD does not use beginHud). */
+function font(px: number): string {
+  return `800 ${Math.round(px * textScale())}px ${FONT_FAMILY}`
+}
 
 interface Particle {
   active: boolean
@@ -78,7 +85,7 @@ export class GoalieRenderer {
 
   /** Confetti stars where the ball was stopped. */
   save(ball: Ball, points: number, color: string): void {
-    const count = points > 1 ? 26 : 18
+    const count = particles(points > 1 ? 26 : 18)
     for (let i = 0; i < count; i++) {
       const p = this.particles.find((p) => !p.active)
       if (!p) break
@@ -144,6 +151,7 @@ export class GoalieRenderer {
     const present = state.presentMask(now)
     if (present !== 3) {
       drawPlayer(ctx, this.body, centerX, rect.y, rect.height, this.colorOf(state, present === 2 ? 1 : 0))
+      this.drawMarks(state, present)
       return
     }
     const middle = state.keepers.map((k) => (k.anchors.shoulderX + k.anchors.hipX) / 2)
@@ -157,6 +165,18 @@ export class GoalieRenderer {
       ctx.clip()
       drawPlayer(ctx, this.body, centerX, rect.y, rect.height, this.colorOf(state, player))
       ctx.restore()
+    }
+    this.drawMarks(state, present)
+  }
+
+  /** Two kids: the shape of each over the head, so the halo color is not the only clue. */
+  private drawMarks(state: GoalieState, present: number): void {
+    if ((state.joined & 3) !== 3) return
+    for (let i = 0; i < MAX_PLAYERS; i++) {
+      const a = state.keepers[i].anchors
+      if (!(present & (1 << i)) || a.torso === 0) continue
+      const r = Math.max(12, a.torso * 0.12)
+      drawPlayerMark(this.ctx, i, a.noseX, Math.max(r + 4, a.noseY - a.torso * 0.6), r)
     }
   }
 
@@ -294,6 +314,8 @@ export class GoalieRenderer {
     ctx.stroke()
     ctx.setLineDash([])
     ctx.globalAlpha = 1
+    // Two kids: the shape of the kid the ball is for, in the middle of the ring
+    if ((state.joined & 3) === 3) drawPlayerMark(ctx, ball.target, 0, 0, Math.max(10, r * 0.3), color)
     ctx.restore()
   }
 
@@ -307,7 +329,7 @@ export class GoalieRenderer {
     const net = (now - this.netAt) / NET_MS
     if (net >= 0 && net < 1) {
       const wave = Math.sin(net * Math.PI * 5) * (1 - net) * 8
-      ctx.globalAlpha = (1 - net) * 0.6
+      ctx.globalAlpha = flashAlpha((1 - net) * 0.6)
       ctx.strokeStyle = 'white'
       ctx.lineWidth = 2
       const step = Math.max(28, Math.min(w, h) * 0.06)
@@ -357,7 +379,7 @@ export class GoalieRenderer {
       ctx.fillStyle = p.color
       drawStar(ctx, p.x, p.y, p.size * (0.6 + p.life * 0.5))
     }
-    ctx.font = POPUP_FONT
+    ctx.font = font(40)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of this.popups) {
@@ -380,20 +402,24 @@ export class GoalieRenderer {
     const left = 32
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
-    ctx.font = SCORE_FONT
+    ctx.font = font(56)
     drawOutlinedText(ctx, String(state.score), left, 18, 'white', 8)
-    ctx.font = SMALL_FONT
-    let y = 80
+    ctx.font = font(22)
+    const scale = textScale()
+    let y = 18 + 62 * scale
     if (state.combo >= 2) {
       const bonus = state.combo >= COMBO_BONUS_FROM ? ' · 2x' : ''
       drawOutlinedText(ctx, t('hud.combo', { n: state.combo, bonus }), left, y, '#FFD23F', 5)
-      y += 28
+      y += 28 * scale
     }
     // Two kids: the saves of each in their color
     if ((state.joined & 3) === 3) {
       let x = left
+      const mark = 11 * scale
       for (let i = 0; i < MAX_PLAYERS; i++) {
         const text = `${playerName(i)} ${state.keepers[i].saves}`
+        drawPlayerMark(ctx, i, x + mark, y + mark, mark)
+        x += mark * 2 + 6
         drawOutlinedText(ctx, text, x, y, PLAYER_COLORS[i], 5)
         x += ctx.measureText(text).width + 18
       }
@@ -403,14 +429,15 @@ export class GoalieRenderer {
     const barW = narrow ? 70 : 120
     const right = this.width - 32
     ctx.textAlign = 'right'
-    drawOutlinedText(ctx, `${seconds}s`, right, 22, seconds <= 5 ? '#FF7A59' : 'white', 5)
+    drawOutlinedText(ctx, `${seconds}s`, right, 22 * scale, seconds <= 5 ? '#FF7A59' : 'white', 5)
     ctx.fillStyle = 'rgba(43, 45, 91, 0.45)'
     ctx.beginPath()
-    ctx.roundRect(right - barW, 54, barW, 14, 7)
+    const barY = 22 * scale + 32 * scale
+    ctx.roundRect(right - barW, barY, barW, 14, 7)
     ctx.fill()
     ctx.fillStyle = seconds <= 5 ? '#FF7A59' : '#3DDC97'
     ctx.beginPath()
-    ctx.roundRect(right - barW, 54, Math.max(14, barW * (state.remaining / ROUND_MS)), 14, 7)
+    ctx.roundRect(right - barW, barY, Math.max(14, barW * (state.remaining / ROUND_MS)), 14, 7)
     ctx.fill()
   }
 

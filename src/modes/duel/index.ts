@@ -65,7 +65,7 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
     },
 
     reset() {
-      state.reset(context.level)
+      state.reset(context.level, context.seated)
       renderer.clearEffects()
       simProgress('balloons popped', 1, () => state.players[0].pops + state.players[1].pops)
     },

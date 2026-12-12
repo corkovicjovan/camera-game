@@ -67,8 +67,12 @@ const SPECS: readonly ShapeSpec[] = [
   { tier: 3, name: 'shape.frog', say: 'Frog! Squat down low!', color: '#7BCB3D', arms: [90, 90, 90, 90], legs: SQUAT }
 ]
 
-/** The angles and weights of a spec, flipped left to right when `mirror` is set. */
-function build(spec: ShapeSpec, mirror: boolean): Shape {
+/**
+ * The angles and weights of a spec, flipped left to right when `mirror` is set. `seated`: only
+ * the arms count; the lean of the torso is free too, since it is measured from the hips, which
+ * a chair or a table may hide.
+ */
+function build(spec: ShapeSpec, mirror: boolean, seated: boolean): Shape {
   const angles = new Float32Array(PART_COUNT)
   const weights = new Float32Array(PART_COUNT)
   const { arms } = spec
@@ -79,11 +83,11 @@ function build(spec: ShapeSpec, mirror: boolean): Shape {
   angles[TORSO] = Math.PI - (spec.lean ?? 0) * DEG
   weights[L_UPPER] = weights[R_UPPER] = ARM_WEIGHTS[0]
   weights[L_FORE] = weights[R_FORE] = ARM_WEIGHTS[1]
-  if (spec.legs) {
+  if (spec.legs && !seated) {
     weights[L_THIGH] = weights[R_THIGH] = LEG_WEIGHTS[0]
     weights[L_SHIN] = weights[R_SHIN] = LEG_WEIGHTS[1]
   }
-  if (spec.lean !== undefined) weights[TORSO] = TORSO_WEIGHT
+  if (spec.lean !== undefined && !seated) weights[TORSO] = TORSO_WEIGHT
   if (mirror) {
     for (const [a, b] of [[L_UPPER, R_UPPER], [L_FORE, R_FORE], [L_THIGH, R_THIGH], [L_SHIN, R_SHIN]]) {
       const angle = angles[a]
@@ -101,14 +105,20 @@ function build(spec: ShapeSpec, mirror: boolean): Shape {
 /**
  * The shapes of one round, with `counts` walls of tier 1, 2 and 3: easy first, harder at the end.
  * No shape twice, and the first wall is always Rocket or Airplane (the first two specs).
+ * `seated` (the kids play sitting down): no shapes with the legs, and only the arms count. Tier 3
+ * then has only two shapes, so a tier that runs out takes the shapes of the highest tier left.
  */
-export function planRound(counts: readonly [number, number, number], random: () => number = Math.random): Shape[] {
+export function planRound(counts: readonly [number, number, number], seated = false, random: () => number = Math.random): Shape[] {
   const tiers = counts.flatMap((n, t) => Array<number>(n).fill(t + 1))
-  const left = SPECS.slice()
+  const left = seated ? SPECS.filter((s) => !s.legs) : SPECS.slice()
   return tiers.map((tier, i) => {
-    const pool = left.filter((s) => s.tier === tier)
+    let pool = left.filter((s) => s.tier === tier)
+    if (pool.length === 0) {
+      const highest = Math.max(...left.map((s) => s.tier))
+      pool = left.filter((s) => s.tier === highest)
+    }
     const spec = pool[Math.floor(random() * (i === 0 ? 2 : pool.length))]
     left.splice(left.indexOf(spec), 1)
-    return build(spec, spec.sided === true && random() < 0.5)
+    return build(spec, spec.sided === true && random() < 0.5, seated)
   })
 }

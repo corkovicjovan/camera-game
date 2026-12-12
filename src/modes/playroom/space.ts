@@ -1,3 +1,4 @@
+import { particles } from '../../game/access'
 import type { World } from './PlayroomState'
 import type { Scene, SceneEvents } from './scene'
 
@@ -117,8 +118,8 @@ export class SpaceScene implements Scene {
     b.active = false
     const note = Math.max(0, Math.min(7, Math.floor((b.x / world.width) * 8)))
     this.events.pop(note)
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2
+    for (let i = 0, n = particles(14); i < n; i++) {
+      const a = (i / n) * Math.PI * 2
       const speed = 2 + Math.random() * 3
       this.spark(b.x + Math.cos(a) * b.r * 0.7, b.y + Math.sin(a) * b.r * 0.7, Math.cos(a) * speed, Math.sin(a) * speed, 1.6)
     }

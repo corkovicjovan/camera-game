@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 5,
   playerCount: 2,
   body: 'jump',
+  seated: 'adapted',
   customView: true,
   scoreIsTime: true,
   order: 53,

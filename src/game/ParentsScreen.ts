@@ -1,0 +1,43 @@
+import { t, type ShellKey } from '../i18n'
+
+/**
+ * The "For parents" screen, from Settings: what the game does with the camera and the data.
+ * Each line states only what the code does; change a line when the code changes:
+ * - camera: CameraManager asks for video only (`audio: false`); pose/ and segmentation/ run
+ *   the models in the browser (MediaPipe WASM), and no code sends or saves a frame.
+ * - downloads: vision/fileset.ts (WASM from jsDelivr) and pose/*Detector.ts (models from
+ *   storage.googleapis.com) are the only requests to other sites; the other requests get the
+ *   game's own files (art, music, voice).
+ * - saved: localStorage only (settings, level, scores, stickers, profiles in game/profiles).
+ */
+
+/** The code of the game, for the link. */
+export const REPO_URL = 'https://github.com/corkovicjovan/camera-game'
+
+const LINES: readonly [icon: string, key: ShellKey][] = [
+  ['🎁', 'parents.free'],
+  ['📷', 'parents.camera'],
+  ['🚫', 'parents.noRecording'],
+  ['🙈', 'parents.noTracking'],
+  ['💾', 'parents.saved'],
+  ['⬇️', 'parents.downloads'],
+  ['🔓', 'parents.openSource']
+]
+
+/** The screen, in the language of the screen; the shell's Back button closes it. */
+export function parentsHtml(): string {
+  return `
+    <div class="settings parents">
+      <header class="settings-head">
+        <h1 class="title settings-title">${t('parents.title')}</h1>
+      </header>
+      <section class="settings-section parents-card">
+        <ul class="parents-list">
+          ${LINES.map(([icon, key]) => `<li><span class="settings-icon" aria-hidden="true">${icon}</span><span>${t(key)}</span></li>`).join('')}
+        </ul>
+        <a class="settings-pick parents-link" href="${REPO_URL}" target="_blank" rel="noopener" data-dwell>
+          <span class="settings-icon" aria-hidden="true">💻</span>${t('parents.source')}</a>
+      </section>
+    </div>
+  `
+}

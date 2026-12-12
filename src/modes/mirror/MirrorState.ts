@@ -1,5 +1,5 @@
 import { LANDMARK_COUNT, LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
-import { PART_COUNT, PoseAngles } from '../../pose/poseMatch'
+import { L_FORE, L_UPPER, PART_COUNT, PoseAngles, R_FORE, R_UPPER } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
 import { angleDiff } from '../../game/math'
 import { atLevel, type Level } from '../../game/level'
@@ -36,6 +36,19 @@ const DRAW_SMOOTHING_MS = 50
 const METER_SMOOTHING_MS = 180
 /** The coach moves into the pose during this share of the pose time, then holds it. */
 const COACH_MOVE = 0.6
+/**
+ * Sitting down, the coach picks a pose whose arms differ from the pose before by at least this
+ * much in one arm part (radians), since only the arms count then.
+ */
+const ARMS_DIFFER = 40 * Math.PI / 180
+const ARM_PARTS = [L_UPPER, L_FORE, R_UPPER, R_FORE]
+
+/** The biggest angle between the arm parts of two moves. */
+function armsDiff(a: DancePose, b: DancePose): number {
+  let most = 0
+  for (const i of ARM_PARTS) most = Math.max(most, Math.abs(angleDiff(a.angles[i], b.angles[i])))
+  return most
+}
 
 /** Coach figure joints (dance/figure) and the same joints in Copy Cat's joint list (./pose). */
 const COACH_JOINTS: readonly (readonly [number, number])[] = [
@@ -100,6 +113,8 @@ export class MirrorState {
   tuning: Tuning = atLevel(LEVELS, 1)
   /** True once the round runs (after the shell's countdown). */
   running = false
+  /** The kids play sitting down: only the arms count, and the coach picks no leg moves. Set in reset(). */
+  seated = false
   /** 1 while the player whose turn it is (see `active`) is in view, eases to 0 while they are gone. */
   presence = 1
 
@@ -179,8 +194,9 @@ export class MirrorState {
     this.height = height
   }
 
-  /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  /** A new round at the age preset `level`; `seated`: the kids play sitting down. */
+  reset(level: Level, seated: boolean): void {
+    this.seated = seated
     this.tuning = atLevel(LEVELS, level)
     this.turn = 0
     this.phase = 'show'
@@ -197,7 +213,7 @@ export class MirrorState {
         const j = Math.floor(Math.random() * (i + 1))
         ;[all[i], all[j]] = [all[j], all[i]]
       }
-      this.coachPoses = all.slice(0, this.tuning.soloTurns)
+      this.coachPoses = seated ? seatedPoses(all, this.tuning.soloTurns) : all.slice(0, this.tuning.soloTurns)
       this.coach.set(REST.angles)
     }
   }
@@ -237,7 +253,7 @@ export class MirrorState {
       p.angles.measurePixels(p.target, p.seen)
     }
 
-    if (this.phase === 'copy') this.rawMatch = match(this.frozenAngles, this.players[this.copier].angles, this.partScores)
+    if (this.phase === 'copy') this.rawMatch = match(this.frozenAngles, this.players[this.copier].angles, this.partScores, this.seated)
   }
 
   /** Eases the drawn joints toward the camera; runs every display frame. */
@@ -344,7 +360,7 @@ export class MirrorState {
       this.frozen.set(leader.target)
       this.frozenSeen.set(leader.seen)
       this.frozenAngles.copy(leader.angles)
-      this.frozenBold = boldness(this.frozenAngles) >= BOLD
+      this.frozenBold = boldness(this.frozenAngles, this.seated) >= BOLD
       if (this.frozenBold) leader.score += BOLD_POINTS
     }
     this.rawMatch = this.meter = this.best = 0
@@ -383,4 +399,20 @@ export class MirrorState {
     this.enter('result')
     this.events.result(this.copier, this.grade, this.points)
   }
+}
+
+/**
+ * Sitting down: `count` moves from the shuffled `all` that need no legs, each with arms that
+ * differ from the move before, so every turn asks for a new arm pose. When no move left differs
+ * enough, the next one in the shuffle comes.
+ */
+function seatedPoses(all: readonly DancePose[], count: number): DancePose[] {
+  const left = all.filter((p) => !p.legs)
+  const picked: DancePose[] = []
+  while (picked.length < count && left.length > 0) {
+    const last = picked[picked.length - 1]
+    const i = last ? Math.max(0, left.findIndex((p) => armsDiff(p, last) >= ARMS_DIFFER)) : 0
+    picked.push(left.splice(i, 1)[0])
+  }
+  return picked
 }

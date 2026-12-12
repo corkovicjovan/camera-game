@@ -16,6 +16,25 @@
   --sal: env(safe-area-inset-left, 0px);
   /* Height of the bottom bar with its buttons */
   --bar-h: calc(76px + var(--sab));
+  /* Text size factor: 1.25 with "Bigger text" (game/access); body text sizes use it */
+  --text: 1;
+}
+
+:root.big-text {
+  --text: 1.25;
+}
+
+/* Calm effects (game/access): the switch, or the device asks for less motion. Nothing moves
+   by itself: animations and transitions end at once on their last frame. */
+.calm *,
+.calm *::before,
+.calm *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
 }
 
 * {
@@ -147,7 +166,7 @@ html, body {
 
   .overlay.scrim .game-over-button {
     padding: 12px 20px;
-    font-size: 20px;
+    font-size: calc(20px * var(--text));
   }
 }
 
@@ -158,19 +177,19 @@ html, body {
 
 .loading-text,
 .tip {
-  font-size: 22px;
+  font-size: calc(22px * var(--text));
   font-weight: 700;
   color: var(--ink);
   text-align: center;
 }
 
 .tip {
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   opacity: 0.8;
 }
 
 .error-message {
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 700;
   line-height: 1.35;
   text-align: center;
@@ -271,7 +290,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.92);
   color: var(--ink);
-  font-size: clamp(15px, 2.2vh, 19px);
+  font-size: calc(clamp(15px, 2.2vh, 19px) * var(--text));
   font-weight: 800;
   -webkit-mask:
     radial-gradient(circle 7px at 0 50%, #0000 97%, #000) left / 51% 100% no-repeat,
@@ -397,7 +416,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .overlay.menu .poster .mode-name {
-  font-size: clamp(15px, 11.5cqi, 21px);
+  font-size: calc(clamp(15px, 11.5cqi, 21px) * var(--text));
 }
 
 .overlay.menu .poster .mode-desc {
@@ -423,7 +442,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.95);
   color: var(--ink);
-  font-size: clamp(11px, 8cqi, 13px);
+  font-size: calc(clamp(11px, 8cqi, 13px) * var(--text));
   font-weight: 800;
   line-height: 1.3;
   white-space: nowrap;
@@ -438,6 +457,12 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .poster-badge.badge-age {
   background: var(--ink);
   color: white;
+}
+
+/* "I play sitting down": a game made for standing (game/seated) */
+.poster-badge.badge-standing {
+  background: var(--sun);
+  color: var(--ink);
 }
 
 /* Phone portrait: two and a half posters show, so the cut one says "swipe for more" */
@@ -479,7 +504,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
     flex-direction: column;
     gap: 2px;
     padding: 8px 8px;
-    font-size: 12px;
+    font-size: calc(12px * var(--text));
     line-height: 1.15;
     text-align: center;
   }
@@ -550,7 +575,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.85);
   color: var(--ink);
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   font-weight: 800;
 }
 
@@ -598,7 +623,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .mode-name {
-  font-size: clamp(14px, 11cqi, 21px);
+  font-size: calc(clamp(14px, 11cqi, 21px) * var(--text));
   font-weight: 800;
   line-height: 1.1;
 }
@@ -609,7 +634,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
-  font-size: clamp(12px, 8cqi, 14px);
+  font-size: calc(clamp(12px, 8cqi, 14px) * var(--text));
   font-weight: 600;
   line-height: 1.3;
 }
@@ -629,7 +654,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
 .how-to {
   max-width: 24ch;
-  font-size: 26px;
+  font-size: calc(26px * var(--text));
   font-weight: 800;
   color: var(--ink);
   text-align: center;
@@ -660,7 +685,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .mode-name {
-    font-size: 15px;
+    font-size: calc(15px * var(--text));
   }
 
   .mode-desc {
@@ -677,7 +702,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .overlay.menu .title {
-    font-size: 26px;
+    font-size: calc(26px * var(--text));
     -webkit-text-stroke-width: 6px;
   }
 
@@ -694,7 +719,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .mode-name {
-    font-size: 13px;
+    font-size: calc(13px * var(--text));
   }
 
   .mode-desc {
@@ -703,7 +728,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
   .mode-best {
     margin-top: 2px;
-    font-size: 11px;
+    font-size: calc(11px * var(--text));
   }
 }
 
@@ -774,7 +799,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .final-level {
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 700;
   opacity: 0.75;
 }
@@ -806,13 +831,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .cheer {
-  font-size: 24px;
+  font-size: calc(24px * var(--text));
   font-weight: 800;
   text-align: center;
 }
 
 .final-best {
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   font-weight: 700;
   opacity: 0.6;
 }
@@ -836,7 +861,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
 .game-over-button {
   padding: 16px 28px;
-  font-size: 22px;
+  font-size: calc(22px * var(--text));
   font-weight: 800;
   border-radius: 20px;
 }
@@ -862,7 +887,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .panel .title {
-    font-size: 30px;
+    font-size: calc(30px * var(--text));
     -webkit-text-stroke-width: 6px;
   }
 
@@ -872,7 +897,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
   .final-level,
   .final-best {
-    font-size: 16px;
+    font-size: calc(16px * var(--text));
   }
 
   .rating {
@@ -885,7 +910,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .cheer {
-    font-size: 19px;
+    font-size: calc(19px * var(--text));
   }
 
   .game-over-buttons {
@@ -897,7 +922,125 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   .game-over-button {
     flex: 1;
     padding: 10px 16px;
-    font-size: 18px;
+    font-size: calc(18px * var(--text));
+  }
+}
+
+/* The game-over panel (Game.ts endRound): the result, then the buttons. fitPanel.ts makes the
+   headline and then the whole panel smaller when they do not fit, so nothing is cut off. */
+.panel.over {
+  /* The room that the display targets (Game.ts showModeTargets) take at each side or at the top */
+  --target-room: 148px;
+}
+
+.over-result,
+.over-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: inherit;
+  width: 100%;
+}
+
+.panel.over .title {
+  text-wrap: balance;
+}
+
+/* Portrait: the medal hangs over the top right corner; the headline keeps clear of it on both
+   sides, so it stays in the middle and wraps (or gets smaller) before the medal covers it */
+@media (orientation: portrait) {
+  /* Below the row of display targets (88 px from the top, 124 px high) and the medal over the panel edge */
+  .overlay.scrim:has(> .panel.over) {
+    padding-top: calc(250px + var(--sat));
+  }
+
+  .panel.over .medal {
+    width: clamp(64px, 9vh, 84px);
+    height: clamp(64px, 9vh, 84px);
+  }
+
+  .panel.over:has(> .medal) .title {
+    padding-inline: clamp(36px, 9vh - 30px, 50px);
+  }
+}
+
+/* A short phone held upright (375 x 667): smaller result and the buttons in one row, so the
+   panel needs less zoom to fit below the display targets */
+@media (orientation: portrait) and (max-height: 740px) {
+  .overlay.scrim .panel.over .title {
+    font-size: calc(30px * var(--text));
+    -webkit-text-stroke-width: 6px;
+  }
+
+  .overlay.scrim .panel.over .final-score {
+    font-size: 42px;
+  }
+
+  .overlay.scrim .panel.over .rating-star {
+    width: 34px;
+    height: 34px;
+  }
+
+  .overlay.scrim .panel.over .game-over-buttons {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .overlay.scrim .panel.over .game-over-button {
+    flex: 1;
+    padding: 12px 6px;
+    font-size: calc(16px * var(--text));
+  }
+}
+
+/* Landscape (laptops, phones held sideways): the result on the left, the buttons on the right,
+   so the panel is wide and low. The display targets are at the left and right edges. */
+@media (orientation: landscape) {
+  .overlay.scrim:has(> .panel.over) {
+    padding-top: calc(42px + var(--sat));
+  }
+
+  .panel.over {
+    flex-direction: row;
+    column-gap: 28px;
+    width: min(calc(100vw - 2 * var(--target-room)), 760px);
+    max-width: none;
+  }
+
+  /* The medal hangs over the top right corner, above the buttons */
+  .panel.over:has(> .medal) .over-actions {
+    padding-top: calc(clamp(72px, 13vh, 104px) - 40px);
+  }
+
+  .panel.over .over-result {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .panel.over .over-actions {
+    flex: 0 1 300px;
+    min-width: 0;
+  }
+
+  .panel.over .game-over-buttons {
+    flex-direction: column;
+    margin-top: 0;
+  }
+
+  .panel.over .game-over-button {
+    flex: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  /* The targets are smaller, but the Serbian Back ("Nazad") above them is 124 px wide */
+  .panel.over {
+    --target-room: 140px;
+    column-gap: 18px;
+  }
+
+  .panel.over .game-over-buttons {
+    gap: 10px;
   }
 }
 
@@ -1054,7 +1197,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 @media (max-height: 500px) {
   .hint {
     top: 58%;
-    font-size: clamp(20px, 6vh, 30px);
+    font-size: calc(clamp(20px, 6vh, 30px) * var(--text));
     -webkit-text-stroke-width: 6px;
   }
 
@@ -1081,7 +1224,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background: rgba(43, 45, 91, 0.55);
   color: white;
   font-family: inherit;
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 800;
   cursor: pointer;
 }
@@ -1170,7 +1313,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 50%;
   background: var(--sun);
   color: var(--ink);
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   line-height: 1;
 }
 
@@ -1207,7 +1350,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.85);
   color: var(--ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   font-weight: 800;
 }
 
@@ -1234,7 +1377,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .progress-text {
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   font-weight: 800;
   color: var(--ink);
 }
@@ -1248,7 +1391,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background: rgba(255, 255, 255, 0.85);
   color: var(--ink);
   font-family: inherit;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-weight: 800;
   cursor: pointer;
 }
@@ -1267,7 +1410,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .guide-steps {
   padding-left: 1.4em;
   text-align: left;
-  font-size: 19px;
+  font-size: calc(19px * var(--text));
   font-weight: 700;
   line-height: 1.35;
 }
@@ -1326,7 +1469,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
 .tour-count {
   align-self: flex-start;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 800;
   opacity: 0.6;
 }
@@ -1358,7 +1501,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .tour-text {
-  font-size: 21px;
+  font-size: calc(21px * var(--text));
   font-weight: 800;
   line-height: 1.3;
 }
@@ -1385,7 +1528,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background-image: linear-gradient(90deg, rgba(255, 201, 60, 0.75) calc(var(--dwell, 0) * 100%), transparent 0);
   color: white;
   font-family: inherit;
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -1404,7 +1547,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
   .tour-button {
     padding: 0 12px;
-    font-size: 18px;
+    font-size: calc(18px * var(--text));
   }
 
   .tour-button [aria-hidden] {
@@ -1428,13 +1571,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 32px;
   background-color: var(--bubblegum);
   color: white;
-  font-size: 24px;
+  font-size: calc(24px * var(--text));
 }
 
 @media (max-width: 419px) {
   .tour.auto .tour-skip {
     padding: 0 16px;
-    font-size: 20px;
+    font-size: calc(20px * var(--text));
   }
 }
 
@@ -1468,13 +1611,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .tour-text {
-    font-size: 18px;
+    font-size: calc(18px * var(--text));
   }
 
   .tour-button {
     height: 46px;
     padding: 0 14px;
-    font-size: 18px;
+    font-size: calc(18px * var(--text));
   }
 }
 
@@ -1499,7 +1642,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 50%;
   background: conic-gradient(var(--sun) calc(var(--dwell, 0) * 1turn), rgba(43, 45, 91, 0.45) 0);
   box-shadow: 0 0 0 3px var(--ink), 0 6px 0 rgba(43, 45, 91, 0.3);
-  font-size: 32px;
+  font-size: calc(32px * var(--text));
   pointer-events: none;
   z-index: 50;
 }
@@ -1525,7 +1668,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
 .hands-hint {
   margin-top: 10px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-weight: 800;
   opacity: 0.75;
   text-align: center;
@@ -1553,7 +1696,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
     radial-gradient(closest-side, white 62%, transparent 65%),
     conic-gradient(var(--ready-color, var(--mint)) var(--ready-fill), rgba(43, 45, 91, 0.2) 0);
   color: var(--ready-color, var(--mint-deep));
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   font-weight: 900;
   line-height: 1;
 }
@@ -1629,7 +1772,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background-image: linear-gradient(0deg, rgba(255, 201, 60, 0.75) calc(var(--dwell, 0) * 100%), transparent 0);
   color: white;
   font-family: inherit;
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   font-weight: 800;
   cursor: pointer;
   pointer-events: auto;
@@ -1744,7 +1887,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .sound-toggle {
   width: 52px;
   padding: 0;
-  font-size: 24px;
+  font-size: calc(24px * var(--text));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1770,13 +1913,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .card-text {
-  font-size: 21px;
+  font-size: calc(21px * var(--text));
   font-weight: 700;
   line-height: 1.3;
 }
 
 .card-note {
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   font-weight: 700;
   opacity: 0.7;
 }
@@ -1820,12 +1963,12 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .guide-steps {
-    font-size: 16px;
+    font-size: calc(16px * var(--text));
   }
 
   .hands-hint {
     margin-top: 4px;
-    font-size: 15px;
+    font-size: calc(15px * var(--text));
   }
 
   .picker-card {
@@ -1833,12 +1976,12 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .panel .card-title {
-    font-size: 28px;
+    font-size: calc(28px * var(--text));
     -webkit-text-stroke-width: 6px;
   }
 
   .card-text {
-    font-size: 18px;
+    font-size: calc(18px * var(--text));
   }
 }
 
@@ -1892,13 +2035,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .setup-hint {
-  font-size: 19px;
+  font-size: calc(19px * var(--text));
   font-weight: 800;
   line-height: 1.25;
 }
 
 .setup-note {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 600;
   line-height: 1.3;
   opacity: 0.75;
@@ -1908,7 +2051,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-weight: 800;
 }
 
@@ -1939,7 +2082,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 14px;
   background: var(--sky);
   color: var(--ink);
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   cursor: pointer;
   box-shadow: 0 4px 0 #2E9BC6;
 }
@@ -1968,7 +2111,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .setup-buttons .game-over-button {
   flex: 1;
   padding: 12px 16px;
-  font-size: 19px;
+  font-size: calc(19px * var(--text));
 }
 
 .setup-reset {
@@ -2077,7 +2220,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .calib-title {
-  font-size: clamp(24px, 4.4vw, 34px);
+  font-size: calc(clamp(24px, 4.4vw, 34px) * var(--text));
   font-weight: 800;
   line-height: 1.1;
   text-align: center;
@@ -2107,7 +2250,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .calib-count {
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   font-weight: 700;
   opacity: 0.7;
 }
@@ -2116,7 +2259,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   pointer-events: auto;
   padding: 10px 22px;
   border-radius: 999px;
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 800;
   background: var(--bubblegum);
   box-shadow: 0 5px 0 var(--bubblegum-deep);
@@ -2159,7 +2302,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   box-shadow: 0 0 0 3px white, 0 5px 0 3px var(--sun-deep);
   color: var(--ink);
   font-family: inherit;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-weight: 800;
   cursor: pointer;
 }
@@ -2187,9 +2330,10 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   padding: 6px 14px 6px 8px;
   border: none;
   border-radius: 18px;
-  background: var(--card);
-  color: var(--card-ink);
-  box-shadow: 0 5px 0 var(--card-deep);
+  /* The deep card color mixed with ink: white text has at least 4.5:1 on every game color (WCAG AA) */
+  background: color-mix(in srgb, var(--card-deep) 55%, var(--ink));
+  color: white;
+  box-shadow: 0 5px 0 var(--ink);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
@@ -2221,19 +2365,18 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .daily-label {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   font-weight: 800;
-  opacity: 0.85;
 }
 
 .daily-goal {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-weight: 800;
   line-height: 1.15;
 }
 
 .daily-go {
-  font-size: 22px;
+  font-size: calc(22px * var(--text));
 }
 
 .daily-medal {
@@ -2255,7 +2398,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 999px;
   background: white;
   color: var(--ink);
-  font-size: clamp(20px, 4vw, 30px);
+  font-size: calc(clamp(20px, 4vw, 30px) * var(--text));
   font-weight: 800;
   text-align: center;
   opacity: 0;
@@ -2275,7 +2418,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   align-items: center;
   gap: 8px;
   color: var(--sun-deep);
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 800;
 }
 
@@ -2321,7 +2464,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   font-weight: 800;
 }
 
@@ -2377,11 +2520,11 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   place-items: center;
   border: 3px dashed rgba(43, 45, 91, 0.22);
   border-radius: 50%;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }
 
 .book-name {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   font-weight: 800;
   line-height: 1.1;
   text-align: center;
@@ -2391,7 +2534,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-weight: 800;
   text-align: center;
 }
@@ -2419,7 +2562,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 
   .book-name {
-    font-size: 11px;
+    font-size: calc(11px * var(--text));
   }
 }
 
@@ -2447,7 +2590,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background: #F1F6FB;
   color: var(--ink);
   font-family: inherit;
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   font-weight: 800;
   text-align: left;
   cursor: pointer;
@@ -2464,7 +2607,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border: none;
   border-radius: 16px;
   background: #F1F6FB;
-  font-size: 22px;
+  font-size: calc(22px * var(--text));
   cursor: pointer;
 }
 
@@ -2473,7 +2616,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   flex-direction: column;
   gap: 6px;
   width: 100%;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   font-weight: 800;
   text-align: left;
 }
@@ -2484,7 +2627,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 14px;
   color: var(--ink);
   font-family: inherit;
-  font-size: 22px;
+  font-size: calc(22px * var(--text));
   font-weight: 700;
   -webkit-user-select: text;
   user-select: text;
@@ -2522,7 +2665,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   background: none;
   color: var(--ink);
   font-family: inherit;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   font-weight: 700;
   text-decoration: underline;
   opacity: 0.7;
@@ -2581,7 +2724,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
 .quick-buttons .game-over-button {
   padding: 12px 14px;
-  font-size: 19px;
+  font-size: calc(19px * var(--text));
 }
 
 @media (max-height: 600px) {
@@ -2591,7 +2734,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
   .quick-buttons .game-over-button {
     padding: 8px 6px;
-    font-size: 16px;
+    font-size: calc(16px * var(--text));
   }
 
   .quick-looks .look-tile img {
@@ -2660,13 +2803,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .settings-section h2 {
-  font-size: 28px;
+  font-size: calc(28px * var(--text));
   font-weight: 800;
 }
 
 .settings-note,
 .settings-sub {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   font-weight: 700;
   opacity: 0.75;
 }
@@ -2677,7 +2820,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .settings-icon {
-  font-size: 26px;
+  font-size: calc(26px * var(--text));
   line-height: 1;
 }
 
@@ -2711,7 +2854,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 20px;
   background: var(--sky-light);
   box-shadow: 0 5px 0 #8CCFE8;
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
 }
 
 .look-tile img {
@@ -2766,7 +2909,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 18px;
   background: var(--sky-light);
   box-shadow: 0 4px 0 #8CCFE8;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 
 .costume-art,
@@ -2778,7 +2921,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .costume-icon {
   display: grid;
   place-items: center;
-  font-size: 34px;
+  font-size: calc(34px * var(--text));
 }
 
 /* On/off switches: the label left, a pill with On or Off right */
@@ -2791,7 +2934,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 20px;
   background: var(--sky-light);
   box-shadow: 0 5px 0 #8CCFE8;
-  font-size: 19px;
+  font-size: calc(19px * var(--text));
   text-align: left;
 }
 
@@ -2803,13 +2946,14 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   min-width: 64px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: #9AA0B8;
+  /* Dark enough for white text at 4.5:1 (WCAG AA) */
+  background: #5E6480;
   color: white;
   text-align: center;
 }
 
 .settings-toggle[aria-pressed="true"] b {
-  background: var(--mint);
+  background: var(--mint-deep);
 }
 
 /* Volume: − and + with four steps between them */
@@ -2817,7 +2961,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 19px;
+  font-size: calc(19px * var(--text));
   font-weight: 800;
 }
 
@@ -2835,7 +2979,7 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 50%;
   background: var(--sky);
   box-shadow: 0 5px 0 #2E9BC6;
-  font-size: 32px;
+  font-size: calc(32px * var(--text));
   line-height: 1;
 }
 
@@ -2884,13 +3028,13 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   border-radius: 20px;
   background: var(--sky-light);
   box-shadow: 0 5px 0 #8CCFE8;
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   text-align: left;
 }
 
 .settings-pick small {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   opacity: 0.75;
 }
 
@@ -2901,17 +3045,42 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .settings-room,
-.settings-player {
+.settings-player,
+.settings-parents {
   justify-content: flex-start;
+}
+
+/* The "For parents" screen (ParentsScreen.ts) */
+.parents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  text-align: left;
+}
+
+.parents-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: calc(17px * var(--text));
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.parents-link {
+  justify-content: flex-start;
+  color: var(--ink);
+  text-decoration: none;
 }
 
 @media (max-width: 599px) {
   .look-tile {
-    font-size: 15px;
+    font-size: calc(15px * var(--text));
   }
 
   .level-choice .settings-pick {
-    font-size: 15px;
+    font-size: calc(15px * var(--text));
   }
 }
 

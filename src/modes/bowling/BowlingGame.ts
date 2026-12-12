@@ -1,7 +1,7 @@
 import { atLevel, type Level } from '../../game/level'
 import { clamp } from '../../game/math'
-import type { BodyProfile } from '../../pose/calibration'
-import type { TrackedPerson } from '../../pose/PoseDetector'
+import { torsoLength, type BodyProfile } from '../../pose/calibration'
+import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { LEVELS, type Tuning } from './levels'
 import { AIM_RANGE, BALL_R, Lane, MAX_SPEED, MIN_SPEED, type LaneEvents } from './physics'
 import { position, total } from './scoring'
@@ -23,11 +23,13 @@ const OVER_MS = 1800
 const AIM_STEP = 0.1
 /** The standing spot follows the body slowly between turns, in 1/ms. */
 const HOME_RATE = 0.0004
+/** Seated: a lean of the shoulders this many torso lengths aims from the middle to the edge. */
+const AIM_LEAN = 0.4
 
 export interface Player {
   rolls: number[]
   seen: boolean
-  centerX: number     // shoulder middle, camera frame 0-1
+  centerX: number     // body middle (seated: shoulder middle), camera frame 0-1
   homeX: number       // where the player stands normally; aim is the step away from it
   gutterBefore: boolean
   landmarks: TrackedPerson['landmarks'] | null
@@ -63,6 +65,8 @@ export class BowlingGame {
   lastThrow: Throw | null = null
   /** Pins standing at the start of this roll. */
   private before = 10
+  /** Seated play (set in reset): a lean of the shoulders aims instead of a step. */
+  private seated = false
 
   constructor(private readonly events: GameEvents, count: 1 | 2) {
     this.lane = new Lane(events)
@@ -72,8 +76,10 @@ export class BowlingGame {
   }
 
   /** A new game at the age preset `level`. */
-  reset(level: Level): void {
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
+    this.swing.seated = seated
     this.lane.ballR = BALL_R * this.tuning.ballSize
     for (const p of this.players) {
       p.rolls.length = 0
@@ -115,7 +121,8 @@ export class BowlingGame {
         continue
       }
       p.landmarks = person.landmarks
-      p.centerX = person.bounds.rawCenterX
+      const lm = person.landmarks
+      p.centerX = this.seated ? (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2 : person.bounds.rawCenterX
       if (!p.seen) {
         p.seen = true
         p.homeX = p.centerX
@@ -129,7 +136,11 @@ export class BowlingGame {
     if (this.phase !== 'aim' || !me.landmarks) return
     const shot = this.swing.update(me.landmarks, aspect, now)
     if (!this.swing.wound) {
-      const target = clamp((me.centerX - me.homeX) / AIM_STEP, -1, 1) * AIM_RANGE
+      // Seated, the shoulders lean instead of a step, with more gain: a lean is a short move
+      const away = this.seated
+        ? ((me.centerX - me.homeX) * aspect) / (torsoLength(me.landmarks, aspect) * AIM_LEAN)
+        : (me.centerX - me.homeX) / AIM_STEP
+      const target = clamp(away, -1, 1) * AIM_RANGE
       this.aimX += (target - this.aimX) * 0.35
       this.lane.aim(this.aimX)
     }

@@ -8,7 +8,7 @@ import {
   RUNNER_HEIGHT, TRAIN_HEIGHT, TRAIN_WIDTH, type Particle, type PowerKind, type WorldObject
 } from './types'
 import { drawCostumeOnBody, GLOWS } from './wardrobe'
-import { t } from './text'
+import { t, type TextKey } from './text'
 import { drawAvatars } from '../../renderer/avatar'
 import type { BodyLayers } from '../../renderer/body'
 import { displayMode, drawPlayer } from '../../renderer/player'
@@ -18,6 +18,7 @@ import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, Shake, type
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FRAME_MS } from '../../game/types'
 import { clamp } from '../../game/math'
+import { calm, particles, textScale } from '../../game/access'
 
 // Camera: behind the runner and a little above a train roof, so trains read as boxes, not walls.
 const CAM_BACK = 5.4
@@ -73,13 +74,10 @@ const POWER_GLOW: Record<PowerKind, string> = {
 }
 const POWER_ORDER: PowerKind[] = ['shield', 'magnet', 'double', 'sneakers']
 
-const SCORE_FONT = `800 46px ${FONT_FAMILY}`
-const COIN_FONT = `800 30px ${FONT_FAMILY}`
-const SMALL_FONT = `800 18px ${FONT_FAMILY}`
-const BADGE_FONT = `900 24px ${FONT_FAMILY}`
-const HINT_FONT = `900 64px ${FONT_FAMILY}`
-const BANNER_FONT = `900 44px ${FONT_FAMILY}`
-const BANNER_SMALL_FONT = `800 22px ${FONT_FAMILY}`
+/** A HUD font, `size` px times the "Bigger text" factor. */
+function hudFont(weight: number, size: number): string {
+  return `${weight} ${size * textScale()}px ${FONT_FAMILY}`
+}
 const MISSION_TITLE_FONT = `900 24px ${FONT_FAMILY}`
 const MISSION_FONT_SIZE = 19
 const MISSION_FONT = `800 ${MISSION_FONT_SIZE}px ${FONT_FAMILY}`
@@ -94,6 +92,13 @@ const MISSION_TEXT_ROOM = CARD_WIDTH - 56 - 92
 const CARD_ROW = 40
 /** A banner (mission done, a new land) shows this long. */
 const BANNER_MS = 2400
+/** Half of one blink (hit, power-up ending): a full on/off cycle lasts 400 ms, under 3 a second. */
+const BLINK_HALF_MS = 200
+/** Seated play: the obstacle hints say what the arms do. */
+const SEATED_HINTS: Partial<Record<TextKey, TextKey>> = {
+  'hint.jump': 'hint.handsUp',
+  'hint.duck': 'hint.handsDown'
+}
 
 const MAX_PARTICLES = 90
 const SPEED_LINES = 26
@@ -209,7 +214,10 @@ export class RunnerRenderer {
   private shownCoins = 0
   private coinAt = -1e9
   private hintText = ''
+  private hintFont = ''
   private hintWidth = 0
+  /** "I play sitting down" for this round (set by the mode in reset). */
+  seated = false
   private bannerText = ''
   private bannerSmall = ''
   private bannerColor = '#FFD23F'
@@ -371,12 +379,13 @@ export class RunnerRenderer {
 
   /** Bursts at runner-space points (flat x, y, z triples). */
   burst(points: number[], colors: readonly string[], count: number, size: number): void {
+    const shown = particles(count)
     for (let i = 0; i < points.length; i += 3) {
       if (!this.project(points[i], points[i + 1], points[i + 2])) continue
-      for (let j = 0; j < count; j++) {
+      for (let j = 0; j < shown; j++) {
         const p = this.particles.find(q => !q.active)
         if (!p) return
-        const angle = (Math.PI * 2 * j) / count + Math.random() * 0.4
+        const angle = (Math.PI * 2 * j) / shown + Math.random() * 0.4
         const speed = 3 + Math.random() * 4
         p.x = this.px
         p.y = this.py
@@ -452,7 +461,8 @@ export class RunnerRenderer {
     this.drawGround(world.distance)
     this.drawScenery(world.distance)
     this.drawObjects(world, input, now)
-    this.drawSpeedLines(world.running && !world.ending ? world.speed * world.pace : 0, f)
+    // Calm effects: no speed lines streaming past the edges
+    this.drawSpeedLines(world.running && !world.ending && !calm() ? world.speed * world.pace : 0, f)
     this.drawParticles(f)
     ctx.restore()
 
@@ -466,10 +476,13 @@ export class RunnerRenderer {
     const k = 1 - Math.pow(0.88, f)
     this.camX += (world.x * 0.85 - this.camX) * k
     // Rise with train roofs, only a little with jumps; dip on landing; small running bob
-    const bob = world.grounded && world.running && !world.ending ? Math.sin(world.distance * 1.3) * 0.035 : 0
-    const targetY = CAM_HEIGHT + Math.max(world.groundY, world.y * 0.35) - world.landTimer * 0.22 + bob
+    // Calm effects: no running bob, landing dip or roll of the whole view
+    const still = calm()
+    const bob = world.grounded && world.running && !world.ending && !still ? Math.sin(world.distance * 1.3) * 0.035 : 0
+    const dip = still ? 0 : world.landTimer * 0.22
+    const targetY = CAM_HEIGHT + Math.max(world.groundY, world.y * 0.35) - dip + bob
     this.camY += (targetY - this.camY) * (1 - Math.pow(0.85, f))
-    const targetRoll = Math.max(-0.07, Math.min(0.07, -world.vx * 0.012))
+    const targetRoll = still ? 0 : Math.max(-0.07, Math.min(0.07, -world.vx * 0.012))
     this.roll += (targetRoll - this.roll) * (1 - Math.pow(0.8, f))
     const chased = world.chaseTimer > 0 || world.ending
     this.chaser += ((chased ? 1 : 0) - this.chaser) * (1 - Math.pow(0.95, f))
@@ -957,7 +970,7 @@ export class RunnerRenderer {
       }
     }
     if (world.invincible > 0 && world.powers.shield <= 0) glow = 'rgba(255, 90, 95, 0.9)'
-    const blink = world.invincible > 0 && Math.floor(now / 110) % 2 === 0
+    const blink = world.invincible > 0 && Math.floor(now / BLINK_HALF_MS) % 2 === 0
 
     ctx.save()
     ctx.translate(feetX, feetY)
@@ -1091,16 +1104,18 @@ export class RunnerRenderer {
   private drawHUD(world: RunnerWorld, best: number, now: number): void {
     const ctx = this.ctx
     const right = this.width - 22
+    // "Bigger text": the fonts grow, and the lines under the score move down to match
+    const s = textScale()
 
     // Score, top right, with the multiplier badge on its left
-    ctx.font = SCORE_FONT
+    ctx.font = hudFont(800, 46)
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
     const scoreText = Math.floor(world.score).toString()
     drawOutlinedText(ctx, scoreText, right, 14, '#FFFFFF', 7)
     const scoreWidth = ctx.measureText(scoreText).width
     const mult = world.multiplier
-    ctx.font = BADGE_FONT
+    ctx.font = hudFont(900, 24)
     const badge = `x${mult}`
     const bw = ctx.measureText(badge).width + 20
     const bx = right - scoreWidth - 14 - bw
@@ -1108,24 +1123,24 @@ export class RunnerRenderer {
     ctx.strokeStyle = INK
     ctx.lineWidth = 4
     ctx.beginPath()
-    ctx.roundRect(bx, 20, bw, 38, 12)
+    ctx.roundRect(bx, 20, bw, 38 * s, 12)
     ctx.fill()
     ctx.stroke()
     ctx.textAlign = 'center'
     ctx.fillStyle = '#FFFFFF'
-    ctx.fillText(badge, bx + bw / 2, 26)
+    ctx.fillText(badge, bx + bw / 2, 20 + 6 * s)
 
     // Coins; the coin pops when one is picked up
     if (world.coins > this.shownCoins) this.coinAt = now
     this.shownCoins = world.coins
     const coinPop = 1 + 0.4 * clamp(1 - (now - this.coinAt) / 250, 0, 1)
-    ctx.font = COIN_FONT
+    ctx.font = hudFont(800, 30)
     ctx.textAlign = 'right'
     const coinText = world.coins.toString()
-    drawOutlinedText(ctx, coinText, right, 70, '#FFD23F', 6)
-    drawSprite(ctx, 'coin', right - ctx.measureText(coinText).width - 24, 86, 36 * coinPop)
-    ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, t('best', { n: best }), right, 108, 'rgba(255, 255, 255, 0.95)', 4)
+    drawOutlinedText(ctx, coinText, right, 14 + 56 * s, '#FFD23F', 6)
+    drawSprite(ctx, 'coin', right - ctx.measureText(coinText).width - 24, 14 + 72 * s, 36 * coinPop)
+    ctx.font = hudFont(800, 18)
+    drawOutlinedText(ctx, t('best', { n: best }), right, 14 + 94 * s, 'rgba(255, 255, 255, 0.95)', 4)
 
     // Hearts, top left; a lost heart swells and fades
     if (world.hearts < this.shownHearts) this.heartLostAt = now
@@ -1153,7 +1168,7 @@ export class RunnerRenderer {
       const left = world.powers[kind]
       if (left <= 0) continue
       const fraction = left / POWER_SECONDS[kind]
-      const ending = left < 2 && Math.floor(now / 150) % 2 === 0
+      const ending = left < 2 && Math.floor(now / BLINK_HALF_MS) % 2 === 0
       ctx.globalAlpha = ending ? 0.5 : 1
       drawSprite(ctx, POWER_SPRITES[kind], x, 102, 50)
       ctx.globalAlpha = 1
@@ -1169,17 +1184,19 @@ export class RunnerRenderer {
     // Help for the first obstacles and for power-ups, under the score so they never overlap
     if (world.hintTimer > 0 && world.hint) {
       const timer = world.hintTimer
-      const hint = t(world.hint)
-      ctx.font = HINT_FONT
-      if (hint !== this.hintText) {
+      const hint = t((this.seated && SEATED_HINTS[world.hint]) || world.hint)
+      const font = hudFont(900, 64)
+      ctx.font = font
+      if (hint !== this.hintText || font !== this.hintFont) {
         this.hintText = hint
+        this.hintFont = font
         this.hintWidth = ctx.measureText(hint).width + 24
       }
       const fit = Math.min(1, (this.width - 32) / this.hintWidth)
       const pop = (1 + Math.max(0, timer - 1.2) * 1.5) * fit
       ctx.save()
       ctx.globalAlpha = clamp(timer / 0.3, 0, 1)
-      ctx.translate(this.cx, Math.max(175, this.height * 0.22))
+      ctx.translate(this.cx, Math.max(175 * s, this.height * 0.22))
       ctx.scale(pop, pop)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -1200,7 +1217,8 @@ export class RunnerRenderer {
     if (!world.running) {
       const portrait = this.height > this.width
       const room = portrait ? this.width - 32 : Math.min(this.width * 0.42, CARD_WIDTH)
-      const fit = Math.min(1, room / CARD_WIDTH)
+      // "Bigger text" grows the whole card where there is room
+      const fit = Math.min(textScale(), room / CARD_WIDTH)
       const height = 52 + missions.length * CARD_ROW
       // Portrait: under the "step back" hint, which sits at a third of the height
       const top = portrait ? this.height * 0.32 + 70 : 140
@@ -1226,7 +1244,7 @@ export class RunnerRenderer {
         ctx.font = MISSION_FONT
         ctx.fillStyle = INK
         // A long text (Serbian) gets a smaller font, so it stays clear of the reward
-        const text = missionText(mission.saved)
+        const text = missionText(mission.saved, this.seated)
         const size = Math.floor(MISSION_FONT_SIZE * Math.min(1, MISSION_TEXT_ROOM / ctx.measureText(text).width))
         if (size < MISSION_FONT_SIZE) ctx.font = `800 ${size}px ${FONT_FAMILY}`
         ctx.fillText(text, 56, y)
@@ -1241,14 +1259,16 @@ export class RunnerRenderer {
     }
 
     ctx.font = MISSION_COUNT_FONT
-    let y = 156
+    const s = textScale()
+    let y = 140 + 16 * s
     for (const mission of missions) {
-      this.missionPill(mission, 12, y, now)
-      y += 40
+      this.missionPill(mission, 12, y, s, now)
+      y += 40 * s
     }
   }
 
-  private missionPill(mission: ActiveMission, x: number, y: number, now: number): void {
+  /** `scale`: the "Bigger text" factor; the whole pill grows with its text. */
+  private missionPill(mission: ActiveMission, x: number, y: number, scale: number, now: number): void {
     const ctx = this.ctx
     const { goal, kind, done } = mission.saved
     const text = done ? '✓' : `${mission.progress}/${goal}`
@@ -1258,7 +1278,7 @@ export class RunnerRenderer {
     const pop = mission.doneNow && since < 500 ? 1 + 0.25 * Math.sin((since / 500) * Math.PI) : 1
     ctx.save()
     ctx.translate(x, y)
-    ctx.scale(pop, pop)
+    ctx.scale(pop * scale, pop * scale)
     ctx.fillStyle = done ? '#3DBE7A' : 'rgba(43, 45, 91, 0.6)'
     ctx.beginPath()
     ctx.roundRect(0, -16, width, 32, 16)
@@ -1289,16 +1309,23 @@ export class RunnerRenderer {
     ctx.save()
     ctx.globalAlpha = clamp((1 - t) / 0.15, 0, 1)
     ctx.translate(this.cx, Math.max(260, this.height * 0.44))
-    ctx.font = BANNER_FONT
+    ctx.font = hudFont(900, 44)
     ctx.scale(pop, pop)
-    const fit = Math.min(1, (this.width - 32) / (ctx.measureText(this.bannerText).width + 24))
+    let wide = ctx.measureText(this.bannerText).width
+    if (this.bannerSmall) {
+      // The small line can be the wider one, above all with bigger text
+      ctx.font = hudFont(800, 22)
+      wide = Math.max(wide, ctx.measureText(this.bannerSmall).width)
+      ctx.font = hudFont(900, 44)
+    }
+    const fit = Math.min(1, (this.width - 32) / (wide + 24))
     ctx.scale(fit, fit)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     drawOutlinedText(ctx, this.bannerText, 0, 0, this.bannerColor, 9)
     if (this.bannerSmall) {
-      ctx.font = BANNER_SMALL_FONT
-      drawOutlinedText(ctx, this.bannerSmall, 0, 42, '#FFFFFF', 6)
+      ctx.font = hudFont(800, 22)
+      drawOutlinedText(ctx, this.bannerSmall, 0, 42 * textScale(), '#FFFFFF', 6)
     }
     ctx.restore()
   }

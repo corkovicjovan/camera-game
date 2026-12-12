@@ -1,5 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawPlayerMark } from '../../renderer/playerMarks'
+import { calm, particles, textScale } from '../../game/access'
 import { Scene } from '../../game/art'
 import { BACK_BOTTOM, BACK_RIGHT, createGlow, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
@@ -22,12 +24,18 @@ const MAX_PARTICLES = 320
 const MAX_RINGS = 16
 const MAX_POPUPS = 12
 
+// The HUD fonts; drawHud scales the whole HUD with "Bigger text"
 const SCORE_FONT = `800 36px ${FONT_FAMILY}`
 const TIMER_FONT = `800 40px ${FONT_FAMILY}`
 const RALLY_FONT = `800 30px ${FONT_FAMILY}`
-const POPUP_FONT = `800 44px ${FONT_FAMILY}`
-const BANNER_FONT = `800 60px ${FONT_FAMILY}`
-const SMALL_BANNER_FONT = `800 34px ${FONT_FAMILY}`
+
+/** A font for popups and banners outside the HUD, bigger with "Bigger text". */
+function font(px: number): string {
+  return `800 ${Math.round(px * textScale())}px ${FONT_FAMILY}`
+}
+const POPUP_PX = 44
+const BANNER_PX = 60
+const SMALL_BANNER_PX = 34
 
 /** Shapes of particles. */
 const PUFF = 0
@@ -211,7 +219,7 @@ export class VolleyRenderer {
   /** Colored ring and sparkles where a player hits the ball. */
   hitBurst(b: Ball, color: string, power: number): void {
     this.ring(b.x, b.y, b.r, color)
-    const n = 6 + Math.round(power * 8)
+    const n = particles(6 + Math.round(power * 8))
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2
       const v = 2 + Math.random() * (3 + power * 5)
@@ -222,7 +230,7 @@ export class VolleyRenderer {
 
   /** Sand flies up where the ball lands. */
   sandPuff(x: number, y: number, big: boolean): void {
-    const n = big ? 26 : 10
+    const n = particles(big ? 26 : 10)
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4
       const v = 2 + Math.random() * (big ? 7 : 4)
@@ -232,7 +240,7 @@ export class VolleyRenderer {
   }
 
   confetti(x: number, y: number, color: string): void {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0, n = particles(40); i < n; i++) {
       const a = Math.random() * Math.PI * 2
       const v = 3 + Math.random() * 9
       this.emit(CONFETTI, x, y, Math.cos(a) * v, Math.sin(a) * v - 5, 7 + Math.random() * 6,
@@ -436,6 +444,8 @@ export class VolleyRenderer {
     ctx.lineWidth = 5
     ctx.strokeStyle = 'white'
     ctx.stroke()
+    // Two kids: the shape of the server over the arrow
+    if (!state.solo) drawPlayerMark(ctx, state.server, x, tip - s * 1.4 - s * 0.5, s * 0.42)
     // Pulsing ring around the ball: "hit me"
     const pulse = (now % 900) / 900
     ctx.globalAlpha = 1 - pulse
@@ -559,6 +569,8 @@ export class VolleyRenderer {
       ctx.beginPath()
       ctx.arc(pt.x, pt.y, r - 5, 0, Math.PI * 2)
       ctx.stroke()
+      // Two kids: the shape of the player in each hand, so the color is not the only clue
+      if (!state.solo) drawPlayerMark(ctx, i, pt.x, pt.y, r * 0.38, COLORS[i])
     }
     if (debug) {
       ctx.strokeStyle = 'lime'
@@ -574,7 +586,9 @@ export class VolleyRenderer {
 
   private drawFinalGlow(now: number): void {
     const ctx = this.ctx
-    ctx.strokeStyle = `rgba(255, 70, 70, ${0.25 + Math.sin(now / 120) * 0.12})`
+    // Pulses about once a second; steady with calm effects
+    const pulse = calm() ? 0 : Math.sin(now / 120) * 0.12
+    ctx.strokeStyle = `rgba(255, 70, 70, ${0.25 + pulse})`
     ctx.lineWidth = 26
     ctx.strokeRect(0, 0, this.width, this.height)
   }
@@ -585,10 +599,16 @@ export class VolleyRenderer {
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
     ctx.fillRect(i * half, 0, half, this.height)
-    ctx.font = SMALL_BANNER_FONT
+    ctx.font = font(SMALL_BANNER_PX)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, t('comeBack'), i * half + half / 2, this.height * 0.62, COLORS[i], 7)
+    const text = t('comeBack')
+    const fit = Math.min(1, (half * 0.9) / ctx.measureText(text).width)
+    ctx.save()
+    ctx.translate(i * half + half / 2, this.height * 0.62)
+    ctx.scale(fit, fit)
+    drawOutlinedText(ctx, text, 0, 0, COLORS[i], 7)
+    ctx.restore()
     ctx.globalAlpha = 1
   }
 
@@ -596,7 +616,7 @@ export class VolleyRenderer {
     const ctx = this.ctx
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = POPUP_FONT
+    ctx.font = font(POPUP_PX)
     for (const p of this.popups) {
       if (!p.active) continue
       const k = (now - p.start) / 900
@@ -617,14 +637,20 @@ export class VolleyRenderer {
 
   private drawHud(state: VolleyState, now: number): void {
     const ctx = this.ctx
-    const { width } = this
+    // "Bigger text": the whole HUD grows, laid out in the smaller width that leaves
+    const scale = textScale()
+    ctx.save()
+    ctx.scale(scale, scale)
+    const width = this.width / scale
+    const backRight = BACK_RIGHT / scale
+    const backBottom = BACK_BOTTOM / scale
     const badgeR = 38
     // The badges (and the point dots of two players) sit right of the Back button, the right
     // badge as far in from its edge, while they stay clear of the timer; else below Back
     const dots = state.solo ? 0 : 22 + WIN_POINTS * 25
-    const beside = BACK_RIGHT + badgeR * 2 + dots + 8 < width / 2 - 40 - 8
-    const inset = beside ? BACK_RIGHT : 20
-    const top = beside ? 18 + badgeR : BACK_BOTTOM + 8 + badgeR
+    const beside = backRight + badgeR * 2 + dots + 8 < width / 2 - 40 - 8
+    const inset = beside ? backRight : 20
+    const top = beside ? 18 + badgeR : backBottom + 8 + badgeR
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -650,6 +676,8 @@ export class VolleyRenderer {
       ctx.stroke()
       ctx.font = SCORE_FONT
       drawOutlinedText(ctx, String(value), x, top + 2, 'white', 6)
+      // Two kids: the shape of the player on the badge, below the number
+      if (!state.solo) drawPlayerMark(ctx, i, x, top + badgeR * 0.95, 11, COLORS[i], 'white')
       if (state.solo) {
         ctx.font = RALLY_FONT
         drawOutlinedText(ctx, t(gold ? 'hud.best' : 'hud.hits'), x, top + badgeR + 26, gold ? GOLD : BLUE, 5)
@@ -719,6 +747,7 @@ export class VolleyRenderer {
       ctx.font = RALLY_FONT
       drawOutlinedText(ctx, `x${state.rally}`, rx + 18, ry + 2, '#FFD23F', 6)
     }
+    ctx.restore()
   }
 
   private drawBanners(now: number): void {
@@ -732,9 +761,11 @@ export class VolleyRenderer {
       if (!(k >= 0 && k < 1)) continue
       const x = slot === 2 ? this.width / 2 : slot * half + half / 2
       const y = slot === 2 ? this.height * 0.4 : this.height * 0.42
-      const grow = k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1
       ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25
-      ctx.font = slot === 2 ? BANNER_FONT : SMALL_BANNER_FONT
+      ctx.font = font(slot === 2 ? BANNER_PX : SMALL_BANNER_PX)
+      // Bigger text must still fit its side
+      const fit = Math.min(1, ((slot === 2 ? this.width : half) * 0.9) / ctx.measureText(b.text).width)
+      const grow = (k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1) * fit
       ctx.save()
       ctx.translate(x, y)
       ctx.scale(grow, grow)

@@ -54,6 +54,14 @@ function pose(id: string, label: PoseKey, color: string, arms: Arms, legs?: Legs
   return { id, label, color, angles, weights, legs: legs !== undefined }
 }
 
+/**
+ * The weights for a kid who plays sitting down: the arms only. The legs are free, and so is the
+ * lean of the torso, since it is measured from the hips, which a chair or a table may hide.
+ */
+export const SEATED_WEIGHTS = new Float32Array(PART_COUNT)
+SEATED_WEIGHTS[L_UPPER] = SEATED_WEIGHTS[R_UPPER] = ARM_WEIGHTS[0]
+SEATED_WEIGHTS[L_FORE] = SEATED_WEIGHTS[R_FORE] = ARM_WEIGHTS[1]
+
 /** The dancer between moves. Not scored. */
 export const REST = pose('rest', 'pose.rest', '#8E7CFF', [18, 22, 18, 22])
 
@@ -122,6 +130,9 @@ const ARM_MOVES = ['hands-up', 't-pose', 'reach-l', 'reach-r', 'muscles', 'hips'
 const HOLD_MOVES = ['squat', 'airplane-l', 'airplane-r', 'flamingo-l', 'flamingo-r', 'rocket']
 /** Moves that are fast enough to hit every 2 beats. */
 const FAST_MOVES = [...ARM_MOVES, 'star']
+/** Sitting down: arm moves to hold in place of the balance moves, and no star jump. */
+const SEATED_HOLD_MOVES = ['airplane-l', 'airplane-r', 't-pose', 'hands-up', 'muscles', 'hero']
+const SEATED_FAST_MOVES = ARM_MOVES
 
 /**
  * A new routine in the same four parts as the classic one, so the curve stays the same:
@@ -129,7 +140,9 @@ const FAST_MOVES = [...ARM_MOVES, 'star']
  * 2 beats, and a finale that mixes both. A left move is often followed by its right twin.
  * The age preset sets the moves per part: Little has only the arm warm-up.
  */
-function randomSteps(random: () => number, tuning: Tuning): Step[] {
+function randomSteps(random: () => number, tuning: Tuning, seated: boolean): Step[] {
+  const holdMoves = seated ? SEATED_HOLD_MOVES : HOLD_MOVES
+  const fastMoves = seated ? SEATED_FAST_MOVES : FAST_MOVES
   const steps: Step[] = []
   const pick = (pool: readonly string[]): string => {
     const last = steps[steps.length - 1]?.[0]
@@ -152,9 +165,10 @@ function randomSteps(random: () => number, tuning: Tuning): Step[] {
     }
   }
   part(tuning.warmUpMoves, ARM_MOVES, 0, 4, () => 0)
-  part(tuning.holdMoves, HOLD_MOVES, 4, 2, () => tuning.holdBeats)
-  part(tuning.fastMoves, FAST_MOVES, 2, 2, () => 0)
-  part(tuning.finaleMoves, [...FAST_MOVES, ...HOLD_MOVES], 2, 2, (id) => (HOLD_MOVES.includes(id) ? 1 : 0))
+  part(tuning.holdMoves, holdMoves, 4, 2, () => tuning.holdBeats)
+  part(tuning.fastMoves, fastMoves, 2, 2, () => 0)
+  // A move in both pools (t-pose when seated) is a quick one here
+  part(tuning.finaleMoves, [...new Set([...fastMoves, ...holdMoves])], 2, 2, (id) => (holdMoves.includes(id) && !fastMoves.includes(id) ? 1 : 0))
   // End on a long hold, as the classic routine does
   steps[steps.length - 1][2] = 4
   return steps
@@ -172,14 +186,15 @@ export interface Routine {
 /**
  * The moves of one round at the age preset `level`, in order: the classic routine now and
  * then (see classicChance in levels.ts), else a new mix. The classic one never plays twice in
- * a row, so each round is different from the one before.
+ * a row, so each round is different from the one before. `seated` (the kid plays sitting
+ * down): always a mix, of moves that need no legs.
  */
-export function buildRoutine(previous: Routine | undefined, level: Level, random: () => number = Math.random): Routine {
+export function buildRoutine(previous: Routine | undefined, level: Level, seated = false, random: () => number = Math.random): Routine {
   const tuning = atLevel(LEVELS, level)
-  const classic = previous?.name !== 'classic' && random() < tuning.classicChance
+  const classic = !seated && previous?.name !== 'classic' && random() < tuning.classicChance
   const notes: Note[] = []
   let beat = FIRST_BEAT
-  for (const [id, gap, hold] of classic ? CLASSIC : randomSteps(random, tuning)) {
+  for (const [id, gap, hold] of classic ? CLASSIC : randomSteps(random, tuning, seated)) {
     if (notes.length > 0) beat += gap
     notes.push({ pose: POSES[id], beat, hold })
     beat += hold

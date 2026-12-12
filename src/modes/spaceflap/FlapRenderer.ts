@@ -1,3 +1,4 @@
+import { particles, textScale } from '../../game/access'
 import { artReady, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
@@ -18,9 +19,14 @@ const BANNER_MS = 2500
 const BIRD_BLUE = '#5EC8F2'
 const WING = '#B57BFF'
 
-const SCORE_FONT = `800 56px ${FONT_FAMILY}`
-const SMALL_FONT = `800 22px ${FONT_FAMILY}`
-const POPUP_FONT = `800 38px ${FONT_FAMILY}`
+/** Text sizes, px, before "Bigger text" (textScale). */
+const SCORE_SIZE = 56
+const SMALL_SIZE = 22
+const POPUP_SIZE = 38
+
+function font(size: number): string {
+  return `800 ${Math.round(size * textScale())}px ${FONT_FAMILY}`
+}
 
 interface Particle {
   active: boolean
@@ -91,7 +97,7 @@ export class FlapRenderer {
   /** Sparkles and a "+1" where a star was caught. */
   catchStar(t: Thing, points: number): void {
     const big = t.kind === 'big'
-    const count = big ? 28 : 12
+    const count = particles(big ? 28 : 12)
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.4
       const speed = 2.5 + Math.random() * (big ? 5 : 3.5)
@@ -105,7 +111,7 @@ export class FlapRenderer {
   /** A soft bump with a rock. */
   bump(bird: Bird): void {
     this.shake.trigger(6, 220)
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0, n = particles(8); i < n; i++) {
       const a = Math.random() * Math.PI * 2
       this.emit(bird.x, bird.y, Math.cos(a) * 3, Math.sin(a) * 3, 4 + Math.random() * 4, '#C9B8A6', false)
     }
@@ -299,7 +305,7 @@ export class FlapRenderer {
         ctx.fill()
       }
     }
-    ctx.font = POPUP_FONT
+    ctx.font = font(POPUP_SIZE)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of this.popups) {
@@ -321,7 +327,7 @@ export class FlapRenderer {
     const b = state.bird
     if (!b.onGround || state.clock - state.lastFlapAt < BANNER_MS || state.clock - state.groundSince < BANNER_MS) return
     const ctx = this.ctx
-    const size = Math.round(Math.min(52, this.width * 0.08))
+    const size = Math.round(Math.min(52, this.width * 0.08) * textScale())
     ctx.font = `800 ${size}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -351,14 +357,15 @@ export class FlapRenderer {
   private drawHud(state: FlapState): void {
     const ctx = this.ctx
     const narrow = this.width < 600
+    const big = textScale()
     ctx.textBaseline = 'top'
     ctx.textAlign = 'left'
-    ctx.font = SCORE_FONT
+    ctx.font = font(SCORE_SIZE)
     // Top left, below the Back button
     drawOutlinedText(ctx, String(state.score), 20, this.hudTop, '#FFE27A', 8)
-    ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, t('level', { n: state.level }), 20, this.hudTop + 62, 'white', 5)
-    if (state.combo >= 5) drawOutlinedText(ctx, t('combo', { n: state.combo }), 20, this.hudTop + 88, '#FFE27A', 5)
+    ctx.font = font(SMALL_SIZE)
+    drawOutlinedText(ctx, t('level', { n: state.level }), 20, this.hudTop + 62 * big, 'white', 5)
+    if (state.combo >= 5) drawOutlinedText(ctx, t('combo', { n: state.combo }), 20, this.hudTop + 88 * big, '#FFE27A', 5)
     // Time left, top right
     const seconds = Math.ceil(state.remaining / 1000)
     const barW = narrow ? 70 : 120
@@ -367,11 +374,12 @@ export class FlapRenderer {
     drawOutlinedText(ctx, `${seconds}s`, right, 18, seconds <= 5 ? '#FF7A59' : 'white', 5)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.25)'
     ctx.beginPath()
-    ctx.roundRect(right - barW, 50, barW, 14, 7)
+    const barY = 18 + 32 * big
+    ctx.roundRect(right - barW, barY, barW, 14, 7)
     ctx.fill()
     ctx.fillStyle = seconds <= 5 ? '#FF7A59' : '#3DDC97'
     ctx.beginPath()
-    ctx.roundRect(right - barW, 50, Math.max(14, barW * (state.remaining / ROUND_MS)), 14, 7)
+    ctx.roundRect(right - barW, barY, Math.max(14, barW * (state.remaining / ROUND_MS)), 14, 7)
     ctx.fill()
   }
 

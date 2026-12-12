@@ -1,6 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
+import { flashAlpha, textScale } from '../../game/access'
 import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite, getSprite } from '../../renderer/sprites'
 import { FREE_MS, LIVES, POWER_MS, type SliceState } from './SliceState'
@@ -18,10 +19,17 @@ const HURT_FLASH_MS = 700
 /** Directions sampled for the cut face of each fruit. */
 const CUT_ANGLES = 64
 
-const SCORE_FONT = `800 60px ${FONT_FAMILY}`
-const SMALL_FONT = `800 20px ${FONT_FAMILY}`
-const POPUP_FONT = `800 30px ${FONT_FAMILY}`
-const BIG_FONT = `800 44px ${FONT_FAMILY}`
+/** Text sizes, px, before "Bigger text" (textScale). */
+const SCORE_SIZE = 60
+const SMALL_SIZE = 20
+const POPUP_SIZE = 30
+const BIG_SIZE = 44
+/** The big rainbow text changes its color this often, ms: slower than 3 times a second. */
+const RAINBOW_MS = 400
+
+function font(size: number): string {
+  return `800 ${Math.round(size * textScale())}px ${FONT_FAMILY}`
+}
 
 export class SliceRenderer {
   private width = 0
@@ -100,7 +108,7 @@ export class SliceRenderer {
 
     const boom = (state.time - state.boomAt) / 350
     if (boom >= 0 && boom < 1) {
-      ctx.globalAlpha = (1 - boom) * 0.7
+      ctx.globalAlpha = flashAlpha((1 - boom) * 0.7)
       ctx.fillStyle = '#FFFFFF'
       ctx.fillRect(-20, -20, this.width + 40, this.height + 40)
       ctx.globalAlpha = 1
@@ -117,7 +125,7 @@ export class SliceRenderer {
     if (!this.hurtEdge) return
     const lostFor = state.time - Math.max(...state.heartLostAt)
     if (lostFor < 0 || lostFor > HURT_FLASH_MS) return
-    this.ctx.globalAlpha = 1 - lostFor / HURT_FLASH_MS
+    this.ctx.globalAlpha = flashAlpha(1 - lostFor / HURT_FLASH_MS)
     drawLayer(this.ctx, this.hurtEdge, -20, -20)
     this.ctx.globalAlpha = 1
   }
@@ -185,7 +193,8 @@ export class SliceRenderer {
     const fy = -0.42 * size
     const sx = thing.x + fx * Math.cos(tilt) - fy * Math.sin(tilt)
     const sy = thing.y + fx * Math.sin(tilt) + fy * Math.cos(tilt)
-    const flicker = 0.8 + Math.sin(now / 37) * 0.2
+    // One flicker in 400 ms: slower than 3 a second
+    const flicker = 0.8 + Math.sin(now / 64) * 0.2
     const g = size * 0.45 * flicker
     ctx.globalCompositeOperation = 'lighter'
     ctx.drawImage(this.sparkGlow, sx - g, sy - g, g * 2, g * 2)
@@ -457,7 +466,7 @@ export class SliceRenderer {
       const grow = Math.min(1, (1 - p.life) * 8)
       const scale = p.big ? 0.6 + grow * 0.4 + (p.bad ? 0 : Math.sin(now / 90) * 0.04) : 1
       ctx.globalAlpha = Math.min(1, p.life * 3)
-      ctx.font = p.big ? BIG_FONT : POPUP_FONT
+      ctx.font = font(p.big ? BIG_SIZE : POPUP_SIZE)
       // Long text shrinks to fit a narrow (phone) screen
       const textWidth = ctx.measureText(p.text).width
       const fit = Math.min(scale, (this.width - 24) / textWidth)
@@ -466,7 +475,7 @@ export class SliceRenderer {
       ctx.save()
       ctx.translate(x, p.y)
       ctx.scale(fit, fit)
-      const fill = p.bad ? '#FF4D5E' : p.big ? RAINBOW[Math.floor(now / 90) % RAINBOW.length] : '#FFF3B0'
+      const fill = p.bad ? '#FF4D5E' : p.big ? RAINBOW[Math.floor(now / RAINBOW_MS) % RAINBOW.length] : '#FFF3B0'
       drawOutlinedText(ctx, p.text, 0, 0, fill, p.big ? 8 : 6)
       ctx.restore()
     }
@@ -478,14 +487,15 @@ export class SliceRenderer {
     const cx = this.width / 2
 
     // Score with a slice of watermelon
-    ctx.font = SCORE_FONT
+    const big = textScale()
+    ctx.font = font(SCORE_SIZE)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
     const text = String(state.score)
     drawOutlinedText(ctx, text, cx + 22, 16, '#FFFFFF', 8)
-    drawSprite(ctx, 'slice-watermelon', cx - 40 - text.length * 15, 48, 62, -0.3)
-    ctx.font = SMALL_FONT
-    drawOutlinedText(ctx, t('best', { n: best }), cx, 84, 'rgba(255, 255, 255, 0.95)', 4)
+    drawSprite(ctx, 'slice-watermelon', cx - 40 - text.length * 15 * big, 16 + 32 * big, 62, -0.3)
+    ctx.font = font(SMALL_SIZE)
+    drawOutlinedText(ctx, t('best', { n: best }), cx, 16 + 68 * big, 'rgba(255, 255, 255, 0.95)', 4)
 
     // Hearts, top left below the Back button. A lost heart swells and fades out; a heart won back pops in.
     // Right after a loss the other hearts glow: they are safe for a moment.
@@ -515,7 +525,7 @@ export class SliceRenderer {
 
     // Free start: dropped fruit costs nothing yet
     if (state.time < FREE_MS && state.time > 0) {
-      ctx.font = SMALL_FONT
+      ctx.font = font(SMALL_SIZE)
       ctx.textAlign = 'left'
       ctx.textBaseline = 'top'
       drawOutlinedText(ctx, t('warmUp', { n: Math.ceil((FREE_MS - state.time) / 1000) }), 20, this.hudTop + 64 * hs, '#B8F5CF', 4)

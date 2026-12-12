@@ -2,6 +2,8 @@ import { PART_COUNT, TORSO } from '../../pose/poseMatch'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
+import { calm, particles, textScale } from '../../game/access'
+import { drawPlayerMark } from '../../renderer/playerMarks'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
@@ -69,7 +71,6 @@ const WALL_PANEL = 'objects/wall-panel.webp'
 const MAX_PARTICLES = 240
 const MAX_POPUPS = 6
 
-const SCORE_FONT = `800 34px ${FONT_FAMILY}`
 
 interface Particle {
   active: boolean
@@ -179,6 +180,7 @@ export class ShapeWallRenderer {
   burst(p: Player, count: number, colors: readonly string[] = RAINBOW): void {
     const x = p.anchorX
     const y = p.anchorY - p.torso * 0.6
+    count = particles(count)
     for (let i = 0; i < count; i++) {
       const q = this.particles.find((q) => !q.active)
       if (!q) return
@@ -526,7 +528,8 @@ export class ShapeWallRenderer {
         // Pushed back a little by the soft wall, then a wobble
         const k = bonk / 700
         const push = Math.sin(k * Math.PI) * 0.06
-        const tilt = Math.sin(k * Math.PI * 5) * 0.05 * (1 - k)
+        // Calm effects: pushed back only, no wobble
+        const tilt = calm() ? 0 : Math.sin(k * Math.PI * 5) * 0.05 * (1 - k)
         ctx.translate(p.anchorX, p.anchorY)
         ctx.rotate(tilt)
         ctx.scale(1 - push, 1 - push)
@@ -581,10 +584,15 @@ export class ShapeWallRenderer {
     ctx.stroke()
     ctx.globalAlpha = 1
 
+    // Two players: each one's shape beside the head of the guide, as the glows differ by color only
+    if (state.players.every((q) => q.anchored && state.present(q, now))) {
+      drawPlayerMark(ctx, p.slot, j[HEAD * 2] + size * HEAD_R * 1.9, j[HEAD * 2 + 1], Math.max(12, size * 0.05), COLORS[p.slot], INK)
+    }
+
     // Over the head: "Hold it!" while the player fits, "Almost!" when near
     if (state.phase === 'approach' && p.meter >= CLOSE) {
       const fit = p.meter >= FIT
-      const fontSize = Math.round(Math.min(40, Math.max(22, size * 0.06)))
+      const fontSize = Math.round(Math.min(40, Math.max(22, size * 0.06)) * textScale())
       const y = Math.max(12 + this.cardSize + fontSize, j[HEAD * 2 + 1] - size * HEAD_R - fontSize)
       const pulse = fit ? 1 + Math.max(0, Math.sin(now / 110)) * 0.08 : 1
       ctx.save()
@@ -617,7 +625,7 @@ export class ShapeWallRenderer {
     }
     const grow = age < 260 ? 0.4 + easeOutBack(age / 260) * 0.6 : 1
     const fade = age > RESULT_MS - 300 ? Math.max(0, (RESULT_MS - age) / 300) : 1
-    const fontSize = Math.round(Math.min(this.width * 0.075, 84, Math.max(34, size * 0.09)))
+    const fontSize = Math.round(Math.min(this.width * 0.075, 84, Math.max(34, size * 0.09)) * textScale())
     const text = t(STAMP_KEY[p.grade])
     const color = STAMP_COLOR[p.grade]
     ctx.font = `900 ${fontSize}px ${FONT_FAMILY}`
@@ -770,7 +778,7 @@ export class ShapeWallRenderer {
 
   private drawPopups(now: number): void {
     const ctx = this.ctx
-    ctx.font = `800 52px ${FONT_FAMILY}`
+    ctx.font = `800 ${Math.round(52 * textScale())}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of this.popups) {
@@ -794,7 +802,7 @@ export class ShapeWallRenderer {
   private drawHud(state: ShapeWallState, now: number, inGame: (p: Player) => boolean): void {
     const ctx = this.ctx
     const { width } = this
-    const badgeR = Math.min(36, width * 0.07)
+    const badgeR = Math.min(36, width * 0.07) * textScale()
     const top = 14 + badgeR
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -814,8 +822,10 @@ export class ShapeWallRenderer {
       ctx.beginPath()
       ctx.arc(x, top, badgeR * pulse + 4, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.font = SCORE_FONT
+      ctx.font = `800 ${Math.round(34 * textScale())}px ${FONT_FAMILY}`
       drawOutlinedText(ctx, String(p.score), x, top + 2, 'white', 6)
+      // The player's shape at the inner bottom of the badge, so the scores do not rely on color
+      drawPlayerMark(ctx, p.slot, x + (p.slot === 0 ? 1 : -1) * badgeR * 0.85, top + badgeR * 0.75, badgeR * 0.42, COLORS[p.slot], INK)
     }
     if (!state.running || state.finished) return
 

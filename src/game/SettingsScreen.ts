@@ -4,6 +4,7 @@ import { hasTwoCameras } from '../camera/CameraManager'
 import type { Costume } from '../renderer/avatar'
 import { costumeInfo, DISPLAY_MODES, displayInfo, displayMode, setCostume, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
+import { deviceAsksCalm } from './access'
 import type { GameAge } from '../modes/types'
 import { artUrl } from './art'
 import { LEVEL_INFO, type Level } from './level'
@@ -12,9 +13,10 @@ import { settings, stepVolume, VOLUME_STEPS, type CameraFacing } from './setting
 import { lang, LANGS, setLang, t, type Lang } from '../i18n'
 
 /**
- * The Settings screen, opened from the one Settings button on the menu. Six sections with a
- * picture or an icon each: Language, Look, Sound, Camera, Games (difficulty and menu filter)
- * and Players. Every choice applies at once and is saved.
+ * The Settings screen, opened from the one Settings button on the menu. Seven sections with a
+ * picture or an icon each: Language, Look, Sound, Camera, Games (difficulty and menu filter),
+ * Play your way (seated play, calm effects, bigger text and the "For parents" screen, see
+ * game/access) and Players. Every choice applies at once and is saved.
  * The buttons are big and carry `data-dwell`, so a held hand can press them too. The shell's
  * Back button (nav.ts) closes it.
  */
@@ -41,7 +43,7 @@ const SECTION_ART = {
   players: 'settings/section-players.webp'
 }
 /** Sections without a picture in public/art show this emoji instead. */
-const SECTION_ICON = { language: '🌐', games: '🎮' }
+const SECTION_ICON = { language: '🌐', games: '🎮', access: '♿' }
 
 /** Each language by its own name, so a player finds it in any language. */
 const LANG_NAMES: Record<Lang, { icon: string; name: string }> = {
@@ -61,6 +63,8 @@ export interface SettingsActions {
   player(): { name: string; color: string }
   /** Opens the player list (profiles.ts); it comes back to Settings. */
   players(): void
+  /** Opens the "For parents" screen (ParentsScreen.ts); it comes back to Settings. */
+  parents(): void
   /** Mutes or unmutes, and saves it. */
   toggleSound(): void
   roomSetup(): void
@@ -131,7 +135,8 @@ export class SettingsScreen {
 
   private render(): void {
     const { audio, voice } = this.actions
-    const { music, voice: voiceVolume, camera, mirror, filter, filterAge, filterPlayers } = settings.get()
+    const { music, voice: voiceVolume, camera, mirror, filter, filterAge, filterPlayers, seated, calm, bigText } = settings.get()
+    const deviceCalm = deviceAsksCalm()
     const avatar = displayMode() === 'avatar'
     const costumes = COSTUMES.map((costume) => {
       const { icon, label } = costumeInfo(costume)
@@ -203,6 +208,15 @@ export class SettingsScreen {
               </div>` : ''}
             <p class="settings-note">${filter ? t('settings.filterOn') : t('settings.filterOff')}</p>
           `)}
+          ${section('access', t('settings.access'), `
+            ${toggle('seated', seated, '🪑', t('settings.seated'))}
+            <p class="settings-note">${seated ? t('settings.seatedOn') : t('settings.seatedOff')}</p>
+            ${toggle('calm', calm || deviceCalm, '🌙', t('settings.calm'))}
+            <p class="settings-note">${deviceCalm ? t('settings.calmDevice') : t('settings.calmNote')}</p>
+            ${toggle('big-text', bigText, '🔠', t('settings.bigText'))}
+            <p class="settings-note">${t('settings.bigTextNote')}</p>
+            <button class="settings-pick settings-parents" data-action="parents" data-dwell><span class="settings-icon" aria-hidden="true">👪</span>${t('settings.parents')}</button>
+          `)}
           ${section('players', t('settings.players'), `
             <button class="settings-pick settings-player" data-action="players" data-dwell style="--profile: ${player.color}">
               <span class="profile-dot" aria-hidden="true"></span><span>${t('settings.player', { name: player.name })}<small>${t('settings.changePlayer')}</small></span></button>
@@ -252,6 +266,20 @@ export class SettingsScreen {
           this.stop()
           this.actions.players()
           return
+        case 'parents':
+          this.stop()
+          this.actions.parents()
+          return
+        case 'seated':
+          settings.set({ seated: !settings.get().seated })
+          break
+        case 'calm':
+          // The device setting keeps calm effects on; the switch then cannot turn them off
+          if (!deviceAsksCalm()) settings.set({ calm: !settings.get().calm })
+          break
+        case 'big-text':
+          settings.set({ bigText: !settings.get().bigText })
+          break
         case 'sound':
           this.actions.toggleSound()
           break

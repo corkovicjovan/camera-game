@@ -6,6 +6,10 @@ export const en = {
   'hint.knees': 'Lift your knees!',
   'hint.ready': 'Get ready to run!',
   jump: 'Jump!',
+  // Seated play: the arms do the running and the jumping
+  'hint.runSeated': 'Pump your arms to run!',
+  'hint.pump': 'Pump your arms!',
+  handsUp: 'Hands up!',
   ghost: 'Best',
   done: 'Done!',
   first: '1st',
@@ -29,6 +33,9 @@ export const sr: Translation<typeof en> = {
   'hint.knees': 'Podiži kolena!',
   'hint.ready': 'Spremi se za trku!',
   jump: 'Skoči!',
+  'hint.runSeated': 'Mahni rukama da trčiš!',
+  'hint.pump': 'Mahni rukama!',
+  handsUp: 'Ruke gore!',
   ghost: 'Rekord',
   done: 'Gotovo!',
   first: '1.',
@@ -48,3 +55,6 @@ export const sr: Translation<typeof en> = {
 }
 
 export const t = gameText(en, sr)
+
+/** A key of the race's own table. */
+export type TextKey = keyof typeof en

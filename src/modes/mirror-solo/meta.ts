@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: 1,
   body: 'body',
+  seated: 'adapted',
   wideArms: true,
   order: 47,
   sprites: ['mirror-camera', 'star']

@@ -28,6 +28,11 @@ const STEP_RING = 6
 /** Rise of the shoulders and hips over the standing pose, in torso lengths, that counts as a jump. */
 const JUMP_RISE = 0.16
 const JUMP_REARM = 0.07
+/**
+ * Seated jump: both wrists this many torso lengths above the shoulders (over the head). It
+ * re-arms when both wrists are back under the shoulders.
+ */
+const HANDS_UP = 0.4
 /** Time constant (ms) of the standing pose following the kid while they stand still. */
 const BASE_FOLLOW_MS = 2200
 /** Time constant (ms) for learning the standing pose while `learning` is on. */
@@ -56,6 +61,12 @@ export class RunInput {
   rise = 0
   /** Both knees in view at the last pose. */
   legsSeen = false
+  /**
+   * Seated play ("I play sitting down"), set by the game; default off. Steps then come from arm
+   * pumps only, counted at once, and a jump is both hands up over the head, since a seated kid
+   * cannot lift the knees or rise.
+   */
+  seated = false
   private calibrated = false
   private poseAt = 0
   private readonly baseKnee: [number, number] = [NaN, NaN]
@@ -109,16 +120,29 @@ export class RunInput {
     }
 
     this.rise = ((this.baseShoulder - shoulder) + (this.baseHip - hip)) / 2 / this.baseTorso
-    if (!this.jumpUp && this.rise > JUMP_RISE) {
+    let up: boolean
+    let down: boolean
+    if (this.seated) {
+      const lift = (wrist: Landmark, side: Landmark) =>
+        wrist.visibility < MIN_VISIBILITY ? -Infinity : (side.y - wrist.y) / torso
+      const left = lift(lm[LM.leftWrist], ls), right = lift(lm[LM.rightWrist], rs)
+      up = left > HANDS_UP && right > HANDS_UP
+      down = left < 0 && right < 0
+    } else {
+      up = this.rise > JUMP_RISE
+      down = this.rise < JUMP_REARM
+    }
+    if (!this.jumpUp && up) {
       this.jumpUp = true
       if (!learning) this.events.jump()
-    } else if (this.jumpUp && this.rise < JUMP_REARM) {
+    } else if (this.jumpUp && down) {
       this.jumpUp = false
     }
     if (!learning && Math.abs(this.rise) < JUMP_REARM) this.follow(shoulder, hip, torso, foot, 1 - Math.exp(-dt / BASE_FOLLOW_MS))
 
+    // Seated: the knees do not count, a kid in a chair may jiggle them without running
     let legs = 0
-    for (let leg = 0; leg < 2; leg++) {
+    for (let leg = 0; leg < 2 && !this.seated; leg++) {
       const knee = lm[leg === 0 ? LM.leftKnee : LM.rightKnee]
       if (!visible(knee)) continue
       legs++
@@ -144,7 +168,7 @@ export class RunInput {
       const below = (wrist.y - (arm === 0 ? ls.y : rs.y)) / torso
       if (!this.armUp[arm] && below < ARM_UP) {
         this.armUp[arm] = true
-        if (now - this.lastKneeStepAt > ARM_FALLBACK_MS && this.countStep(2 + arm, now, learning) && !learning) {
+        if ((this.seated || now - this.lastKneeStepAt > ARM_FALLBACK_MS) && this.countStep(2 + arm, now, learning) && !learning) {
           this.events.step(false)
         }
       } else if (this.armUp[arm] && below > ARM_DOWN) {

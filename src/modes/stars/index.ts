@@ -5,6 +5,7 @@ import { StarsRenderer, type PlayerView } from './StarsRenderer'
 import { GameState, RUSH_MS } from './StarsState'
 import { t } from './text'
 import { simProgress } from '../progress'
+import { SeatedLean } from './lean'
 
 /** Time constant for smoothing the drawn player between pose updates. */
 const VIEW_SMOOTHING_MS = 70
@@ -21,8 +22,10 @@ function create(roundMs: number | null) {
     const renderer = new StarsRenderer(ctx, roundMs === null ? new Scene('stars-day', 'stars-day-portrait') : new Scene('stars-sky'))
     renderer.setBody(body, () => context.cameraAspect())
     const state = new GameState(0, 0, roundMs)
-    const target: PlayerView = { x: 0.5 }
-    const view: PlayerView = { x: 0.5 }
+    const target: PlayerView = { x: 0.5, body: 0.5 }
+    const view: PlayerView = { x: 0.5, body: 0.5 }
+    /** Seated play (read in reset): the catcher follows a lean of the shoulders. */
+    let lean: SeatedLean | null = null
     /** Screen height / width. */
     let screenShape = 1
     let lastRender = performance.now()
@@ -49,24 +52,29 @@ function create(roundMs: number | null) {
 
       reset() {
         state.reset(context.level)
+        lean = context.seated ? new SeatedLean() : null
         lastTick = Infinity
         catches = 0
         simProgress('things caught', 1, () => catches)
       },
 
-      onPose({ players: [person] }) {
+      onPose({ players: [person] }, now) {
         if (!person) return
         const { bounds, landmarks: lm } = person
-        const x = bounds.centerX
+        const body = bounds.centerX
+        // Seated, a lean of the shoulders with extra gain covers the whole width; standing,
+        // the catcher is where the body is
+        const x = lean ? lean.update(lm, context.cameraAspect(), now) : body
         target.x = x
+        target.body = body
         // Shoulder to hip height: the body size for the catch zone
         const torso = (lm[LM.leftHip].y + lm[LM.rightHip].y - lm[LM.leftShoulder].y - lm[LM.rightShoulder].y) / 2
         // The body middle sits at x of the screen width, but the body has its drawn width: the
         // edges keep their distance to the middle in drawn view widths (the renderer draws the
         // view at screen height), not in screen widths
         const viewWidth = context.cameraAspect() * screenShape
-        const left = x - (x - bounds.leftEdge) * viewWidth
-        const right = x + (bounds.rightEdge - x) * viewWidth
+        const left = x - (body - bounds.leftEdge) * viewWidth
+        const right = x + (bounds.rightEdge - body) * viewWidth
         state.setPlayerPosition(x, left, right, bounds.headY, torso)
       },
 
@@ -119,6 +127,7 @@ function create(roundMs: number | null) {
         const k = 1 - Math.exp(-Math.min(now - lastRender, 50) / VIEW_SMOOTHING_MS)
         lastRender = now
         view.x += (target.x - view.x) * k
+        view.body += (target.body - view.body) * k
         renderer.render(state, view, best())
       },
 

@@ -1,4 +1,5 @@
 import { atLevel, type Level } from '../../game/level'
+import { calm, particles } from '../../game/access'
 import { FRAME_MS } from '../../game/types'
 import type { Landmark } from '../../pose/PoseDetector'
 import { BowInput, type BowPhase } from './BowInput'
@@ -286,7 +287,8 @@ export class ArcheryState {
     let tx = 0
     let ty = EYE_Y
     let tz = 0
-    if (this.followActive) {
+    // Calm effects: the camera stays at the shooting line; the slow motion still plays
+    if (this.followActive && !calm()) {
       const f = this.flight
       const ft = f.t
       const settle = this.turn === 'after'
@@ -606,6 +608,7 @@ export class ArcheryState {
   // ------------------------------------------------------------- effects
 
   private burst(x: number, y: number, z: number, count: number, color: string | null, speed: number): void {
+    count = particles(count)
     let made = 0
     for (const p of this.particles) {
       if (made >= count) break

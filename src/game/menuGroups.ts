@@ -91,6 +91,14 @@ export const BODY_BADGES: Record<BodyNeed, Badge> = {
   jump: { icon: '🦘', get text() { return t('badge.jump') }, get label() { return t('badge.jump.label') } }
 }
 
+/**
+ * With "I play sitting down" on, it stands in for the body badge on a game made for standing
+ * (game/seated); the game still plays, with moves of the upper body.
+ */
+export const STANDING_BADGE: Badge = {
+  icon: '🧍', get text() { return t('badge.standing') }, get label() { return t('badge.standing.label') }
+}
+
 /** The age choices of the filter: the badge text and the ages it is for. */
 export const FILTER_AGES: readonly { age: GameAge; ages: string }[] = [
   { age: 3, get ages() { return t('settings.age.3') } },

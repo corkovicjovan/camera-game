@@ -13,6 +13,7 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: '1-2',
   body: 'body',
+  seated: 'chair',
   maxPeople: MAX_PEOPLE,
   order: 13,
   findHint: 'Step back so the camera sees you. Friends can play too!',

@@ -1,7 +1,9 @@
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
-import { BACK_BOTTOM, BACK_RIGHT, beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { calm, flashAlpha, particles, textScale } from '../../game/access'
+import { drawPlayerMark } from '../../renderer/playerMarks'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
 import { playerName } from '../../i18n'
@@ -25,7 +27,8 @@ const CARD_HEART = 30
 const CARD_FONT = `800 24px ${FONT_FAMILY}`
 /** The player cards go right of the Back button while they keep this share of their size; smaller, they go below it. */
 const MIN_RIGHT_OF_BACK = 0.7
-const MARK_FONT = `800 20px ${FONT_FAMILY}`
+/** Size of the name markers over the heads, before "Bigger text". */
+const MARK_SIZE = 20
 
 type ParticleKind = 'confetti' | 'flake' | 'spark'
 
@@ -117,7 +120,7 @@ export class FreezeRenderer {
   /** A burst on a player's chest: ice flakes for a held freeze, red sparks for a move. */
   burst(player: Player, kind: 'ice' | 'caught'): void {
     const { x, y } = this.screen(player.chest.x, player.chest.y)
-    const count = kind === 'ice' ? 16 : 26
+    const count = particles(kind === 'ice' ? 16 : 26)
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2
       const v = kind === 'ice' ? 2 + Math.random() * 5 : 4 + Math.random() * 8
@@ -241,7 +244,7 @@ export class FreezeRenderer {
       if (!state.present(p, now) || p.lazyMs > 300) continue
       for (const side of [p.box.left, p.box.right]) {
         const { x, y } = this.screen(side, p.box.top + (p.box.bottom - p.box.top) * 0.25)
-        for (let i = 0; i < 2; i++) {
+        for (let i = 0, n = particles(2); i < n; i++) {
           this.emit('confetti', x, y, (Math.random() - 0.5) * 8, -4 - Math.random() * 5, 9 + Math.random() * 6,
             RAINBOW[Math.floor(Math.random() * RAINBOW.length)])
         }
@@ -306,7 +309,7 @@ export class FreezeRenderer {
   private drawFlash(now: number): void {
     const t = (now - this.flashStart) / 350
     if (t < 0 || t >= 1) return
-    this.ctx.fillStyle = `rgba(225, 248, 255, ${0.7 * (1 - t)})`
+    this.ctx.fillStyle = `rgba(225, 248, 255, ${flashAlpha(0.7 * (1 - t))})`
     this.ctx.fillRect(0, 0, this.width, this.height)
   }
 
@@ -330,7 +333,8 @@ export class FreezeRenderer {
     const widths = this.cardWidths
     widths.length = 0
     for (const p of players) {
-      const nameW = state.solo ? 0 : ctx.measureText(playerName(p.slot)).width + pad
+      // Friends: the player's shape, then the name, so the cards do not rely on color
+      const nameW = state.solo ? 0 : heart * 0.8 + ctx.measureText(playerName(p.slot)).width + pad
       const right = ctx.measureText(p.lives === 0 ? t('out') : String(p.score)).width
       const w = pad * 3 + nameW + LIVES * heart * 1.02 + Math.max(right, heart)
       widths.push(w)
@@ -359,8 +363,8 @@ export class FreezeRenderer {
       const w = widths[i]
       const out = p.lives === 0
       const caught = p.caught && (state.phase === 'freeze' || state.phase === 'result')
-      // A caught card jumps for a moment
-      const jolt = caught ? Math.max(0, 1 - (now - p.caughtAt) / 300) * Math.sin(now / 25) * 6 : 0
+      // A caught card jumps for a moment; not with calm effects
+      const jolt = caught && !calm() ? Math.max(0, 1 - (now - p.caughtAt) / 300) * Math.sin(now / 25) * 6 : 0
       ctx.globalAlpha = state.present(p, now) ? 1 : 0.5
       ctx.beginPath()
       ctx.roundRect(x + jolt, 0, w, h, h / 2)
@@ -371,6 +375,8 @@ export class FreezeRenderer {
       ctx.stroke()
       let cx = x + jolt + pad
       if (!state.solo) {
+        drawPlayerMark(ctx, p.slot, cx + heart * 0.35, h / 2, heart * 0.38, 'white', INK)
+        cx += heart * 0.8
         drawOutlinedText(ctx, playerName(p.slot), cx, h / 2, 'white', 5)
         cx += ctx.measureText(playerName(p.slot)).width + pad
       }
@@ -426,10 +432,13 @@ export class FreezeRenderer {
 
     if (!state.solo) {
       // A pill with the name and a little point down to the head, kept under the cards
-      ctx.font = MARK_FONT
+      // with the player's shape before the name, so the markers do not rely on color
+      const ts = textScale()
+      ctx.font = `800 ${Math.round(MARK_SIZE * ts)}px ${FONT_FAMILY}`
       const name = playerName(p.slot)
-      const w = ctx.measureText(name).width + 24
-      const h = 30
+      const h = 30 * ts
+      const markW = h * 0.7
+      const w = ctx.measureText(name).width + 24 + markW
       const x = Math.max(8, Math.min(this.width - w - 8, mark.x - w / 2))
       const y = Math.max(minY, mark.y - h - 10)
       ctx.fillStyle = out ? OUT_GREY : COLORS[p.slot]
@@ -439,7 +448,8 @@ export class FreezeRenderer {
       ctx.lineTo(x + w / 2, y + h + 9)
       ctx.lineTo(x + w / 2 + 8, y + h - 1)
       ctx.fill()
-      drawOutlinedText(ctx, name, x + w / 2, y + h / 2 + 1, 'white', 5)
+      drawPlayerMark(ctx, p.slot, x + 12 + markW * 0.4, y + h / 2, h * 0.3, 'white', INK)
+      drawOutlinedText(ctx, name, x + (w + markW) / 2, y + h / 2 + 1, 'white', 5)
     }
 
     if ((state.phase === 'freeze' || state.phase === 'result') && p.caught) {
@@ -514,9 +524,15 @@ export class FreezeRenderer {
       ctx.roundRect(bx, by, Math.max(18, barW * left), 18, 9)
       ctx.fill()
     } else if (state.phase === 'result' || state.phase === 'over') {
-      const size = Math.round(Math.min(width * 0.075, 70))
+      let size = Math.round(Math.min(width * 0.075, 70) * textScale())
       const y = top + size * 0.6
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
+      // A long line ("Blue and Pink moved!") shrinks to fit the screen
+      const lineWidth = ctx.measureText(resultLine(state)).width
+      if (lineWidth > width - 32) {
+        size = Math.floor(size * (width - 32) / lineWidth)
+        ctx.font = `900 ${size}px ${FONT_FAMILY}`
+      }
       const t = Math.min(1, (now - state.phaseStart) / 300)
       ctx.save()
       ctx.translate(width / 2, y)
@@ -532,7 +548,7 @@ export class FreezeRenderer {
   private drawRound(state: FreezeState): void {
     if (state.phase === 'wait') return
     const ctx = this.ctx
-    ctx.font = `800 26px ${FONT_FAMILY}`
+    ctx.font = `800 ${Math.round(26 * textScale())}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const round = Math.min(ROUNDS, state.round + (state.phase === 'dance' || state.phase === 'freeze' ? 1 : 0))
@@ -544,7 +560,7 @@ export class FreezeRenderer {
     const ctx = this.ctx
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = `900 48px ${FONT_FAMILY}`
+    ctx.font = `900 ${Math.round(48 * textScale())}px ${FONT_FAMILY}`
     for (const p of this.popups) {
       if (!p.active) continue
       const t = (now - p.start) / 1100

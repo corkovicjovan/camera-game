@@ -3,6 +3,7 @@ import { MAX_ZOOM } from '../vision/Framing'
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
 import { screenPart } from '../vision/screenRect'
 import type { VisionSource } from '../vision/VisionSource'
+import { settings } from './settings'
 import { t } from '../i18n'
 
 /** One press of an arrow button moves the view by this part of its own size. */
@@ -34,7 +35,7 @@ export class RoomSetup {
       <div class="setup">
         <canvas class="setup-preview" aria-label="${t('room.preview')}"></canvas>
         <div class="setup-controls">
-          <p class="setup-hint">${t('room.hint')}</p>
+          <p class="setup-hint">${t(settings.get().seated ? 'room.hint.seated' : 'room.hint')}</p>
           <label class="setup-row setup-auto">
             <input type="checkbox"> <span>${t('room.auto')}</span>
           </label>

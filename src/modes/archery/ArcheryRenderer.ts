@@ -1,6 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
+import { textScale } from '../../game/access'
 import { BACK_BOTTOM, beginHud, createGlow, drawOutlinedText, FONT_FAMILY, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, getSprite } from '../../renderer/sprites'
 import { thingX, thingY, type ArcheryState } from './ArcheryState'
@@ -36,7 +37,6 @@ const SCORE_FONT = `800 54px ${FONT_FAMILY}`
 const SMALL_FONT = `800 22px ${FONT_FAMILY}`
 const POPUP_FONT = `800 34px ${FONT_FAMILY}`
 const POPUP_BIG_FONT = `900 48px ${FONT_FAMILY}`
-const HINT_FONT = `900 40px ${FONT_FAMILY}`
 const BANNER_FONT = `900 84px ${FONT_FAMILY}`
 const SIGN_FONT = `800 20px ${FONT_FAMILY}`
 /** How long a message about a draw that did not shoot stays up, ms. */
@@ -367,6 +367,8 @@ export class ArcheryRenderer {
       }
       drawSprite(ctx, BALLOON_SPRITES[thing.color], bx, by + thing.r * 0.12 * s, BALLOON_SPRITE * thing.r * s,
         Math.sin(t * 1.1 + thing.phase) * 0.06)
+      // The gold balloon is worth more: a star on it, so it does not read by its color alone
+      if (thing.color === 'gold') drawStarMark(ctx, bx, by, thing.r * 0.5 * s)
     } else {
       this.shadow(x, thing.z, 0.7)
       if (!this.project(x, SCARECROW_CENTER, thing.z)) return
@@ -919,7 +921,7 @@ export class ArcheryRenderer {
     }
     if (hint) {
       const bob = Math.sin(performance.now() / 260) * 4
-      ctx.font = HINT_FONT
+      ctx.font = `900 ${Math.round(40 * textScale())}px ${FONT_FAMILY}`
       // Above the round banner while it shows
       // A narrow screen: the full-width line goes below the score, time and wind column
       const y = state.turn === 'banner' ? H * 0.32 - 76 : Math.max(H * 0.24, (this.compactHudBottom ?? 0) + 24)
@@ -970,6 +972,23 @@ export class ArcheryRenderer {
     // i18n-ignore
     drawOutlinedText(ctx, `${i.phase} side ${i.side} draw ${i.draw.toFixed(2)}${i.letGo ? ' let go' : ''} aim ${i.aimX.toFixed(2)},${i.aimY.toFixed(2)}`, 24, this.height - 90, 'white', 4)
   }
+}
+
+/** A white five-point star with an ink outline around (x, y), `r` to its tips. */
+function drawStarMark(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5
+    const d = i % 2 === 0 ? r : r * 0.45
+    ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+  }
+  ctx.closePath()
+  ctx.fillStyle = 'white'
+  ctx.fill()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(1.5, r * 0.18)
+  ctx.strokeStyle = INK
+  ctx.stroke()
 }
 
 function paintSky(ctx: CanvasRenderingContext2D, width: number, height: number, horizon: number): void {

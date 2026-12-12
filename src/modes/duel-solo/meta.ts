@@ -10,6 +10,7 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: 1,
   body: 'body',
+  seated: 'chair',
   wideArms: true,
   order: 45,
   sprites: [

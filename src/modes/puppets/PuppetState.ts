@@ -1,4 +1,5 @@
 import { atLevel, type Level } from '../../game/level'
+import { particles } from '../../game/access'
 import { FRAME_MS } from '../../game/types'
 import { HAND, type TrackedHand } from '../../pose/HandDetector'
 import type { Landmark } from '../../pose/PoseDetector'
@@ -457,6 +458,7 @@ export class PuppetState {
   // ------------------------------------------------------------- effects
 
   private crumbs(x: number, y: number, color: string, count: number, sparks: boolean): void {
+    count = particles(count)
     let made = 0
     for (const p of this.particles) {
       if (p.active) continue

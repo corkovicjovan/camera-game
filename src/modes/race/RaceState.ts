@@ -32,6 +32,11 @@ const STEP_WINDOW_MS = 1500
 /** Rise of the shoulders and hips over the standing pose, in torso lengths, that counts as a jump. */
 const JUMP_RISE = 0.16
 const JUMP_REARM = 0.07
+/**
+ * Seated jump: both wrists this many torso lengths above the shoulders (over the head). It
+ * re-arms when both wrists are back under the shoulders.
+ */
+const HANDS_UP = 0.4
 /** Time constant (ms) of the standing pose following the kid while they stand still, e.g. when they step closer. */
 const BASE_FOLLOW_MS = 2200
 /** Time constant (ms) for learning the standing pose during the countdown. */
@@ -154,6 +159,11 @@ export class RaceState {
   ghost: Ghost | null = null
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   tuning: Tuning = atLevel(LEVELS, 1)
+  /**
+   * "I play sitting down", set in reset(): steps come from arm pumps only and a jump is both
+   * hands up over the head, since a seated kid cannot lift the knees or rise.
+   */
+  seated = false
 
   /** `solo`: the time trial, Blue alone against the clock and the ghost of the best run. */
   constructor(private readonly events: RaceEvents, readonly solo = false) {
@@ -170,9 +180,10 @@ export class RaceState {
     return g[k] + (g[k + 1] - g[k]) * (at - k)
   }
 
-  /** A new race at the age preset `level`. */
-  reset(level: Level): void {
+  /** A new race at the age preset `level`; `seated`: see `seated`. */
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
     this.clock = 0
     this.started = false
     this.timeScale = 1
@@ -267,12 +278,26 @@ export class RaceState {
       r.calibrated = true
     }
 
-    // Jump: shoulders and hips both rise over the standing pose
+    // Jump: shoulders and hips both rise over the standing pose. Seated: both hands go up
+    // over the head instead.
     const rise = ((r.baseShoulder - shoulder) + (r.baseHip - hip)) / 2 / r.baseTorso
-    if (!r.jumpUp && rise > JUMP_RISE) {
+    let up: boolean
+    let down: boolean
+    if (this.seated) {
+      const lw = lm[LM.leftWrist], rw = lm[LM.rightWrist]
+      const lift = (wrist: Landmark, side: Landmark) =>
+        wrist.visibility < MIN_VISIBILITY ? -Infinity : (side.y - wrist.y) / torso
+      const left = lift(lw, ls), right = lift(rw, rs)
+      up = left > HANDS_UP && right > HANDS_UP
+      down = left < 0 && right < 0
+    } else {
+      up = rise > JUMP_RISE
+      down = rise < JUMP_REARM
+    }
+    if (!r.jumpUp && up) {
       r.jumpUp = true
       if (this.started) r.jumpWanted = true
-    } else if (r.jumpUp && rise < JUMP_REARM) {
+    } else if (r.jumpUp && down) {
       r.jumpUp = false
     }
     if (this.started && Math.abs(rise) < JUMP_REARM) {
@@ -284,8 +309,9 @@ export class RaceState {
     }
 
     // Knees: height over the hip on the same side; the lowest one seen lately is "standing"
+    // Seated: the knees do not count, a kid in a chair may jiggle them without running
     let legs = 0
-    for (let leg = 0; leg < 2; leg++) {
+    for (let leg = 0; leg < 2 && !this.seated; leg++) {
       const knee = lm[leg === 0 ? LM.leftKnee : LM.rightKnee]
       if (!visible(knee)) continue
       legs++
@@ -305,14 +331,15 @@ export class RaceState {
     }
     r.legsSeen = legs === 2
 
-    // Arm pumps: the fallback when the camera cannot see the legs, or the legs stand still
+    // Arm pumps: the fallback when the camera cannot see the legs, or the legs stand still.
+    // Seated: the arms are the only steps, so they count at once.
     for (let arm = 0; arm < 2; arm++) {
       const wrist = lm[arm === 0 ? LM.leftWrist : LM.rightWrist]
       if (wrist.visibility < MIN_VISIBILITY) continue
       const below = (wrist.y - (arm === 0 ? ls.y : rs.y)) / torso
       if (!r.armUp[arm] && below < ARM_UP) {
         r.armUp[arm] = true
-        if (now - r.lastKneeStepAt > ARM_FALLBACK_MS && this.countStep(r, 2 + arm, now) && this.started) {
+        if ((this.seated || now - r.lastKneeStepAt > ARM_FALLBACK_MS) && this.countStep(r, 2 + arm, now) && this.started) {
           this.events.step(i, false)
         }
       } else if (r.armUp[arm] && below > ARM_DOWN) {

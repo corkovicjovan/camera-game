@@ -1,4 +1,5 @@
 import { atLevel, type Level } from '../../game/level'
+import { particles } from '../../game/access'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
@@ -352,7 +353,7 @@ export class SliceState {
     }
 
     // Juice: droplets spraying along the cut, and a stain on the board
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0, n = particles(16); i < n; i++) {
       const along = (Math.random() - 0.5) * 2
       const spread = Math.random() < 0.5 ? 1 : -1
       const speed = 2 + Math.random() * 5
@@ -361,7 +362,7 @@ export class SliceState {
         Math.cos(angle) * speed * 0.6 + nx * spread * speed * 0.7, Math.sin(angle) * speed * 0.6 + ny * spread * speed * 0.7 - 1.5,
         4 + Math.random() * 7, kind.juice, 0.022 + Math.random() * 0.015, 0.22)
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0, n = particles(5); i < n; i++) {
       this.particle(thing.x, thing.y, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4,
         3 + Math.random() * 3, '#FFFFFF', 0.05, 0.05)
     }
@@ -385,7 +386,7 @@ export class SliceState {
     this.fx.sounds.bomb()
     this.fx.shake(16, 450)
     this.flash(thing.x, thing.y, 'boom')
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0, n = particles(30); i < n; i++) {
       const a = Math.random() * Math.PI * 2
       const speed = 2 + Math.random() * 7
       const smoke = i % 3 === 0
@@ -407,8 +408,8 @@ export class SliceState {
     this.popup(t(kind === 'party' ? 'party' : 'slowmo'), this.width / 2, this.height * 0.3, true)
     this.partyNextToss = 0
     const colors = kind === 'party' ? ['#FFD23F', '#FF5D8F', '#3DDC97', '#4FA3FF'] : ['#B57BFF', '#E1BEE7', '#7FD8FF']
-    for (let i = 0; i < 24; i++) {
-      const a = (Math.PI * 2 * i) / 24
+    for (let i = 0, n = particles(24); i < n; i++) {
+      const a = (Math.PI * 2 * i) / n
       const speed = 4 + Math.random() * 4
       this.particle(thing.x, thing.y, Math.cos(a) * speed, Math.sin(a) * speed - 2,
         6 + Math.random() * 8, colors[i % colors.length], 0.025, 0.12)
@@ -426,8 +427,8 @@ export class SliceState {
     this.fx.shake(5, 160)
     this.flash(thing.x, thing.y, 'power')
     this.popup(t('heart'), thing.x, thing.y - thing.r - 30, true)
-    for (let i = 0; i < 18; i++) {
-      const a = (Math.PI * 2 * i) / 18
+    for (let i = 0, n = particles(18); i < n; i++) {
+      const a = (Math.PI * 2 * i) / n
       const speed = 3 + Math.random() * 4
       this.particle(thing.x, thing.y, Math.cos(a) * speed, Math.sin(a) * speed - 2,
         5 + Math.random() * 7, i % 2 ? '#FF5DC8' : '#FFFFFF', 0.025, 0.12)

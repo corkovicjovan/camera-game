@@ -97,7 +97,7 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
     },
 
     reset() {
-      game.reset(context.level)
+      game.reset(context.level, context.seated)
       renderer.clearEffects()
       // Both bowling modes exist from the start; the handle points at the one that runs
       if (sim) window.bowling = game

@@ -1,5 +1,6 @@
 import type { AudioManager } from '../../audio/AudioManager'
 import { atLevel, type Level } from '../../game/level'
+import { particles, textScale } from '../../game/access'
 import { angleDiff } from '../../game/math'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 import { L_THIGH, LIMB_JOINTS, matchPose, PART_COUNT, PoseAngles, R_THIGH, TORSO, type Tolerance } from '../../pose/poseMatch'
@@ -12,7 +13,7 @@ import {
   HEAD, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, R_AN, R_EL, R_HIP, R_KN, R_SH, R_WR,
   drawDancer, drawStickFigure, layoutFigure
 } from './figure'
-import { buildRoutine, OUTRO_BEATS, POSES, REST, type DancePose, type Note, type Routine } from './poses'
+import { buildRoutine, OUTRO_BEATS, POSES, REST, SEATED_WEIGHTS, type DancePose, type Note, type Routine } from './poses'
 import { LEVELS, type Tuning } from './levels'
 import { DanceSounds } from './sounds'
 import { lang, type Lang } from '../../i18n'
@@ -189,6 +190,8 @@ export class DanceGame {
   private liveMatch = 0
   /** False when the current move needs legs and the camera does not see them. */
   private legsSeen = true
+  /** The kid plays sitting down: arm moves only, and only the arms count. Set in reset(). */
+  private seated = false
 
   // Player on screen
   private hasPose = false
@@ -301,11 +304,12 @@ export class DanceGame {
     return r
   }
 
-  /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  /** A new round at the age preset `level`; `seated`: the kid plays sitting down. */
+  reset(level: Level, seated: boolean): void {
+    this.seated = seated
     this.tuning = atLevel(LEVELS, level)
     this.tolerance = tolerances(this.tuning.tolerance)
-    this.routine = buildRoutine(this.routine, level)
+    this.routine = buildRoutine(this.routine, level, seated)
     this.notes = this.routine.notes.map((note) => ({
       note, best: 0, judgement: -1, judgedAt: 0, holdSum: 0, holdCount: 0, holdDone: note.hold === 0, doneAt: Infinity
     }))
@@ -426,12 +430,24 @@ export class DanceGame {
     return (this.songMs - this.startDelay) / this.beatMs
   }
 
-  /** Match with a move. A leg move with no thigh in view tops out at Good, so arms alone cannot earn Perfect. */
+  /**
+   * Match with a move. A leg move with no thigh in view tops out at Good, so arms alone cannot
+   * earn Perfect. Sitting down, only the arms count and the legs need not be seen.
+   */
   private matchPose(pose: DancePose): number {
+    if (this.seated) {
+      this.legsSeen = true
+      return matchPose(pose.angles, null, this.angles, SEATED_WEIGHTS, this.tolerance, this.partScores)
+    }
     const seen = this.angles.ok
     this.legsSeen = seen[L_THIGH] === 1 || seen[R_THIGH] === 1
     const match = matchPose(pose.angles, null, this.angles, pose.weights, this.tolerance, this.partScores)
     return pose.legs && !this.legsSeen ? Math.min(match, LEGS_UNSEEN_MAX) : match
+  }
+
+  /** The weights a move is scored with: the arms only for a kid sitting down. */
+  private weightsOf(pose: DancePose): Float32Array {
+    return this.seated ? SEATED_WEIGHTS : pose.weights
   }
 
   private scheduleDrums(): void {
@@ -527,6 +543,7 @@ export class DanceGame {
   // ---------------------------------------------------------------- effects
 
   private burst(x: number, y: number, count: number, color?: string): void {
+    count = particles(count)
     for (const p of this.particles) {
       if (count <= 0) return
       if (p.active) continue
@@ -640,7 +657,10 @@ export class DanceGame {
     const width = torso * 0.2
     ctx.lineCap = 'round'
     ctx.globalAlpha = alpha
-    const limbs = pose.legs ? GHOST_LIMBS.length : 4
+    // Sitting down, the ghost shows the arms only, as only they count
+    const legs = pose.legs && !this.seated
+    const weights = this.weightsOf(pose)
+    const limbs = legs ? GHOST_LIMBS.length : 4
     // Soft white band under every ghost limb
     ctx.beginPath()
     for (let i = 0; i < limbs; i++) {
@@ -648,7 +668,7 @@ export class DanceGame {
       ctx.moveTo(g[from * 2], g[from * 2 + 1])
       ctx.lineTo(g[to * 2], g[to * 2 + 1])
     }
-    if (pose.weights[TORSO] > 0) {
+    if (weights[TORSO] > 0) {
       ctx.moveTo(hipX, hipY)
       ctx.lineTo(hipX + Math.sin(pose.angles[TORSO]) * torso, hipY + Math.cos(pose.angles[TORSO]) * torso)
     }
@@ -657,7 +677,7 @@ export class DanceGame {
     ctx.stroke()
 
     // Colored core: green when that limb matches, else the move's color, dashed
-    matchPose(pose.angles, null, this.angles, pose.weights, this.tolerance, this.partScores)
+    matchPose(pose.angles, null, this.angles, weights, this.tolerance, this.partScores)
     const scores = this.partScores
     this.dash[0] = width * 1.4
     this.dash[1] = width * 1.1
@@ -683,7 +703,7 @@ export class DanceGame {
     ctx.strokeStyle = INK
     ctx.lineWidth = 3 * this.s
     ctx.beginPath()
-    const ends = pose.legs ? 4 : 2
+    const ends = legs ? 4 : 2
     for (let i = 0; i < ends; i++) {
       const j = GHOST_ENDS[i]
       ctx.moveTo(g[j * 2] + width * 0.75, g[j * 2 + 1])
@@ -749,7 +769,7 @@ export class DanceGame {
     const labelY = Math.max(Math.min(top - 18 * s, this.coachJoints[HEAD * 2 + 1] - size * 0.2), this.trackBottom + 26 * s)
     const popT = (now - this.coachChangedAt) / LABEL_POP_MS
     const pop = popT < 1 ? 1 + 0.35 * Math.sin(popT * Math.PI) : 1
-    ctx.font = `800 ${Math.round(Math.max(22, 34 * s))}px ${FONT_FAMILY}`
+    ctx.font = `800 ${Math.round(Math.max(22, 34 * s) * textScale())}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const labelX = Math.max(cx, (ctx.measureText(label).width / 2) * pop + 16 * s)
@@ -880,16 +900,18 @@ export class DanceGame {
   private drawHud(now: number, beat: number): void {
     const ctx = this.ctx
     const s = this.s
+    // HUD text size, bigger with "Bigger text"
+    const u = s * textScale()
     const x = this.width - 24 * s
     const y = this.trackBottom + 16 * s
     ctx.textAlign = 'right'
     ctx.textBaseline = 'top'
-    ctx.font = `800 ${Math.round(56 * s)}px ${FONT_FAMILY}`
+    ctx.font = `800 ${Math.round(56 * u)}px ${FONT_FAMILY}`
     drawOutlinedText(ctx, String(this.score), x, y, 'white', 8 * s)
     if (this.combo >= 2) {
       const bump = 1 + 0.25 * Math.max(0, 1 - (now - this.feedback.at) / 200)
-      ctx.font = `800 ${Math.round(30 * s * bump)}px ${FONT_FAMILY}`
-      drawOutlinedText(ctx, t('combo', { n: this.combo }), x, y + 64 * s, '#FFD23F', 6 * s)
+      ctx.font = `800 ${Math.round(30 * u * bump)}px ${FONT_FAMILY}`
+      drawOutlinedText(ctx, t('combo', { n: this.combo }), x, y + 64 * u, '#FFD23F', 6 * s)
     }
 
     // "Hold it!" while a hold runs
@@ -898,7 +920,7 @@ export class DanceGame {
     if (focus && focus.note.hold > 0 && beat >= focus.note.beat && !focus.holdDone) {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `800 ${Math.round(40 * s)}px ${FONT_FAMILY}`
+      ctx.font = `800 ${Math.round(40 * u)}px ${FONT_FAMILY}`
       const wobble = 1 + Math.sin(now / 90) * 0.04
       ctx.save()
       ctx.translate(centerX, this.height - 120 * s)
@@ -907,13 +929,13 @@ export class DanceGame {
       ctx.restore()
     }
 
-    // A leg move while the camera cannot see the legs
+    // A leg move while the camera cannot see the legs; never when the kid sits (no leg moves then)
     const shown = this.coachIndex >= 0 ? this.notes[this.coachIndex] : undefined
-    if (this.started && !this.legsSeen && shown?.note.pose.legs) {
+    if (this.started && !this.seated && !this.legsSeen && shown?.note.pose.legs) {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const text = t('stepBack')
-      fitFont(ctx, text, Math.round(Math.max(20, 30 * s)), this.area.width - 32 * s)
+      fitFont(ctx, text, Math.round(Math.max(20, 30 * s) * textScale()), this.area.width - 32 * s)
       drawOutlinedText(ctx, text, centerX, this.height - 175 * s, 'white', 7 * s)
     }
   }
@@ -933,7 +955,7 @@ export class DanceGame {
       ctx.scale(pop * big, pop * big)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `900 ${Math.round(64 * s)}px ${FONT_FAMILY}`
+      ctx.font = `900 ${Math.round(64 * s * textScale())}px ${FONT_FAMILY}`
       drawOutlinedText(ctx, t(j.label), 0, 0, j.color, 10 * s)
       ctx.restore()
     }
@@ -944,7 +966,7 @@ export class DanceGame {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const text = t('holdBonus', { n: this.holdBonus.points })
-      fitFont(ctx, text, Math.round(36 * s), this.area.width - 32 * s)
+      fitFont(ctx, text, Math.round(36 * s * textScale()), this.area.width - 32 * s)
       drawOutlinedText(ctx, text, this.area.x + this.area.width / 2, this.height - 120 * s - hb * 30 * s, '#5BEA9B', 7 * s)
       ctx.globalAlpha = 1
     }
@@ -960,7 +982,7 @@ export class DanceGame {
       ctx.rotate(-0.06)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = `900 ${Math.round(80 * s)}px ${FONT_FAMILY}`
+      ctx.font = `900 ${Math.round(80 * s * textScale())}px ${FONT_FAMILY}`
       drawOutlinedText(ctx, t('comboBanner', { n: this.milestone.combo }), 0, 0, '#FF7EB6', 12 * s)
       ctx.restore()
     }

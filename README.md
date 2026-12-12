@@ -215,13 +215,14 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 
 ## Settings
 
-The bottom bar of the menu has the ⚙️ Settings and ❓ Help buttons on the left, and the player button and ⭐ Stickers on the right. On a phone, Help and Stickers show only their icon, and on a narrow phone Settings does too. The bar is see-through, so the stage shows through it. The Settings screen has six sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
+The bottom bar of the menu has the ⚙️ Settings and ❓ Help buttons on the left, and the player button and ⭐ Stickers on the right. On a phone, Help and Stickers show only their icon, and on a narrow phone Settings does too. The bar is see-through, so the stage shows through it. The Settings screen has seven sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
 
 - Language / Jezik: English or Srpski for the text on the screen (see [On-screen Text](#on-screen-text)). The voice always speaks English.
 - Look: Camera, Shadow or Avatar, each with a preview picture. With Avatar chosen, the robot costumes show below.
 - Sound: sound on or off, the music volume, the voice coach on or off, and the voice volume. A press on a volume button plays a short bit of music or a voice line at the new volume.
 - Camera: the front or the back camera, the mirror, Lite and Room setup. The camera choice shows only on a device with two cameras. Some browsers list one camera only until the camera started once.
 - Games: the difficulty (Easy, Normal, Hard, see [Difficulty](#difficulty)) and the menu filter. The filter is off by default, and then the menu shows all games. When a parent turns it on, they pick the age of the kids (3+, 5+ or 7+) and 1 or 2 players. The menu then shows only the games for that age or younger that take that many players. A game for 1–2 players fits both. "Show all" on the menu turns the filter off and keeps the age and the players for the next time.
+- Play your way: "I play sitting down", "Calm effects", "Bigger text" and the "For parents" screen (see [Play Your Way](#play-your-way)).
 - Players: the player switch.
 
 Mirror on (the default) shows the picture like a mirror: you step right, and you move right on the screen. Mirror off shows the room as the camera sees it, for example with the back camera. With mirror off, the camera picture is turned before the models read it, so the game still hits the body where the screen shows it.
@@ -229,6 +230,52 @@ Mirror on (the default) shows the picture like a mirror: you step right, and you
 The camera choices apply from the next camera start. The camera is off on the menu, so they apply to the next game or Room setup. The choices of the Settings screen without their own store are in `src/game/settings.ts`, in the browser key `camera-game-settings`.
 
 During a game, the toy gear in the bottom bar opens the quick settings: the look (Camera, Shadow, Avatar), sound on or off, Go on, More games and Menu. The game stands still while the panel shows. A tap opens it. Without touch, raise one hand above your shoulder, with the other hand down, and hold it on the gear for 1.2 s. The gear fills while you hold. Two raised hands never open it, and the gear sits in the bottom bar, away from the play area. In Puppet Show the hands are the puppets, so there only a tap opens it.
+
+## Play Your Way
+
+The section "Play your way" of Settings helps more kids play. The code is in `src/game/access.ts` and `src/game/seated.ts`. The three switches are off by default, and the browser saves them with the other settings.
+
+- I play sitting down: for kids in a wheelchair and kids who must sit. The games then need only the head, the arms and the hands. See [Seated Play](#seated-play).
+- Calm effects: for kids who are sensitive to motion or flashes. The screen does not shake, flashes have a quarter of their strength (`flashAlpha`), confetti and bursts have fewer particles (`particles`), and nothing on the menu moves by itself (the CSS class `calm`). Some games also skip their own fast camera moves. When the device asks for less motion (`prefers-reduced-motion`), calm effects are always on. With or without calm effects, nothing flashes more than 3 times a second.
+- Bigger text: the text of the menu, the panels and Settings is 25 % bigger (the CSS variable `--text`), and so is the HUD of each game (`textScale`, included in `hudScale`).
+- For parents: a short screen, in English and Serbian, on what the game does with the camera and the data (`src/game/ParentsScreen.ts`). The camera picture stays on the device, the game records and sends nothing, it has no ads, no accounts, no analytics and no cookies, and the code is open source. Each line states only what the code does. When the code changes, change the line.
+
+Color-blind players: each player has a color and a shape (`src/renderer/playerMarks.ts`): Blue circle, Pink triangle, Green square, Orange diamond. A game that tells players apart by color also draws the shape, for example on the balloons of Balloon Battle and on the blocks of Beat Blocks. `npm test` makes sure that the four player colors stay apart for protanopia and deuteranopia (`scripts/colors.test.mjs`).
+
+### Seated Play
+
+Each game says in its `meta.ts` how it plays from a chair (`seated`):
+
+- `'chair'`: the game needs only the upper body. It plays the same from a chair.
+- `'adapted'`: the game is made for standing. With "I play sitting down" on, the menu shows a 🧍 "Needs standing" badge on it, and the game swaps each move of the legs for a move of the upper body. The game reads the switch in `reset()` from `ModeContext.seated`.
+
+With the switch on, the find hint, the "nobody" hint, the edge hints and the calibration say "sit" and "move" instead of "stand" and "step". The edge hints judge the distance as for an arms game, so a seated kid does not need to show the feet. A tutorial step about steps, jumps or the legs has a `seated` variant with its own text and voice line. `npm test` makes sure that no seated tutorial step asks to step, jump, squat or use the legs.
+
+| Game | Seated | What changes when seated |
+|------|--------|--------------------------|
+| Catch the Stars, Star Rush | adapted | The catcher follows a lean of the shoulders, with extra gain: a lean of about 0.6 torso lengths reaches an edge. |
+| Window Wipe | chair | Nothing. The auto-reveal helps a kid who cannot reach the corners. |
+| Magic Playroom | chair | Nothing. The hands can make every effect. |
+| Metro Dash | adapted | Arms mode for the whole round: lean to change lanes, both hands up to jump, both hands down to duck. The hints and missions say "Hands up!" and "Hands down!". |
+| Robot Boxing | chair | Nothing. Block or lean away with the upper body. |
+| Bow Hero | chair | Nothing. |
+| Puppet Show | chair | Nothing. |
+| Super Slice | chair | Nothing. |
+| Beat Blocks | chair | Nothing. When the camera does not see the hips, the body size comes from the shoulders. |
+| Body Bop | adapted | Only hand, head and elbow bubbles, nearer to the body. Knees and feet never count. |
+| Goalie | adapted | No wide shots that need a step. Low shots aim beside the lap. |
+| Space Flap | chair | The lean steers with more gain, so a small lean from a chair reaches the edge. |
+| Solo Bowling, Bowling Party | adapted | Aim with a lean of the shoulders. A smaller and slower arm swing from the lap rolls the ball. |
+| Sports Day | adapted | Run by pumping the arms. In the long jump, both hands up in the yellow zone. The javelin is the same. The voice says "Pump your arms" and "Hands up!". |
+| Dance Party | adapted | A routine of arm moves only (no squat, flamingo, rocket or star jump). Only the arms count. |
+| Freeze Dance | chair | Nothing. Moving arms count as dancing, and sitting still counts as frozen. |
+| Shape Wall | adapted | No Star, Flamingo or Frog walls. Only the arms count, and no tip asks for the legs. |
+| Balloon Pop, Balloon Battle | chair | The balloons rise within arm reach of each kid. |
+| Keep It Up, Beach Volley | chair | Each ball comes down within the reach of the kid who plays it. |
+| Copy the Coach, Copy Cat | adapted | Only the arms count. The coach picks poses whose arms differ, never leg poses. |
+| Race the Clock, Sprint Race | adapted | Run by pumping the arms. The knees do not count. Both hands up over the head is a jump. |
+
+`npm run check:game` plays a game with the switches on when `SEATED=1`, `CALM=1` or `BIG=1` is set.
 
 ## Hands-Free Play
 

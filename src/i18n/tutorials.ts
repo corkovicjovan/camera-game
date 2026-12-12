@@ -45,7 +45,7 @@ export const en = {
   'slice.tip': 'Do not touch the bombs!',
   // Beat Blocks
   'beatblocks.goal': 'Cut the blocks on the beat of the music.',
-  'beatblocks.move': 'Blue blocks with your left hand, pink with your right.',
+  'beatblocks.move': 'Blue circles with your left hand, pink triangles with your right.',
   'beatblocks.tip': 'Swipe the way the arrow points.',
   // Body Bop
   'bodybop.goal': 'Pop the bubbles with the body part they show.',
@@ -115,7 +115,25 @@ export const en = {
   // Bowling Party
   'bowling.goal': 'Take turns, and knock down all the pins.',
   'bowling.move': 'Step left or right to aim.',
-  'bowling.tip': 'Swing your arm back and forward to roll.'
+  'bowling.tip': 'Swing your arm back and forward to roll.',
+
+  // "I play sitting down" (game/seated): a step's `seated` variant, for the games made for standing
+  'stars.move.seated': 'Lean left and right to get under them.',
+  'stars-rush.move.seated': 'Lean left and right to get under them.',
+  'runner.move.seated': 'Lean left or right to change lanes.',
+  'runner.tip.seated': 'Put both hands up to jump, and both hands down to duck.',
+  'bodybop.move.seated': 'Listen: hand, head or elbow!',
+  'goalie.tip.seated': 'Some balls go wide, so reach out far!',
+  'bowling-solo.move.seated': 'Lean left or right to aim.',
+  'sportsday.move.seated': 'Pump your arms as fast as you can.',
+  'sportsday.tip.seated': 'In the yellow zone, throw both hands up high.',
+  'dance.move.seated': 'Use your arms, just like the dancer.',
+  'shapewall.move.seated': 'Make the same shape with your arms to fit through.',
+  'race-solo.move.seated': 'Pump your arms fast to run.',
+  'race-solo.tip.seated': 'Put both hands up to jump the hurdles!',
+  'race.move.seated': 'Pump your arms fast to run.',
+  'race.tip.seated': 'Put both hands up to jump the hurdles!',
+  'bowling.move.seated': 'Lean left or right to aim.'
 } satisfies Table
 
 export const sr: Translation<typeof en> = {
@@ -157,7 +175,7 @@ export const sr: Translation<typeof en> = {
   'slice.tip': 'Ne diraj bombe!',
   // Beat Blocks
   'beatblocks.goal': 'Seci blokove u ritmu muzike.',
-  'beatblocks.move': 'Plave blokove levom rukom, roze desnom.',
+  'beatblocks.move': 'Plave krugove levom rukom, roze trouglove desnom.',
   'beatblocks.tip': 'Zamahni na stranu na koju pokazuje strelica.',
   // Body Bop
   'bodybop.goal': 'Probuši mehuriće delom tela koji je na njima.',
@@ -227,7 +245,24 @@ export const sr: Translation<typeof en> = {
   // Bowling Party
   'bowling.goal': 'Smenjujte se i oborite sve čunjeve.',
   'bowling.move': 'Zakorači levo ili desno da naciljaš.',
-  'bowling.tip': 'Zamahni rukom nazad i napred da zakotrljaš.'
+  'bowling.tip': 'Zamahni rukom nazad i napred da zakotrljaš.',
+
+  'stars.move.seated': 'Nagni se levo i desno da budeš ispod njih.',
+  'stars-rush.move.seated': 'Nagni se levo i desno da budeš ispod njih.',
+  'runner.move.seated': 'Nagni se levo ili desno da promeniš traku.',
+  'runner.tip.seated': 'Podigni obe ruke za skok, a spusti obe ruke da se sagneš.',
+  'bodybop.move.seated': 'Slušaj: ruka, glava ili lakat!',
+  'goalie.tip.seated': 'Neke lopte idu u stranu, zato se ispruži daleko!',
+  'bowling-solo.move.seated': 'Nagni se levo ili desno da naciljaš.',
+  'sportsday.move.seated': 'Maši rukama kao da trčiš, što brže možeš.',
+  'sportsday.tip.seated': 'U žutoj zoni podigni obe ruke visoko.',
+  'dance.move.seated': 'Koristi ruke, baš kao plesač.',
+  'shapewall.move.seated': 'Napravi isti oblik rukama da prođeš kroz rupu.',
+  'race-solo.move.seated': 'Maši rukama brzo da trčiš.',
+  'race-solo.tip.seated': 'Podigni obe ruke da preskočiš prepone!',
+  'race.move.seated': 'Maši rukama brzo da trčiš.',
+  'race.tip.seated': 'Podigni obe ruke da preskočiš prepone!',
+  'bowling.move.seated': 'Nagni se levo ili desno da naciljaš.'
 }
 
 export type TutorialKey = keyof typeof en

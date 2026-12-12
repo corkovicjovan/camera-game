@@ -1,4 +1,5 @@
 import { atLevel, type Level as Age } from '../../game/level'
+import { particles } from '../../game/access'
 import { FRAME_MS } from '../../game/types'
 import { LEVELS as AGES, type Tuning } from './levels'
 import { DODGE_LEAN, type PunchInput } from './PunchInput'
@@ -592,12 +593,14 @@ export class BoxingState {
 
   private burst(x: number, y: number, count: number, speed: number, color: string): void {
     const unit = this.height / 800
+    count = particles(count)
     for (let i = 0; i < count; i++) this.spawn('star', x, y, speed * unit * 1.6, 34 * unit, color, 0.025)
     for (let i = 0; i < count; i++) this.spawn('spark', x, y, speed * unit * 2.4, 10 * unit, color, 0.05)
   }
 
   private puff(x: number, y: number, count: number): void {
     const unit = this.height / 800
+    count = particles(count)
     for (let i = 0; i < count; i++) {
       const p = this.spawn('puff', x, y, 4 * unit, 34 * unit, '#FFFFFF', 0.04)
       if (p) {

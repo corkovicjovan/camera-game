@@ -66,6 +66,8 @@ const POSE_SMOOTHING = 0.6
 /** Time constants: the fit meter, and the hole following the player. */
 const METER_SMOOTHING_MS = 100
 const ANCHOR_SMOOTHING_MS = 140
+/** Torso length as a share of the shoulder width, to place the hole when a seated kid's hips are hidden. */
+const SEATED_TORSO = 1.4
 
 export interface Player {
   /** Player number: 0 Blue, 1 Pink. */
@@ -191,6 +193,8 @@ export class ShapeWallState {
   presence = 1
   /** The 3-2-1 number shown now, 0 for none. */
   count = 0
+  /** The kids play sitting down: no leg shapes, only the arms count. Set in reset(). */
+  seated = false
 
   private tolerance: Tolerance[] = BASE_TOLERANCE.map((t) => ({ ...t }))
   private lastTrack = performance.now()
@@ -256,11 +260,12 @@ export class ShapeWallState {
     this.height = height
   }
 
-  /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  /** A new round at the age preset `level`; `seated`: the kids play sitting down. */
+  reset(level: Level, seated: boolean): void {
+    this.seated = seated
     this.tuning = atLevel(LEVELS, level)
     const { easyWalls, mediumWalls, hardWalls } = this.tuning
-    this.shapes = planRound([easyWalls, mediumWalls, hardWalls])
+    this.shapes = planRound([easyWalls, mediumWalls, hardWalls], seated)
     this.wall = 0
     this.phase = 'preview'
     this.phaseTime = 0
@@ -323,10 +328,21 @@ export class ShapeWallState {
     for (const p of this.players) {
       const { joints: j, seen } = p
       const { leftShoulder: ls, rightShoulder: rs, leftHip: lh, rightHip: rh } = LM
-      if (!p.hasPose || !seen[ls] || !seen[rs] || !seen[lh] || !seen[rh]) continue
-      const hipX = (j[lh * 2] + j[rh * 2]) / 2
-      const hipY = (j[lh * 2 + 1] + j[rh * 2 + 1]) / 2
-      const torso = Math.hypot((j[ls * 2] + j[rs * 2]) / 2 - hipX, (j[ls * 2 + 1] + j[rs * 2 + 1]) / 2 - hipY)
+      if (!p.hasPose || !seen[ls] || !seen[rs]) continue
+      let hipX: number, hipY: number, torso: number
+      if (seen[lh] && seen[rh]) {
+        hipX = (j[lh * 2] + j[rh * 2]) / 2
+        hipY = (j[lh * 2 + 1] + j[rh * 2 + 1]) / 2
+        torso = Math.hypot((j[ls * 2] + j[rs * 2]) / 2 - hipX, (j[ls * 2 + 1] + j[rs * 2 + 1]) / 2 - hipY)
+      } else if (this.seated) {
+        // A table or the chair hides the hips: guess them under the shoulders, so the hole
+        // still sits on the kid (only the arms count then)
+        torso = Math.hypot(j[ls * 2] - j[rs * 2], j[ls * 2 + 1] - j[rs * 2 + 1]) * SEATED_TORSO
+        hipX = (j[ls * 2] + j[rs * 2]) / 2
+        hipY = (j[ls * 2 + 1] + j[rs * 2 + 1]) / 2 + torso
+      } else {
+        continue
+      }
       if (!p.anchored) {
         p.anchorX = hipX
         p.anchorY = hipY

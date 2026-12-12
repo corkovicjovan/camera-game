@@ -30,6 +30,13 @@ export interface ModeInfo {
   playerCount: PlayerCount
   /** How much body and room the game asks for, for the menu badge. */
   body: BodyNeed
+  /**
+   * Play from a chair ("I play sitting down" in Settings, see game/seated). 'chair': the game
+   * needs the upper body only and plays the same from a chair. 'adapted': the game is made for
+   * standing, so the menu shows a "needs standing" badge, and with the switch on the game
+   * swaps the moves of the legs for moves of the upper body (`ModeContext.seated`).
+   */
+  seated: SeatFit
   /** The score is a race time in seconds: the lowest is the best, and it shows as "38.4 s". */
   scoreIsTime?: boolean
   /** Look for up to this many people, for games that friends can join; default `players`. */
@@ -86,6 +93,9 @@ export type PlayerCount = 1 | 2 | '1-2'
  */
 export type BodyNeed = 'hands' | 'arms' | 'body' | 'jump'
 
+/** How a game plays from a chair: see `ModeInfo.seated`. */
+export type SeatFit = 'chair' | 'adapted'
+
 /** The code of one game: src/modes/<id>/index.ts exports it as `mode`. */
 export interface ModeDefinition {
   create(context: ModeContext): ModeInstance
@@ -107,6 +117,12 @@ export interface ModeContext {
    * Each game maps it to its own numbers in `src/modes/<id>/levels.ts`.
    */
   readonly level: Level
+  /**
+   * "I play sitting down" from Settings. It changes only outside a game; read it in
+   * `reset()`. On, a game with `seated: 'adapted'` reads the upper body only: no steps, no
+   * jumps and no squats (see the table in game/seated).
+   */
+  readonly seated: boolean
   /** Best saved score of this game at the current level. */
   best(): number
 }

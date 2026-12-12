@@ -80,6 +80,8 @@ export class SportsState {
   /** Javelin throw power of the arm, 0-1. */
   power = 0
   presence = 1
+  /** "I play sitting down", set in reset(). */
+  seated = false
 
   readonly run: RunInput
   /** The numbers of the age preset, see levels.ts; set in reset(). */
@@ -129,9 +131,14 @@ export class SportsState {
     return now - this.seenAt < LOST_MS
   }
 
-  /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  /**
+   * A new round at the age preset `level`. `seated`: steps from arm pumps only and the long
+   * jump with both hands up (RunInput.seated); the javelin throw already uses the arm.
+   */
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
+    this.run.seated = seated
     this.bests = loadBests()
     for (const r of this.results) r.length = 0
     this.newBest.fill(false)

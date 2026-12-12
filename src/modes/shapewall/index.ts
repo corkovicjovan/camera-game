@@ -79,7 +79,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset(context.level)
+        state.reset(context.level, context.seated)
         renderer.clearEffects()
         simProgress('walls fit through', 1, () => state.players.reduce((n, p) => n + p.fits, 0))
       },

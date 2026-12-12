@@ -61,3 +61,16 @@ test('blocked storage keeps the choice for the visit', () => {
   store.set({ camera: 'back' })
   assert.equal(store.get().camera, 'back')
 })
+
+test('the "Play your way" switches are off at first, saved, and only true turns them on', () => {
+  assert.equal(DEFAULT_SETTINGS.seated, false)
+  assert.equal(DEFAULT_SETTINGS.calm, false)
+  assert.equal(DEFAULT_SETTINGS.bigText, false)
+  assert.deepEqual(parseSettings('{"seated":"yes","calm":1,"bigText":null}'), DEFAULT_SETTINGS)
+  const storage = memory()
+  new SettingsStore(storage).set({ seated: true, calm: true, bigText: true })
+  const back = new SettingsStore(storage).get()
+  assert.deepEqual([back.seated, back.calm, back.bigText], [true, true, true])
+  // An old saved value without the new fields keeps the old choices and gets the defaults
+  assert.deepEqual(parseSettings('{"music":0.5,"mirror":false}'), { ...DEFAULT_SETTINGS, music: 0.5, mirror: false })
+})

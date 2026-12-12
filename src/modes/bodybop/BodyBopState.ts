@@ -19,6 +19,10 @@ export const COMBO_BONUS_FROM = 5
  */
 const UNLOCK_MS: Record<BodyPart, number> = { hand: 0, head: 0, elbow: 6000, knee: 13000, foot: 20000 }
 const PARTS: readonly BodyPart[] = ['hand', 'head', 'elbow', 'knee', 'foot']
+/** Sitting down: the parts of the upper body only. */
+const SEATED_PARTS: readonly BodyPart[] = ['hand', 'head', 'elbow']
+/** Torso length as a share of the shoulder width, when a seated kid's hips are hidden. */
+const SEATED_TORSO = 1.4
 /** A part counts as in view when the camera saw it this recently. */
 const PART_SEEN_MS = 1200
 /** Bubble grow-in time: it cannot be popped before it is fully there. */
@@ -103,6 +107,11 @@ export class BodyBopState {
   private lastTick = performance.now()
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
+  /**
+   * The kid plays sitting down: only hand, head and elbow bubbles, nearer to the body, and the
+   * knees and feet never touch a bubble. Set in reset().
+   */
+  private seated = false
 
   constructor(private readonly events: BodyBopEvents) {
     for (let i = 0; i < MAX_BUBBLES; i++) {
@@ -142,8 +151,9 @@ export class BodyBopState {
     for (const pt of this.points) pt.visible = false
   }
 
-  /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  /** A new round at the age preset `level`; `seated`: the kid plays sitting down. */
+  reset(level: Level, seated: boolean): void {
+    this.seated = seated
     this.tuning = atLevel(LEVELS, level)
     this.clock = 0
     this.score = 0
@@ -175,6 +185,11 @@ export class BodyBopState {
     a.noseY = sy(lm[LM.nose].y)
     a.footY = sy(Math.max(lm[LM.leftAnkle].y, lm[LM.rightAnkle].y))
     a.torso = Math.max(40, Math.hypot(a.hipX - a.shoulderX, a.hipY - a.shoulderY))
+    if (this.seated && (lm[LM.leftHip].visibility < MIN_VISIBILITY || lm[LM.rightHip].visibility < MIN_VISIBILITY)) {
+      // A table or the chair hides the hips: their guess is poor, so size the body by the shoulders
+      const shoulders = Math.hypot(sx(lm[LM.leftShoulder].x) - sx(lm[LM.rightShoulder].x), sy(lm[LM.leftShoulder].y) - sy(lm[LM.rightShoulder].y))
+      a.torso = Math.max(40, shoulders * SEATED_TORSO)
+    }
     if (aimBodyPoints(this.points, person, rect, this.handRadius, HEAD)) this.seenAt = now
 
     // A part may be called when the camera sees it well, inside the screen
@@ -241,6 +256,8 @@ export class BodyBopState {
         const reach = b.r + pt.radius * 0.8
         if (segmentDistanceSq(b.x, b.y, pt.lastX, pt.lastY, pt.x, pt.y) > reach * reach) continue
         const part = POINT_PARTS[k]
+        // Sitting down, a knee or a foot under a bubble is not a touch
+        if (this.seated && (part === 'knee' || part === 'foot')) continue
         if (part === b.part) {
           this.pop(b)
           break
@@ -272,7 +289,7 @@ export class BodyBopState {
 
   /** Calls a new part, not the last one, from the parts unlocked and in view. */
   private startWave(now: number): void {
-    const choices = PARTS.filter((p) => this.clock >= UNLOCK_MS[p] && now - this.partSeenAt[p] < PART_SEEN_MS)
+    const choices = (this.seated ? SEATED_PARTS : PARTS).filter((p) => this.clock >= UNLOCK_MS[p] && now - this.partSeenAt[p] < PART_SEEN_MS)
     if (choices.length === 0) choices.push('hand')
     // A part that just joined comes first, so every kid gets to try it
     const fresh = choices.find((p) => UNLOCK_MS[p] > 0 && this.clock - UNLOCK_MS[p] < 4000 && p !== this.called)
@@ -306,13 +323,18 @@ export class BodyBopState {
     let y: number
     switch (part) {
       case 'hand':
-        // Up and out, about an arm's length from the shoulder
-        x = a.shoulderX + side * t * (0.75 + rand() * 0.4)
-        y = a.shoulderY - t * (0.6 * rand() - 0.15)
+        // Up and out, about an arm's length from the shoulder; sitting down, a bit nearer, as
+        // the kid cannot step toward it
+        x = this.seated
+          ? a.shoulderX + side * t * (0.65 + rand() * 0.3)
+          : a.shoulderX + side * t * (0.75 + rand() * 0.4)
+        y = this.seated
+          ? a.shoulderY - t * (0.5 * rand() - 0.1)
+          : a.shoulderY - t * (0.6 * rand() - 0.15)
         break
       case 'head':
-        // A little lean to the side
-        x = a.noseX + side * t * (0.35 + rand() * 0.15)
+        // A little lean to the side; sitting down, a smaller one
+        x = a.noseX + side * t * (this.seated ? 0.25 + rand() * 0.1 : 0.35 + rand() * 0.15)
         y = a.noseY - t * 0.05
         break
       case 'elbow':

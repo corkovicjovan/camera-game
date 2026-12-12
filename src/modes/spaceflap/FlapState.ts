@@ -35,6 +35,11 @@ const GLIDE_MIN = 1.0
 const GLIDE_MAX = 2.3
 /** A lean of one torso length moves the bird this many screen widths; a step moves it too. */
 const LEAN_GAIN = 1.4
+/**
+ * Seated, the body stays in the chair and a lean of the shoulders is the only side move: a
+ * stronger gain, so a lean of about a quarter torso reaches the edge of the screen.
+ */
+const SEATED_LEAN_GAIN = 2.4
 /** Time constant of the bird's sideways move toward where the player steers. */
 const STEER_MS = 170
 /** The voice asks for flaps after this long on the ground without a flap. */
@@ -136,6 +141,8 @@ export class FlapState {
 
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(AGES, 1)
+  /** Lean gain of this round: LEAN_GAIN, or SEATED_LEAN_GAIN for a kid who plays sitting down. */
+  private leanGain = LEAN_GAIN
   private seenAt = -Infinity
   private poseAt = -Infinity
   private armLeft: number | null = null
@@ -202,9 +209,13 @@ export class FlapState {
     }
   }
 
-  /** A new round at the age preset `age` (the in-round `level` is another thing: 1 to LEVELS). */
-  reset(age: Age): void {
+  /**
+   * A new round at the age preset `age` (the in-round `level` is another thing: 1 to LEVELS);
+   * `seated` for a kid who plays sitting down.
+   */
+  reset(age: Age, seated = false): void {
     this.tuning = atLevel(AGES, age)
+    this.leanGain = seated ? SEATED_LEAN_GAIN : LEAN_GAIN
     this.clock = 0
     this.score = 0
     this.stars = 0
@@ -263,7 +274,7 @@ export class FlapState {
     const hipY = rect.y + ((lm[LM.leftHip].y + lm[LM.rightHip].y) / 2) * rect.height
     const torso = Math.max(30, Math.hypot(hipX - shoulderX, hipY - shoulderY))
     const lean = (shoulderX - hipX) / torso
-    b.targetX = clamp((shoulderX + hipX) / 2 + lean * LEAN_GAIN * this.width, b.r + 8, this.width - b.r - 8)
+    b.targetX = clamp((shoulderX + hipX) / 2 + lean * this.leanGain * this.width, b.r + 8, this.width - b.r - 8)
   }
 
   update(deltaTime: number, now: number): void {

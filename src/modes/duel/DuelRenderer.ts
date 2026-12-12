@@ -1,5 +1,7 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawPlayerMark } from '../../renderer/playerMarks'
+import { calm, particles, textScale } from '../../game/access'
 import { Scene } from '../../game/art'
 import { BACK_BOTTOM, BACK_RIGHT, beginHud, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
@@ -29,12 +31,18 @@ const MAX_PARTICLES = 320
 const MAX_RINGS = 16
 const MAX_POPUPS = 16
 
+// The HUD fonts: beginHud already makes them bigger with "Bigger text"
 const SCORE_FONT = `800 34px ${FONT_FAMILY}`
 const TIMER_FONT = `800 44px ${FONT_FAMILY}`
 const LABEL_FONT = `800 22px ${FONT_FAMILY}`
-const POPUP_FONT = `800 40px ${FONT_FAMILY}`
-const BANNER_FONT = `800 54px ${FONT_FAMILY}`
-const SMALL_BANNER_FONT = `800 30px ${FONT_FAMILY}`
+
+/** A font for popups and banners outside the HUD, bigger with "Bigger text". */
+function font(px: number): string {
+  return `800 ${Math.round(px * textScale())}px ${FONT_FAMILY}`
+}
+const POPUP_PX = 40
+const BANNER_PX = 54
+const SMALL_BANNER_PX = 30
 
 /** Shapes of particles. */
 const SHARD = 0
@@ -238,14 +246,14 @@ export class DuelRenderer {
       ring.color = color
       ring.start = now
     }
-    const shards = big ? 16 : 10
+    const shards = particles(big ? 16 : 10)
     for (let i = 0; i < shards; i++) {
       const a = (i / shards) * Math.PI * 2 + Math.random() * 0.5
       const v = 4 + Math.random() * 5
       this.emit(SHARD, b.x + Math.cos(a) * b.r * 0.5, b.y + Math.sin(a) * b.r * 0.5,
         Math.cos(a) * v, Math.sin(a) * v - 1.5, 7 + Math.random() * 7, color, 35 + Math.random() * 15)
     }
-    const confetti = big ? 22 : 9
+    const confetti = particles(big ? 22 : 9)
     for (let i = 0; i < confetti; i++) {
       const a = Math.random() * Math.PI * 2
       const v = 2 + Math.random() * (big ? 9 : 6)
@@ -253,7 +261,7 @@ export class DuelRenderer {
         RAINBOW[i % RAINBOW.length], 60 + Math.random() * 30)
     }
     if (big) {
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0, n = particles(10); i < n; i++) {
         const a = Math.random() * Math.PI * 2
         const v = 2 + Math.random() * 6
         this.emit(SPARKLE, b.x, b.y, Math.cos(a) * v, Math.sin(a) * v, 10 + Math.random() * 8, 'white', 40)
@@ -262,7 +270,7 @@ export class DuelRenderer {
   }
 
   snowBurst(b: Balloon): void {
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0, n = particles(18); i < n; i++) {
       const a = Math.random() * Math.PI * 2
       const v = 2 + Math.random() * 6
       this.emit(SPARKLE, b.x, b.y, Math.cos(a) * v, Math.sin(a) * v, 8 + Math.random() * 8, i % 2 ? 'white' : ICE, 55)
@@ -416,6 +424,9 @@ export class DuelRenderer {
         drawSprite(ctx, 'balloon-spiky', b.x, b.y, s, t * 1.5 + b.phase)
       } else {
         drawSprite(ctx, balloonSprite(b), b.x, b.y + s * BODY_OFFSET, s, b.tilt)
+        // A balloon of a player's color also shows the player's shape, so a kid who sees
+        // blue and pink alike can still find their own
+        if (b.kind === 'own') drawPlayerMark(ctx, b.side, b.x, b.y, b.r * 0.42, 'white', DEEP[b.side])
       }
       if (debug) {
         ctx.strokeStyle = 'red'
@@ -499,7 +510,8 @@ export class DuelRenderer {
     for (let k = 0; k < 2; k++) {
       const pt = p.points[k]
       if (!pt.visible) continue
-      const wobble = stunned ? Math.sin(now / 40 + k) * 5 : 0
+      // A dizzy shake of the hand rings; none with calm effects
+      const wobble = stunned && !calm() ? Math.sin(now / 40 + k) * 5 : 0
       const x = pt.x + wobble
       const r = pt.radius * pulse
       ctx.drawImage(glow, x - r * 1.9, pt.y - r * 1.9, r * 3.8, r * 3.8)
@@ -514,6 +526,8 @@ export class DuelRenderer {
       ctx.arc(x, pt.y, r - 5, 0, Math.PI * 2)
       ctx.stroke()
       if (frozen) this.drawFlake(x, pt.y, r * 0.55, now / 900)
+      // The shape of the player in the hand, as on the balloons to pop
+      else if (!this.solo) drawPlayerMark(ctx, i, x, pt.y, r * 0.38, color)
     }
 
     const head = p.points[2]
@@ -574,16 +588,24 @@ export class DuelRenderer {
       const fy = ((k * 0.37 + sec * (0.12 + (k % 4) * 0.03)) % 1) * this.height
       this.drawFlake(fx, fy, 7 + (k % 3) * 3, sec + k)
     }
-    ctx.font = SMALL_BANNER_FONT
+    ctx.font = font(SMALL_BANNER_PX)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    drawOutlinedText(ctx, t('frozen', { n: Math.ceil(left) }), x0 + half / 2, this.height * 0.3, ICE, 7)
+    const frozen = t('frozen', { n: Math.ceil(left) })
+    const fit = Math.min(1, (half * 0.9) / ctx.measureText(frozen).width)
+    ctx.save()
+    ctx.translate(x0 + half / 2, this.height * 0.3)
+    ctx.scale(fit, fit)
+    drawOutlinedText(ctx, frozen, 0, 0, ICE, 7)
+    ctx.restore()
     ctx.globalAlpha = 1
   }
 
   private drawFinalGlow(now: number): void {
     const ctx = this.ctx
-    ctx.strokeStyle = `rgba(255, 70, 70, ${0.25 + Math.sin(now / 120) * 0.12})`
+    // Pulses about once a second; steady with calm effects
+    const pulse = calm() ? 0 : Math.sin(now / 120) * 0.12
+    ctx.strokeStyle = `rgba(255, 70, 70, ${0.25 + pulse})`
     ctx.lineWidth = 26
     ctx.strokeRect(0, 0, this.width, this.height)
   }
@@ -595,7 +617,7 @@ export class DuelRenderer {
     ctx.globalAlpha = 1 - presence
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
     ctx.fillRect(x0, 0, half, this.height)
-    ctx.font = SMALL_BANNER_FONT
+    ctx.font = font(SMALL_BANNER_PX)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     // A kid who walked over to the other side is asked back to their own side
@@ -647,7 +669,7 @@ export class DuelRenderer {
       const side = s as 0 | 1
       const won = this.winner === 2 || this.winner === side
       const x0 = this.sideX(s)
-      if (won && elapsed < 7000 && Math.random() < 0.7) {
+      if (won && elapsed < 7000 && Math.random() < (calm() ? 0.2 : 0.7)) {
         const colors = [COLORS[side], GOLD, 'white', DEEP[side]]
         this.emit(CONFETTI, x0 + Math.random() * half, -12, (Math.random() - 0.5) * 2, 1 + Math.random() * 2,
           8 + Math.random() * 6, colors[Math.floor(Math.random() * colors.length)], 200)
@@ -663,7 +685,7 @@ export class DuelRenderer {
 
       const grow = elapsed < 350 ? 0.4 + (elapsed / 350) * 0.6 : 1 + Math.sin(now / 260 + s) * 0.05
       const text = this.solo ? t('result.timesUp') : won ? t('winner') : t('result.greatTry')
-      ctx.font = won ? BANNER_FONT : SMALL_BANNER_FONT
+      ctx.font = font(won ? BANNER_PX : SMALL_BANNER_PX)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const fit = Math.min(1, (half * 0.85) / ctx.measureText(text).width)
@@ -679,7 +701,7 @@ export class DuelRenderer {
     const ctx = this.ctx
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.font = POPUP_FONT
+    ctx.font = font(POPUP_PX)
     for (const p of this.popups) {
       if (!p.active) continue
       const k = (now - p.start) / 800
@@ -739,6 +761,8 @@ export class DuelRenderer {
       ctx.stroke()
       ctx.font = SCORE_FONT
       drawOutlinedText(ctx, String(state.players[i].score), x, top + 2, 'white', 6)
+      // The player's shape on the badge, at the outer side (the inner side faces the bar)
+      if (!this.solo) drawPlayerMark(ctx, i, x + (i === 0 ? -1 : 1) * badgeR * 0.8, top + badgeR * 0.8, 12, COLORS[i], 'white')
     }
 
     // Timer bubble under the bar; at the top in solo
@@ -764,6 +788,7 @@ export class DuelRenderer {
         ctx.strokeStyle = 'white'
         ctx.stroke()
         drawSprite(ctx, OWN_SPRITES[i], x + 22, y + 20, 40)
+        drawPlayerMark(ctx, i, x + 22, y + 19, 6, 'white', DEEP[i])
         ctx.textAlign = 'left'
         drawOutlinedText(ctx, text, x + 42, y + 21, 'white', 5)
       }
@@ -814,6 +839,9 @@ export class DuelRenderer {
     ctx.fillRect(split, top - barH / 2, barX + barW - split, barH)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
     ctx.fillRect(barX, top - barH / 2 + 4, barW, barH * 0.28)
+    // Each end shows the shape of its player
+    drawPlayerMark(ctx, 0, barX + barH * 0.55, top, barH * 0.36, 'white', DEEP[0])
+    drawPlayerMark(ctx, 1, barX + barW - barH * 0.55, top, barH * 0.36, 'white', DEEP[1])
     ctx.restore()
     // The knot of the rope
     ctx.beginPath()
@@ -837,9 +865,11 @@ export class DuelRenderer {
       if (!(k >= 0 && k < 1)) continue
       const x = slot === 2 ? this.width / 2 : this.sideX(slot) + half / 2
       const y = slot === 2 ? this.height * 0.42 : this.height * 0.4
-      const grow = k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1
       ctx.globalAlpha = k < 0.75 ? 1 : (1 - k) / 0.25
-      ctx.font = slot === 2 ? BANNER_FONT : SMALL_BANNER_FONT
+      ctx.font = font(slot === 2 ? BANNER_PX : SMALL_BANNER_PX)
+      // Bigger text must still fit its side
+      const fit = Math.min(1, ((slot === 2 ? this.width : half) * 0.9) / ctx.measureText(b.text).width)
+      const grow = (k < 0.12 ? 0.6 + (k / 0.12) * 0.4 : 1) * fit
       ctx.save()
       ctx.translate(x, y)
       ctx.scale(grow, grow)

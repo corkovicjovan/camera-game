@@ -4,6 +4,8 @@ import {
   type BodyProfile, type CalStep, type StepMeter
 } from '../pose/calibration'
 import type { TrackedPerson } from '../pose/PoseDetector'
+import { PLAYER_COLORS } from '../renderer/playerMarks'
+import { settings } from './settings'
 import { t, type ShellKey } from '../i18n'
 
 /** Body shape is averaged this long before a player is matched to a saved profile. */
@@ -17,13 +19,18 @@ const GIVE_UP_MS = 20000
 /** The voice says the step again this often while it is not done. */
 const PROMPT_REPEAT_MS = 8000
 
-const PLAYER_COLORS = ['#4FA3FF', '#FF7EB6']
-
 /** `title` shows on the card (a key of src/i18n/en.ts); the voice says `say` in English. */
 const STEP_TEXT: Record<CalStep, { title: ShellKey; say: string }> = {
   tpose: { title: 'calib.tpose', say: 'Stand tall and hold your arms out like a T.' },
   reach: { title: 'calib.reach', say: 'Now reach up high, to the sky!' },
   swing: { title: 'calib.swing', say: 'Swing one arm forward and back, like you roll a ball.' }
+}
+/** "I play sitting down" (game/seated): the T-pose from a chair. */
+const SEATED_TPOSE = 'Sit tall and hold your arms out like a T.'
+
+/** The voice line of a step, for a seated kid too. */
+function stepSay(step: CalStep): string {
+  return step === 'tpose' && settings.get().seated ? SEATED_TPOSE : STEP_TEXT[step].say
 }
 
 type State = 'look' | 'welcome' | 'step' | 'between' | 'done'
@@ -93,7 +100,7 @@ export class CalibrationWizard {
       this.voice.stop()
       this.finish(this.seats.map(s => (s.known ? s.profile : null)))
     })
-    this.show('look', t('calib.look'))
+    this.show('look', t(settings.get().seated ? 'calib.look.seated' : 'calib.look'))
   }
 
   stop(): void {
@@ -149,8 +156,8 @@ export class CalibrationWizard {
           this.endStep(false, now)
           break
         }
-        this.title.textContent = this.seen ? t(STEP_TEXT[this.step!].title) : t('calib.stepBack')
-        if (this.seen) void this.voice.say(STEP_TEXT[this.step!].say, { repeatAfter: PROMPT_REPEAT_MS })
+        this.title.textContent = this.seen ? t(STEP_TEXT[this.step!].title) : t(settings.get().seated ? 'calib.moveBack' : 'calib.stepBack')
+        if (this.seen) void this.voice.say(stepSay(this.step!), { repeatAfter: PROMPT_REPEAT_MS })
         break
       case 'between':
         if (age > STEP_DONE_MS) this.nextStep(now)
@@ -207,7 +214,7 @@ export class CalibrationWizard {
     const index = this.steps.indexOf(this.step)
     this.show(this.step, t(STEP_TEXT[this.step].title), t('calib.step', { n: index + 1, total: this.steps.length }))
     this.drawBars()
-    void this.voice.say(STEP_TEXT[this.step].say, { interrupt: true })
+    void this.voice.say(stepSay(this.step), { interrupt: true })
   }
 
   /** The step is done for everyone (or given up): keep what was measured. */

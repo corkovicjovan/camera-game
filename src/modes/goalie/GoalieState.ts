@@ -135,6 +135,8 @@ export class GoalieState {
   presence = 1
   /** The numbers of the age preset, see levels.ts; set in reset(). The renderer reads the aim time. */
   tuning: Tuning = atLevel(LEVELS, 1)
+  /** Seated play (set in reset): every ball comes within arm reach, no step or dive. */
+  seated = false
 
   private nextShotAt = 0
   /** Side (-1 left, 1 right) and random spread (0-1) of the shot in the air. */
@@ -198,8 +200,9 @@ export class GoalieState {
   }
 
   /** A new round at the age preset `level`. */
-  reset(level: Level): void {
+  reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
+    this.seated = seated
     this.clock = 0
     this.score = 0
     this.shots = 0
@@ -377,9 +380,11 @@ export class GoalieState {
     if (this.shots <= 2) return 'easy'
     const kinds: ShotKind[] = ['high', 'side', 'low', 'easy', 'high', 'side']
     const { wideFromMs, curveFromMs } = this.tuning
-    if (this.clock >= wideFromMs) kinds.push('wide')
+    // A seated kid cannot step or dive: no wide shots
+    const wide = this.clock >= wideFromMs && !this.seated
+    if (wide) kinds.push('wide')
     if (this.clock >= curveFromMs && this.shots % 3 === 0) return 'curve'
-    if (this.clock >= wideFromMs && !this.wideSaid) return 'wide'
+    if (wide && !this.wideSaid) return 'wide'
     return kinds[Math.floor(Math.random() * kinds.length)]
   }
 
@@ -409,8 +414,14 @@ export class GoalieState {
         y = a.shoulderY + t * (v * 0.35)
         break
       case 'low':
-        x = a.hipX + side * t * (0.35 + u * 0.3)
-        y = a.hipY + t * (0.45 + v * 0.35)
+        if (this.seated) {
+          // Seated, the legs do not block: beside the lap, where the hands reach down to
+          x = a.hipX + side * t * (0.3 + u * 0.3)
+          y = a.hipY - t * (0.15 - v * 0.2)
+        } else {
+          x = a.hipX + side * t * (0.35 + u * 0.3)
+          y = a.hipY + t * (0.45 + v * 0.35)
+        }
         break
       case 'wide':
         // A step or a dive to the side
