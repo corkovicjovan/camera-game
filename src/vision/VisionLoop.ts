@@ -104,6 +104,8 @@ export class VisionLoop {
   masks = true
   /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
   lite = false
+  /** Party mode (vision/party): MoveNet finds the people; it makes no masks, so the layers are cut as in Lite. */
+  party = false
   /** Tracker id of the one person the layers show; null shows everyone (VisionSource.showOnly). */
   showOnly: number | null = null
   /** Called once when the pose rate stays low (see SLOW_HZ); null: no check. */
@@ -147,7 +149,7 @@ export class VisionLoop {
   }
 
   private plan(): LayerPlan {
-    return layerPlan({ runPose: this.runPose, lite: this.lite, masks: this.masks, camera: displayShowsCamera() })
+    return layerPlan({ runPose: this.runPose, lite: this.lite || this.party, masks: this.masks, camera: displayShowsCamera() })
   }
 
   private job(captured: number, plan: LayerPlan): FrameJob {
@@ -159,8 +161,8 @@ export class VisionLoop {
     // The clothes paint goes on the cut-out of Camera mode only, and needs the masks of the people
     const clothes = this.clothes && plan.camera && plan.source === 'mask' && this.clothesRate.take(captured)
     return {
-      timestamp: captured, pose: this.runPose, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0, faces: this.faces,
-      objects, clothes
+      timestamp: captured, pose: this.runPose, party: this.party, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0,
+      faces: this.faces, objects, clothes
     }
   }
 

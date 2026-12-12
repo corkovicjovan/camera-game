@@ -1,0 +1,46 @@
+TensorFlow.js and MoveNet files in Camera Games
+
+Camera Games serves these files only for Party mode (5 or 6 kids on a laptop or a TV). They
+are under the Apache License, Version 2.0, except seedrandom (MIT, below). The Apache license
+text is in LICENSE.txt next to this file.
+
+1. TensorFlow.js, built into /tfjs/tfjs-<hash>.js. The build removes the "https://" of the web
+   addresses in error messages and shader comments, and changes nothing else.
+   - @tensorflow/tfjs-core 4.22.0, Copyright Google LLC
+   - @tensorflow/tfjs-backend-webgl 4.22.0, Copyright Google LLC
+   - @tensorflow/tfjs-backend-cpu 4.22.0 (shared parts), Copyright Google LLC
+   - @tensorflow/tfjs-converter 4.22.0, Copyright Google LLC
+   - long 4.0.0, Copyright Daniel Wirtz, Apache License 2.0
+   - seedrandom 3.0.5, Copyright 2019 David Bau, MIT license (below)
+   Code: https://github.com/tensorflow/tfjs
+
+2. MoveNet MultiPose Lightning, version 1, TF.js format, Copyright Google LLC, in
+   /models/movenet/multipose/lightning/1/ (model.json and three weight files), from
+   https://tfhub.dev/google/tfjs-model/movenet/multipose/lightning/1 (served from Kaggle).
+   Model card: https://www.kaggle.com/models/google/movenet
+
+The SHA-256 of each model file is in scripts/models.mjs of the game's repository.
+The game's own code is under the MIT license (LICENSE in the repository).
+
+seedrandom license (MIT):
+
+Copyright 2019 David Bau.
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

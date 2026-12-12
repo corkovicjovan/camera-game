@@ -51,8 +51,13 @@ export const mode: ModeDefinition = {
         sounds.caught()
         renderer.burst(player, 'caught')
         renderer.shakeScreen(8, 260)
+        // Players 5 and 6 (Party mode) have no recorded name: "You moved!", and no line when out
+        if (state.solo || player.slot >= NAMES.length) {
+          if (player.lives > 0 || state.solo) void voice.say('You moved!')
+          return
+        }
         const name = NAMES[player.slot]
-        void voice.say(state.solo ? 'You moved!' : player.lives === 0 ? `${name} is out!` : `${name} moved!`)
+        void voice.say(player.lives === 0 ? `${name} is out!` : `${name} moved!`)
       },
       roundEnd(held, caught) {
         for (const p of held) {
@@ -63,7 +68,7 @@ export const mode: ModeDefinition = {
         if (caught.length === 0 && held.length > 0) void voice.say(state.solo ? 'Great freeze!' : 'Everyone froze!')
       },
       lazy(player) {
-        const line = state.solo ? 'Keep dancing!' : `${NAMES[player.slot]}, keep dancing!`
+        const line = state.solo || player.slot >= NAMES.length ? 'Keep dancing!' : `${NAMES[player.slot]}, keep dancing!`
         void voice.say(line, { repeatAfter: LAZY_REPEAT_MS })
       }
     }
@@ -121,7 +126,7 @@ export const mode: ModeDefinition = {
           rating,
           headline: tie
             ? { say: 'It’s a tie!', text: t('result.tie') }
-            : { say: `${NAMES[top.slot]} wins!`, text: t('result.wins', { name: playerName(top.slot) }) },
+            : { say: top.slot < NAMES.length ? `${NAMES[top.slot]} wins!` : 'You win!', text: t('result.wins', { name: playerName(top.slot) }) },
           headlineColor: tie ? undefined : COLORS[top.slot],
           cheer: tie
             ? { say: 'Great dancing, everyone!', text: t('greatDancing') }

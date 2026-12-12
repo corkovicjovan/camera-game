@@ -112,6 +112,8 @@ export interface VisionSummary {
   messageMs: number
   delegate: string
   model: string
+  /** The model that finds the people: 'mediapipe', or MoveNet and its TF.js backend in Party mode (vision/party). */
+  engine: string
   /** Lite profile (vision/lite): on or off, the setting, and why auto found the device slow. */
   lite: string
   maxPeople: number
@@ -182,6 +184,7 @@ class Stats {
   path = '-'
   delegate = '-'
   model = '-'
+  engine = '-'
   lite = '-'
   maxPeople = 1
   numPoses = 0
@@ -379,6 +382,7 @@ class Stats {
       messageMs: round(this.message.mean),
       delegate: this.delegate,
       model: this.model,
+      engine: this.engine,
       lite: this.lite,
       maxPeople: this.maxPeople,
       numPoses: this.numPoses,
@@ -435,6 +439,7 @@ class Stats {
     this.overlay.textContent =
       `vision: ${s.path} · draw ${s.drawFps.toFixed(1)} fps\n` + worker +
       `pose ${s.model} on ${s.delegate} · camera ${s.camera} · zoom ${s.zoom.toFixed(2)}x\n` +
+      `people found by ${s.engine} · maxPeople ${s.maxPeople}\n` +
       `Lite profile ${s.lite} · numPoses ${s.numPoses}\n` +
       `camera settings ${s.cameraSettings}\n` +
       `camera ${s.cameraFps.toFixed(1)} fps · pose ${s.poseHz.toFixed(1)} Hz · sil ${s.silhouetteHz.toFixed(1)} Hz\n` +

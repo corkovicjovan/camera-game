@@ -12,7 +12,10 @@ import { FIGURES, MOVE_IDS, MOVES, type MoveId } from './moves'
 import { LIVES, ROUNDS, SPEED_EVERY, type Player, type SimonState } from './SimonState'
 import { t } from './text'
 
-/** English player names for the voice, in the order of the player numbers. */
+/**
+ * English player names for the voice, in the order of the player numbers. Purple and Yellow
+ * (Party mode, players 5 and 6) have no recorded lines: the voice says no name for them (index.ts).
+ */
 export const NAMES = ['Blue', 'Pink', 'Green', 'Orange'] as const
 
 const GREEN = '#3DDC97'

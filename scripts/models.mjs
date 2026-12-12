@@ -18,6 +18,8 @@ import { dirname, join } from 'node:path'
 export const LICENSES = ['Apache-2.0']
 
 const MEDIAPIPE = 'https://storage.googleapis.com/mediapipe-models/'
+/** MoveNet MultiPose Lightning, TF.js format; tfhub.dev sends the files from Kaggle. */
+const MOVENET = 'https://tfhub.dev/google/tfjs-model/movenet/multipose/lightning/1/'
 
 /** `file` is the path in public/; the game loads it from the same path on its own origin. */
 export const MODELS = [
@@ -92,6 +94,37 @@ export const MODELS = [
     file: 'models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite',
     source: `${MEDIAPIPE}image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite`,
     sha256: 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  },
+  // MoveNet MultiPose Lightning (Google), the model of Party mode (src/pose/MoveNet.ts): up to
+  // 6 people and 17 points each in one run. A TF.js graph model: model.json and three weight
+  // files (9.45 MB). The game loads it only when a Party mode game starts (src/vision/party.ts).
+  {
+    file: 'models/movenet/multipose/lightning/1/model.json',
+    source: `${MOVENET}model.json?tfjs-format=file`,
+    sha256: '7d1875fc5508a0e094de7f4c6a9ab8037680fde8f1c8780da9b09d966983ae7a',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  },
+  {
+    file: 'models/movenet/multipose/lightning/1/group1-shard1of3.bin',
+    source: `${MOVENET}group1-shard1of3.bin?tfjs-format=file`,
+    sha256: '67b47c89fdec3307e0523e7e9854ea762e7e8f332c71e7a255d94eff96b37f7c',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  },
+  {
+    file: 'models/movenet/multipose/lightning/1/group1-shard2of3.bin',
+    source: `${MOVENET}group1-shard2of3.bin?tfjs-format=file`,
+    sha256: '44e8bcd60443be39f69c53242324bdf1ef7e19a934816097e00f05792c71baa5',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  },
+  {
+    file: 'models/movenet/multipose/lightning/1/group1-shard3of3.bin',
+    source: `${MOVENET}group1-shard3of3.bin?tfjs-format=file`,
+    sha256: 'bebbeadc125f787f07948865c88d1a998d9f3fc1f67e1ecaa7e76f8e5fdf8bf0',
     license: 'Apache-2.0',
     retrieved: '2026-12-12'
   }

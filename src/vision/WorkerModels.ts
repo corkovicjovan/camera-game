@@ -15,6 +15,7 @@ export type ToWorker =
   | { type: 'objects'; id: number }
   | { type: 'toy'; id: number }
   | { type: 'clothes'; id: number }
+  | { type: 'party'; id: number; count: number }
   /** Toy Hero: one picture of the view to cut the toy out of; the bitmap is moved, not copied. */
   | { type: 'cut'; id: number; bitmap: ImageBitmap; x: number; y: number }
   | { type: 'forget' }
@@ -138,6 +139,11 @@ export class WorkerModels implements ModelHost {
 
   loadClothes(): Promise<Delegate | '-'> {
     return this.call({ type: 'clothes' })
+  }
+
+  /** TF.js and MoveNet load in the worker, with the WebGL2 of its OffscreenCanvas. */
+  loadParty(count: number): Promise<string> {
+    return this.call({ type: 'party', count })
   }
 
   /** The picture goes to the worker as an ImageBitmap; the worker runs the model between two frames. */
