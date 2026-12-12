@@ -10,25 +10,60 @@ const tintCtx = tint.getContext('2d')!
 const composite = document.createElement('canvas')
 const compositeCtx = composite.getContext('2d')!
 
-/** The small silhouette in one color, for a halo. The canvas is shared: draw it before the next call. */
+/** Free pixels of the halo canvas on each side of the small silhouette, room for the halo. */
+const HALO_MARGIN = 3
+/**
+ * The halo is the small silhouette drawn again, shifted around each ring: [distance in
+ * silhouette pixels, alpha of each copy]. The outer ring is fainter, so the halo fades out.
+ */
+const HALO_RINGS: readonly (readonly [number, number])[] = [[1, 0.2], [2, 0.1]]
+const HALO_STEPS = 12
+
+/**
+ * The small silhouette grown by about two of its pixels and faded at the edge, in one color:
+ * the halo. The shifted copies also soften the steps of the low-res silhouette, which an
+ * upscale alone shows as blocks on a big screen. The canvas has HALO_MARGIN more pixels on
+ * each side than the silhouette; draw it `haloPad` past each side of the picture. The canvas
+ * is shared: draw it before the next call.
+ */
 export function tintGlow(glowCanvas: HTMLCanvasElement, color: string): HTMLCanvasElement {
-  if (tint.width !== glowCanvas.width || tint.height !== glowCanvas.height) {
-    tint.width = glowCanvas.width
-    tint.height = glowCanvas.height
+  const width = glowCanvas.width + HALO_MARGIN * 2
+  const height = glowCanvas.height + HALO_MARGIN * 2
+  if (tint.width !== width || tint.height !== height) {
+    tint.width = width
+    tint.height = height
+  } else {
+    tintCtx.clearRect(0, 0, width, height)
   }
-  tintCtx.globalCompositeOperation = 'copy'
-  tintCtx.drawImage(glowCanvas, 0, 0)
+  tintCtx.globalCompositeOperation = 'source-over'
+  for (const [distance, alpha] of HALO_RINGS) {
+    tintCtx.globalAlpha = alpha
+    for (let k = 0; k < HALO_STEPS; k++) {
+      const angle = (k / HALO_STEPS) * Math.PI * 2
+      tintCtx.drawImage(glowCanvas, HALO_MARGIN + Math.cos(angle) * distance, HALO_MARGIN + Math.sin(angle) * distance)
+    }
+  }
+  tintCtx.globalAlpha = 1
+  tintCtx.drawImage(glowCanvas, HALO_MARGIN, HALO_MARGIN)
   tintCtx.globalCompositeOperation = 'source-in'
   tintCtx.fillStyle = color
-  tintCtx.fillRect(0, 0, tint.width, tint.height)
+  tintCtx.fillRect(0, 0, width, height)
   return tint
+}
+
+/**
+ * How far the halo of `tintGlow` reaches past each side of the picture, for a picture drawn
+ * `height` tall: the halo lies exactly around the body, also off the middle of the view.
+ */
+export function haloPad(glowCanvas: HTMLCanvasElement, height: number): number {
+  return (HALO_MARGIN * height) / glowCanvas.height
 }
 
 /**
  * Draws the mirrored player cut out of the camera picture, with a soft colored halo: the
  * Camera display mode. Games call `drawPlayer` (renderer/player), which picks the mode.
- * The halo is the 64 px silhouette upscaled with smoothing, so it costs one tiny fill
- * instead of a blur filter.
+ * The halo is the 64 px silhouette grown and softened at that size (`tintGlow`), then
+ * upscaled with smoothing, so it costs a few tiny draws instead of a blur filter.
  */
 export function drawBody(
   ctx: CanvasRenderingContext2D,
@@ -43,7 +78,7 @@ export function drawBody(
   tintGlow(glowCanvas, glowColor)
 
   const width = (bodyCanvas.width / bodyCanvas.height) * height
-  const pad = height * 0.05
+  const pad = haloPad(glowCanvas, height)
 
   ctx.save()
   // Mirror so that moving right moves the player right on screen
@@ -57,7 +92,7 @@ export function drawBody(
   } else {
     // Growing the body: put halo and body together at body size, then stretch once.
     // A stretched full-screen draw is the most expensive thing in a frame.
-    const bodyPad = Math.round(bodyCanvas.height * 0.05)
+    const bodyPad = Math.round(haloPad(glowCanvas, bodyCanvas.height))
     const w = bodyCanvas.width + bodyPad * 2
     const h = bodyCanvas.height + bodyPad * 2
     if (composite.width !== w || composite.height !== h) {

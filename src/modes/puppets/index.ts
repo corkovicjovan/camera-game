@@ -3,6 +3,7 @@ import { PuppetRenderer } from './PuppetRenderer'
 import { PuppetState } from './PuppetState'
 import { PuppetSounds } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 export const mode: ModeDefinition = {
   create(context) {
@@ -21,6 +22,7 @@ export const mode: ModeDefinition = {
 
       reset() {
         state.reset(context.level)
+        simProgress('snacks eaten', 1, () => state.eatenCount)
       },
 
       onPose(frame) {

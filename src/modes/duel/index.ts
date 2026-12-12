@@ -4,6 +4,7 @@ import { DuelState, type DuelEvents } from './DuelState'
 import { playFreeze, playGold, playHurry, playPop, playSpiky, playTick, playVictory } from './sounds'
 import { playerName } from '../../i18n'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** Stars on the game-over panel, by the winner's score. Real kids pop fewer than the simulator. */
 const RATING_SCORES = [15, 35, 60]
@@ -66,6 +67,7 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
     reset() {
       state.reset(context.level)
       renderer.clearEffects()
+      simProgress('balloons popped', 1, () => state.players[0].pops + state.players[1].pops)
     },
 
     onPose(frame, now) {

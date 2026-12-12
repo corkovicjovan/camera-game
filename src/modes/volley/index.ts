@@ -3,6 +3,7 @@ import { coverRect } from '../../renderer/body'
 import { playerName } from '../../i18n'
 import { COLORS, VolleyRenderer } from './VolleyRenderer'
 import { t } from './text'
+import { simProgress } from '../progress'
 import { VolleyState, type VolleyEvents } from './VolleyState'
 import { playCheer, playHit, playHurry, playLand, playMiss, playNet, playParty, playPoint, playServe, playTick, playWall } from './sounds'
 
@@ -27,6 +28,8 @@ export const soloMode: ModeDefinition = {
 function createVolley(context: ModeContext, solo: boolean): ModeInstance {
   const { ctx, audio, body, cameraAspect, best } = context
   const renderer = new VolleyRenderer(ctx, body, cameraAspect)
+  /** Hits on the ball this round, for the simulator check. */
+  let hits = 0
 
   const events: VolleyEvents = {
     serve(server, ball) {
@@ -34,6 +37,7 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       renderer.ring(ball.x, ball.y, ball.r, COLORS[server])
     },
     hit(player, ball, power) {
+      hits++
       playHit(audio, player, power)
       renderer.hitBurst(ball, COLORS[player], power)
       if (power > 0.6) renderer.shakeScreen(3, 120)
@@ -101,6 +105,8 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
     reset() {
       state.reset(context.level)
       renderer.clearEffects()
+      hits = 0
+      simProgress('ball hits', 1, () => hits)
       if (import.meta.env.DEV) {
         // For scripted tests with ?sim: read the balls and map screen points to camera points.
         // Both volley modes exist from the start; the handle points at the one that runs.

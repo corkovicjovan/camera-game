@@ -8,6 +8,7 @@ import { RunnerSave } from './save'
 import { RunnerSounds } from './sounds'
 import { themeAt, THEMES } from './themes'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 const COIN_COLORS = ['#FFD700', '#FFA500', '#FFF3A0']
 const POOF_COLORS = ['#FFFFFF', '#FFD23F', '#FF9EBB', '#8FD3FE']
@@ -45,6 +46,8 @@ export const mode: ModeDefinition = {
     /** The coins of this run are in the shop bank. */
     let banked = false
     let land = 0
+    /** Jumps, rolls and lane changes this run, for the simulator check. */
+    let moves = 0
     // With ?sim, test scripts can set up a scene, e.g. runner.powers.magnet = 10 or runnerInput.baseHipY
     if (window.sim) Object.assign(window, { runner: world, runnerInput: input, runnerSave: save })
 
@@ -89,6 +92,8 @@ export const mode: ModeDefinition = {
         missions.start(context.level, world.tuning)
         banked = false
         land = 0
+        moves = 0
+        simProgress('jumps, rolls and lane changes', 1, () => moves)
         lastPose = performance.now()
         renderer.preload()
       },
@@ -118,6 +123,7 @@ export const mode: ModeDefinition = {
         }
         const events = world.update(deltaTime * world.pace, input)
 
+        if (events.jumped || events.rolled || events.laneChanged) moves++
         if (events.coins > 0) sounds.coin(now)
         if (events.sparkles.length > 0) renderer.burst(events.sparkles, COIN_COLORS, 8, 7)
         if (events.jumped) sounds.jump()

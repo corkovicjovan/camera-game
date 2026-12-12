@@ -1,5 +1,5 @@
 import { drawAvatars, loadAvatar, type Costume } from './avatar'
-import { drawBody, tintGlow, type BodyLayers } from './body'
+import { drawBody, haloPad, tintGlow, type BodyLayers } from './body'
 import { t } from '../i18n'
 
 /**
@@ -210,7 +210,7 @@ function drawShadow(
 
   const halo = tintGlow(glowCanvas, color)
   const width = (bodyCanvas.width / bodyCanvas.height) * height
-  const pad = height * 0.05
+  const pad = haloPad(glowCanvas, height)
   ctx.save()
   // Mirror so that moving right moves the player right on screen
   ctx.translate(centerX, 0)

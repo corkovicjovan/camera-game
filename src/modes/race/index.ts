@@ -6,6 +6,7 @@ import { PHOTO_FINISH_S, RaceState, TRACK_M, type RaceEvents } from './RaceState
 import { playClear, playFinish, playJump, playPhoto, playStep, playTrip } from './sounds'
 import { formatNumber, playerName } from '../../i18n'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /**
  * Test hook, only with `?sim` in the address. The stick figures cannot lift their knees, so
@@ -135,6 +136,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       renderer.clearEffects()
       simHurdle[0] = simHurdle[1] = -1
       if (solo) state.ghost = loadGhost(context.level)
+      simProgress('meters run', 20, () => Math.max(...state.runners.map((r) => r.distance)))
     },
 
     onPose({ players, timestamp }) {

@@ -1,8 +1,8 @@
 import { POINT_PARTS, type BodyPart } from '../../game/bodyPoints'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
-import { artImage, preloadArt } from '../../game/art'
-import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { artImage, preloadArt, Scene } from '../../game/art'
+import { BACK_BOTTOM, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { COMBO_BONUS_FROM, GROW_MS, ROUND_MS, WOBBLE_MS, type BodyBopState, type Bubble } from './BodyBopState'
 import { lang } from '../../i18n'
 import { t } from './text'
@@ -62,13 +62,14 @@ function easeOutBack(k: number): number {
   return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2)
 }
 
-/** Draws the sky, the player, the rings on the called part, the bubbles, the effects and the HUD. */
+/** Draws the meadow, the player, the rings on the called part, the bubbles, the effects and the HUD. */
 export class BodyBopRenderer {
   private width = 0
   /** The top of the score: below the Back button, in CSS pixels. */
   private hudTop = BACK_BOTTOM + 8
   private height = 0
-  private background: HTMLCanvasElement | null = null
+  /** The sunny meadow of Catch the Stars, a little lighter, so the bubbles and the player stand out. */
+  private readonly scene = new Scene('stars-day', 'stars-day-portrait', { wash: 'rgba(255, 255, 255, 0.2)' })
   private readonly bubbles = new Map<BodyPart, HTMLCanvasElement>()
   /** Parts whose bubble sprite is made from the painted bubble (public/art/objects/bop-<part>.webp). */
   private readonly paintedBubbles = new Set<BodyPart>()
@@ -102,7 +103,10 @@ export class BodyBopRenderer {
     this.width = view.width
     this.height = view.height
     this.hudTop = view.safe.top + BACK_BOTTOM + 8
-    this.background = createLayer(view, paintSky, { margin: MARGIN, opaque: true })
+    this.scene.setLayer(view, (ctx, width, height) => {
+      if (!this.scene.paint(ctx, 0, 0, width, height, 0.7)) paintSky(ctx, width, height)
+      paintBubbles(ctx, width, height)
+    }, { margin: MARGIN, opaque: true })
     preloadArt(...PARTS.map(bubbleArt))
   }
 
@@ -183,7 +187,8 @@ export class BodyBopRenderer {
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
-    if (this.background) drawLayer(ctx, this.background, -MARGIN, -MARGIN)
+    const background = this.scene.layer
+    if (background) drawLayer(ctx, background, -MARGIN, -MARGIN)
 
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     const glow = state.called ? PART_COLORS[state.called] : 'rgba(255, 255, 255, 0.9)'
@@ -386,7 +391,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.roundRect(x, y, w, h, h / 2)
 }
 
-/** A light sky with soft round bubbles; calm in the middle where the player stands. */
+/** A light sky and a floor, until the painted scene has loaded. */
 function paintSky(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   const sky = ctx.createLinearGradient(0, 0, 0, height)
   sky.addColorStop(0, '#7FD3FF')
@@ -399,7 +404,10 @@ function paintSky(ctx: CanvasRenderingContext2D, width: number, height: number):
   ctx.beginPath()
   ctx.ellipse(width / 2, height * 1.05, width * 0.8, height * 0.16, 0, 0, Math.PI * 2)
   ctx.fill()
-  // Soft background bubbles near the edges
+}
+
+/** Soft round bubbles near the edges; calm in the middle where the player stands. */
+function paintBubbles(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   const unit = Math.min(width, height)
   const spots = [[0.07, 0.3, 0.09], [0.16, 0.62, 0.05], [0.9, 0.22, 0.07], [0.86, 0.58, 0.1], [0.04, 0.85, 0.06], [0.96, 0.86, 0.05]]
   ctx.lineWidth = 3

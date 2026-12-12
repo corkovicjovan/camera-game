@@ -3,6 +3,7 @@ import { WipeRenderer } from './WipeRenderer'
 import { PICTURES_PER_ROUND, WipeState, type WipeEvents } from './WipeState'
 import { playCover, playMelt, playReveal, playSqueak } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** One squeak per this many ms at most while a hand wipes. */
 const SQUEAK_MS = 140
@@ -62,6 +63,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         renderer.clearEffects()
+        simProgress('pictures uncovered', 1, () => state.found)
       },
 
       onPose(frame, now) {

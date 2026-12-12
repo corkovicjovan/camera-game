@@ -3,6 +3,7 @@ import { FlapRenderer } from './FlapRenderer'
 import { FlapState, type FlapEvents } from './FlapState'
 import { playBigStar, playBump, playFlap, playStar, playTick } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [10, 25, 40]
@@ -72,6 +73,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         renderer.clearEffects()
+        simProgress('stars caught', 1, () => state.stars)
       },
 
       onPose(frame, now) {

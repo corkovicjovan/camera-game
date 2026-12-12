@@ -3,6 +3,7 @@ import { BeatRenderer } from './BeatRenderer'
 import { BeatState, type BeatEvents } from './BeatState'
 import { playBeat, playBump, playCombo, playCut, playMiss, playPart } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** Stars on the game-over panel, by the share of blocks cut. */
 const RATING_SHARES = [0.35, 0.6, 0.85]
@@ -70,6 +71,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         renderer.clearEffects()
+        simProgress('blocks cut', 1, () => state.cuts)
       },
 
       onPose(frame, now) {

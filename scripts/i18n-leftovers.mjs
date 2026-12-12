@@ -19,7 +19,7 @@ import { spokenTexts } from './voice/spoken.mjs'
 /** Files that hold text for developers or the voice only. */
 const SKIP_FILES = new Set(['src/audio/voiceLines.generated.ts'])
 
-/** Calls whose string arguments never show: DOM names, storage keys, logging. */
+/** Calls whose string arguments never show: DOM names, storage keys, logging, the simulator check (simProgress). */
 const QUIET_CALLS = new Set([
   'querySelector', 'querySelectorAll', 'getElementById', 'createElement', 'createElementNS', 'closest', 'matches',
   'addEventListener', 'removeEventListener', 'dispatchEvent', 'toggleAttribute', 'getAttribute', 'hasAttribute', 'removeAttribute',
@@ -27,7 +27,7 @@ const QUIET_CALLS = new Set([
   'loadSetting', 'saveSetting', 'matchMedia', 'getContext', 'postMessage', 'createLinearGradient', 'createRadialGradient',
   'fetch', 'artUrl', 'spriteUrl', 'cardArtUrl', 'require', 'import', 'has', 'get', 'set', 'delete', 'insertAdjacentHTML',
   'replace', 'replaceAll', 'split', 'join', 'startsWith', 'endsWith', 'includes', 'indexOf', 'test', 'exec', 'match',
-  'warn', 'error', 'log', 'info', 'debug', 'assert', 'Symbol', 'RegExp', 'mark', 'measure'
+  'warn', 'error', 'log', 'info', 'debug', 'assert', 'Symbol', 'RegExp', 'mark', 'measure', 'simProgress'
 ])
 /**
  * Calls and fields that put their text on the screen. A text there is reported even when the

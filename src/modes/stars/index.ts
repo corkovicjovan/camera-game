@@ -4,6 +4,7 @@ import { Scene } from '../../game/art'
 import { StarsRenderer, type PlayerView } from './StarsRenderer'
 import { GameState, RUSH_MS } from './StarsState'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** Time constant for smoothing the drawn player between pose updates. */
 const VIEW_SMOOTHING_MS = 70
@@ -26,6 +27,8 @@ function create(roundMs: number | null) {
     let screenShape = 1
     let lastRender = performance.now()
     let lastTick = Infinity
+    /** Good things caught this round, for the simulator check. */
+    let catches = 0
 
     function result(): RoundResult {
       const rating = RUSH_STARS.filter((at) => state.score >= at).length as RoundResult['rating']
@@ -47,6 +50,8 @@ function create(roundMs: number | null) {
       reset() {
         state.reset(context.level)
         lastTick = Infinity
+        catches = 0
+        simProgress('things caught', 1, () => catches)
       },
 
       onPose({ players: [person] }) {
@@ -69,6 +74,7 @@ function create(roundMs: number | null) {
         const { caught, missed, milestone, powerUpCollected, shieldBlocked, ended } = state.update(deltaTime, now)
 
         if (caught.length > 0) {
+          catches += caught.length
           audio.playCatch()
           renderer.triggerShake(3, 100)
           for (const obj of caught) {
