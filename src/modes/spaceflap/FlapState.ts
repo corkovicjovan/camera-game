@@ -4,12 +4,16 @@ import { FRAME_MS } from '../../game/types'
 import { LM, MIN_HAND_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect, type Rect } from '../../renderer/body'
 import { LEVELS as AGES, type Tuning } from './levels'
+import { PuffFlap } from './puff'
 
 /*
  * Space Flap rules. The player is a rocket bird in space. Both arms flapping down lift the bird,
  * arms held out to the side glide, and leaning (or a step) to a side steers. Stars and big stars
  * float in from the right; space rocks make the bird dizzy for a moment. Nothing ends the round
  * early: it is gentle for small kids, and the clock is the only end.
+ *
+ * Space Flap: Puff (the menu card spaceflap-puff) plays the same game with the face: each puff
+ * of the cheeks is a flap, a held puff glides (puff.ts), and the arms only move the wings.
  */
 
 export const ROUND_MS = 60_000
@@ -135,6 +139,8 @@ export class FlapState {
   readonly things: Thing[] = []
   /** 1 while the player is in view, eases to 0 while they are gone. */
   presence = 1
+  /** Space Flap: Puff: the cheeks fly the bird, not the arms; null in the arm game. */
+  puff: PuffFlap | null = null
   /** Game ms of the last flap, and since when the bird sits on the ground. */
   lastFlapAt = 0
   groundSince = 0
@@ -211,10 +217,16 @@ export class FlapState {
 
   /**
    * A new round at the age preset `age` (the in-round `level` is another thing: 1 to LEVELS);
-   * `seated` for a kid who plays sitting down.
+   * `seated` for a kid who plays sitting down; `puff` for Space Flap: Puff.
    */
-  reset(age: Age, seated = false): void {
+  reset(age: Age, seated = false, puff = false): void {
     this.tuning = atLevel(AGES, age)
+    if (puff) {
+      this.puff ??= new PuffFlap()
+      this.puff.reset()
+    } else {
+      this.puff = null
+    }
     this.leanGain = seated ? SEATED_LEAN_GAIN : LEAN_GAIN
     this.clock = 0
     this.score = 0
@@ -243,8 +255,12 @@ export class FlapState {
     for (const t of this.things) t.active = false
   }
 
-  /** A new pose: arm swings make lift, arms out glide, the body and its lean steer. */
-  setPlayer(person: TrackedPerson | null, aspect: number, now: number): void {
+  /**
+   * A new pose: arm swings make lift, arms out glide, the body and its lean steer. In Space
+   * Flap: Puff, `face` (the blendshape scores of the player's face, null without one) flies
+   * instead of the arms.
+   */
+  setPlayer(person: TrackedPerson | null, aspect: number, now: number, face: Readonly<Record<string, number>> | null = null): void {
     if (!person) return
     const rect = coverRect(this.width, this.height, aspect)
     const lm = person.landmarks
@@ -253,7 +269,9 @@ export class FlapState {
     const right = armAngle(person, LM.rightShoulder, LM.rightWrist, rect)
     const fresh = now - this.poseAt < MAX_FRAME_GAP_MS
     this.poseAt = now
-    if (fresh && left !== null && right !== null && this.armLeft !== null && this.armRight !== null) {
+    // The game clock runs from the first update of the round: before it, the face is the calm face
+    if (this.puff) this.pendingLift += this.puff.face(face, this.clock > 0)
+    else if (fresh && left !== null && right !== null && this.armLeft !== null && this.armRight !== null) {
       const downLeft = this.armLeft - left
       const downRight = this.armRight - right
       if (downLeft > ARM_NOISE && downRight > ARM_NOISE) this.pendingLift += (downLeft + downRight) / 2
@@ -264,7 +282,7 @@ export class FlapState {
     const b = this.bird
     if (left !== null) b.wingLeft = left
     if (right !== null) b.wingRight = right
-    b.gliding = left !== null && right !== null &&
+    b.gliding = this.puff ? this.puff.puffing : left !== null && right !== null &&
       left > GLIDE_MIN && left < GLIDE_MAX && right > GLIDE_MIN && right < GLIDE_MAX
 
     // Steer: where the body stands, plus the lean of the shoulders over the hips

@@ -35,6 +35,8 @@ export type VoiceLineId =
   | 'intro.rps'
   | 'intro.rps_duo'
   | 'intro.peekaboo'
+  | 'intro.funnyfaces'
+  | 'intro.spaceflap_puff'
   | 'start.rotate'
   | 'start.rotate_friends'
   | 'start.rotate_arms'
@@ -70,6 +72,9 @@ export type VoiceLineId =
   | 'find.puppets.2'
   | 'find.peekaboo'
   | 'find.peekaboo.2'
+  | 'find.funnyfaces'
+  | 'find.funnyfaces.2'
+  | 'find.spaceflap_puff'
   | 'find.rps'
   | 'find.rps.2'
   | 'find.rps_duo'
@@ -275,6 +280,25 @@ export type VoiceLineId =
   | 'peek.found.3'
   | 'over.peekaboo'
   | 'over.peekaboo_game'
+  | 'face.calm'
+  | 'face.mouth'
+  | 'face.mouth.2'
+  | 'face.smile'
+  | 'face.smile.2'
+  | 'face.puff'
+  | 'face.puff.2'
+  | 'face.eyes'
+  | 'face.eyes.2'
+  | 'face.brows'
+  | 'face.brows.2'
+  | 'face.surprise'
+  | 'face.surprise.2'
+  | 'face.great'
+  | 'face.great.2'
+  | 'face.great.3'
+  | 'face.next'
+  | 'over.funny_faces'
+  | 'over.face_champion'
   | 'bop.hand'
   | 'bop.hands'
   | 'bop.head'
@@ -392,6 +416,10 @@ export type VoiceLineId =
   | 'spaceflap.level'
   | 'spaceflap.ten'
   | 'spaceflap.twenty'
+  | 'spaceflap.puff_start'
+  | 'spaceflap.puff_start.2'
+  | 'spaceflap.puff'
+  | 'spaceflap.puff.2'
   | 'over.star_catcher'
   | 'beat.ten'
   | 'beat.twenty'
@@ -494,6 +522,9 @@ export type VoiceLineId =
   | 'tutorial.peekaboo.goal'
   | 'tutorial.peekaboo.move'
   | 'tutorial.peekaboo.tip'
+  | 'tutorial.funnyfaces.goal'
+  | 'tutorial.funnyfaces.move'
+  | 'tutorial.funnyfaces.tip'
   | 'tutorial.playroom.goal'
   | 'tutorial.playroom.move'
   | 'tutorial.playroom.tip'
@@ -525,6 +556,7 @@ export type VoiceLineId =
   | 'tutorial.goalie.tip'
   | 'tutorial.spaceflap.goal'
   | 'tutorial.spaceflap.move'
+  | 'tutorial.spaceflap_puff.move'
   | 'tutorial.bowling_solo.goal'
   | 'tutorial.bowling_solo.move'
   | 'tutorial.bowling_solo.tip'
@@ -637,6 +669,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "rock paper scissors. rock, paper, scissors, shoot! beat the robot": [{"id": "intro.rps", "file": "voice/en/intro.rps.b8f8bb0e.mp3", "ms": 3412}],
   "rock paper scissors duel. rock, paper, scissors, shoot! beat your friend": [{"id": "intro.rps_duo", "file": "voice/en/intro.rps_duo.85cd3c72.mp3", "ms": 3703}],
   "peekaboo. hide behind your hands, then peek out": [{"id": "intro.peekaboo", "file": "voice/en/intro.peekaboo.55546df1.mp3", "ms": 2512}],
+  "funny faces. copy the funny faces: smile, puff, open wide": [{"id": "intro.funnyfaces", "file": "voice/en/intro.funnyfaces.cce0ff6f.mp3", "ms": 3423}],
+  "space flap: puff. puff your cheeks to fly. lean to steer. pop the stars": [{"id": "intro.spaceflap_puff", "file": "voice/en/intro.spaceflap_puff.ec470e81.mp3", "ms": 3573}],
   "turn your phone sideways, so you both fit": [{"id": "start.rotate", "file": "voice/en/start.rotate.ebe47e07.mp3", "ms": 2087}],
   "turn your phone sideways, so your friends fit too": [{"id": "start.rotate_friends", "file": "voice/en/start.rotate_friends.cf8c0b0b.mp3", "ms": 2462}],
   "turn your phone sideways, so your arms fit": [{"id": "start.rotate_arms", "file": "voice/en/start.rotate_arms.4314b9ff.mp3", "ms": 2198}],
@@ -661,6 +695,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera sees you from head to feet. friends can play too": [{"id": "find.simon", "file": "voice/en/find.simon.b2c9ec2d.mp3", "ms": 4086}, {"id": "find.simon.2", "file": "voice/en/find.simon.2.f2f167ed.mp3", "ms": 3114}],
   "hold up your hands so the camera can see them": [{"id": "find.puppets", "file": "voice/en/find.puppets.df89cb5c.mp3", "ms": 2346}, {"id": "find.puppets.2", "file": "voice/en/find.puppets.2.2c145435.mp3", "ms": 2236}],
   "stand where the camera sees your face and your hands. a friend can play too": [{"id": "find.peekaboo", "file": "voice/en/find.peekaboo.bb7ec693.mp3", "ms": 3915}, {"id": "find.peekaboo.2", "file": "voice/en/find.peekaboo.2.8af52b56.mp3", "ms": 2584}],
+  "stand where the camera sees your face. a friend can play too": [{"id": "find.funnyfaces", "file": "voice/en/find.funnyfaces.14f8367c.mp3", "ms": 3246}, {"id": "find.funnyfaces.2", "file": "voice/en/find.funnyfaces.2.2b3f2518.mp3", "ms": 2234}],
+  "stand where the camera sees your face and your shoulders": [{"id": "find.spaceflap_puff", "file": "voice/en/find.spaceflap_puff.034783fb.mp3", "ms": 2813}],
   "sit close and hold one hand up near the camera": [{"id": "find.rps", "file": "voice/en/find.rps.2497e901.mp3", "ms": 2485}, {"id": "find.rps.2", "file": "voice/en/find.rps.2.5f9066c3.mp3", "ms": 2296}],
   "two players: sit side by side, blue on the left, pink on the right. hold one hand up each": [{"id": "find.rps_duo", "file": "voice/en/find.rps_duo.3454ba31.mp3", "ms": 4370}, {"id": "find.rps_duo.2", "file": "voice/en/find.rps_duo.2.93069ad8.mp3", "ms": 3743}],
   "step back so the camera sees all of you": [{"id": "find.runner", "file": "voice/en/find.runner.eaa494c9.mp3", "ms": 2170}, {"id": "find.runner.2", "file": "voice/en/find.runner.2.2816d833.mp3", "ms": 2403}],
@@ -803,6 +839,17 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "peekaboo! i see you": [{"id": "peek.found", "file": "voice/en/peek.found.c8264aab.mp3", "ms": 1044}, {"id": "peek.found.2", "file": "voice/en/peek.found.2.166f0f6d.mp3", "ms": 1084}, {"id": "peek.found.3", "file": "voice/en/peek.found.3.1120e238.mp3", "ms": 1535}],
   "peekaboo": [{"id": "over.peekaboo", "file": "voice/en/over.peekaboo.f19dc127.mp3", "ms": 620}],
   "what a great game of peekaboo": [{"id": "over.peekaboo_game", "file": "voice/en/over.peekaboo_game.f54f48d7.mp3", "ms": 1437}],
+  "look at me with a calm face": [{"id": "face.calm", "file": "voice/en/face.calm.ffc309e2.mp3", "ms": 2264}],
+  "open your mouth wide": [{"id": "face.mouth", "file": "voice/en/face.mouth.2b329103.mp3", "ms": 990}, {"id": "face.mouth.2", "file": "voice/en/face.mouth.2.a6f63ea5.mp3", "ms": 1918}],
+  "show me a big smile": [{"id": "face.smile", "file": "voice/en/face.smile.a2269912.mp3", "ms": 1096}, {"id": "face.smile.2", "file": "voice/en/face.smile.2.db61e310.mp3", "ms": 1285}],
+  "puff up your cheeks": [{"id": "face.puff", "file": "voice/en/face.puff.8026c8d1.mp3", "ms": 994}, {"id": "face.puff.2", "file": "voice/en/face.puff.2.baac5e25.mp3", "ms": 1710}],
+  "close your eyes": [{"id": "face.eyes", "file": "voice/en/face.eyes.07b03404.mp3", "ms": 922}, {"id": "face.eyes.2", "file": "voice/en/face.eyes.2.f6b9cb45.mp3", "ms": 1021}],
+  "raise your eyebrows": [{"id": "face.brows", "file": "voice/en/face.brows.fee2e81d.mp3", "ms": 948}, {"id": "face.brows.2", "file": "voice/en/face.brows.2.87dc0291.mp3", "ms": 1139}],
+  "make a surprised face": [{"id": "face.surprise", "file": "voice/en/face.surprise.2ba31868.mp3", "ms": 1143}, {"id": "face.surprise.2", "file": "voice/en/face.surprise.2.1b163b4f.mp3", "ms": 1365}],
+  "great face": [{"id": "face.great", "file": "voice/en/face.great.d372301c.mp3", "ms": 685}, {"id": "face.great.2", "file": "voice/en/face.great.2.2232b7ee.mp3", "ms": 1000}, {"id": "face.great.3", "file": "voice/en/face.great.3.02ee025a.mp3", "ms": 1065}],
+  "let's try another face": [{"id": "face.next", "file": "voice/en/face.next.7f5cdabd.mp3", "ms": 1192}],
+  "what funny faces": [{"id": "over.funny_faces", "file": "voice/en/over.funny_faces.d47c2f45.mp3", "ms": 1066}],
+  "you are a funny face champion": [{"id": "over.face_champion", "file": "voice/en/over.face_champion.75f1e44f.mp3", "ms": 1618}],
   "hand": [{"id": "bop.hand", "file": "voice/en/bop.hand.cda23a15.mp3", "ms": 628}],
   "hands": [{"id": "bop.hands", "file": "voice/en/bop.hands.f9eb94b2.mp3", "ms": 694}],
   "head": [{"id": "bop.head", "file": "voice/en/bop.head.56ac478d.mp3", "ms": 580}],
@@ -900,6 +947,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "level {n}! more stars": [{"id": "spaceflap.level", "file": "voice/en/spaceflap.level.cffc4dac.mp3", "ms": 1281}],
   "ten stars in a row": [{"id": "spaceflap.ten", "file": "voice/en/spaceflap.ten.4d32ca68.mp3", "ms": 1060}],
   "twenty stars in a row! wow": [{"id": "spaceflap.twenty", "file": "voice/en/spaceflap.twenty.abef7850.mp3", "ms": 1401}],
+  "puff your cheeks to fly up": [{"id": "spaceflap.puff_start", "file": "voice/en/spaceflap.puff_start.e45cb99e.mp3", "ms": 1312}, {"id": "spaceflap.puff_start.2", "file": "voice/en/spaceflap.puff_start.2.24036e35.mp3", "ms": 1627}],
+  "puff, puff, puff": [{"id": "spaceflap.puff", "file": "voice/en/spaceflap.puff.c3f73cae.mp3", "ms": 963}, {"id": "spaceflap.puff.2", "file": "voice/en/spaceflap.puff.2.5ec66aab.mp3", "ms": 1457}],
   "star catcher": [{"id": "over.star_catcher", "file": "voice/en/over.star_catcher.3ea1be72.mp3", "ms": 1078}],
   "ten in a row": [{"id": "beat.ten", "file": "voice/en/beat.ten.0ee45298.mp3", "ms": 1063}],
   "twenty in a row": [{"id": "beat.twenty", "file": "voice/en/beat.twenty.ab63e693.mp3", "ms": 1485}],
@@ -996,6 +1045,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "hide your face behind your hands": [{"id": "tutorial.peekaboo.goal", "file": "voice/en/tutorial.peekaboo.goal.2e08bc46.mp3", "ms": 1558}],
   "then open your hands and say peekaboo": [{"id": "tutorial.peekaboo.move", "file": "voice/en/tutorial.peekaboo.move.fe513b1c.mp3", "ms": 1875}],
   "a friend can play too. the chick finds you one by one": [{"id": "tutorial.peekaboo.tip", "file": "voice/en/tutorial.peekaboo.tip.53f1eeab.mp3", "ms": 2703}],
+  "listen, and make the funny face": [{"id": "tutorial.funnyfaces.goal", "file": "voice/en/tutorial.funnyfaces.goal.a84e93fb.mp3", "ms": 1541}],
+  "hold the face for a moment to get a star": [{"id": "tutorial.funnyfaces.move", "file": "voice/en/tutorial.funnyfaces.move.ea6b1e70.mp3", "ms": 2141}],
+  "look at the camera, so it sees your face. a friend can play too": [{"id": "tutorial.funnyfaces.tip", "file": "voice/en/tutorial.funnyfaces.tip.175dcf44.mp3", "ms": 3322}],
   "snow, leaves and bubbles play with you": [{"id": "tutorial.playroom.goal", "file": "voice/en/tutorial.playroom.goal.b2402201.mp3", "ms": 1795}],
   "wiggle, wave and shake your whole body": [{"id": "tutorial.playroom.move", "file": "voice/en/tutorial.playroom.move.ab81e0cb.mp3", "ms": 1879}],
   "put both hands up for a new place": [{"id": "tutorial.playroom.tip", "file": "voice/en/tutorial.playroom.tip.2986a174.mp3", "ms": 1812}],
@@ -1027,6 +1079,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "some balls go far, so take a big step": [{"id": "tutorial.goalie.tip", "file": "voice/en/tutorial.goalie.tip.38a62a94.mp3", "ms": 2101}],
   "fly the space bird and catch the stars": [{"id": "tutorial.spaceflap.goal", "file": "voice/en/tutorial.spaceflap.goal.e3835459.mp3", "ms": 1973}],
   "flap your arms down to fly up": [{"id": "tutorial.spaceflap.move", "file": "voice/en/tutorial.spaceflap.move.297ea97d.mp3", "ms": 1617}],
+  "puff your cheeks to fly up. keep them puffed to glide": [{"id": "tutorial.spaceflap_puff.move", "file": "voice/en/tutorial.spaceflap_puff.move.0bb6d60b.mp3", "ms": 2660}],
   "roll the ball and knock down all the pins": [{"id": "tutorial.bowling_solo.goal", "file": "voice/en/tutorial.bowling_solo.goal.f21b7562.mp3", "ms": 2069}],
   "step left or right to aim": [{"id": "tutorial.bowling_solo.move", "file": "voice/en/tutorial.bowling_solo.move.b7d9bfe9.mp3", "ms": 1435}],
   "swing your arm back and forward to roll": [{"id": "tutorial.bowling_solo.tip", "file": "voice/en/tutorial.bowling_solo.tip.b3ed6ca2.mp3", "ms": 2023}],

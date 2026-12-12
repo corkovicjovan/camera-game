@@ -161,6 +161,17 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     description: 'Sakrij se iza ruku, pa proviri!',
     findHint: 'Stani tako da ti kamera vidi lice i ruke. I drugar može da se igra!'
   },
+  funnyfaces: {
+    title: 'Smešna lica',
+    description: 'Ponovi smešna lica: osmeh, obrazi, usta!',
+    findHint: 'Stani tako da ti kamera vidi lice. I drugar može da se igra!'
+  },
+  'spaceflap-puff': {
+    title: 'Svemirski let: duvaj',
+    description: 'Naduvaj obraze da letiš. Nagni se da skreneš. Skupljaj zvezde!',
+    poster: 'Naduvaj obraze, nagni se. Skupljaj zvezde!',
+    findHint: 'Stani tako da ti kamera vidi lice i ramena'
+  },
   windowwipe: {
     title: 'Čist prozor',
     description: 'Obriši prozor rukama. Šta se krije iza?',
@@ -187,6 +198,7 @@ const POSTER_EN: Readonly<Record<string, string>> = {
   playroom: 'Snow, leaves and bubbles play with you!',
   shapewall: 'Make the shape of the hole in the wall!',
   spaceflap: 'Flap to fly, lean to steer. Pop the stars!',
+  'spaceflap-puff': 'Puff to fly, lean to steer. Pop the stars!',
   sportsday: 'Run on the spot, then jump or throw far!',
   stars: 'Catch stars and hearts. Dodge clouds and Xs!',
   windowwipe: 'Wipe the window. What is hiding behind?'

@@ -322,7 +322,7 @@ export class FlapRenderer {
     ctx.globalAlpha = 1
   }
 
-  /** "Flap your arms!" with a bouncing arrow while the bird sits on the ground. */
+  /** "Flap your arms!" ("Puff your cheeks!") with a bouncing arrow while the bird sits on the ground. */
   private drawBanner(state: FlapState, now: number): void {
     const b = state.bird
     if (!b.onGround || state.clock - state.lastFlapAt < BANNER_MS || state.clock - state.groundSince < BANNER_MS) return
@@ -333,7 +333,7 @@ export class FlapRenderer {
     ctx.textBaseline = 'middle'
     const y = this.height * 0.3
     const bounce = Math.abs(Math.sin(now / 220)) * 10
-    drawOutlinedText(ctx, t('banner'), this.width / 2, y, '#FFE27A', 10)
+    drawOutlinedText(ctx, t(state.puff ? 'bannerPuff' : 'banner'), this.width / 2, y, '#FFE27A', 10)
     // An up arrow over the bird
     ctx.fillStyle = '#FFE27A'
     ctx.strokeStyle = INK

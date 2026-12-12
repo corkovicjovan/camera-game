@@ -1,6 +1,6 @@
 import type { FaceDetector as FaceModel } from '@mediapipe/tasks-vision'
 import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
-import { faceInCrop, headCrop, type TrackedFace } from './faces'
+import { faceInCrop, headCrop, type FaceFinder, type TrackedFace } from './faces'
 import type { TrackedPerson } from './PoseDetector'
 
 /**
@@ -22,7 +22,7 @@ const MIN_SCORE = 0.5
  * other games do not download or run it. The faces stay in memory for one frame; nothing is
  * saved or sent (PRIVACY.md).
  */
-export class FaceDetector {
+export class FaceDetector implements FaceFinder {
   private model: FaceModel | null = null
   private loading: Promise<void> | null = null
   private crop: CanvasRenderingContext2D | null = null

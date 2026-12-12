@@ -21,6 +21,7 @@ export const GAME_TRACKS: Readonly<Record<string, MusicTrack | null>> = {
   playroom: 'calm',
   windowwipe: 'calm',
   peekaboo: 'calm',
+  funnyfaces: 'calm',
   'mirror-solo': 'calm',
   mirror: 'calm',
   simon: 'calm',
@@ -49,6 +50,7 @@ export const GAME_TRACKS: Readonly<Record<string, MusicTrack | null>> = {
   boxing: 'final',
   // Space: flying and the night sky
   spaceflap: 'space',
+  'spaceflap-puff': 'space',
   stars: 'space',
   // Underwater: bubbles
   bodybop: 'underwater'

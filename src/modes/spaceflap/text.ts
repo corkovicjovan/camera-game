@@ -3,6 +3,7 @@ import { gameText, type Table, type Translation } from '../../i18n/index.ts'
 /** On-screen text of Space Flap; see src/i18n/index.ts. */
 export const en = {
   banner: 'Flap your arms!',
+  bannerPuff: 'Puff your cheeks!',
   level: 'Level {n}',
   combo: '{n} in a row',
   detail: { one: '{n} star · best run {combo}', other: '{n} stars · best run {combo}' },
@@ -12,6 +13,7 @@ export const en = {
 
 export const sr: Translation<typeof en> = {
   banner: 'Maši rukama!',
+  bannerPuff: 'Naduvaj obraze!',
   level: 'Nivo {n}',
   combo: '{n} zaredom',
   detail: {

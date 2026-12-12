@@ -1,5 +1,6 @@
 import { HAND_POINT_COUNT, HandFrameBuilder, type RawHand } from '../pose/HandDetector'
 import type { Gesture } from '../pose/gestures'
+import type { Blendshape } from '../pose/expressions'
 import type { TrackedFace } from '../pose/faces'
 import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
 import { PART_COUNT } from '../pose/poseMatch'
@@ -29,6 +30,11 @@ import type { VisionNeeds, VisionSource } from './VisionSource'
  * Games that need faces get a face on each stick figure. Both wrists at the face hide it, as
  * hands in front of a real face do: hold H to put the hands of player 1 on the face.
  *   `?sim=auto`: in Peekaboo, each player hides the face and peeks out in turn.
+ *
+ * Games that read expressions (Funny Faces, Space Flap: Puff) also get blendshape scores on
+ * each face: SimPerson.face. Hold 5 (mouth open), 6 (smile), 7 (puff), 8 (eyes closed) or 9
+ * (eyebrows up) for the face of player 1.
+ *   `?sim=auto`: in Funny Faces each player makes the face asked; in Space Flap: Puff the player puffs.
  */
 export interface SimPerson {
   x: number          // body center, 0-1 across the camera frame (mirrored, like landmarks)
@@ -51,6 +57,8 @@ export interface SimPerson {
    * The torso stays upright.
    */
   pose?: ArrayLike<number> | null
+  /** Blendshape scores of the face (pose/expressions), in games that read expressions; a missing one is 0. */
+  face?: Partial<Record<Blendshape, number>>
 }
 
 /** A simulated hand, held like a sock puppet: the fingers are the upper jaw, the thumb the lower jaw. */
@@ -65,6 +73,20 @@ export interface SimHand {
   /** What the gesture model says for this hand (pose/gestures); default `None`. The points do not change. */
   gesture?: Gesture
 }
+
+/** The faces of Funny Faces as blendshape scores, by its move names (funnyfaces/moves). */
+const SIM_FACES: Readonly<Record<string, Partial<Record<Blendshape, number>>>> = {
+  mouth: { jawOpen: 0.8 },
+  smile: { mouthSmileLeft: 0.8, mouthSmileRight: 0.75 },
+  puff: { cheekPuff: 0.45, mouthPucker: 0.6 },
+  eyes: { eyeBlinkLeft: 0.9, eyeBlinkRight: 0.9 },
+  brows: { browInnerUp: 0.7 },
+  surprise: { jawOpen: 0.8, browInnerUp: 0.7 }
+}
+/** Keys 5 to 9 (hold): the face of player 1. */
+const FACE_KEYS: Readonly<Record<string, string>> = { 5: 'mouth', 6: 'smile', 7: 'puff', 8: 'eyes', 9: 'brows' }
+/** A calm face: every score a little over 0, as the model gives it. */
+const CALM_SCORE = 0.04
 
 /** Keys 1 to 4 (hold): the gesture of hand 1. */
 const GESTURE_KEYS: Readonly<Record<string, Gesture>> = { 1: 'Closed_Fist', 2: 'Open_Palm', 3: 'Victory', 4: 'Thumb_Up' } // i18n-ignore
@@ -191,6 +213,7 @@ export class SimVision implements VisionSource {
         this.closeMouth(key, true)
         if (key in GESTURE_KEYS && this.hands[0]) this.hands[0].gesture = GESTURE_KEYS[key]
         if (key === 'h' && this.needs.faces && this.people[0]) coverFace(this.people[0], true)
+        if (key in FACE_KEYS && this.people[0]) this.people[0].face = SIM_FACES[FACE_KEYS[key]]
       }
       this.keys.add(key)
     })
@@ -200,6 +223,7 @@ export class SimVision implements VisionSource {
       this.closeMouth(key, false)
       if (key in GESTURE_KEYS && this.hands[0]?.gesture === GESTURE_KEYS[key]) this.hands[0].gesture = 'None' // i18n-ignore
       if (key === 'h' && this.needs.faces && this.people[0]) coverFace(this.people[0], false)
+      if (key in FACE_KEYS && this.people[0]) this.people[0].face = undefined
     })
     // The game a menu card (or the daily card) starts
     document.addEventListener('click', (e) => {
@@ -338,7 +362,15 @@ export class SimVision implements VisionSource {
     // Like the camera: no pose model, no people
     if (this.needs.people === 0) frame.people = []
     if (this.needs.hands > 0) frame.hands = this.handFrames.build(hands, now)
-    if (this.needs.faces) frame.faces = frame.people.flatMap((person) => simFace(person) ?? [])
+    if (this.needs.faces) {
+      const expressions = this.needs.faces === 'expressions'
+      frame.faces = frame.people.flatMap((person) => {
+        const face = simFace(person)
+        if (!face) return []
+        if (expressions) face.blendshapes = simShapes(this.people[this.ids.indexOf(face.personId)]?.face)
+        return face
+      })
+    }
     this.onFrame(frame)
   }
 
@@ -635,6 +667,15 @@ function simFace(person: TrackedPerson): TrackedFace | null {
   }
 }
 
+/** The blendshape scores of a stick figure's face: `face`, and a calm score for the rest. */
+function simShapes(face: Partial<Record<Blendshape, number>> | undefined): Record<string, number> {
+  const scores: Record<string, number> = {}
+  for (const shape of Object.values(SIM_FACES)) {
+    for (const name of Object.keys(shape)) scores[name] = CALM_SCORE
+  }
+  return Object.assign(scores, face)
+}
+
 /** Puts both hands of a stick figure on its face (Peekaboo), or lets them go. */
 function coverFace(person: SimPerson, cover: boolean): void {
   if (!cover) {
@@ -822,9 +863,29 @@ const peek: Move = (sim, person, i, now) => {
   return true
 }
 
+/**
+ * Funny Faces: stand still, and make the face asked, a moment after the ask (player 2 a little
+ * later than player 1); a calm face otherwise.
+ */
+const funnyFace: Move = (sim, person, i, now) => {
+  stand(sim, person, i)
+  const game = window.funnyfaces
+  person.face = game?.phase === 'ask' && now - game.phaseAt > 1200 + i * 500 ? SIM_FACES[game.move] : undefined
+  return true
+}
+
+/** Space Flap: Puff: one puff of 400 ms each PUFF_MS, and the usual sway steers. */
+const PUFF_MS = 1100
+const puffFlap: Move = (_sim, person, _i, now) => {
+  person.face = now % PUFF_MS < 400 ? SIM_FACES.puff : undefined
+  return false
+}
+
 /** Games whose main move the usual `?sim=auto` moves do not do, by their id (data-mode). */
 const MOVES: Readonly<Record<string, Move>> = {
   peekaboo: peek,
+  funnyfaces: funnyFace,
+  'spaceflap-puff': puffFlap,
   archery: bow,
   boxing: punch,
   bowling: bowl,

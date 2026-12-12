@@ -1,6 +1,6 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { HandDetector } from '../pose/HandDetector'
-import type { FaceDetector } from '../pose/FaceDetector'
+import type { FaceFinder } from '../pose/faces'
 import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
 import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
@@ -37,7 +37,7 @@ const SLOW_WINDOWS = 2
  *
  * Games that ask for hands also get the hand model on the same picture, so hand points
  * and body points share one coordinate space. A hands-only game skips the pose model.
- * Games that ask for faces get the face model on the head of each person the pose model found.
+ * Games that ask for faces get a face model on the head of each person the pose model found.
  */
 export class VisionLoop {
   private handle = 0
@@ -56,7 +56,7 @@ export class VisionLoop {
   /** Look for this many hands; 0 does not run the hand model. */
   maxHands = 0
   /** The face model, to look for the face of each person; null does not run it. */
-  faces: FaceDetector | null = null
+  faces: FaceFinder | null = null
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
   /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
@@ -133,8 +133,9 @@ export class VisionLoop {
       : this.pose.detect(this.image, captured, plan.source === 'mask' ? this.onMasks : undefined, this.showOnly)
     const posed = performance.now()
     if (this.maxHands > 0) frame.hands = this.hands.detect(this.image, captured)
-    if (this.faces) frame.faces = this.faces.detect(this.image, frame.people)
     const handsAt = performance.now()
+    if (this.faces) frame.faces = this.faces.detect(this.image, frame.people)
+    const facesAt = performance.now()
     if (plan.source === 'body-figure') {
       const only = this.showOnly
       this.segmenter.figures(only === null ? frame.people : frame.people.filter((p) => p.id === only), this.image, plan.camera)
@@ -146,7 +147,7 @@ export class VisionLoop {
     }
     const end = performance.now()
     if (visionStats.enabled && (plan.source === 'body-figure' || plan.source === 'hand-figure')) {
-      visionStats.silhouetteFrame(end - handsAt)
+      visionStats.silhouetteFrame(end - facesAt)
     }
     // The shell picks the players among the people and lets auto fit frame them (Framing.observe)
     this.onPose(frame)
@@ -159,6 +160,7 @@ export class VisionLoop {
       visionStats.delivered(end - captured, captured)
       if (this.runPose) visionStats.pose(posed - cropped, frame.people.length)
       if (frame.hands) visionStats.hands(handsAt - posed, frame.hands.length)
+      if (frame.faces) visionStats.faceDetect.add(facesAt - handsAt)
       visionStats.crop(this.image === this.video ? 0 : cropped - start, this.framing.view.zoom)
       visionStats.cameraFrame(end - start)
       const first = frame.people[0]

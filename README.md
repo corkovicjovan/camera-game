@@ -16,7 +16,7 @@ The menu always shows all games. The difficulty does not change the menu. Each p
 
 Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Peekaboo (a friend can join), Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
+1 player: Catch the Stars, Star Rush, Window Wipe, Peekaboo (a friend can join), Funny Faces (a friend can join), Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Space Flap: Puff, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party, Rock Paper Scissors Duel.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race), Solo Bowling (Bowling Party) and Rock Paper Scissors (Rock Paper Scissors Duel). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -38,6 +38,11 @@ Made for the youngest players, ages 3 to 5. A chick plays peekaboo with the kid.
 A second kid can join. Then the chick plays with each kid in turn, says the name of the kid ("Pink, hide your face!"), and an arrow in the color of the kid shows over the head. If one kid walks away, the chick plays with the other one.
 
 The game uses the pose model and the MediaPipe face model (see [Tracking Performance](#tracking-performance)). Hiding means: the camera sees the kid, at least one hand (Easy) or both hands (Normal, Hard) are at the face, and the face model finds no face. A kid who walks out of the picture is not hiding. The hide must last 0.35 to 0.6 s (by level), so a face that the model misses for a frame or two does not count. The kid is found when the face shows for 0.15 s, or when the hands are away from the face for 0.7 s, also if the face model does not find the face (for example in bad light). The numbers are in `src/modes/peekaboo/levels.ts` and `src/modes/peekaboo/PeekabooState.ts`.
+
+### Funny Faces
+Made for the youngest players, ages 3 and up. Simon Says with faces ("Smešna lica" in Serbian). A cartoon face at the top and the voice ask for a face: open your mouth, a big smile, puff your cheeks, close your eyes, or eyebrows up. Hard also asks for a surprised face (mouth open and eyebrows up). A kid who holds the face for a short time (0.3 s on Easy, 0.5 s on Normal, 0.7 s on Hard) gets a star. A ring around the face of the kid fills while the kid holds the face. A game has 5, 7 or 9 faces (by level). The game has no fail. If nobody makes a face in 9 to 12 s, the voice says "Let's try another face!" and the game goes on. A face waits while nobody is in view. A second kid can join. Then each kid gets a star for each face, and the next face comes when both made it.
+
+The game starts with a calm face of 2.5 s ("Look at me with a calm face"). The game takes the calm face of each kid as the neutral face. Then glasses or hair over the face do not make a face count by themselves. The game reads the face with the MediaPipe Face Landmarker and its blendshapes (see [Tracking Performance](#tracking-performance)). A blendshape is a 0 to 1 score for one part of an expression, for example `jawOpen` or `cheekPuff`. The thresholds of all face games are in one table, `RISE` in `src/pose/expressions.ts`: how far each score must rise above the neutral face. The faces are in `src/modes/funnyfaces/moves.ts`, and the numbers of each level are in `src/modes/funnyfaces/levels.ts`. The model has no score for a tongue, so the game does not ask for one.
 
 ### Magic Playroom
 Made for the youngest players, ages 3 to 6. The game has no score, no fail and no end. Three painted scenes play with your body. In the snow park, snow falls and piles up on your head, shoulders and arms. Shake, and the snow flies off. In the forest, leaves fall and your hands blow them away. Your feet kick up the leaves on the floor. Hold a hand still, and a butterfly lands on it. In space, bubbles float up, and each bubble sings a note when you pop it with any part of your body. Your hands leave a trail of stars. A new scene comes every 60 seconds, or when someone holds both hands up over the head. Up to 4 kids can play together. Press Back when you are done. The game has no score and no Easy or Hard on purpose, because it is free play for the youngest kids.
@@ -76,6 +81,9 @@ You stand in the goal. A kicker far away on the field kicks one ball at a time t
 
 ### Space Flap
 You are a rocket bird in space. Flap both arms down to fly up. Hold your arms out to the side to glide down slowly. Lean to a side, or step to it, to steer. The wings of the bird copy your arms. Catch the stars that float in from the right. A big star with a rainbow ring gives 3 points. A space rock makes the bird dizzy for a moment and ends your row of stars, but it never ends the game. Every 20 seconds a new level brings more stars and rocks. If the bird sits on the ground for a while, the game shows "Flap your arms!". A round lasts 60 seconds.
+
+### Space Flap: Puff
+Space Flap, played with the face: a separate menu card next to Space Flap, with its own best score. Puff your cheeks (or blow with round lips) to fly up. Each new puff is one flap. Keep the cheeks puffed to glide. Lean to steer, as in Space Flap. The arms move only the wings of the bird. The countdown before the round is the calm face of the kid (see [Funny Faces](#funny-faces)). The code is in `src/modes/spaceflap/puff.ts`. Space Flap itself still flies with the arms.
 
 ### Solo Bowling
 One player bowls 5 frames alone, for a best score. It plays like Bowling Party (see below): step left or right to aim, then swing your arm back and forward to roll the ball.
@@ -188,6 +196,8 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 | Catch (Stars) | Move your body left or right under the falling stars |
 | Wipe (Window Wipe) | Move your hands and arms over the window, like with a sponge |
 | Hide and peek (Peekaboo) | Cover your face with your hands, then open them |
+| Make a face (Funny Faces) | Make the face that the voice asks for, and hold it for a moment |
+| Puff (Space Flap: Puff) | Puff your cheeks to fly up, keep them puffed to glide, lean to steer |
 | Change lane (Metro Dash) | Step left or right. Arms only: lean to the side |
 | Jump (Metro Dash) | Jump up, or raise both hands above your head |
 | Duck (Metro Dash) | Squat down. Arms only: both hands down, or bend down |
@@ -291,6 +301,7 @@ With the switch on, the find hint, the "nobody" hint, the edge hints and the cal
 | Catch the Stars, Star Rush | adapted | The catcher follows a lean of the shoulders, with extra gain: a lean of about 0.6 torso lengths reaches an edge. |
 | Window Wipe | chair | Nothing. The auto-reveal helps a kid who cannot reach the corners. |
 | Peekaboo | chair | Nothing. |
+| Funny Faces | chair | Nothing. The game reads the face only. |
 | Magic Playroom | chair | Nothing. The hands can make every effect. |
 | Metro Dash | adapted | Arms mode for the whole round: lean to change lanes, both hands up to jump, both hands down to duck. The hints and missions say "Hands up!" and "Hands down!". |
 | Robot Boxing | chair | Nothing. Block or lean away with the upper body. |
@@ -302,6 +313,7 @@ With the switch on, the find hint, the "nobody" hint, the edge hints and the cal
 | Body Bop | adapted | Only hand, head and elbow bubbles, nearer to the body. Knees and feet never count. |
 | Goalie | adapted | No wide shots that need a step. Low shots aim beside the lap. |
 | Space Flap | chair | The lean steers with more gain, so a small lean from a chair reaches the edge. |
+| Space Flap: Puff | chair | The lean steers with more gain, as in Space Flap. The face flies the bird, so a kid who cannot move the arms can play. |
 | Solo Bowling, Bowling Party | adapted | Aim with a lean of the shoulders. A smaller and slower arm swing from the lap rolls the ball. |
 | Sports Day | adapted | Run by pumping the arms. In the long jump, both hands up in the yellow zone. The javelin is the same. The voice says "Pump your arms" and "Hands up!". |
 | Dance Party | adapted | A routine of arm moves only (no squat, flamingo, rocket or star jump). Only the arms count. |
@@ -483,6 +495,8 @@ Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand
 
 Games that use faces (Peekaboo) get a face on each stick figure. When both wrists of a figure are at its face, the face is hidden, as hands in front of a real face hide it. Hold H to put the hands of player 1 on the face. With `?sim=auto`, each figure in Peekaboo hides its face for 2 s and then peeks out, so the game plays by itself. In the console, `peekaboo` holds the game rules.
 
+Games that read expressions (Funny Faces, Space Flap: Puff) also get blendshape scores on each face, a calm face by default. Hold 5 (mouth open), 6 (smile), 7 (puff), 8 (eyes closed) or 9 (eyebrows up) to give player 1 that face. In the console, `sim.people[i].face` holds the scores of figure i, for example `{ jawOpen: 0.8 }`. With `?sim=auto`, each figure in Funny Faces makes the face asked a moment after the ask, and the figure in Space Flap: Puff puffs about once a second. In the console, `funnyfaces` holds the rules of Funny Faces.
+
 In `?sim`, the calibration steps work with the stick figure: set `sim.people[0].leftArm` and `rightArm` to `Math.PI / 2` for the T, to `Math.PI` to reach up, and change `rightArm` back and forth to swing.
 
 In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`, `'result'` or `'over'`) and `freeze.players` (lives, points, motion and wobble of each player). For example, `freeze.players[0].lives = 1` ends the game at the next move.
@@ -549,6 +563,8 @@ Lite turns on by itself when the device is slow. That is the case when the pose 
 
 Games that use faces (Peekaboo) also run the MediaPipe face model (BlazeFace short range, `src/pose/FaceDetector.ts`). This model is made for faces near a selfie camera, so a small kid 1 to 2 m away has too small a face for it. Thus the game cuts the head of each person out of the picture of the pose model first, with the nose, the ears and the shoulders: a square of 3 head widths, drawn 192 pixels wide (`headCrop` in `src/pose/faces.ts`). Then the model runs on each head cut. So each face belongs to a person, and a person who walks out has no face. Only these games download and run the face model. The faces stay in memory (see PRIVACY.md). The cost of the face model was not measured on a device yet.
 
+Games that read expressions (Funny Faces, Space Flap: Puff) run the MediaPipe Face Landmarker instead (`src/pose/FaceLandmarker.ts`, 3.8 MB). It gives 478 face points and 52 blendshape scores per face (`outputFaceBlendshapes`). Its own face finder is also BlazeFace short range, so it uses the same head cut, drawn 256 pixels wide (the input size of its face point model). To keep the frame time low, the model looks at one head per camera frame. With two kids, it looks at each head in turn, so each face is new every second frame, and a frame costs one run, not two. A face older than 250 ms is dropped. The `?stats` line "faces" shows the model, the delegate and the time per frame. Add `?face=cpu` to run the model on the CPU, to compare: the blendshapes can be slow on the GPU of some Android phones. The cost was not measured on a device yet.
+
 Games that use hands (Puppet Show, Rock Paper Scissors) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. The hand model is the MediaPipe Gesture Recognizer. It gives the same 21 hand points and hand side as the MediaPipe Hand Landmarker, and also a gesture for each hand, for example `Closed_Fist`, `Open_Palm`, `Victory` or `Thumb_Up` (`src/pose/gestures.ts`). Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model. In Camera mode, it cuts the hands out of the camera picture with shapes drawn from the hand points, and shows them behind the puppets over the forest scene, not the room. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz. These numbers are from the Hand Landmarker, before the swap to the Gesture Recognizer. The model file of the Gesture Recognizer holds the same hand landmark model (the same SHA-256), the same hand detector (its file differs only in 2 bytes of a packed metadata file), and a small gesture classifier. Google gives 0 to 9 ms more per frame on a Pixel 6 for the gesture step. It is not measured in this game yet.
 
 To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
@@ -570,6 +586,7 @@ src/
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── windowwipe/ # Window Wipe
 │   ├── peekaboo/   # Peekaboo: hide behind your hands, the chick finds you
+│   ├── funnyfaces/ # Funny Faces: make the face the voice asks for
 │   ├── playroom/   # Magic Playroom
 │   ├── runner/     # Metro Dash
 │   ├── boxing/     # Robot Boxing
@@ -578,7 +595,8 @@ src/
 │   ├── slice/      # Super Slice
 │   ├── bodybop/    # Body Bop
 │   ├── goalie/     # Goalie
-│   ├── spaceflap/  # Space Flap
+│   ├── spaceflap/  # Space Flap, and Space Flap: Puff (puff.ts)
+│   ├── spaceflap-puff/ # The menu card of Space Flap: Puff
 │   ├── beatblocks/ # Beat Blocks
 │   ├── sportsday/  # Sports Day
 │   ├── dance/      # Dance Party
@@ -593,7 +611,7 @@ src/
 │   ├── rps/        # Rock Paper Scissors (against the robot) and Rock Paper Scissors Duel
 │   ├── rps-duo/    # The 2-player card of Rock Paper Scissors
 │   └── *-solo/     # Solo versions: a menu card, and the solo mode of its game
-├── pose/           # MediaPipe pose detection (up to 2 people), hand detection and face detection
+├── pose/           # MediaPipe pose detection (up to 2 people), hand detection, face detection and face expressions
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
 ├── vision/         # Camera + models, and the camera-free simulator

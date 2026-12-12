@@ -52,6 +52,17 @@ export const MODELS = [
     sha256: 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f',
     license: 'Apache-2.0',
     retrieved: '2026-12-12'
+  },
+  {
+    // The face expression model of the game: the MediaPipe Face Landmarker, 478 face points and
+    // 52 blendshape scores per face (src/pose/FaceLandmarker.ts). It holds BlazeFace short range,
+    // the face landmark model and the blendshape model. The game runs it on the head of each
+    // person, cut out of the view, only in games that read faces (Funny Faces, Space Flap: Puff).
+    file: 'models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+    source: `${MEDIAPIPE}face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
+    sha256: '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
   }
 ]
 

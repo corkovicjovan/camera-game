@@ -17,7 +17,7 @@ import { cacheLoadedFiles, checkForUpdate, startUpdates, swapIfIdle } from '../u
 import { CameraVision } from '../vision/CameraVision'
 import type { VisionNeeds, VisionSource } from '../vision/VisionSource'
 import { screenPart, WHOLE_VIEW, type ViewPart } from '../vision/screenRect'
-import { CalibrationWizard } from './CalibrationWizard'
+import type { CalibrationWizard } from './CalibrationWizard'
 import { challengeFor, challengeMet, challengeText, dayKey } from './daily'
 import { ProfilePanel } from './ProfilePanel'
 import { displayName, escapeHtml, Profiles, ShapeLook, welcomeLine } from './profiles'
@@ -281,6 +281,11 @@ export class Game {
   private pausedStage: Stage = 'play'
   private setup: RoomSetup | null = null
   private wizard: CalibrationWizard | null = null
+  /**
+   * The calibration code, loaded with the code of a game that calibrates (ModeInfo.calibration),
+   * so the menu does not download it (scripts/size-budget.json).
+   */
+  private Wizard: typeof CalibrationWizard | null = null
   /** The game reads body sizes and has not had them since it was started from the menu. */
   private needCalibration = false
   /** Which person is which player, see pose/players. */
@@ -1221,6 +1226,8 @@ export class Game {
     // The game code and its sprites load while the cards show and the models get ready
     const loading = this.loadGame(this.mode)
     const tutorial = loadTutorial(id)
+    // Its own chunk, like the game code: see `Wizard`
+    const wizard = this.mode.calibration?.length ? import('./CalibrationWizard') : null
 
     const rotate = rotateReason(this.mode)
     if (rotate && isPhone() && isPortrait() && !await this.askToRotate(run, rotate)) return
@@ -1257,6 +1264,7 @@ export class Game {
     let game: ModeInstance
     try {
       game = await loading
+      this.Wizard = (await wizard)?.CalibrationWizard ?? this.Wizard
     } catch (error) {
       if (run === this.run) this.gameLoadFailed(error, again)
       return
@@ -1442,7 +1450,8 @@ export class Game {
     this.slots.lock()
     // The arms go wide: keep the view as auto fit left it
     this.vision.framing.lock()
-    this.wizard = new CalibrationWizard(this.app, this.voice, this.mode.calibration ?? [], this.mode.players, (bodies) => {
+    // startGame loaded the code for a game with calibration steps
+    this.wizard = new this.Wizard!(this.app, this.voice, this.mode.calibration ?? [], this.mode.players, (bodies) => {
       this.wizard = null
       this.needCalibration = false
       this.game?.calibrated?.(bodies)

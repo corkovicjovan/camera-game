@@ -1,12 +1,26 @@
 import type { Detection } from '@mediapipe/tasks-vision'
-import { LM, type Landmark } from './PoseDetector'
+import { LM, type Landmark, type TrackedPerson } from './PoseDetector'
 
 /**
- * The parts of the face model (pose/FaceDetector) that need no browser, so `node --test` can
- * test them: where to cut the head out of the picture, and which face in the cut is the
- * person's own. A later face model (for example the MediaPipe Face Landmarker) can use the
- * same head cut.
+ * The parts of the face models (pose/FaceDetector, pose/FaceLandmarker) that need no browser,
+ * so `node --test` can test them: where to cut the head out of the picture, and which face in
+ * the cut is the person's own. Both models use the same head cut.
  */
+
+/**
+ * A face model that the vision loop runs on the heads of the people the pose model found:
+ * pose/FaceDetector (where the face is) or pose/FaceLandmarker (also the expression). Each
+ * loads with its code, only for the games that need it (ModeInfo.faces).
+ */
+export interface FaceFinder {
+  /** 'GPU', 'CPU' when the GPU could not start, '-' before the model loads. */
+  readonly delegate: 'GPU' | 'CPU' | '-'
+  /** Loads the model once; later calls wait for the same load. */
+  load(): Promise<void>
+  /** The faces of these people in the picture that the pose model got, one at most per person. */
+  detect(image: HTMLVideoElement | HTMLCanvasElement, people: readonly TrackedPerson[]): TrackedFace[]
+  destroy(): void
+}
 
 /**
  * The 6 face points of BlazeFace, in its order. "right" is the person's own right side, as in
@@ -34,6 +48,12 @@ export interface TrackedFace {
   score: number
   /** The face points, see FACE_POINT. */
   points: readonly { x: number; y: number }[]
+  /**
+   * The expression scores of the Face Landmarker, 0-1 each, by blendshape name (for example
+   * `jawOpen`, `cheekPuff`, `eyeBlinkLeft`; see pose/expressions). Only in games that read
+   * expressions (`ModeInfo.faces: 'expressions'`). Memory only, like the rest of the face.
+   */
+  blendshapes?: Readonly<Record<string, number>>
 }
 
 /** A square part of the picture, in pixels of the picture, not mirrored. */
@@ -116,9 +136,71 @@ export function faceInCrop(
     },
     score: best.categories[0]?.score ?? 0,
     // The points are 0-1 of the cut
-    points: best.keypoints.map((p) => ({
-      x: 1 - (crop.x + p.x * crop.size) / width,
-      y: (crop.y + p.y * crop.size) / height
-    }))
+    points: best.keypoints.map((p) => cropToView(p, crop, width, height))
+  }
+}
+
+/** A point 0-1 of the head cut, in mirrored 0-1 view coordinates of the whole picture. */
+function cropToView(p: { x: number; y: number }, crop: HeadCrop, width: number, height: number): { x: number; y: number } {
+  return { x: 1 - (crop.x + p.x * crop.size) / width, y: (crop.y + p.y * crop.size) / height }
+}
+
+/**
+ * The face mesh points of the Face Landmarker that stand for the 6 points of FACE_POINT, in
+ * its order: the middle of the right and the left iris, the nose tip, the middle of the lips,
+ * and the right and left edge of the face by the ears.
+ */
+const MESH_POINTS = [468, 473, 1, 13, 234, 454] as const
+/** Points of the face mesh, with the irises. */
+const MESH_COUNT = 478
+/** The nose tip of the face mesh. */
+const MESH_NOSE = 1
+/**
+ * The nose tip of the person's own face is at most this far (0-1 of the cut) from the middle of
+ * the head cut; a face further out is the face of a kid close by.
+ */
+export const MAX_OFF_CENTER = 0.25
+
+/**
+ * The face of the person whose head is in the cut, from the Face Landmarker: `mesh` is the
+ * face mesh (478 points, 0-1 of the cut), `shapes` the blendshape scores. The box is around all
+ * mesh points. Null when the model found no face, or the face is not in the middle of the cut.
+ */
+export function faceFromMesh(
+  mesh: readonly { x: number; y: number }[] | undefined,
+  shapes: readonly { categoryName: string; score: number }[] | undefined,
+  crop: HeadCrop,
+  width: number,
+  height: number,
+  personId: number
+): TrackedFace | null {
+  if (!mesh || mesh.length < MESH_COUNT) return null
+  const nose = mesh[MESH_NOSE]
+  if (Math.hypot(nose.x - 0.5, nose.y - 0.5) > MAX_OFF_CENTER) return null
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of mesh) {
+    minX = Math.min(minX, p.x)
+    maxX = Math.max(maxX, p.x)
+    minY = Math.min(minY, p.y)
+    maxY = Math.max(maxY, p.y)
+  }
+  const blendshapes: Record<string, number> = {}
+  for (const shape of shapes ?? []) blendshapes[shape.categoryName] = shape.score
+  const scale = crop.size
+  return {
+    personId,
+    box: {
+      x: 1 - (crop.x + maxX * scale) / width,
+      y: (crop.y + minY * scale) / height,
+      width: ((maxX - minX) * scale) / width,
+      height: ((maxY - minY) * scale) / height
+    },
+    // The Face Landmarker gives no face score: a face it found counts as sure
+    score: 1,
+    points: MESH_POINTS.map((k) => cropToView(mesh[k], crop, width, height)),
+    blendshapes
   }
 }
