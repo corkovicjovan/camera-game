@@ -1,6 +1,7 @@
-import type { HandLandmarker, NormalizedLandmark } from '@mediapipe/tasks-vision'
+import type { GestureRecognizer, NormalizedLandmark } from '@mediapipe/tasks-vision'
 import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
 import type { Landmark } from './PoseDetector'
+import { GESTURES, MIN_GESTURE_SCORE, type Gesture } from './gestures'
 import { HAND_SHAPE, Tracker } from './tracking'
 
 /** MediaPipe hand landmark indices: the wrist, then 4 points per finger from the palm out. */
@@ -31,6 +32,11 @@ export interface TrackedHand {
   handedness: 'Left' | 'Right'
   /** 0-1, how sure the model is that this is a hand. */
   score: number
+  /**
+   * The gesture of the hand in this frame (pose/gestures). `None` when the model is not sure
+   * (MIN_GESTURE_SCORE), and in a frame where the model missed the hand.
+   */
+  gesture: Gesture
 }
 
 /** A hand the model found in one frame, before tracking. */
@@ -38,6 +44,7 @@ export interface RawHand {
   points: Landmark[]
   handedness: 'Left' | 'Right'
   score: number
+  gesture: Gesture
 }
 
 /** How long a hand stays after the model misses it, so one bad frame does not drop a puppet. */
@@ -70,7 +77,8 @@ export class HandFrameBuilder {
         id: track.id,
         landmarks: track.points,
         handedness: side >= 0 ? 'Right' : 'Left', // i18n-ignore: a hand side, not text
-        score: hand?.score ?? 0
+        score: hand?.score ?? 0,
+        gesture: hand?.gesture ?? 'None' // i18n-ignore: a gesture name
       })
     }
     for (const id of this.sides.keys()) {
@@ -82,16 +90,19 @@ export class HandFrameBuilder {
 
 /**
  * Version 1, like the pose models, so a new model release cannot change the games. The game
- * serves the model itself (public/models, scripts/models.mjs, PRIVACY.md).
+ * serves the model itself (public/models, scripts/models.mjs, PRIVACY.md). It holds the hand
+ * landmark model (the same 21 points and hand side as the MediaPipe HandLandmarker) and a
+ * small classifier that names a gesture per hand.
  */
-const MODEL_FILE = 'models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+const MODEL_FILE = 'models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task'
 
 /**
- * MediaPipe HandLandmarker. It loads only when a game that needs hands starts, so the
- * other games do not download or run it.
+ * MediaPipe GestureRecognizer: the hand points, the hand side and a gesture per hand, from one
+ * model. It loads only when a game that needs hands starts, so the other games do not
+ * download or run it.
  */
 export class HandDetector {
-  private landmarker: HandLandmarker | null = null
+  private recognizer: GestureRecognizer | null = null
   private loading: Promise<void> | null = null
   private maxHands = 2
   private lastTimestamp = 0
@@ -109,18 +120,18 @@ export class HandDetector {
   }
 
   private async create(): Promise<void> {
-    const [{ HandLandmarker }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
-    const create = (delegate: 'GPU' | 'CPU') => HandLandmarker.createFromOptions(fileset, {
+    const [{ GestureRecognizer }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
+    const create = (delegate: 'GPU' | 'CPU') => GestureRecognizer.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: import.meta.env.BASE_URL + MODEL_FILE, delegate },
       runningMode: 'VIDEO',
       numHands: this.maxHands
     })
     try {
-      this.landmarker = await create('GPU')
+      this.recognizer = await create('GPU')
       this.delegate = 'GPU'
     } catch (error) {
       console.warn('Hands on GPU failed, using CPU', error)
-      this.landmarker = await create('CPU')
+      this.recognizer = await create('CPU')
       this.delegate = 'CPU'
     }
     this.warmUp()
@@ -130,14 +141,14 @@ export class HandDetector {
   private warmUp(): void {
     const blank = document.createElement('canvas')
     blank.width = blank.height = 64
-    this.landmarker?.detectForVideo(blank, ++this.lastTimestamp)
+    this.recognizer?.recognizeForVideo(blank, ++this.lastTimestamp)
   }
 
   /** How many hands to look for. */
   async setMaxHands(count: number): Promise<void> {
     if (count === this.maxHands) return
     this.maxHands = count
-    await this.landmarker?.setOptions({ numHands: count })
+    await this.recognizer?.setOptions({ numHands: count })
     this.warmUp()
   }
 
@@ -145,16 +156,19 @@ export class HandDetector {
   detect(image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): TrackedHand[] {
     this.lastTimestamp = Math.max(timestamp, this.lastTimestamp + 1)
     const hands: RawHand[] = []
-    const result = this.landmarker?.detectForVideo(image, this.lastTimestamp)
+    const result = this.recognizer?.recognizeForVideo(image, this.lastTimestamp)
     if (result) {
       result.landmarks.forEach((points: NormalizedLandmark[], i) => {
         const category = result.handedness[i]?.[0]
+        const gesture = result.gestures[i]?.[0]
         hands.push({
           points: points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: 1 })),
           // MediaPipe names the hands as if the picture were mirrored. Ours is not (we
           // mirror the points above), so its 'Left' is the player's right hand.
           handedness: category?.categoryName === 'Left' ? 'Right' : 'Left', // i18n-ignore: a hand side
-          score: category?.score ?? 1
+          score: category?.score ?? 1,
+          // The gesture names do not depend on the hand side, so the mirror changes nothing here
+          gesture: gesture && gesture.score >= MIN_GESTURE_SCORE ? gestureOf(gesture.categoryName) : 'None' // i18n-ignore
         })
       })
     }
@@ -162,8 +176,13 @@ export class HandDetector {
   }
 
   destroy(): void {
-    this.landmarker?.close()
-    this.landmarker = null
+    this.recognizer?.close()
+    this.recognizer = null
     this.loading = null
   }
+}
+
+/** The model's gesture name, or `None` for a name this game does not know. */
+function gestureOf(name: string): Gesture {
+  return (GESTURES as readonly string[]).includes(name) ? name as Gesture : 'None' // i18n-ignore: a gesture name
 }

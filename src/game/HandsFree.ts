@@ -1,4 +1,5 @@
 import { HAND } from '../pose/HandDetector'
+import { GestureHold, THUMB_UP_MS } from '../pose/gestures'
 import { LM, type Landmark, type PoseFrame } from '../pose/PoseDetector'
 import type { Rect } from '../renderer/body'
 import { HANDS_UP_MS, HandsUpHold, LOCK_MS, overHead, ReadyGate, type GateState, type Point } from './readyGate'
@@ -18,6 +19,10 @@ import { HANDS_UP_MS, HandsUpHold, LOCK_MS, overHead, ReadyGate, type GateState,
  *
  * Hands-only games (Puppet Show) run no pose model: there the first hand is the cursor, and
  * two hands high in the picture for HANDS_UP_MS count as hands up.
+ *
+ * - Thumbs up: in games that run the hand model (ModeInfo.hands), a thumbs up of any hand,
+ *   held for THUMB_UP_MS (pose/gestures), presses the `thumbsUp` button ("Play again", "Yes"
+ *   on "Leave the game?"). Other games do not load the hand model for it.
  *
  * - Guard: during play the hands play the game, so the cursor is off. Only the `guard`
  *   button (the quick settings button in the corner) still takes a hold, with stricter
@@ -65,6 +70,15 @@ export class HandsFree {
   private upShown = false
   private cooldownUntil = 0
   private upButton: HTMLElement | null = null
+  /**
+   * The button that a thumbs up held for THUMB_UP_MS presses: "Play again" and "Yes, leave".
+   * Only games that run the hand model have gestures (ModeInfo.hands), so in the other games
+   * a thumbs up does nothing. setEnabled(false) clears it.
+   */
+  thumbsUp: HTMLElement | null = null
+  private readonly thumb = new GestureHold<'Thumb_Up'>()
+  /** The `thumbsUp` button shows the fill of a thumbs up. */
+  private thumbShown = false
   /** The one button a hold can press while the cursor is off, see the guard in the header. */
   guard: HTMLElement | null = null
   /**
@@ -119,6 +133,7 @@ export class HandsFree {
     this.guard = null
     if (!on) {
       this.handsUp = null
+      this.thumbsUp = null
       this.reset()
     }
   }
@@ -142,6 +157,20 @@ export class HandsFree {
       return
     }
     const { point, up } = reading
+
+    // A thumbs up wins over the cursor: the index finger of that hand points nowhere. i18n-ignore
+    const thumb = this.thumb.update(frame.hands?.some((h) => h.gesture === 'Thumb_Up') ? 'Thumb_Up' : null, now)
+    if (thumb >= 0 && this.thumbsUp?.isConnected) {
+      this.hideCursor()
+      this.leaveTarget()
+      this.clearUp()
+      if (thumb === 0) this.quarter = 0
+      this.thumbShown = true
+      this.fill(this.thumbsUp, thumb, THUMB_UP_MS)
+      if (thumb >= THUMB_UP_MS) this.press(this.thumbsUp, now)
+      return
+    }
+    this.clearThumb()
 
     if (!up) this.upArmed = true
     const held = this.hold.update(up, now)
@@ -257,6 +286,13 @@ export class HandsFree {
     this.handsUp?.style.removeProperty('--dwell')
   }
 
+  private clearThumb(): void {
+    if (!this.thumbShown) return
+    this.thumbShown = false
+    this.thumbsUp?.classList.remove('dwelling')
+    this.thumbsUp?.style.removeProperty('--dwell')
+  }
+
   private hideCursor(): void {
     this.shown = false
     this.cursor.classList.remove('visible')
@@ -267,7 +303,9 @@ export class HandsFree {
     this.hideCursor()
     this.leaveTarget()
     this.clearUp()
+    this.clearThumb()
     this.hold.reset()
+    this.thumb.reset()
     this.quarter = 0
   }
 }

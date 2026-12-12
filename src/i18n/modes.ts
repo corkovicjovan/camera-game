@@ -35,6 +35,16 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     poster: 'Zamahni nisko i kotrljaj. Obori čunjeve!',
     findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
   },
+  rps: {
+    title: 'Kamen, papir, makaze',
+    description: 'Kamen, papir, makaze, sad! Pobedi robota.',
+    findHint: 'Sedi blizu i podigni jednu ruku kod kamere'
+  },
+  'rps-duo': {
+    title: 'Dvoboj: kamen, papir, makaze',
+    description: 'Kamen, papir, makaze, sad! Pobedi drugara.',
+    findHint: 'Dva igrača: sedite jedno pored drugog, Plavi levo, Roze desno. Svako podigne jednu ruku'
+  },
   boxing: {
     title: 'Robot boks',
     description: 'Udari svetle tačke. Blokiraj ili izmakni se!',

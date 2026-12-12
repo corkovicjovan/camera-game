@@ -21,8 +21,8 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
   { id: 'dance', get label() { return t('row.dance') }, icon: '🎵', games: ['dance', 'freeze', 'simon', 'beatblocks', 'mirror-solo'] },
   { id: 'sports', get label() { return t('row.sports') }, icon: '🏅', games: ['sportsday', 'goalie', 'archery', 'volley-solo', 'race-solo', 'bowling-solo'] },
   { id: 'adventure', get label() { return t('row.adventure') }, icon: '🚀', games: ['runner', 'spaceflap', 'shapewall'] },
-  { id: 'together', get label() { return t('row.together') }, icon: '👫', games: ['duel', 'volley', 'mirror', 'race', 'bowling'] },
-  { id: 'little', get label() { return t('row.little') }, icon: '🐣', games: ['stars', 'playroom', 'windowwipe', 'puppets'] }
+  { id: 'together', get label() { return t('row.together') }, icon: '👫', games: ['duel', 'volley', 'mirror', 'race', 'bowling', 'rps-duo'] },
+  { id: 'little', get label() { return t('row.little') }, icon: '🐣', games: ['stars', 'playroom', 'windowwipe', 'puppets', 'rps'] }
 ]
 
 const MORE: Omit<MenuGroup, 'games'> = { id: 'more', get label() { return t('row.more') }, icon: '🎮' }

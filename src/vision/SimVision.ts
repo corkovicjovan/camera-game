@@ -1,4 +1,5 @@
 import { HAND_POINT_COUNT, HandFrameBuilder, type RawHand } from '../pose/HandDetector'
+import type { Gesture } from '../pose/gestures'
 import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame } from '../pose/PoseDetector'
 import { PART_COUNT } from '../pose/poseMatch'
 import { coverRect } from '../renderer/body'
@@ -19,8 +20,10 @@ import type { VisionNeeds, VisionSource } from './VisionSource'
  * Set `size` below 1 to make a player stand farther away, to try the room zoom.
  *
  * Games that need hands also get simulated hands, two per person, in `window.sim.hands`:
- *   Hand 1: the mouse moves it; mouse button or Space (hold) closes its mouth
+ *   Hand 1: the mouse moves it; mouse button or Space (hold) closes its mouth;
+ *           1 2 3 4 (hold) show a fist, an open palm, a V (Victory) or a thumbs up
  *   Hand 2: W A S D move it; Q (hold) closes its mouth
+ *   `?sim=auto`: the hands also show a fist, an open palm and a V in turn.
  */
 export interface SimPerson {
   x: number          // body center, 0-1 across the camera frame (mirrored, like landmarks)
@@ -54,7 +57,15 @@ export interface SimHand {
   side?: 'Left' | 'Right' // the player's own hand; default: even entries right, odd entries left
   palm?: boolean    // palm toward the camera with the fingers up, instead of the side view
   size?: number     // 1 = a child an arm's length from the camera
+  /** What the gesture model says for this hand (pose/gestures); default `None`. The points do not change. */
+  gesture?: Gesture
 }
+
+/** Keys 1 to 4 (hold): the gesture of hand 1. */
+const GESTURE_KEYS: Readonly<Record<string, Gesture>> = { 1: 'Closed_Fist', 2: 'Open_Palm', 3: 'Victory', 4: 'Thumb_Up' } // i18n-ignore
+/** `?sim=auto`: the gestures the hands show in turn, each for AUTO_GESTURE_MS. */
+const AUTO_GESTURES: readonly Gesture[] = ['Closed_Fist', 'Open_Palm', 'Victory'] // i18n-ignore: gesture names
+const AUTO_GESTURE_MS = 2000
 
 declare global {
   interface Window {
@@ -173,6 +184,7 @@ export class SimVision implements VisionSource {
       if (!this.keys.has(key)) {
         CONTROLS.forEach((c, i) => { if (key === c.jump) this.jump(i) })
         this.closeMouth(key, true)
+        if (key in GESTURE_KEYS && this.hands[0]) this.hands[0].gesture = GESTURE_KEYS[key]
       }
       this.keys.add(key)
     })
@@ -180,6 +192,7 @@ export class SimVision implements VisionSource {
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
       this.keys.delete(key)
       this.closeMouth(key, false)
+      if (key in GESTURE_KEYS && this.hands[0]?.gesture === GESTURE_KEYS[key]) this.hands[0].gesture = 'None' // i18n-ignore
     })
     // The game a menu card (or the daily card) starts
     document.addEventListener('click', (e) => {
@@ -338,6 +351,7 @@ export class SimVision implements VisionSource {
         hand.y = 0.45 + Math.sin(t * 1.3) * 0.15
         hand.open = Math.sin(t * 4) > 0 ? 1 : 0
         hand.tilt = Math.sin(t * 0.9) * 0.35
+        hand.gesture = AUTO_GESTURES[Math.floor(now / AUTO_GESTURE_MS + i) % AUTO_GESTURES.length]
       }
       const shown = this.shownOpen[i] ?? hand.open
       const step = (JAW_SPEED * FRAME_MS) / 1000
@@ -399,7 +413,7 @@ export class SimVision implements VisionSource {
     // Arms reach for the hands
     const person = this.people[i >> 1]
     if (person) person[right ? 'rightHand' : 'leftHand'] = { x: points[0].x, y: points[0].y }
-    return { points, handedness: side, score: 1 }
+    return { points, handedness: side, score: 1, gesture: hand.gesture ?? 'None' } // i18n-ignore: a gesture name
   }
 
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {

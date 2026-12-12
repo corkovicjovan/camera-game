@@ -46,6 +46,8 @@ intro.race_solo	Race the Clock. Run on the spot. Beat your best time!	Race the C
 intro.beatblocks	Beat Blocks. Swipe each block the way its arrow points. Left hand blue, right hand pink!	Beat Blocks! Swipe each block the way its arrow points. Left hand blue, right hand pink!
 intro.playroom	Magic Playroom. Snow, leaves and bubbles play with you. Move, wiggle and shake!	Magic Playroom! Snow, leaves and bubbles play with you. Move, wiggle and shake!
 intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win medals!	Sports Day! Run on the spot, then jump far or throw far. Win medals!
+intro.rps	Rock Paper Scissors. Rock, paper, scissors, shoot! Beat the robot.	Rock Paper Scissors! Rock, paper, scissors, shoot! Beat the robot.
+intro.rps_duo	Rock Paper Scissors Duel. Rock, paper, scissors, shoot! Beat your friend.	Rock Paper Scissors Duel! Rock, paper, scissors, shoot! Beat your friend.
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
 start.rotate	Turn your phone sideways, so you both fit!
@@ -57,6 +59,7 @@ start.nobody	I can’t see you yet. Stand in front of the camera.	I can't see yo
 
 # Hands-free buttons: src/game/Game.ts SAY_HANDS_UP, SAY_PAUSED, SAY_PICK
 hands.up	Hands up to play again!	Put both hands up to play again!
+hands.thumbs_up	Thumbs up to play again!	Show me a thumbs up to play again!
 hands.paused	Paused. Hold your hand on a button.	Paused! Hold your hand on a button.
 hands.pick	Pick a game. Hold your hand on it.	Pick a game! Hold your hand on it.
 
@@ -86,6 +89,10 @@ find.simon	Step back so the camera sees you from head to feet. Friends can play 
 find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!
 find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.
 find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!
+find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one hand up near the camera.
+find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.
+find.rps_duo	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Two players! Sit side by side. Blue on the left, Pink on the right. Hold up one hand each.
+find.rps_duo.2	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Sit close together! Blue on the left, Pink on the right. One hand up each!
 find.runner	Step back so the camera sees all of you	Step back, so the camera sees all of you.
 find.runner.2	Step back so the camera sees all of you	Take a big step back. I want to see all of you!
 find.slice	Step back so the camera can see your hands	Step back, so the camera can see your hands.
@@ -270,6 +277,29 @@ simon.everybody.2	Everybody got it!	Wow! Everybody got it!
 simon.good_listening	Good listening!
 simon.good_listening.2	Good listening!	Good listening! Simon didn’t say it!
 simon.last	Last move!
+
+# Rock Paper Scissors: src/modes/rps/index.ts. One count word per beat, so keep them short;
+# "You win!" and "The robot wins!" are also the headlines of the game-over panel.
+rps.rock	Rock!
+rps.paper	Paper!
+rps.scissors	Scissors!
+rps.shoot	Shoot!
+rps.show_hand	Show me your hand!
+rps.show_hand.2	Show me your hand!	Where is your hand? Show me your hand!
+rps.blue_show_hand	Blue, show me your hand!
+rps.pink_show_hand	Pink, show me your hand!
+rps.make_throw	Make a rock, paper or scissors!	Make a rock, paper, or scissors!
+rps.same	Same! Go again!	Same! Let’s go again!
+rps.you_win	You win!
+rps.you_win.2	You win!	Yes! You win!
+rps.robot_wins	The robot wins!
+rps.robot_wins.2	The robot wins!	Beep boop! The robot wins!
+rps.point_blue	Point for Blue!
+rps.point_pink	Point for Pink!
+rps.rock_beats	Rock breaks scissors!
+rps.paper_beats	Paper covers rock!
+rps.scissors_beats	Scissors cut paper!
+over.beat_robot	You beat the robot!	Wow! You beat the robot!
 
 # Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
 # new bubble, so keep these short. "Your" makes the one-word lines clearer.
@@ -528,6 +558,9 @@ tutorial.archery.tip	Hold still, then let go to shoot!
 tutorial.puppets.goal	Your hands are puppets on a little stage.
 tutorial.puppets.move	Open and close your hand to eat the snacks.
 tutorial.puppets.tip	Do not eat the stinky sock!
+tutorial.rps.goal	Sit close and hold one hand up to the camera.
+tutorial.rps.move	Make a fist for rock, a flat hand for paper, or two fingers for scissors.
+tutorial.rps.tip	Rock breaks scissors, paper covers rock, scissors cut paper.
 tutorial.slice.goal	Slice the flying fruit with your hands.
 tutorial.slice.move	Swipe fast, like a sword!
 tutorial.slice.tip	Do not touch the bombs!
@@ -573,6 +606,8 @@ tutorial.race_solo.move	Run on the spot, and lift your knees high.
 tutorial.race_solo.tip	Jump over the hurdles!
 tutorial.duel.goal	Blue on the left, Pink on the right: pop the balloons on your side.
 tutorial.duel.tip	Balloons in your own color give two points.
+tutorial.rps_duo.goal	Sit side by side: Blue on the left, Pink on the right.
+tutorial.rps_duo.tip	The first to win three times wins the game.
 tutorial.volley.goal	Bump the ball over the net to your friend’s side.
 tutorial.volley.tip	If it lands on your side, your friend gets a point.
 tutorial.mirror.goal	Take turns: the leader strikes a pose.

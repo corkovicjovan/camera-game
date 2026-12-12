@@ -16,10 +16,10 @@ The menu always shows all games. The difficulty does not change the menu. Each p
 
 Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
-2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
+1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
+2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party, Rock Paper Scissors Duel.
 
-Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
+Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race), Solo Bowling (Bowling Party) and Rock Paper Scissors (Rock Paper Scissors Duel). A solo version is a separate card in the 1-player group, so it keeps its own best score.
 
 Every game saves a best score in the browser, one for each player and each difficulty (see [Players](#players) and [Difficulty](#difficulty)). For Sprint Race and Race the Clock, the best is the lowest time. For Beach Volley, the best is the longest rally, because both players make a rally together. For the other 2-player games, the best is the score of the winner.
 
@@ -118,6 +118,14 @@ Players take turns. The leader strikes a pose on the beat, then the other player
 ### Sprint Race (2 players)
 A 100 m race side by side. Run on the spot: lift your knees, and the faster you step, the faster you run. Pumping your arms also works when the camera cannot see your legs. Jump over the hurdles; tripping on one slows you down. The first over the finish line wins.
 
+### Rock Paper Scissors
+Play against the robot of Robot Boxing. Sit close to the screen and hold one hand up near the camera. The game counts "Rock! Paper! Scissors! Shoot!". On "Shoot!", show your hand: a fist is rock, a flat open hand is paper, and two fingers in a V are scissors. Hold the hand still for a moment. Then the robot shows its hand, and the voice says who won and why ("Paper covers rock!"). The robot picks at random when the count starts, before it can see your hand, and it shows its pick only after your hand is in. A tie is thrown again. The first to win 3 throws wins the game (best of 5). Your score is the number of games you won against the robot in a row, and the game saves your best row.
+
+If the camera sees no hand, the game says "Show me your hand!". If it sees a hand but no rock, paper or scissors, it says "Make a rock, paper or scissors!". The gesture model needs a big, clear hand, so this is a sit-close game. On Easy, the count is slow, the kid has 4 s to show the hand, and big pictures of the three hands with their names show at the bottom. The picture of the hand that the camera sees lights up. The numbers for each level are in `src/modes/rps/levels.ts`.
+
+### Rock Paper Scissors Duel (2 players)
+The same game for two kids who sit side by side: Blue on the left half of the screen, Pink on the right half. Each kid holds up one hand. A tick shows when a throw is in, and both throws show at the same time, so nobody can copy. The first to win 3 throws wins.
+
 ### Bowling Party (2 players)
 Players take turns, 5 frames each. Step left or right to aim, then swing your arm back and forward, like a real bowling throw, to roll the ball. The ball goes when the arm starts to swing forward. A swing of about 30 degrees is enough. A faster and bigger swing rolls faster, measured against your own swing from the calibration. Waving or scratching does not throw. Bumpers help in the first 2 frames and after a gutter ball. The higher score after 5 frames wins.
 
@@ -177,6 +185,7 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 | Block / dodge (Robot Boxing) | Both gloves up in front of your face, or lean to the side |
 | Draw and shoot (Bow Hero) | Hold one arm out as the bow, pull the other hand back to your cheek to draw, hold still, then snap it back or drop it to shoot |
 | Chomp (Puppet Show) | Open your hand wide, then close the thumb on the fingers when a snack is in the puppet's mouth |
+| Throw (Rock Paper Scissors) | On "Shoot!", show a fist (rock), a flat hand (paper) or a V with two fingers (scissors), and hold it still |
 | Slice (Super Slice) | Swipe a hand fast through the fruit |
 | Pop (Body Bop) | Touch a bubble with the body part that the game calls and the bubble shows |
 | Swipe (Beat Blocks) | Swipe a blue block with the left hand and a pink block with the right hand, in the way of its arrow |
@@ -276,6 +285,7 @@ With the switch on, the find hint, the "nobody" hint, the edge hints and the cal
 | Robot Boxing | chair | Nothing. Block or lean away with the upper body. |
 | Bow Hero | chair | Nothing. |
 | Puppet Show | chair | Nothing. |
+| Rock Paper Scissors, Rock Paper Scissors Duel | chair | Nothing. |
 | Super Slice | chair | Nothing. |
 | Beat Blocks | chair | Nothing. When the camera does not see the hips, the body size comes from the shoulders. |
 | Body Bop | adapted | Only hand, head and elbow bubbles, nearer to the body. Knees and feet never count. |
@@ -308,6 +318,7 @@ The player stands 2 to 3 m from the screen, so the game-over panel and the pause
 - Display mode: while the game looks for the players, and on the game-over panel, big buttons at the bottom of the screen switch between Camera, Shadow and Avatar. They stand on the bottom bar, so they do not cover the score and the other numbers that each game shows at the top. On the pause panel (the quick settings), the same three looks are big picture buttons. Hold the cursor on one, or tap it. The view changes at once, and the voice says the mode.
 - Game tutorial: while the game looks for the players, hold the cursor on ❓ in the bottom bar. The tutorial of the game opens. Hold the cursor on Skip to close it.
 - Back: on the quick settings, the game-over panel, the short game list, the sticker book and the "Leave the game?" question, hold the cursor on Back in the top-left corner. While the game looks for the players, the cursor does not press Back, so a kid who walks into the picture with a raised hand stays in the game. On "Leave the game?", both hands up means No.
+- Thumbs up: in games that use hands (Puppet Show, Rock Paper Scissors), hold a thumbs up for 0.5 s. On the game-over panel, it presses Play again. On "Leave the game?", it means Yes. The button fills while you hold. The hint and the voice say "Thumbs up to play again" in these games. The hand cursor and hands up still work. The other games do not load the hand model, so there a thumbs up does nothing. The hold time is `THUMB_UP_MS` in `src/pose/gestures.ts`.
 
 While the game looks for the players, it shows the game scene and a dashed body outline for each player. The whole camera picture does not show here. In Camera mode, a player shows as the cut-out as soon as the camera finds them. The head, the hands and the feet of an outline turn green when the camera sees them. When the camera sees nobody for 2.5 s, the hint says "I can’t see you yet. Stand in front of the camera."
 
@@ -457,7 +468,7 @@ Some games need a main move that the usual sway and wave do not make. With `?sim
 | Copy the Coach, Copy Cat | Takes the frozen pose of the coach or the leader on its turn to copy (`pose`). |
 | Sports Day | Runs on the spot with the knees up (`leftKnee`, `rightKnee`), then jumps or throws in the last meters before the line. |
 
-Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
+Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. Hold 1, 2, 3 or 4 to give hand 1 a fist, an open palm, a V (Victory) or a thumbs up, as the gesture model names them. In the console, `sim.hands[i].gesture = 'Victory'` does the same. With `?sim=auto`, the hands show a fist, an open palm and a V in turn, so Rock Paper Scissors plays by itself. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
 
 In `?sim`, the calibration steps work with the stick figure: set `sim.people[0].leftArm` and `rightArm` to `Math.PI / 2` for the T, to `Math.PI` to reach up, and change `rightArm` back and forth to swing.
 
@@ -523,7 +534,7 @@ The Lite profile makes each frame cheaper. The pose model looks only for the pla
 
 Lite turns on by itself when the device is slow. That is the case when the pose model runs on the CPU (the GPU could not start), or when the pose rate stays under 15 Hz for 8 seconds while the loop skips camera frames. The change applies at the next game start, so a running round does not change. The browser saves the finding, so the next visit starts in Lite. Room setup and the Camera section of Settings have a "Lite" switch, and a choice by hand stays. The `?stats` line "Lite profile" shows the state and the reason, and `numPoses` shows how many people the model looks for. Add `?lite=1` or `?lite=0` to the address to force it for one page load. The code is in `src/vision/lite.ts`.
 
-Games that use hands (Puppet Show) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model. In Camera mode, it cuts the hands out of the camera picture with shapes drawn from the hand points, and shows them behind the puppets over the forest scene, not the room. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz.
+Games that use hands (Puppet Show, Rock Paper Scissors) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. The hand model is the MediaPipe Gesture Recognizer. It gives the same 21 hand points and hand side as the MediaPipe Hand Landmarker, and also a gesture for each hand, for example `Closed_Fist`, `Open_Palm`, `Victory` or `Thumb_Up` (`src/pose/gestures.ts`). Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model. In Camera mode, it cuts the hands out of the camera picture with shapes drawn from the hand points, and shows them behind the puppets over the forest scene, not the room. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz. These numbers are from the Hand Landmarker, before the swap to the Gesture Recognizer. The model file of the Gesture Recognizer holds the same hand landmark model (the same SHA-256), the same hand detector (its file differs only in 2 bytes of a packed metadata file), and a small gesture classifier. Google gives 0 to 9 ms more per frame on a Pixel 6 for the gesture step. It is not measured in this game yet.
 
 To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
 
@@ -563,6 +574,8 @@ src/
 │   ├── mirror/     # Copy Cat (2 players) and Copy the Coach
 │   ├── race/       # Sprint Race (2 players) and Race the Clock
 │   ├── bowling/    # Bowling Party (2 players) and Solo Bowling
+│   ├── rps/        # Rock Paper Scissors (against the robot) and Rock Paper Scissors Duel
+│   ├── rps-duo/    # The 2-player card of Rock Paper Scissors
 │   └── *-solo/     # Solo versions: a menu card, and the solo mode of its game
 ├── pose/           # MediaPipe pose detection (up to 2 people) and hand detection
 ├── renderer/       # Shared drawing helpers

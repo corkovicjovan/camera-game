@@ -32,6 +32,8 @@ export type VoiceLineId =
   | 'intro.beatblocks'
   | 'intro.playroom'
   | 'intro.sportsday'
+  | 'intro.rps'
+  | 'intro.rps_duo'
   | 'start.rotate'
   | 'start.rotate_friends'
   | 'start.rotate_arms'
@@ -39,6 +41,7 @@ export type VoiceLineId =
   | 'start.blocked'
   | 'start.nobody'
   | 'hands.up'
+  | 'hands.thumbs_up'
   | 'hands.paused'
   | 'hands.pick'
   | 'display.ask'
@@ -64,6 +67,10 @@ export type VoiceLineId =
   | 'find.simon.2'
   | 'find.puppets'
   | 'find.puppets.2'
+  | 'find.rps'
+  | 'find.rps.2'
+  | 'find.rps_duo'
+  | 'find.rps_duo.2'
   | 'find.runner'
   | 'find.runner.2'
   | 'find.slice'
@@ -232,6 +239,26 @@ export type VoiceLineId =
   | 'simon.good_listening'
   | 'simon.good_listening.2'
   | 'simon.last'
+  | 'rps.rock'
+  | 'rps.paper'
+  | 'rps.scissors'
+  | 'rps.shoot'
+  | 'rps.show_hand'
+  | 'rps.show_hand.2'
+  | 'rps.blue_show_hand'
+  | 'rps.pink_show_hand'
+  | 'rps.make_throw'
+  | 'rps.same'
+  | 'rps.you_win'
+  | 'rps.you_win.2'
+  | 'rps.robot_wins'
+  | 'rps.robot_wins.2'
+  | 'rps.point_blue'
+  | 'rps.point_pink'
+  | 'rps.rock_beats'
+  | 'rps.paper_beats'
+  | 'rps.scissors_beats'
+  | 'over.beat_robot'
   | 'bop.hand'
   | 'bop.hands'
   | 'bop.head'
@@ -463,6 +490,9 @@ export type VoiceLineId =
   | 'tutorial.puppets.goal'
   | 'tutorial.puppets.move'
   | 'tutorial.puppets.tip'
+  | 'tutorial.rps.goal'
+  | 'tutorial.rps.move'
+  | 'tutorial.rps.tip'
   | 'tutorial.slice.goal'
   | 'tutorial.slice.move'
   | 'tutorial.slice.tip'
@@ -508,6 +538,8 @@ export type VoiceLineId =
   | 'tutorial.race_solo.tip'
   | 'tutorial.duel.goal'
   | 'tutorial.duel.tip'
+  | 'tutorial.rps_duo.goal'
+  | 'tutorial.rps_duo.tip'
   | 'tutorial.volley.goal'
   | 'tutorial.volley.tip'
   | 'tutorial.mirror.goal'
@@ -583,6 +615,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "beat blocks. swipe each block the way its arrow points. left hand blue, right hand pink": [{"id": "intro.beatblocks", "file": "voice/en/intro.beatblocks.308cd09e.mp3", "ms": 4373}],
   "magic playroom. snow, leaves and bubbles play with you. move, wiggle and shake": [{"id": "intro.playroom", "file": "voice/en/intro.playroom.1831dc47.mp3", "ms": 3922}],
   "sports day. run on the spot, then jump far or throw far. win medals": [{"id": "intro.sportsday", "file": "voice/en/intro.sportsday.163a177d.mp3", "ms": 3565}],
+  "rock paper scissors. rock, paper, scissors, shoot! beat the robot": [{"id": "intro.rps", "file": "voice/en/intro.rps.b8f8bb0e.mp3", "ms": 3412}],
+  "rock paper scissors duel. rock, paper, scissors, shoot! beat your friend": [{"id": "intro.rps_duo", "file": "voice/en/intro.rps_duo.85cd3c72.mp3", "ms": 3703}],
   "turn your phone sideways, so you both fit": [{"id": "start.rotate", "file": "voice/en/start.rotate.ebe47e07.mp3", "ms": 2087}],
   "turn your phone sideways, so your friends fit too": [{"id": "start.rotate_friends", "file": "voice/en/start.rotate_friends.cf8c0b0b.mp3", "ms": 2462}],
   "turn your phone sideways, so your arms fit": [{"id": "start.rotate_arms", "file": "voice/en/start.rotate_arms.4314b9ff.mp3", "ms": 2198}],
@@ -590,6 +624,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "the camera is blocked. ask a grown-up for help": [{"id": "start.blocked", "file": "voice/en/start.blocked.490ce491.mp3", "ms": 2477}],
   "i can't see you yet. stand in front of the camera": [{"id": "start.nobody", "file": "voice/en/start.nobody.6f767add.mp3", "ms": 2410}],
   "hands up to play again": [{"id": "hands.up", "file": "voice/en/hands.up.f5c285f5.mp3", "ms": 1726}],
+  "thumbs up to play again": [{"id": "hands.thumbs_up", "file": "voice/en/hands.thumbs_up.ae30c30b.mp3", "ms": 1671}],
   "paused. hold your hand on a button": [{"id": "hands.paused", "file": "voice/en/hands.paused.b178f150.mp3", "ms": 1706}],
   "pick a game. hold your hand on it": [{"id": "hands.pick", "file": "voice/en/hands.pick.1cad4679.mp3", "ms": 1798}],
   "do you want to see yourself, a shadow, or a robot": [{"id": "display.ask", "file": "voice/en/display.ask.2540e9c8.mp3", "ms": 2535}],
@@ -605,6 +640,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera sees you. friends can dance too": [{"id": "find.freeze", "file": "voice/en/find.freeze.c1ec19ad.mp3", "ms": 2916}, {"id": "find.freeze.2", "file": "voice/en/find.freeze.2.a7bf5aec.mp3", "ms": 3108}],
   "step back so the camera sees you from head to feet. friends can play too": [{"id": "find.simon", "file": "voice/en/find.simon.b2c9ec2d.mp3", "ms": 4086}, {"id": "find.simon.2", "file": "voice/en/find.simon.2.f2f167ed.mp3", "ms": 3114}],
   "hold up your hands so the camera can see them": [{"id": "find.puppets", "file": "voice/en/find.puppets.df89cb5c.mp3", "ms": 2346}, {"id": "find.puppets.2", "file": "voice/en/find.puppets.2.2c145435.mp3", "ms": 2236}],
+  "sit close and hold one hand up near the camera": [{"id": "find.rps", "file": "voice/en/find.rps.2497e901.mp3", "ms": 2485}, {"id": "find.rps.2", "file": "voice/en/find.rps.2.5f9066c3.mp3", "ms": 2296}],
+  "two players: sit side by side, blue on the left, pink on the right. hold one hand up each": [{"id": "find.rps_duo", "file": "voice/en/find.rps_duo.3454ba31.mp3", "ms": 4370}, {"id": "find.rps_duo.2", "file": "voice/en/find.rps_duo.2.93069ad8.mp3", "ms": 3743}],
   "step back so the camera sees all of you": [{"id": "find.runner", "file": "voice/en/find.runner.eaa494c9.mp3", "ms": 2170}, {"id": "find.runner.2", "file": "voice/en/find.runner.2.2816d833.mp3", "ms": 2403}],
   "step back so the camera can see your hands": [{"id": "find.slice", "file": "voice/en/find.slice.18665a9c.mp3", "ms": 2366}, {"id": "find.slice.2", "file": "voice/en/find.slice.2.82cfc783.mp3", "ms": 1643}],
   "step back so the camera sees all of you, from head to feet": [{"id": "find.bodybop", "file": "voice/en/find.bodybop.86f535a2.mp3", "ms": 3156}, {"id": "find.bodybop.2", "file": "voice/en/find.bodybop.2.429b19d6.mp3", "ms": 3339}],
@@ -719,6 +756,23 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "everybody got it": [{"id": "simon.everybody", "file": "voice/en/simon.everybody.2fedbc19.mp3", "ms": 963}, {"id": "simon.everybody.2", "file": "voice/en/simon.everybody.2.68bb3444.mp3", "ms": 1154}],
   "good listening": [{"id": "simon.good_listening", "file": "voice/en/simon.good_listening.daa5775b.mp3", "ms": 834}, {"id": "simon.good_listening.2", "file": "voice/en/simon.good_listening.2.fcb674eb.mp3", "ms": 1767}],
   "last move": [{"id": "simon.last", "file": "voice/en/simon.last.7aec87f3.mp3", "ms": 718}],
+  "rock": [{"id": "rps.rock", "file": "voice/en/rps.rock.54d995b5.mp3", "ms": 384}],
+  "paper": [{"id": "rps.paper", "file": "voice/en/rps.paper.d55735ee.mp3", "ms": 510}],
+  "scissors": [{"id": "rps.scissors", "file": "voice/en/rps.scissors.8ed969a3.mp3", "ms": 675}],
+  "shoot": [{"id": "rps.shoot", "file": "voice/en/rps.shoot.6655dce1.mp3", "ms": 405}],
+  "show me your hand": [{"id": "rps.show_hand", "file": "voice/en/rps.show_hand.228909b9.mp3", "ms": 945}, {"id": "rps.show_hand.2", "file": "voice/en/rps.show_hand.2.54066b52.mp3", "ms": 1821}],
+  "blue, show me your hand": [{"id": "rps.blue_show_hand", "file": "voice/en/rps.blue_show_hand.606ffd8d.mp3", "ms": 1204}],
+  "pink, show me your hand": [{"id": "rps.pink_show_hand", "file": "voice/en/rps.pink_show_hand.6b393c13.mp3", "ms": 1184}],
+  "make a rock, paper or scissors": [{"id": "rps.make_throw", "file": "voice/en/rps.make_throw.70563e8e.mp3", "ms": 1683}],
+  "same! go again": [{"id": "rps.same", "file": "voice/en/rps.same.693a8ab3.mp3", "ms": 1110}],
+  "you win": [{"id": "rps.you_win", "file": "voice/en/rps.you_win.a5fcff04.mp3", "ms": 543}, {"id": "rps.you_win.2", "file": "voice/en/rps.you_win.2.f47f2f9b.mp3", "ms": 770}],
+  "the robot wins": [{"id": "rps.robot_wins", "file": "voice/en/rps.robot_wins.934d23f8.mp3", "ms": 1045}, {"id": "rps.robot_wins.2", "file": "voice/en/rps.robot_wins.2.293e1bfa.mp3", "ms": 1474}],
+  "point for blue": [{"id": "rps.point_blue", "file": "voice/en/rps.point_blue.a4e97bfc.mp3", "ms": 796}],
+  "point for pink": [{"id": "rps.point_pink", "file": "voice/en/rps.point_pink.a6cea809.mp3", "ms": 900}],
+  "rock breaks scissors": [{"id": "rps.rock_beats", "file": "voice/en/rps.rock_beats.064b509a.mp3", "ms": 1035}],
+  "paper covers rock": [{"id": "rps.paper_beats", "file": "voice/en/rps.paper_beats.83db5efa.mp3", "ms": 1099}],
+  "scissors cut paper": [{"id": "rps.scissors_beats", "file": "voice/en/rps.scissors_beats.770ef253.mp3", "ms": 1034}],
+  "you beat the robot": [{"id": "over.beat_robot", "file": "voice/en/over.beat_robot.996df375.mp3", "ms": 1220}],
   "hand": [{"id": "bop.hand", "file": "voice/en/bop.hand.cda23a15.mp3", "ms": 628}],
   "hands": [{"id": "bop.hands", "file": "voice/en/bop.hands.f9eb94b2.mp3", "ms": 694}],
   "head": [{"id": "bop.head", "file": "voice/en/bop.head.56ac478d.mp3", "ms": 580}],
@@ -924,6 +978,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "your hands are puppets on a little stage": [{"id": "tutorial.puppets.goal", "file": "voice/en/tutorial.puppets.goal.c245e819.mp3", "ms": 1968}],
   "open and close your hand to eat the snacks": [{"id": "tutorial.puppets.move", "file": "voice/en/tutorial.puppets.move.3eec6417.mp3", "ms": 2210}],
   "do not eat the stinky sock": [{"id": "tutorial.puppets.tip", "file": "voice/en/tutorial.puppets.tip.cd0ba7a6.mp3", "ms": 1486}],
+  "sit close and hold one hand up to the camera": [{"id": "tutorial.rps.goal", "file": "voice/en/tutorial.rps.goal.78e7bbe7.mp3", "ms": 2426}],
+  "make a fist for rock, a flat hand for paper, or two fingers for scissors": [{"id": "tutorial.rps.move", "file": "voice/en/tutorial.rps.move.97592c59.mp3", "ms": 3912}],
+  "rock breaks scissors, paper covers rock, scissors cut paper": [{"id": "tutorial.rps.tip", "file": "voice/en/tutorial.rps.tip.e616a9ca.mp3", "ms": 3306}],
   "slice the flying fruit with your hands": [{"id": "tutorial.slice.goal", "file": "voice/en/tutorial.slice.goal.3c98205d.mp3", "ms": 1939}],
   "swipe fast, like a sword": [{"id": "tutorial.slice.move", "file": "voice/en/tutorial.slice.move.04543641.mp3", "ms": 1380}],
   "do not touch the bombs": [{"id": "tutorial.slice.tip", "file": "voice/en/tutorial.slice.tip.9268f280.mp3", "ms": 1322}],
@@ -969,6 +1026,8 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "jump over the hurdles": [{"id": "tutorial.race_solo.tip", "file": "voice/en/tutorial.race_solo.tip.a70d5c5f.mp3", "ms": 1112}],
   "blue on the left, pink on the right: pop the balloons on your side": [{"id": "tutorial.duel.goal", "file": "voice/en/tutorial.duel.goal.66bfe6ce.mp3", "ms": 3166}],
   "balloons in your own color give two points": [{"id": "tutorial.duel.tip", "file": "voice/en/tutorial.duel.tip.f86e45e4.mp3", "ms": 2013}],
+  "sit side by side: blue on the left, pink on the right": [{"id": "tutorial.rps_duo.goal", "file": "voice/en/tutorial.rps_duo.goal.a413fe06.mp3", "ms": 2655}],
+  "the first to win three times wins the game": [{"id": "tutorial.rps_duo.tip", "file": "voice/en/tutorial.rps_duo.tip.e212c6a8.mp3", "ms": 2167}],
   "bump the ball over the net to your friend's side": [{"id": "tutorial.volley.goal", "file": "voice/en/tutorial.volley.goal.727f307e.mp3", "ms": 2330}],
   "if it lands on your side, your friend gets a point": [{"id": "tutorial.volley.tip", "file": "voice/en/tutorial.volley.tip.80537f67.mp3", "ms": 2478}],
   "take turns: the leader strikes a pose": [{"id": "tutorial.mirror.goal", "file": "voice/en/tutorial.mirror.goal.adee12f8.mp3", "ms": 1939}],
