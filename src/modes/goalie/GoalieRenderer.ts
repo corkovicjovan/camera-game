@@ -1,10 +1,13 @@
 import { artReady, loadArt } from '../../game/art'
-import { coverRect, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
 import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/playerMarks'
-import { flashAlpha, particles, textScale } from '../../game/access'
-import { AFTER_MS, COMBO_BONUS_FROM, DEPTH, HORIZON, MAX_PLAYERS, ROUND_MS, type Ball, type GoalieState } from './GoalieState'
+import { particles, textScale } from '../../game/access'
+import { clamp } from '../../game/math'
+import {
+  AFTER_MS, COMBO_BONUS_FROM, MAX_PLAYERS, pitchLayout, ROUND_MS, screenX, screenY, type Ball, type GoalieState, type Pitch
+} from './GoalieState'
 import { playerName } from '../../i18n'
 import { t } from './text'
 
@@ -22,6 +25,20 @@ const MAX_PARTICLES = 140
 const MAX_POPUPS = 6
 /** The net shakes this long after a goal. */
 const NET_MS = 700
+/** The back of the net is at this scale (the goal line is at 1), and this part of the goal high. */
+const NET_DEPTH = 0.8
+const NET_BACK_HEIGHT = 0.7
+/** Colors of the goal, as on the Goalie card: white posts with pink feet, a yellow and blue net. */
+const NET_COLORS = ['#FFC93C', '#5EC8F2']
+const POST_FOOT = '#FF7FA8'
+/** The kicker: shirt, skin, hair. */
+const SHIRT = '#FF7A59'
+const SKIN = '#F7C9A3'
+const HAIR = '#7A4B2A'
+/** The kick: the leg swings through the ball in this long, then follows through. */
+const KICK_MS = 260
+/** After a shot the kicker walks back to the start of the run-up in this long. */
+const WALK_BACK_MS = 500
 
 /** A HUD font of `px` pixels, bigger with "Bigger text" (this HUD does not use beginHud). */
 function font(px: number): string {
@@ -48,7 +65,20 @@ interface Popup {
   life: number
 }
 
-/** Draws the field, the kicker, the player, the aim ring, the ball, the goal frame and the HUD. */
+/** A joint of the kicker's leg, in kicker heights from the feet. */
+interface Leg {
+  kneeX: number
+  kneeY: number
+  footX: number
+  footY: number
+  /** The foot nearer to us (lifted behind) is drawn bigger. */
+  footSize: number
+}
+
+/**
+ * Draws the field from behind the kicker, the goal with the kid in it, the aim ring, the ball,
+ * the kicker and the HUD.
+ */
 export class GoalieRenderer {
   private width = 0
   private height = 0
@@ -62,12 +92,15 @@ export class GoalieRenderer {
   private readonly popups: Popup[] = []
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
+  private readonly legs: [Leg, Leg] = [
+    { kneeX: 0, kneeY: 0, footX: 0, footY: 0, footSize: 1 },
+    { kneeX: 0, kneeY: 0, footX: 0, footY: 0, footSize: 1 }
+  ]
   private netAt = -Infinity
 
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
-    private readonly body: BodyLayers,
-    private readonly cameraAspect: () => number
+    private readonly body: BodyLayers
   ) {
     for (let i = 0; i < MAX_PARTICLES; i++) this.particles.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, size: 0, color: '', life: 0 })
     for (let i = 0; i < MAX_POPUPS; i++) this.popups.push({ active: false, x: 0, y: 0, text: '', color: '', life: 0 })
@@ -103,14 +136,14 @@ export class GoalieRenderer {
       p.color = i % 3 === 0 ? 'white' : i % 3 === 1 ? color : '#FFC93C'
       p.life = 1
     }
-    this.popup(ball.tx, ball.ty - ball.radius * 1.4, points > 1 ? t('savePoints', { n: points }) : t('save'), points > 1 ? '#FFD23F' : 'white')
+    this.popup(ball.tx, ball.ty - ball.radius * 2.4, points > 1 ? t('savePoints', { n: points }) : t('save'), points > 1 ? '#FFD23F' : 'white')
     this.shake.trigger(points > 1 ? 6 : 4, 140)
   }
 
-  /** The ball went past: the net shakes, a soft "Oops!". */
+  /** The ball went in: the net shakes, a soft "Oops!". */
   goal(ball: Ball): void {
     this.netAt = performance.now()
-    this.popup(ball.tx, ball.ty - ball.radius * 1.4, t('oops'), '#FF9F80')
+    this.popup(ball.tx, ball.ty - ball.radius * 2.4, t('oops'), '#FF9F80')
     this.shake.trigger(3, 160)
   }
 
@@ -128,58 +161,54 @@ export class GoalieRenderer {
     if (this.background) drawLayer(ctx, this.background, -MARGIN, -MARGIN)
 
     const ball = state.ball
-    const ballBehind = ball.phase === 'aim' || ball.phase === 'saved' || (ball.phase === 'fly' && ball.depth > 0.25)
-    this.drawKicker(state, now)
-    if (ballBehind) this.drawBall(state, ball)
-
+    this.drawGoal(state.pitch, now)
+    // A goal: the ball is in the net, behind the kid
+    if (ball.phase === 'goal') this.drawBall(state, ball)
     this.drawPlayers(state, now)
     this.drawRing(state, now)
-    if (!ballBehind) this.drawBall(state, ball)
+    if (ball.phase !== 'goal') this.drawBall(state, ball)
+    this.drawKicker(state, now)
     this.drawEffects(f)
     if (debug) this.drawPoints(state)
-    this.drawGoalFrame(now)
     ctx.restore()
 
     this.drawHud(state)
   }
 
   /**
-   * The kids, each with a halo in the color of their ring. Two kids in view: the screen is cut
-   * between them, and each half gets the halo of the kid on it.
+   * The kid in the goal, cut to the goal, with the halo in the color of their ring. Two kids in
+   * view: the picture is also cut halfway to the other kid, so only the kid in the goal shows.
    */
   private drawPlayers(state: GoalieState, now: number): void {
+    const v = state.view
+    if (v.height === 0) return
     const ctx = this.ctx
-    const rect = coverRect(this.width, this.height, this.cameraAspect())
-    const centerX = rect.x + rect.width / 2
+    const p = state.pitch
+    const goalie = state.goalie
+    const pad = p.goalHeight * 0.3
+    let left = p.cx - p.goalWidth / 2 - pad
+    let right = p.cx + p.goalWidth / 2 + pad
     const present = state.presentMask(now)
-    if (present !== 3) {
-      drawPlayer(ctx, this.body, centerX, rect.y, rect.height, this.colorOf(state, present === 2 ? 1 : 0))
-      this.drawMarks(state, present)
-      return
+    if (present === 3) {
+      const a = state.keepers[goalie].anchors
+      const b = state.keepers[1 - goalie].anchors
+      const me = (a.shoulderX + a.hipX) / 2
+      const other = (b.shoulderX + b.hipX) / 2
+      const split = (me + other) / 2
+      if (other > me) right = Math.min(right, split)
+      else left = Math.max(left, split)
     }
-    const middle = state.keepers.map((k) => (k.anchors.shoulderX + k.anchors.hipX) / 2)
-    const left = middle[0] <= middle[1] ? 0 : 1
-    const split = (middle[0] + middle[1]) / 2
-    for (const player of [0, 1]) {
-      ctx.save()
-      ctx.beginPath()
-      if (player === left) ctx.rect(-40, -40, split + 40, this.height + 80)
-      else ctx.rect(split, -40, this.width - split + 40, this.height + 80)
-      ctx.clip()
-      drawPlayer(ctx, this.body, centerX, rect.y, rect.height, this.colorOf(state, player))
-      ctx.restore()
-    }
-    this.drawMarks(state, present)
-  }
-
-  /** Two kids: the shape of each over the head, so the halo color is not the only clue. */
-  private drawMarks(state: GoalieState, present: number): void {
-    if ((state.joined & 3) !== 3) return
-    for (let i = 0; i < MAX_PLAYERS; i++) {
-      const a = state.keepers[i].anchors
-      if (!(present & (1 << i)) || a.torso === 0) continue
-      const r = Math.max(12, a.torso * 0.12)
-      drawPlayerMark(this.ctx, i, a.noseX, Math.max(r + 4, a.noseY - a.torso * 0.6), r)
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(left, 0, right - left, p.line + p.goalHeight * 0.08)
+    ctx.clip()
+    drawPlayer(ctx, this.body, v.x + v.width / 2, v.y, v.height, this.colorOf(state, goalie))
+    ctx.restore()
+    // Two kids: the shape of the kid in the goal over the head, so the halo color is not the only clue
+    const a = state.keepers[goalie].anchors
+    if ((state.joined & 3) === 3 && present & (1 << goalie) && a.torso > 0) {
+      const r = Math.max(10, a.torso * 0.22)
+      drawPlayerMark(ctx, goalie, a.noseX, Math.max(r + 4, a.noseY - a.torso * 0.9), r)
     }
   }
 
@@ -188,60 +217,228 @@ export class GoalieRenderer {
     return (state.joined & 3) === 3 ? PLAYER_COLORS[player] : SOLO_COLOR
   }
 
-  /** A small kid in a coral shirt at the kick spot: runs up during the aim, kicks, then waits. */
+  /**
+   * The goal on the goal line: the net box behind (it shakes after a goal), then white posts
+   * and the crossbar in front of it. The kid stands in front of the posts.
+   */
+  private drawGoal(pitch: Pitch, now: number): void {
+    const ctx = this.ctx
+    const half = pitch.goalWidth / 2
+    const goalH = pitch.goalHeight
+    const post = Math.max(5, goalH * 0.045)
+    const frontL = pitch.cx - half
+    const frontR = pitch.cx + half
+    const top = pitch.line - goalH
+    const backL = screenX(pitch, -half, NET_DEPTH)
+    const backR = screenX(pitch, half, NET_DEPTH)
+    const backGround = screenY(pitch, 0, NET_DEPTH)
+    const backTop = screenY(pitch, goalH * NET_BACK_HEIGHT, NET_DEPTH)
+    // The net box: back, sides and roof, light so the kid stands out
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+    ctx.beginPath()
+    ctx.moveTo(frontL, pitch.line)
+    ctx.lineTo(frontL, top)
+    ctx.lineTo(frontR, top)
+    ctx.lineTo(frontR, pitch.line)
+    ctx.lineTo(backR, backGround)
+    ctx.lineTo(backL, backGround)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
+    ctx.fillRect(backL, backTop, backR - backL, backGround - backTop)
+    // The mesh of the back, moved by a wave after a goal
+    const shake = (now - this.netAt) / NET_MS
+    const wave = shake >= 0 && shake < 1 ? Math.sin(shake * Math.PI * 5) * (1 - shake) * goalH * 0.03 : 0
+    const cells = 12
+    const step = (backR - backL) / cells
+    ctx.lineWidth = Math.max(1.5, goalH * 0.008)
+    for (let i = 1; i < cells; i++) {
+      ctx.strokeStyle = NET_COLORS[i % 2]
+      ctx.beginPath()
+      ctx.moveTo(backL + i * step, backTop)
+      ctx.quadraticCurveTo(backL + i * step + wave, (backTop + backGround) / 2, backL + i * step, backGround)
+      ctx.stroke()
+    }
+    const rows = 5
+    for (let i = 1; i < rows; i++) {
+      const y = backTop + ((backGround - backTop) * i) / rows
+      ctx.strokeStyle = NET_COLORS[(i + 1) % 2]
+      ctx.beginPath()
+      ctx.moveTo(backL, y)
+      ctx.quadraticCurveTo(pitch.cx, y + wave, backR, y)
+      ctx.stroke()
+    }
+    // Side and roof mesh: lines from the posts and the bar back to the back frame
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)'
+    ctx.beginPath()
+    for (let i = 1; i < rows; i++) {
+      const k = i / rows
+      for (const [front, back] of [[frontL, backL], [frontR, backR]]) {
+        ctx.moveTo(front, top + goalH * k)
+        ctx.lineTo(back, backTop + (backGround - backTop) * k)
+      }
+    }
+    for (let i = 1; i < cells; i++) {
+      const k = i / cells
+      ctx.moveTo(frontL + (frontR - frontL) * k, top)
+      ctx.lineTo(backL + (backR - backL) * k, backTop)
+    }
+    ctx.stroke()
+    // The back frame: thin bars
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.lineWidth = post * 0.4
+    ctx.beginPath()
+    ctx.moveTo(backL, backGround)
+    ctx.lineTo(backL, backTop)
+    ctx.lineTo(backR, backTop)
+    ctx.lineTo(backR, backGround)
+    ctx.moveTo(frontL, top)
+    ctx.lineTo(backL, backTop)
+    ctx.moveTo(frontR, top)
+    ctx.lineTo(backR, backTop)
+    ctx.stroke()
+    // Front posts and crossbar, round like the card's goal, with pink feet
+    ctx.fillStyle = 'rgba(43, 45, 91, 0.18)'
+    ctx.fillRect(frontL - post, pitch.line - post * 0.2, frontR - frontL + post * 2, post * 0.5)
+    ctx.fillStyle = 'white'
+    ctx.strokeStyle = 'rgba(43, 45, 91, 0.35)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.roundRect(frontL - post, top - post, post, goalH + post, post / 2)
+    ctx.roundRect(frontR, top - post, post, goalH + post, post / 2)
+    ctx.roundRect(frontL - post, top - post, frontR - frontL + post * 2, post, post / 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = POST_FOOT
+    for (const x of [frontL - post / 2, frontR + post / 2]) {
+      ctx.beginPath()
+      ctx.ellipse(x, pitch.line, post * 0.85, post * 0.45, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  /**
+   * The kicker near us, seen from behind: runs up to the ball during the aim, leaning toward
+   * the side the ball will go, kicks it, then walks back for the next shot.
+   */
   private drawKicker(state: GoalieState, now: number): void {
     const ctx = this.ctx
+    const pitch = state.pitch
     const ball = state.ball
-    const x = ball.phase === 'idle' ? this.width / 2 : ball.kickX
-    const ground = ball.phase === 'idle' ? this.height * (HORIZON + 0.08) : ball.kickY
-    const h = Math.min(this.height * 0.14, this.width * 0.16)
+    const h = Math.min(this.height * 0.34, this.width * 0.7)
+    // The ball lies on the kick spot; the kicker plants the left foot beside it
+    const ballR = ball.radius > 0 ? ball.radius * pitch.near : pitch.goalHeight * 0.075 * pitch.near
+    const plantX = pitch.cx - ballR - h * 0.06
+    const plantY = Math.min(this.height * 0.995, screenY(pitch, 0, pitch.near) + h * 0.1)
     const age = state.clock - ball.at
-    // Run-up: a bob and a step toward the ball; kick: the leg swings forward
-    const running = ball.phase === 'aim'
-    const kick = ball.phase === 'fly' ? Math.max(0, 1 - age / 300) : 0
-    const bob = running ? Math.abs(Math.sin(now / 90)) * h * 0.05 : 0
-    const offset = running ? -h * 0.5 * (1 - age / state.tuning.aimMs) : 0
-    ctx.save()
-    ctx.translate(x - h * 0.22 + offset, ground - bob)
-    ctx.lineCap = 'round'
-    const leg = h * 0.12
-    // Legs
-    ctx.strokeStyle = INK
-    ctx.lineWidth = leg
-    const swing = running ? Math.sin(now / 90) * 0.5 : kick * 1.1
-    for (const [hipX, angle] of [[-h * 0.06, -swing], [h * 0.06, swing]] as const) {
-      ctx.beginPath()
-      ctx.moveTo(hipX, -h * 0.42)
-      ctx.lineTo(hipX + Math.sin(angle) * h * 0.38, -h * 0.42 + Math.cos(angle) * h * 0.38)
-      ctx.stroke()
+    // 0 at the start of the run-up, 1 at the ball
+    let run = 1
+    if (ball.phase === 'idle') run = Math.max(0, 1 - age / WALK_BACK_MS)
+    else if (ball.phase === 'aim') run = Math.min(1, age / (state.tuning.aimMs * 0.8))
+    const moving = (ball.phase === 'aim' && run < 1) || (ball.phase === 'idle' && run > 0)
+    // The last part of the aim: the kicking leg swings back. The flight: it swings through
+    const back = ball.phase === 'aim' ? clamp((age / state.tuning.aimMs - 0.75) * 4, 0, 1) : 0
+    const kick = ball.phase === 'fly' ? Math.min(1, age / KICK_MS) : ball.phase === 'saved' || ball.phase === 'goal' ? 1 : 0
+    // Lean toward the side the ball will go, from the run-up to the kick
+    const aiming = ball.phase === 'aim' || ball.phase === 'fly'
+    const lean = aiming ? clamp((ball.tx - pitch.cx) / (pitch.goalWidth / 2), -1, 1) * 0.16 * Math.min(1, run * 1.5) : 0
+    const scale = 1 + (1 - run) * 0.2
+    const size = h * scale
+    const x = plantX - (1 - run) * h * 0.55
+    const y = plantY + (1 - run) * h * 0.22
+    const step = now / 85
+    const bob = moving ? Math.abs(Math.sin(step)) * size * 0.03 : 0
+
+    // Legs: the left one runs, then plants; the right one runs, swings back, then kicks
+    const [left, right] = this.legs
+    standLeg(left, -1)
+    standLeg(right, 1)
+    if (moving) {
+      runLeg(left, -1, Math.sin(step))
+      runLeg(right, 1, -Math.sin(step))
+    } else if (back > 0 && kick === 0) {
+      // The heel comes up behind, toward us: we see the sole
+      right.kneeY = -0.22
+      right.footY = -0.06 - back * 0.22
+      right.footX = 0.11
+      right.footSize = 1 + back * 0.3
+    } else if (kick > 0) {
+      // Through the ball and up: the foot goes away from us, smaller
+      right.kneeX = 0.1 - kick * 0.02
+      right.kneeY = -0.26 - kick * 0.1
+      right.footX = 0.13 - kick * 0.05
+      right.footY = -0.28 * (1 - kick) - kick * 0.42
+      right.footSize = 1.3 - kick * 0.55
     }
-    // Shirt
-    ctx.fillStyle = '#FF7A59'
+
+    ctx.save()
+    ctx.translate(x, y - bob)
+    ctx.scale(size, size)
+    ctx.rotate(lean)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    // Shadow on the grass
+    ctx.fillStyle = 'rgba(43, 45, 91, 0.22)'
     ctx.beginPath()
-    ctx.roundRect(-h * 0.17, -h * 0.82, h * 0.34, h * 0.44, h * 0.1)
+    ctx.ellipse(0, 0, 0.2, 0.035, 0, 0, Math.PI * 2)
     ctx.fill()
-    // Arms
-    ctx.strokeStyle = '#F7C9A3'
-    ctx.lineWidth = leg * 0.8
+    // Legs, then the shorts over the tops: a foot kicked forward and up goes behind the body
+    drawLeg(ctx, left, -1)
+    drawLeg(ctx, right, 1)
+    ctx.fillStyle = INK
+    ctx.beginPath()
+    ctx.roundRect(-0.15, -0.56, 0.3, 0.17, 0.04)
+    ctx.fill()
+    // Arms: swing while running, out to the sides for balance at the kick
+    const swing = moving ? Math.sin(step) * 0.12 : 0
+    const out = kick > 0 || back > 0 ? 0.12 : 0
+    ctx.strokeStyle = SKIN
+    ctx.lineWidth = 0.075
     for (const side of [-1, 1]) {
       ctx.beginPath()
-      ctx.moveTo(side * h * 0.15, -h * 0.74)
-      ctx.lineTo(side * h * 0.3, -h * 0.5 + (running ? side * Math.sin(now / 90) * h * 0.08 : 0))
+      ctx.moveTo(side * 0.15, -0.84)
+      ctx.lineTo(side * (0.24 + out), -0.63 - out * (side < 0 ? 1.4 : 0.4) + side * swing)
       ctx.stroke()
     }
-    // Head and hair
-    ctx.fillStyle = '#F7C9A3'
+    // Shirt, with sleeves and a big number on the back
+    ctx.fillStyle = SHIRT
     ctx.beginPath()
-    ctx.arc(0, -h * 0.93, h * 0.13, 0, Math.PI * 2)
+    ctx.roundRect(-0.17, -0.9, 0.34, 0.37, 0.07)
     ctx.fill()
-    ctx.fillStyle = '#7A4B2A'
+    for (const side of [-1, 1]) {
+      ctx.beginPath()
+      ctx.ellipse(side * 0.17, -0.85, 0.06, 0.05, side * 0.6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // Fonts this small are not drawn well, so the number is drawn at 100 times the size, scaled down
+    ctx.save()
+    ctx.scale(0.01, 0.01)
+    ctx.fillStyle = 'white'
+    ctx.font = `900 20px ${FONT_FAMILY}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('7', 0, -72)
+    ctx.restore()
+    // Neck, ears and the back of the head: all hair, no face
+    ctx.fillStyle = SKIN
+    ctx.fillRect(-0.04, -0.95, 0.08, 0.06)
+    for (const side of [-1, 1]) {
+      ctx.beginPath()
+      ctx.ellipse(side * 0.105, -1.02, 0.03, 0.04, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = HAIR
     ctx.beginPath()
-    ctx.arc(0, -h * 0.96, h * 0.13, Math.PI * 1.05, Math.PI * 1.95)
+    ctx.arc(0, -1.04, 0.11, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
+    ctx.beginPath()
+    ctx.ellipse(-0.035, -1.09, 0.04, 0.025, -0.5, 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
   }
 
-  /** The ball, with a soft shadow on the grass while it flies. */
+  /** The ball, with a soft shadow on the grass under it while it flies. */
   private drawBall(state: GoalieState, ball: Ball): void {
     if (ball.phase === 'idle') return
     const ctx = this.ctx
@@ -249,19 +446,16 @@ export class GoalieRenderer {
     if (ball.phase === 'goal' || ball.phase === 'saved') alpha = Math.max(0, 1 - (state.clock - ball.at) / AFTER_MS)
     ctx.globalAlpha = alpha
     if (ball.phase === 'fly' || ball.phase === 'aim') {
-      // The grass is at the bottom of the screen near the player
-      const s = 1 / (1 + ball.depth * DEPTH)
-      const groundY = state.vanishY + (this.height * 0.98 - state.vanishY) * s
-      ctx.fillStyle = 'rgba(43, 45, 91, 0.22)'
+      // The higher the ball, the lighter the shadow, so kids can see how high it flies
+      const air = clamp(1 - (ball.ground - ball.y - ball.r) / (this.height * 0.5), 0.35, 1)
+      ctx.fillStyle = `rgba(43, 45, 91, ${0.3 * air})`
       ctx.beginPath()
-      ctx.ellipse(ball.x, Math.max(groundY, ball.y + ball.r), ball.r * 0.9, ball.r * 0.28, 0, 0, Math.PI * 2)
+      ctx.ellipse(ball.x, ball.ground, ball.r * 0.95, ball.r * 0.3, 0, 0, Math.PI * 2)
       ctx.fill()
     }
-    const r = ball.phase === 'aim' ? ball.radius / 6 : ball.r
-    const x = ball.phase === 'aim' ? ball.kickX + this.height * 0.02 : ball.x
-    const y = ball.phase === 'aim' ? ball.kickY - r : ball.y
+    const r = ball.r
     ctx.save()
-    ctx.translate(x, y)
+    ctx.translate(ball.x, ball.y)
     ctx.rotate(ball.spin)
     if (artReady(this.ballArt)) ctx.drawImage(this.ballArt, -r * 1.08, -r * 1.08, r * 2.16, r * 2.16)
     else ctx.drawImage(this.ballSprite, -r, -r, r * 2, r * 2)
@@ -288,82 +482,38 @@ export class GoalieRenderer {
     ctx.beginPath()
     ctx.arc(0, 0, r * pulse, 0, Math.PI * 2)
     ctx.fill()
-    ctx.lineWidth = 6
+    ctx.lineWidth = 5
     ctx.strokeStyle = 'white'
     ctx.stroke()
-    ctx.lineWidth = 4
+    ctx.lineWidth = 3
     ctx.strokeStyle = color
     ctx.beginPath()
-    ctx.arc(0, 0, Math.max(1, r * pulse - 5), 0, Math.PI * 2)
+    ctx.arc(0, 0, Math.max(1, r * pulse - 4), 0, Math.PI * 2)
     ctx.stroke()
     // Four ticks around, like a target
     ctx.lineCap = 'round'
-    ctx.lineWidth = 6
+    ctx.lineWidth = 5
     ctx.strokeStyle = color
     for (let i = 0; i < 4; i++) {
       const a = (i * Math.PI) / 2 + now / 900
       ctx.beginPath()
       ctx.moveTo(Math.cos(a) * r * 1.15, Math.sin(a) * r * 1.15)
-      ctx.lineTo(Math.cos(a) * r * 1.4, Math.sin(a) * r * 1.4)
+      ctx.lineTo(Math.cos(a) * r * 1.45, Math.sin(a) * r * 1.45)
       ctx.stroke()
     }
     // The timer: a circle that closes in on the ring as the ball comes
     ctx.globalAlpha = 0.85
-    ctx.lineWidth = 4
+    ctx.lineWidth = 3
     ctx.strokeStyle = 'white'
-    ctx.setLineDash([10, 8])
+    ctx.setLineDash([8, 6])
     ctx.beginPath()
     ctx.arc(0, 0, r * (1 + Math.max(0, left) * 1.6), 0, Math.PI * 2)
     ctx.stroke()
     ctx.setLineDash([])
     ctx.globalAlpha = 1
     // Two kids: the shape of the kid the ball is for, in the middle of the ring
-    if ((state.joined & 3) === 3) drawPlayerMark(ctx, ball.target, 0, 0, Math.max(10, r * 0.3), color)
+    if ((state.joined & 3) === 3) drawPlayerMark(ctx, ball.target, 0, 0, Math.max(8, r * 0.3), color)
     ctx.restore()
-  }
-
-  /** White posts at the sides and a crossbar at the top: the player stands in the goal. */
-  private drawGoalFrame(now: number): void {
-    const ctx = this.ctx
-    const w = this.width
-    const h = this.height
-    const post = Math.max(12, Math.min(w, h) * 0.03)
-    // The net shakes after a goal
-    const net = (now - this.netAt) / NET_MS
-    if (net >= 0 && net < 1) {
-      const wave = Math.sin(net * Math.PI * 5) * (1 - net) * 8
-      ctx.globalAlpha = flashAlpha((1 - net) * 0.6)
-      ctx.strokeStyle = 'white'
-      ctx.lineWidth = 2
-      const step = Math.max(28, Math.min(w, h) * 0.06)
-      ctx.beginPath()
-      for (let x = -step; x < w + step; x += step) {
-        ctx.moveTo(x + wave, 0)
-        ctx.lineTo(x - wave + h * 0.25, h)
-      }
-      for (let x = -h * 0.25; x < w + step; x += step) {
-        ctx.moveTo(x - wave + h * 0.25, 0)
-        ctx.lineTo(x + wave, h)
-      }
-      ctx.stroke()
-      ctx.globalAlpha = 1
-    }
-    ctx.fillStyle = 'rgba(43, 45, 91, 0.25)'
-    ctx.fillRect(post, post, w - post * 2, post * 0.5)
-    ctx.fillStyle = 'white'
-    ctx.fillRect(0, 0, post, h)
-    ctx.fillRect(w - post, 0, post, h)
-    ctx.fillRect(0, 0, w, post)
-    ctx.strokeStyle = 'rgba(43, 45, 91, 0.35)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(post, post)
-    ctx.lineTo(post, h)
-    ctx.moveTo(w - post, post)
-    ctx.lineTo(w - post, h)
-    ctx.moveTo(post, post)
-    ctx.lineTo(w - post, post)
-    ctx.stroke()
   }
 
   private drawEffects(f: number): void {
@@ -465,6 +615,55 @@ export class GoalieRenderer {
   }
 }
 
+/** A leg standing on the grass; `side` -1 is the kicker's left (on our left, seen from behind). */
+function standLeg(leg: Leg, side: number): void {
+  leg.kneeX = side * 0.085
+  leg.kneeY = -0.23
+  leg.footX = side * 0.09
+  leg.footY = 0
+  leg.footSize = 1
+}
+
+/** A running leg: `phase` 1 lifts the heel behind (toward us), -1 has the foot down. */
+function runLeg(leg: Leg, side: number, phase: number): void {
+  const lift = Math.max(0, phase)
+  leg.kneeY = -0.23 - lift * 0.05
+  leg.footY = -lift * 0.17
+  leg.footX = side * (0.09 - lift * 0.02)
+  leg.footSize = 1 + lift * 0.2
+}
+
+/** One leg from the hip: thigh, shin with a striped sock, and the boot. */
+function drawLeg(ctx: CanvasRenderingContext2D, leg: Leg, side: number): void {
+  const hipX = side * 0.08
+  const hipY = -0.44
+  ctx.strokeStyle = SKIN
+  ctx.lineWidth = 0.085
+  ctx.beginPath()
+  ctx.moveTo(hipX, hipY)
+  ctx.lineTo(leg.kneeX, leg.kneeY)
+  ctx.stroke()
+  ctx.strokeStyle = 'white'
+  ctx.lineWidth = 0.08
+  ctx.beginPath()
+  ctx.moveTo(leg.kneeX, leg.kneeY + 0.03)
+  ctx.lineTo(leg.footX, leg.footY - 0.02)
+  ctx.stroke()
+  ctx.strokeStyle = SHIRT
+  ctx.lineWidth = 0.082
+  ctx.beginPath()
+  const sx = leg.kneeX + (leg.footX - leg.kneeX) * 0.25
+  const sy = leg.kneeY + (leg.footY - leg.kneeY) * 0.25
+  ctx.moveTo(sx, sy)
+  ctx.lineTo(sx + (leg.footX - leg.kneeX) * 0.1, sy + (leg.footY - leg.kneeY) * 0.1)
+  ctx.stroke()
+  // The boot from behind: the heel, a dark round shape
+  ctx.fillStyle = '#2E2F45'
+  ctx.beginPath()
+  ctx.ellipse(leg.footX, leg.footY - 0.01, 0.055 * leg.footSize, 0.035 * leg.footSize, 0, 0, Math.PI * 2)
+  ctx.fill()
+}
+
 /** "#RRGGBB" with an alpha. */
 function hexAlpha(hex: string, alpha: number): string {
   const n = parseInt(hex.slice(1), 16)
@@ -483,32 +682,38 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
 }
 
 /**
- * A sunny stadium seen from the goal: sky, a crowd band, and striped grass whose lines run to
- * the middle of the horizon. Calm in the lower middle, where the player stands.
+ * A sunny stadium seen from behind the kicker: sky, a crowd band at the horizon, and grass
+ * mown in bands that get thinner toward the goal, with the goal line, the boxes and the
+ * penalty spot where the ball lies.
  */
 function paintField(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  const horizon = height * HORIZON
+  // createLayer stretches the paint over the margin; undo that, so the spot lies under the ball
+  const m = MARGIN
+  ctx.scale(width / (width + m * 2), height / (height + m * 2))
+  ctx.translate(m, m)
+  const pitch = pitchLayout(width, height)
+  const horizon = pitch.horizon
   const sky = ctx.createLinearGradient(0, 0, 0, horizon)
   sky.addColorStop(0, '#7FD3FF')
   sky.addColorStop(1, '#CDEFFF')
   ctx.fillStyle = sky
-  ctx.fillRect(0, 0, width, horizon)
+  ctx.fillRect(-m, -m, width + m * 2, horizon + m)
   // Soft clouds
   ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'
-  for (const [x, y, r] of [[0.15, 0.1, 0.05], [0.2, 0.12, 0.035], [0.78, 0.07, 0.045], [0.84, 0.09, 0.03]]) {
+  for (const [x, y, r] of [[0.12, 0.07, 0.04], [0.17, 0.09, 0.03], [0.82, 0.05, 0.04], [0.88, 0.07, 0.03]]) {
     ctx.beginPath()
     ctx.arc(x * width, y * height, r * Math.max(width, height) * 0.6, 0, Math.PI * 2)
     ctx.fill()
   }
   // The crowd: a band of colored dots in front of a lavender stand
-  const standTop = horizon - height * 0.1
+  const standTop = horizon - height * 0.09
   ctx.fillStyle = '#B57BFF'
-  ctx.fillRect(0, standTop, width, horizon - standTop)
+  ctx.fillRect(-m, standTop, width + m * 2, horizon - standTop)
   const colors = ['#FFC93C', '#FF7A59', '#FF5D8F', '#3DDC97', '#5EC8F2', '#FFFFFF']
-  const dot = Math.max(4, height * 0.012)
+  const dot = Math.max(3, height * 0.01)
   let n = 0
   for (let y = standTop + dot * 1.4; y < horizon - dot; y += dot * 2.2) {
-    for (let x = (n % 2) * dot * 1.2; x < width; x += dot * 2.4) {
+    for (let x = (n % 2) * dot * 1.2 - m; x < width + m; x += dot * 2.4) {
       ctx.fillStyle = colors[(n * 7 + Math.floor(x / dot)) % colors.length]
       ctx.beginPath()
       ctx.arc(x, y, dot, 0, Math.PI * 2)
@@ -517,47 +722,34 @@ function paintField(ctx: CanvasRenderingContext2D, width: number, height: number
     }
   }
   ctx.fillStyle = '#FFFFFF'
-  ctx.fillRect(0, horizon - height * 0.012, width, height * 0.012)
-  // Grass in stripes that run to the middle of the horizon
+  ctx.fillRect(-m, horizon - height * 0.01, width + m * 2, height * 0.01)
+  // Grass, mown in bands across the field: thin far away, wide near us
   ctx.fillStyle = '#5BCB72'
-  ctx.fillRect(0, horizon, width, height - horizon)
-  const vx = width / 2
-  const stripes = 14
-  const spread = Math.max(width, height) * 3
+  ctx.fillRect(-m, horizon, width + m * 2, height - horizon + m)
   ctx.fillStyle = '#6ED884'
-  for (let i = 0; i < stripes; i += 2) {
-    const a = -spread / 2 + (i / stripes) * spread
-    const b = -spread / 2 + ((i + 1) / stripes) * spread
-    ctx.beginPath()
-    ctx.moveTo(vx, horizon)
-    ctx.lineTo(vx + a, height * 3)
-    ctx.lineTo(vx + b, height * 3)
-    ctx.closePath()
-    ctx.fill()
+  for (let s = 0.4; screenY(pitch, 0, s) < height + m; s *= 1.5) {
+    const y0 = screenY(pitch, 0, s)
+    ctx.fillRect(-m, y0, width + m * 2, screenY(pitch, 0, s * 1.22) - y0)
   }
-  // The penalty box lines and the penalty spot
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'
-  ctx.lineWidth = Math.max(3, height * 0.006)
-  const boxY = horizon + (height - horizon) * 0.22
-  const boxHalf = width * 0.36
+  // Field lines: the goal line, the small box, the penalty box and the spot under the ball
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
+  ctx.lineWidth = Math.max(2, pitch.goalHeight * 0.012)
+  const box = (half: number, depth: number) => {
+    ctx.moveTo(screenX(pitch, -half, 1), pitch.line)
+    ctx.lineTo(screenX(pitch, -half, depth), screenY(pitch, 0, depth))
+    ctx.lineTo(screenX(pitch, half, depth), screenY(pitch, 0, depth))
+    ctx.lineTo(screenX(pitch, half, 1), pitch.line)
+  }
   ctx.beginPath()
-  ctx.moveTo(vx - boxHalf, boxY)
-  ctx.lineTo(vx + boxHalf, boxY)
-  ctx.moveTo(vx - boxHalf, boxY)
-  ctx.lineTo(vx - boxHalf * 2.2, height)
-  ctx.moveTo(vx + boxHalf, boxY)
-  ctx.lineTo(vx + boxHalf * 2.2, height)
+  ctx.moveTo(-m, pitch.line)
+  ctx.lineTo(width + m, pitch.line)
+  box(pitch.goalWidth / 2 + pitch.goalHeight * 0.9, 1.35)
+  box(pitch.goalWidth / 2 + pitch.goalHeight * 2.6, 3.4)
   ctx.stroke()
   ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
   ctx.beginPath()
-  ctx.ellipse(vx, horizon + height * 0.08, width * 0.012, height * 0.006, 0, 0, Math.PI * 2)
+  ctx.ellipse(pitch.cx, screenY(pitch, 0, pitch.near), pitch.goalHeight * 0.03 * pitch.near, pitch.goalHeight * 0.01 * pitch.near, 0, 0, Math.PI * 2)
   ctx.fill()
-  // Light at the bottom, so the player stands out
-  const floor = ctx.createLinearGradient(0, horizon, 0, height)
-  floor.addColorStop(0, 'rgba(255, 255, 255, 0)')
-  floor.addColorStop(1, 'rgba(255, 255, 255, 0.25)')
-  ctx.fillStyle = floor
-  ctx.fillRect(0, horizon, width, height - horizon)
 }
 
 /** A shiny white ball with navy patches, drawn once. */

@@ -22,7 +22,7 @@ declare global {
 export const mode: ModeDefinition = {
   create(context) {
     const { ctx, audio, voice, body, cameraAspect, best } = context
-    const renderer = new GoalieRenderer(ctx, body, cameraAspect)
+    const renderer = new GoalieRenderer(ctx, body)
 
     const events: GoalieEvents = {
       aim(_ball, first) {
