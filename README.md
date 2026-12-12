@@ -16,7 +16,7 @@ The menu always shows all games. The difficulty does not change the menu. Each p
 
 Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
+1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race) and Solo Bowling (Bowling Party). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -83,6 +83,13 @@ Each round plays a different routine. Most rounds get a new mix of the 20 moves,
 
 ### Freeze Dance
 Dance while the music plays. When the music stops, freeze! The game measures how fast your body points move. If you move during the freeze, you lose a heart, the game shows "MOVED!" on you, and your body glows red. Each freeze you hold gives 25 points, and dancing to the music gives points too. If you stand still while the music plays, the game tells you to dance. Each round, the music gets faster, the dance gets shorter, and the freeze gets longer. Friends can join: the camera follows up to 4 dancers, each with a color, a name and 3 hearts. The game ends after 10 freezes, or when everybody is out of hearts. Your stars depend on how many freezes you held.
+
+### Simon Says
+The game calls a move, and everybody in front of the camera does it. The moves are: hands up, hands on your head, arms out like a plane, a V with both arms up, touch your knees, squat down, step to the left, step to the right, jump, and the tree pose (stand on one leg with the hands together above the head). A coach figure and a card show the move, and the voice says it. Do the move and hold it until the ring over your head is full. Then you get a green tick. If you do not do the move in time, you get a soft "Oops!". The game gets a little faster with each move, and the voice says "Faster!" every 5 moves. A game has 20 moves.
+
+On Normal and Hard, some moves come without "Simon says" (about one in four on Normal, one in three on Hard, never two in a row and never in the first two moves). Do not do these moves! A player who does one loses a heart. A missed "Simon says" move also costs a heart. On Easy, every move is a "Simon says" move, and nobody loses a heart.
+
+Alone, your score is your longest row of right moves. The game ends when your hearts are gone or after 20 moves. Friends can join: the camera follows up to 4 players (`MAX_PLAYERS` in `src/modes/simon/meta.ts`), each with a color, a name and 3 hearts. A player without hearts is out until the next game, but still sees the moves. The last player in wins. Players who go out on the same move, or who are still in after 20 moves, share the win. On Easy, the player with the most right moves wins. A player who steps out of the picture and comes back keeps their place, as in Freeze Dance.
 
 ### Shape Wall
 A foam wall comes down a long hall toward you. It has a hole in the shape of a body: a rocket, an airplane, a star, a flamingo and more. A card shows the shape, and the voice says it. Make the same shape with your body before the wall arrives, and you fit through the hole. A stick figure of the shape sits on your body: each part turns green when you match it. The game counts 3-2-1 before the wall arrives. A perfect fit gives 3 points, a fit 2, and "So close!" 1, with a tip such as "Arm up more!". If you do not fit, the soft wall bonks you and you get a tip for the next one. A round has 8 walls. The first walls are easy shapes with only the arms. Then come bent arms, a lean and the legs, and the walls come faster. A friend can join: two kids stand side by side, and each one gets a hole in the same wall. The best score is saved.
@@ -173,6 +180,7 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 | Fly (Space Flap) | Flap both arms down to fly up, hold them out to glide, lean or step to steer |
 | Dance (Dance Party) | Copy the pose on the card when it reaches the ring |
 | Dance and freeze (Freeze Dance) | Dance while the music plays; stand still as a statue when it stops |
+| Do as Simon says (Simon Says) | Do the move and hold it; do not move when the call has no "Simon says" |
 | Fit through (Shape Wall) | Make the shape on the card with your body before the wall arrives |
 | Pop (Balloon Battle) | Touch a balloon on your side with a hand or your head |
 | Hit the ball (Beach Volley) | Bump the ball over the net with a hand or your head |
@@ -271,6 +279,7 @@ With the switch on, the find hint, the "nobody" hint, the edge hints and the cal
 | Sports Day | adapted | Run by pumping the arms. In the long jump, both hands up in the yellow zone. The javelin is the same. The voice says "Pump your arms" and "Hands up!". |
 | Dance Party | adapted | A routine of arm moves only (no squat, flamingo, rocket or star jump). Only the arms count. |
 | Freeze Dance | chair | Nothing. Moving arms count as dancing, and sitting still counts as frozen. |
+| Simon Says | adapted | Only the moves of the upper body: hands up, hands on your head, the plane and the V. |
 | Shape Wall | adapted | No Star, Flamingo or Frog walls. Only the arms count, and no tip asks for the legs. |
 | Balloon Pop, Balloon Battle | chair | The balloons rise within arm reach of each kid. |
 | Keep It Up, Beach Volley | chair | Each ball comes down within the reach of the kid who plays it. |
@@ -427,7 +436,7 @@ Add `?sim` to the address, for example `http://localhost:5173/?sim`. Stick figur
 | 1 | ← → | ↑ | ↓ (hold) | Mouse moves the right hand. Hold Shift to move the left hand. |
 | 2 | J L | I | K (hold) | – |
 
-Players 3 and 4 have no keys. Games that look for more than 2 people (Freeze Dance) also get players 3 and 4. They stand outside the picture, and Freeze Dance ignores people outside the picture.
+Players 3 and 4 have no keys. Games that look for more than 2 people (Freeze Dance, Simon Says) also get players 3 and 4. They stand outside the picture, and Freeze Dance ignores people outside the picture.
 
 With `?sim=auto`, the stick figures move by themselves. In the browser console, `sim.people[0]` holds player 1; change its fields to set a pose.
 
@@ -541,6 +550,7 @@ src/
 │   ├── sportsday/  # Sports Day
 │   ├── dance/      # Dance Party
 │   ├── freeze/     # Freeze Dance
+│   ├── simon/      # Simon Says
 │   ├── shapewall/  # Shape Wall
 │   ├── duel/       # Balloon Battle (2 players) and Balloon Pop
 │   ├── volley/     # Beach Volley (2 players) and Keep It Up

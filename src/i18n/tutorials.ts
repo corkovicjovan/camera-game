@@ -75,6 +75,10 @@ export const en = {
   'freeze.goal': 'Dance while the music plays.',
   'freeze.move': 'When the music stops, freeze like a statue!',
   'freeze.tip': 'If you move in the freeze, you lose a heart.',
+  // Simon Says
+  'simon.goal': 'Simon says a move. Do it and hold it!',
+  'simon.move': 'Hold the move until you get a green tick.',
+  'simon.tip': 'If Simon did not say it, do not move!',
   // Shape Wall
   'shapewall.goal': 'A wall with a hole comes toward you.',
   'shapewall.move': 'Make the same shape with your body to fit through.',
@@ -205,6 +209,10 @@ export const sr: Translation<typeof en> = {
   'freeze.goal': 'Pleši dok muzika svira.',
   'freeze.move': 'Kad muzika stane, ukoči se kao kip!',
   'freeze.tip': 'Ako se pomeriš dok si kip, gubiš srce.',
+  // Jakov kaže
+  'simon.goal': 'Jakov kaže pokret. Uradi ga i zadrži!',
+  'simon.move': 'Drži pokret dok ne dobiješ zelenu kvačicu.',
+  'simon.tip': 'Ako Jakov to nije rekao, ne mrdaj!',
   // Shape Wall
   'shapewall.goal': 'Zid sa rupom ide ka tebi.',
   'shapewall.move': 'Napravi isti oblik telom da prođeš kroz rupu.',
