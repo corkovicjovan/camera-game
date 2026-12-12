@@ -656,13 +656,18 @@ export class VolleyRenderer {
         continue
       }
 
-      // One dot per point to win, filled as the player scores
-      const dot = 10
-      const gap = 25
+      // One dot per point to win, filled as the player scores. Beside the badge toward the
+      // middle; on a narrow screen (a phone held upright) the two rows would meet, so each row
+      // goes under its badge, smaller
+      const under = 2 * (inset + badgeR * 2 + 22 + (WIN_POINTS - 1) * 25 + 10) + 16 > width
+      const dot = under ? 8 : 10
+      const gap = under ? 20 : 25
+      const start = under ? badgeR - dot : -badgeR - 22
+      const dy = under ? top + badgeR + 22 : top
       for (let k = 0; k < WIN_POINTS; k++) {
-        const dx = i === 0 ? x + badgeR + 22 + k * gap : x - badgeR - 22 - k * gap
+        const dx = i === 0 ? x - start + k * gap : x + start - k * gap
         ctx.beginPath()
-        ctx.arc(dx, top, dot, 0, Math.PI * 2)
+        ctx.arc(dx, dy, dot, 0, Math.PI * 2)
         ctx.fillStyle = k < p.score ? '#FFD23F' : 'rgba(255, 255, 255, 0.75)'
         ctx.fill()
         ctx.lineWidth = 3

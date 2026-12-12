@@ -143,7 +143,7 @@ Open `http://localhost:5173` in your browser and allow camera access.
 
 ### Start Test
 
-Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mjs`), the screen stack of the Back navigation (`scripts/nav.test.mjs`, with a fake browser history), and the menu filter with the badge values of every game (`scripts/menu.test.mjs`). They take less than a second and need no browser.
+Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mjs`), the screen stack of the Back navigation (`scripts/nav.test.mjs`, with a fake browser history), the menu filter with the badge values of every game (`scripts/menu.test.mjs`), and the wait before the hands can restart a round (`scripts/ready.test.mjs`). They take less than a second and need no browser.
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
@@ -183,7 +183,7 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 | Go back | Press the Back button in the top-left corner, the browser Back button or the Android back gesture, or press `Escape`. Each screen but the menu has the Back button |
 | Leave a game | Press Back. During a round, the game stands still and asks "Leave the game?". Yes goes to the menu. No, or Back again, goes on with the game after 3-2-1. On the game-over panel, Back goes to the menu at once |
 | Pause and quick settings | Tap the toy gear in the bottom bar, or press `P`. Without touch: raise one hand above your shoulder and hold it on the gear for 1.2 s. Back closes the quick settings, and the game goes on |
-| Play again | Put both hands above your head for 1.5 s, or press `Enter` on the game-over panel |
+| Play again | Put both hands above your head for 1.5 s (after the wait of [Hands-Free Play](#hands-free-play)), or press `Enter` on the game-over panel |
 | Press a button without touch | Raise one hand above your shoulder: a hand cursor shows. Hold it on a big button for 1.2 s |
 | Debug mode | Press `D` to see collision boxes. The key works only in development (`npm run dev`) or with `?debug` in the URL |
 | Sound on/off | Press `M`, or use the speaker button. The browser saves the choice |
@@ -237,6 +237,7 @@ The ❓ Help tour of the menu shows these moves with the coach figure (see [App 
 The player stands 2 to 3 m from the screen, so the game-over panel and the pause panel work without touch.
 
 - Hands up: put both hands above your head on the game-over panel. The Play again button fills, and after 1.5 s the next round starts. On the pause panel, hands up goes on with the game.
+- Wait after a round: when the game-over panel opens, the hands press nothing for 2.5 s. Then they press nothing until they were down (below the shoulders) for 0.7 s without a break. So a child who still flaps or cheers does not start the next round at once. A small ring before "Hands up to play again" fills in yellow during the wait, pulses while the hands must go down, and turns green when the hands can play. A tap or `Enter` works at once. The code is in `src/game/readyGate.ts`.
 - Hand cursor: raise one hand above your shoulder. A cursor with a hand shows on the screen. Move the hand in the space above your shoulders: a hand at shoulder height points at the bottom of the screen, a hand high up points at the top. Hold the cursor on a big button for 1.2 s. The ring on the cursor fills, a soft tick sounds, and the button is pressed.
 - More games: on the game-over panel and the pause panel, "More games" opens a short list of the 4 games played last. Hold the cursor on a game to start it. "All games" opens the full menu. On the full menu, the camera is off.
 - Sticker book: on the game-over panel and in the short game list, hold the cursor on "⭐ Stickers". To close the book, hold the cursor on "Close", or put both hands up for 1.5 s. The panel from before comes back.

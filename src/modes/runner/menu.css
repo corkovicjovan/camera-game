@@ -14,6 +14,11 @@
   display: none;
 }
 
+/* While the chips show (behind the game-over panel), the shell's panels stay above them */
+:root:has(.rr-bar:not([hidden])) {
+  --panel-foot: calc(84px + var(--sab));
+}
+
 .rr-chip {
   height: 52px;
   padding: 0 18px;

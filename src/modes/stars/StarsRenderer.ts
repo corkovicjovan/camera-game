@@ -4,7 +4,7 @@ import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import type { Scene } from '../../game/art'
 import { t } from './text'
-import { createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_RIGHT, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
 /** Where the player is drawn; smoothed every display frame by the game loop. */
@@ -77,6 +77,8 @@ export class StarsRenderer {
   private readonly clock = new FrameClock()
   private catchFlashes: { x: number; y: number; startTime: number; color: string }[] = []
   private milestone = { score: 0, startTime: -Infinity }
+  /** The left inset of the screen (a phone notch), in CSS pixels. */
+  private safeLeft = 0
 
   /** `scene`: the sky picture behind the game. */
   constructor(ctx: CanvasRenderingContext2D, private readonly scene: Scene) {
@@ -92,6 +94,7 @@ export class StarsRenderer {
   resize(view: Viewport): void {
     this.width = view.width
     this.height = view.height
+    this.safeLeft = view.safe.left
 
     this.scene.setLayer(view, (ctx, width, height) => {
       if (this.scene.paint(ctx, 0, 0, width, height, 0.7)) return
@@ -339,11 +342,11 @@ export class StarsRenderer {
     ctx.font = SCORE_FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
-    // Star and number as one group, centered on the screen
+    // Star and number as one group, centered on the screen, but right of the Back button (a phone)
     const iconSize = 56
     const gap = 8
     const width = ctx.measureText(text).width
-    const left = this.width / 2 - (iconSize + gap + width) / 2
+    const left = Math.max(this.width / 2 - (iconSize + gap + width) / 2, this.safeLeft + BACK_RIGHT)
     drawSprite(ctx, 'star', left + iconSize / 2, 48, iconSize)
     drawOutlinedText(ctx, text, left + iconSize + gap, 18, isDoublePoints ? '#FFD23F' : 'white', 8)
 

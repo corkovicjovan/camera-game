@@ -4,9 +4,10 @@ import { lang } from './index.ts'
 /**
  * The menu text of each game in Serbian. The English text is in the game's meta.ts, where the
  * voice reads it too (the voice says the English title and description when a game starts).
- * `findHint` is needed exactly for the games whose meta.ts has one.
+ * `findHint` is needed exactly for the games whose meta.ts has one. `poster` is a shorter how-to
+ * for the menu poster, for the games whose full line does not fit there (see modePoster).
  */
-export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description: string; findHint?: string }>> = {
+export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description: string; poster?: string; findHint?: string }>> = {
   archery: {
     title: 'Streličar',
     description: 'Ispruži ruku, povuci i pusti strelu!',
@@ -15,6 +16,7 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   beatblocks: {
     title: 'Beat Blocks',
     description: 'Preseci svaki blok kako strelica pokazuje. Leva ruka plava, desna roze!',
+    poster: 'Seci uz strelice. Leva plava, desna roze!',
     findHint: 'Odmakni se da te kamera vidi, i obe ruke'
   },
   bodybop: {
@@ -24,11 +26,13 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   },
   'bowling-solo': {
     title: 'Kuglanje',
-    description: 'Korakom nišani, zamahni rukom nisko i kotrljaj!'
+    description: 'Korakom nišani, zamahni rukom nisko i kotrljaj!',
+    poster: 'Korakom nišani, zamahni nisko i kotrljaj!'
   },
   bowling: {
     title: 'Kuglanje u dvoje',
     description: 'Zamahni rukom nisko i kotrljaj. Obori sve čunjeve!',
+    poster: 'Zamahni nisko i kotrljaj. Obori čunjeve!',
     findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
   },
   boxing: {
@@ -72,6 +76,7 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   playroom: {
     title: 'Čarobna igraonica',
     description: 'Sneg, lišće i mehurići se igraju s tobom. Mrdaj se i tresi!',
+    poster: 'Sneg, lišće i mehurići se igraju s tobom!',
     findHint: 'Odmakni se da te kamera vidi. I drugari mogu da se igraju!'
   },
   puppets: {
@@ -91,11 +96,13 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   runner: {
     title: 'Metro jurnjava',
     description: 'Menjaj staze, skači i čučni da izbegneš prepreke.',
+    poster: 'Skači, čučni i menjaj staze oko prepreka!',
     findHint: 'Odmakni se da te kamera vidi od glave do pete'
   },
   shapewall: {
     title: 'Zid oblika',
     description: 'Stiže zid sa rupom! Napravi isti oblik da prođeš.',
+    poster: 'Napravi oblik rupe u zidu da prođeš!',
     findHint: 'Odmakni se da te kamera vidi. I drug može da se pridruži!'
   },
   slice: {
@@ -106,11 +113,13 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   spaceflap: {
     title: 'Svemirski let',
     description: 'Mahni rukama da letiš. Nagni se da skreneš. Skupljaj zvezde!',
+    poster: 'Mahni da letiš, nagni se. Skupljaj zvezde!',
     findHint: 'Odmakni se da ti kamera vidi obe ruke'
   },
   sportsday: {
     title: 'Sportski dan',
     description: 'Trči u mestu, pa skoči daleko ili baci daleko. Osvoji medalje!',
+    poster: 'Trči u mestu, pa skoči ili baci daleko!',
     findHint: 'Odmakni se da te kamera vidi od glave do pete'
   },
   'stars-rush': {
@@ -119,11 +128,13 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   },
   stars: {
     title: 'Hvataj zvezde',
-    description: 'Hvataj zvezde i srca. Izbegavaj oblake i crvene iksove.'
+    description: 'Hvataj zvezde i srca. Izbegavaj oblake i crvene iksove.',
+    poster: 'Hvataj zvezde i srca. Pazi na oblake i X!'
   },
   'volley-solo': {
     title: 'Lopta gore',
-    description: 'Odbijaj loptu za plažu gore. Ne daj joj da padne!'
+    description: 'Odbijaj loptu za plažu gore. Ne daj joj da padne!',
+    poster: 'Odbijaj loptu gore. Ne daj da padne!'
   },
   volley: {
     title: 'Odbojka na plaži',
@@ -145,6 +156,29 @@ export function modeTitle(mode: Pick<ModeInfo, 'id' | 'title'>): string {
 /** The how-to line of a game in the language of the screen. */
 export function modeDescription(mode: Pick<ModeInfo, 'id' | 'description'>): string {
   return lang() === 'sr' ? MODE_TEXT_SR[mode.id]?.description ?? mode.description : mode.description
+}
+
+/**
+ * Shorter English how-to lines for the menu posters, where at most three short lines fit. The
+ * start screen and the voice keep the full line of meta.ts (it has a voice recording).
+ */
+const POSTER_EN: Readonly<Record<string, string>> = {
+  beatblocks: 'Swipe with the arrows. Left blue, right pink!',
+  playroom: 'Snow, leaves and bubbles play with you!',
+  shapewall: 'Make the shape of the hole in the wall!',
+  spaceflap: 'Flap to fly, lean to steer. Pop the stars!',
+  sportsday: 'Run on the spot, then jump or throw far!',
+  stars: 'Catch stars and hearts. Dodge clouds and Xs!',
+  windowwipe: 'Wipe the window. What is hiding behind?'
+}
+
+/** The how-to line of a game on its menu poster: the short line when the full one is too long. */
+export function modePoster(mode: Pick<ModeInfo, 'id' | 'description'>): string {
+  if (lang() === 'sr') {
+    const text = MODE_TEXT_SR[mode.id]
+    return text?.poster ?? text?.description ?? mode.description
+  }
+  return POSTER_EN[mode.id] ?? mode.description
 }
 
 /** The game's own hint while the shell waits for the players; undefined for the default hint. */

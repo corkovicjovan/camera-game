@@ -1,6 +1,7 @@
 import { HAND } from '../pose/HandDetector'
 import { LM, type Landmark, type PoseFrame } from '../pose/PoseDetector'
 import type { Rect } from '../renderer/body'
+import { LOCK_MS, ReadyGate, type GateState } from './readyGate'
 
 /**
  * Touch-free buttons for a player who stands 2 m from the screen.
@@ -21,6 +22,8 @@ import type { Rect } from '../renderer/body'
  *   button (the quick settings button in the corner) still takes a hold, with stricter
  *   rules: exactly one hand above its shoulder, held on the button for DWELL_MS. The cursor
  *   shows only while it is on the button. Hands-only games get no guard.
+ * - Wait: after a round, holdOff() keeps the hands from pressing anything until the time of
+ *   readyGate.ts passed and the hands went down. A ring on the panel fills meanwhile.
  */
 
 const DWELL_MS = 1200
@@ -70,6 +73,9 @@ export class HandsFree {
    * cheer with their arms up at the end of a round do not start the next one by accident.
    */
   private upArmed = false
+  private readonly gate = new ReadyGate()
+  /** The ring that shows the wait of holdOff(); null when no wait runs. */
+  private ring: HTMLElement | null = null
 
   /** The button that "hands up" presses, e.g. Play again; null: hands up does nothing. */
   get handsUp(): HTMLElement | null {
@@ -79,6 +85,21 @@ export class HandsFree {
   set handsUp(button: HTMLElement | null) {
     this.upButton = button
     this.upArmed = false
+    // Another panel (or none): the wait of holdOff() ends
+    this.gate.clear()
+    this.showWait('ready')
+  }
+
+  /**
+   * After a round: neither "hands up" nor the hand cursor press a button until the wait of
+   * readyGate.ts ends. `ring` shows it: it fills for LOCK_MS (CSS), then `data-state` says
+   * `lower` (put the hands down) or `ready`. Set `handsUp` first; a new `handsUp` ends the wait.
+   */
+  holdOff(ring: HTMLElement, now: number): void {
+    this.gate.close(now)
+    this.ring = ring
+    ring.style.setProperty('--lock', `${LOCK_MS}ms`)
+    this.showWait('locked')
   }
 
   constructor(root: HTMLElement, private readonly tick: Tick) {
@@ -108,6 +129,12 @@ export class HandsFree {
     const reading = frame.people.length > 0 ? readPeople(frame, rect) : readHands(frame, rect)
     if (guard) {
       this.updateGuard(guard, reading, now)
+      return
+    }
+    const wait = this.gate.update(reading.down, now)
+    this.showWait(wait)
+    if (wait !== 'ready') {
+      this.reset()
       return
     }
     const { point, bothUp } = reading
@@ -182,6 +209,12 @@ export class HandsFree {
     if (held >= DWELL_MS) this.press(hit, now)
   }
 
+  private showWait(state: GateState): void {
+    if (!this.ring) return
+    if (this.ring.dataset.state !== state) this.ring.dataset.state = state
+    if (state === 'ready') this.ring = null
+  }
+
   private fill(el: HTMLElement, held: number, total: number): void {
     const part = Math.min(1, held / total)
     el.classList.add('dwelling')
@@ -238,6 +271,8 @@ interface Reading {
   bothUp: boolean
   /** Wrists above their shoulders, of all people; 0 for hands-only games (no guard there). */
   raised: number
+  /** No hand is raised: no wrist above its shoulder, or (hands only) no hand high. */
+  down: boolean
 }
 
 /** The point is on the shown element, or less than SLACK outside it. */
@@ -286,7 +321,7 @@ function readPeople(frame: PoseFrame, rect: Rect): Reading {
       }
     }
   }
-  return { point, bothUp, raised }
+  return { point, bothUp, raised, down: raised === 0 && !bothUp }
 }
 
 /** Hands only: the first hand's index finger points; two hands high are hands up. */
@@ -299,7 +334,7 @@ function readHands(frame: PoseFrame, rect: Rect): Reading {
   const point = tip
     ? { x: cx + (rect.x + tip.x * rect.width - cx) * GAIN, y: cy + (rect.y + tip.y * rect.height - cy) * GAIN }
     : null
-  return { point, bothUp: high.length >= 2, raised: 0 }
+  return { point, bothUp: high.length >= 2, raised: 0, down: high.length === 0 }
 }
 
 function clamp(value: number, min: number, max: number): number {
