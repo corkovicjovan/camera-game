@@ -1,5 +1,6 @@
 import type { MPMask, NormalizedLandmark, PoseLandmarker } from '@mediapipe/tasks-vision'
 import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
+import { FrameColors, type ColorReader } from './appearance'
 import type { TrackedHand } from './HandDetector'
 import { Tracker } from './tracking'
 
@@ -197,9 +198,16 @@ export class PoseFrameBuilder {
     return this.tracker.tracks.find((track) => track.raw === raw)?.id ?? -1
   }
 
-  build(people: Landmark[][], timestamp: number): PoseFrame {
+  /** Forgets everybody, with their shirt colors. */
+  forget(): void {
+    this.tracker.clear()
+    this.slots.clear()
+  }
+
+  /** `read` gives the shirt colors of the people (pose/appearance), for the tracker's color cue. */
+  build(people: Landmark[][], timestamp: number, read: ColorReader | null = null): PoseFrame {
     const { tracks, seen } = this.tracker
-    this.tracker.update(people, timestamp)
+    this.tracker.update(people, timestamp, read)
     for (const id of this.slots.keys()) {
       if (!tracks.some(t => t.id === id)) this.slots.delete(id)
     }
@@ -225,6 +233,20 @@ export class PoseFrameBuilder {
 const HOLD_MS = 200
 /** The fewest people the model looks for, see setMaxPeople. */
 const SPARE_PEOPLE = 2
+/**
+ * How sure the pose model must be that a person it found is there, 0-1
+ * (`minPosePresenceConfidence`; 0.5 is the MediaPipe default). MediaPipe can drop one of two
+ * people who stand less than about 75 cm apart (MediaPipe issue 4681); with 0.9 the reporter of
+ * that issue got the gap down to 50 cm. `?presence=0.9` in the address sets it for this page.
+ * The real-camera test C10 (TESTING.md) decides the default.
+ */
+const PRESENCE = 0.5
+
+/** PRESENCE, or the `?presence=` value of the address. */
+function presence(): number {
+  const value = Number(new URLSearchParams(location.search).get('presence'))
+  return value > 0 && value <= 1 ? value : PRESENCE
+}
 
 export type PoseModel = 'lite' | 'full'
 
@@ -268,6 +290,8 @@ export class PoseDetector {
   private masks = true
   private lastTimestamp = 0
   private readonly frames = new PoseFrameBuilder({ smooth: true, holdMs: HOLD_MS })
+  /** The shirt colors for the tracker, read from the picture and the masks of each run. */
+  private readonly colors = new FrameColors()
   /** 'GPU', or 'CPU' when the GPU could not start. */
   delegate: 'GPU' | 'CPU' = 'GPU'
 
@@ -287,6 +311,7 @@ export class PoseDetector {
       baseOptions: { modelAssetBuffer: model, delegate },
       runningMode: 'VIDEO',
       numPoses: this.maxPeople,
+      minPosePresenceConfidence: presence(),
       // The silhouette of each person, used instead of a second model
       outputSegmentationMasks: this.masks
     })
@@ -359,13 +384,21 @@ export class PoseDetector {
         points.map(p => ({ x: 1 - p.x, y: p.y, z: p.z, visibility: p.visibility ?? 1 })))
     }
     // The frame first: it gives each mask (in the order of the people) its tracker id
-    const frame = this.frames.build(people, this.lastTimestamp)
+    this.colors.start(image, result?.segmentationMasks ?? [])
+    const frame = this.frames.build(people, this.lastTimestamp, this.colors.read)
+    this.colors.stop()
     if (result) {
       const masks = result.segmentationMasks ?? []
       onMasks?.(only === null ? masks : masks.filter((_, i) => this.frames.idOf(people[i]) === only))
       result.close()
     }
     return frame
+  }
+
+  /** Forgets the people and their shirt colors, when the camera closes. */
+  forget(): void {
+    this.frames.forget()
+    this.colors.clear()
   }
 
   destroy(): void {

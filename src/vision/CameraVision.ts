@@ -147,6 +147,7 @@ export class CameraVision implements VisionSource {
   close(): void {
     this.loop.stop()
     this.camera.stop()
+    this.pose.forget()
   }
 
   pause(): void {
