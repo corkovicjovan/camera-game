@@ -6,16 +6,15 @@ import { loadMode, MODES } from '../modes'
 import type { GameFrame, ModeInfo, ModeInstance, RoundResult } from '../modes/types'
 import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
-import { artUrl, cardArtUrl, preloadArt } from './art'
+import { artUrl, cardArtUrl, preloadArt, SMALL_CARDS, whenIdle } from './art'
 import { coverRect } from '../renderer/body'
 import { fitCanvas, getGameContext, NO_INSETS, ResolutionGovernor, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
 import { drawEdgeMarkers } from '../renderer/edgeMarkers'
 import { DISPLAY_MODES, displayInfo, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { loadSprites, spriteUrl } from '../renderer/sprites'
-import { checkForUpdate, startUpdates, swapIfIdle } from '../updates'
+import { cacheLoadedFiles, checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
-import { SimVision } from '../vision/SimVision'
 import type { VisionNeeds, VisionSource } from '../vision/VisionSource'
 import { screenPart, WHOLE_VIEW, type ViewPart } from '../vision/screenRect'
 import { CalibrationWizard } from './CalibrationWizard'
@@ -228,8 +227,11 @@ export class Game {
   private level: Level = loadLevel()
   private readonly wake = new ScreenWake()
   private handsFree!: HandsFree
-  /** The models load in the background while the menu shows; a game start waits for them. */
-  private visionReady: Promise<void> = Promise.resolve()
+  /**
+   * The model load (about 8 MB on the first visit), null until it starts: at the first touch or
+   * key, or when a game or Room setup needs the models (loadVision). A game start waits for it.
+   */
+  private visionReady: Promise<void> | null = null
   /** Part of the models loaded, 0-1; 1 when they are ready. */
   private loaded = 0
   private loadFailed = false
@@ -327,7 +329,8 @@ export class Game {
     })
     this.createDom()
     this.sim = new URLSearchParams(location.search).has('sim')
-    this.vision = this.sim ? new SimVision() : new CameraVision(video)
+    // The simulator is for development and the checks only: players never download it
+    this.vision = this.sim ? new (await import('../vision/SimVision')).SimVision() : new CameraVision(video)
     // A new version reloads the page only on the menu, never during a game
     startUpdates({
       canSwap: () => this.phase === 'READY' && nav.depth === 0,
@@ -350,14 +353,12 @@ export class Game {
 
     this.showLoading()
 
-    // The menu needs no game code. The models (about 8 MB on the first start) load
-    // meanwhile; the menu shows their progress, and a game start waits for them.
-    this.visionReady = this.vision.init((part) => this.showProgress(part * 0.95))
-    this.visionReady.then(() => this.showProgress(1), (error) => {
-      console.error('Model load error:', error)
-      this.loadFailed = true
-      this.showProgress(this.loaded)
-    })
+    // The menu needs no game code and no models. The models start to load at the first touch
+    // or key (a player who taps is likely to play), so they do not slow the menu on a slow
+    // network and a visit that only looks does not download them. The menu shows their progress.
+    for (const type of ['pointerdown', 'keydown']) {
+      window.addEventListener(type, () => void this.loadVision(), { once: true, passive: true })
+    }
 
     window.addEventListener('resize', () => this.handleResize())
     // A new screen size, or new padding (a game's own buttons at the bottom edge): the panel fits again
@@ -419,6 +420,19 @@ export class Game {
     this.showError(t('app.gameLoadFailed'), again)
   }
 
+  /** Starts the model load once; later calls get the same load. */
+  private loadVision(): Promise<void> {
+    if (this.visionReady) return this.visionReady
+    this.visionReady = this.vision.init((part) => this.showProgress(part * 0.95))
+    this.showProgress(this.loaded)
+    this.visionReady.then(() => this.showProgress(1), (error) => {
+      console.error('Model load error:', error)
+      this.loadFailed = true
+      this.showProgress(this.loaded)
+    })
+    return this.visionReady
+  }
+
   /** Updates the model progress on the menu and on the start screen. */
   private showProgress(part: number): void {
     this.loaded = part
@@ -426,7 +440,7 @@ export class Game {
     const pill = this.overlay.querySelector<HTMLElement>('.ready-pill')
     if (pill) {
       pill.textContent = this.loadFailed ? t('app.readyFailed') : t('app.readyProgress', { n: percent })
-      pill.classList.toggle('hidden', part >= 1 && !this.loadFailed)
+      pill.classList.toggle('hidden', !this.visionReady || (part >= 1 && !this.loadFailed))
     }
     this.overlay.querySelector<HTMLElement>('.progress i')?.style.setProperty('width', `${percent}%`)
     const text = this.overlay.querySelector('.progress-text')
@@ -443,7 +457,7 @@ export class Game {
       this.showProgress(this.loaded)
     }
     try {
-      await this.visionReady
+      await this.loadVision()
     } catch {
       if (run === this.run) this.showLoadError()
       return false
@@ -687,7 +701,7 @@ export class Game {
       return `
         <button class="mode-card poster" data-mode="${mode.id}" data-dwell
           style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
-          <span class="poster-art">${this.modeArt(mode, 'mode-art')}</span>
+          <span class="poster-art">${this.modeArt(mode, 'mode-art', true)}</span>
           <span class="mode-text">
             <span class="mode-name">${modeTitle(mode)}</span>
             <span class="mode-desc">${modePoster(mode)}</span>
@@ -743,8 +757,9 @@ export class Game {
         this.playGame(mode.id)
       })
     }
-    // The error, update and win pictures go into the art cache now, so they also show offline later
-    preloadArt(...Object.values(SCREEN_ART), ...MEDALS.filter(Boolean))
+    // The error, update and win pictures and the cards out of view go into the art cache, so they
+    // also show offline later. They wait until the menu is up, so the first screen loads first.
+    whenIdle(() => preloadArt(...Object.values(SCREEN_ART), ...MEDALS.filter(Boolean), ...SMALL_CARDS))
     swapIfIdle()
   }
 
@@ -778,7 +793,7 @@ export class Game {
     return `
       <button class="daily-card${done ? ' done' : ''}" data-mode="${mode.id}" data-dwell
         style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
-        ${this.modeArt(mode, 'daily-art')}
+        ${this.modeArt(mode, 'daily-art', true)}
         <span class="daily-text">
           <span class="daily-label">${done ? t('daily.done') : t('daily.today')}</span>
           <span class="daily-goal">${challengeText(challenge, this.level, modeTitle(mode))}</span>
@@ -909,13 +924,18 @@ export class Game {
     })
   }
 
-  /** The card picture of a game; the Blender sprite for a game without one, or when it cannot load. */
-  private modeArt(mode: ModeInfo, className: string): string {
+  /**
+   * The card picture of a game; the Blender sprite for a game without one, or when it cannot load.
+   * `small`: a small menu card. Its picture is the 256 px version, and a card out of view
+   * loads when it scrolls near, so the cards in view load first on a slow network.
+   */
+  private modeArt(mode: ModeInfo, className: string, small = false): string {
     const sprite = spriteUrl(mode.art)
-    const card = cardArtUrl(mode.id)
+    const card = cardArtUrl(mode.id, small)
+    const load = small ? ' loading="lazy" width="256" height="256"' : ''
     return card
-      ? `<img class="${className} card-art" src="${card}" data-fallback="${sprite}" alt="">`
-      : `<img class="${className}" src="${sprite}" alt="">`
+      ? `<img class="${className} card-art" src="${card}" data-fallback="${sprite}"${load} alt="">`
+      : `<img class="${className}" src="${sprite}"${load} alt="">`
   }
 
   /** Opens the phone setup guide: by itself on the first start on a phone, and from the menu. */
@@ -1264,6 +1284,8 @@ export class Game {
     this.phase = 'PLAYING'
     this.lastFrameTime = performance.now()
     this.gameLoop()
+    // First visit: the models and pictures of this game go into the offline caches now
+    cacheLoadedFiles()
     // The first start of this game on this device: its tutorial, before the round can start
     if (this.tutorial && firstVisit(this.tutorial.id)) this.openTutorial()
   }

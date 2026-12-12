@@ -21,21 +21,28 @@ let registration: ServiceWorkerRegistration | undefined
 /** The code that runs is older than the newest installed service worker. */
 let outdated = false
 let swapping = false
+/** The page started without a service worker (the first visit): its files missed the runtime caches. */
+let startedUncontrolled = false
 
 export function startUpdates(updateHooks: UpdateHooks): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
   hooks = updateHooks
   const sw = navigator.serviceWorker
-  // A first install takes control without an update: nothing is outdated then
-  const hadController = sw.controller !== null
+  // The first install takes control of this page (clientsClaim in vite.config.ts) without an
+  // update: nothing is outdated then. A later change of the controller is a new version.
+  let controlled = sw.controller !== null
+  startedUncontrolled = !controlled
 
   sw.addEventListener('controllerchange', () => {
     if (swapping) {
       location.reload()
-    } else if (hadController) {
+    } else if (controlled) {
       // Another tab let the new version take over; this tab switches when it is on the menu
       markOutdated()
+    } else {
+      cacheLoadedFiles()
     }
+    controlled = true
   })
 
   const register = (): void => {
@@ -71,6 +78,20 @@ function watch(worker: ServiceWorker): void {
 function markOutdated(): void {
   outdated = true
   swapIfIdle()
+}
+
+/**
+ * On the first visit, the files that loaded before the service worker took control (the models,
+ * the art, a played game's music) are not in the runtime caches, so that game would not start
+ * offline. This asks the worker to put them there now. Workbox's router handles the CACHE_URLS
+ * message and skips files that no cache rule matches. The files mostly come from the HTTP cache
+ * of the browser, not again from the network. Call it when a game has started.
+ */
+export function cacheLoadedFiles(): void {
+  const worker = navigator.serviceWorker?.controller
+  if (!startedUncontrolled || !worker) return
+  const urlsToCache = performance.getEntriesByType('resource').map((entry) => entry.name)
+  worker.postMessage({ type: 'CACHE_URLS', payload: { urlsToCache } })
 }
 
 /** Asks the server for a new sw.js. */

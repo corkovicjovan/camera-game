@@ -147,6 +147,8 @@ Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mj
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
+`npm run build` ends with a size budget check (`scripts/size-budget.mjs`, also `npm run size` after a build). The limits are in `scripts/size-budget.json`. The build fails when the entry JS or CSS that the menu waits for grows over its gzip limit, when another JS chunk does, when one picture is over its limit (a small menu card has a lower limit), or when the precache of the service worker grows over its limit. To raise a limit, change it in that file and say why in the pull request.
+
 Run `npm run check:game -- <game id>` after `npm run build` to check that a game draws its world, for example `npm run check:game -- runner` for Metro Dash. The game id is the `data-mode` of its menu card, and you can give more than one id. The check starts each game in headless Chrome with the sound off and simulated players (`?sim=auto`). It looks at the lower middle of the game picture after 3 s of play, and again after 3 s of slow frames (about 20 frames a second, as on a hot laptop). The check fails when that area is one flat color, or when the page has an uncaught error. Before the round, the check makes sure that the tutorial of the game opens by itself, that the round does not start under it, and that Skip closes it. After the looks, the check waits up to 45 s of play for the main action of the game: arrows shot in Bow Hero, punches landed in Robot Boxing, great copies in Copy the Coach, a long jump of 2.5 m or more in Sports Day, and so on. Each game gives this count in `window.progress` (see `src/modes/progress.ts`). The check fails when the simulated players never do the main action, so a game whose main move the simulator cannot do is found. One game takes about 15 to 30 s. Set `SHOT` to a folder to save a screenshot of the tutorial, of each look and of the main action (`<id>-tutorial.png`, `<id>.png`, `<id>-slow.png` and `<id>-main.png`). Set `LOOK` to `camera`, `shadow` or `avatar` to play in that display mode.
 
 ## Controls
@@ -209,7 +211,7 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 - If the camera does not start after 10 seconds, the panel shows "Try again". While the camera starts, the Back button is always there.
 - The buttons stay out of the notch and the home bar. The game does not vibrate, because the phone stands on a table or a stand.
 - The first start on a phone shows a short "Set up your phone" guide. The menu button "📱 How to set up the phone" shows it again.
-- The menu works while the models download (about 8 MB on the first start). The menu shows the progress. If you start a game before the download ends, the start screen shows a progress bar.
+- The models (about 8 MB on the first start) start to download at the first tap or key press, not with the menu. This keeps the first menu fast on a slow network, and a visit that only looks does not download them. The menu shows the progress. If you start a game before the download ends, the start screen shows a progress bar.
 - On Android, a tap on a game opens the game in fullscreen, and a game that asks to turn the phone also turns the screen sideways. iPhone Safari has no fullscreen for web pages. Add the game to the home screen (Share, then Add to Home Screen) to play without the browser bars.
 - If you turn the phone while the game looks for the players, the camera starts again with the new shape. During play, the camera does not change.
 
@@ -706,6 +708,8 @@ A push to `main` makes Netlify build and publish a new version. The service work
 The service worker keeps the code file of each game too, so all games start offline. A tab can still run the old version when another tab switched to the new one, or when there is no service worker. If such a tab cannot load the code of a game, it goes to the menu, shows "New games!" and reloads once. A second failure within a minute, or a failure offline without the service worker, shows the error panel instead (`src/game/Game.ts`, `gameLoadFailed`).
 
 The big MediaPipe files (the WASM and the models) stay in their own caches, so an update does not download them again. Their URLs hold a version number. To use a new model, change its URL. Do not use a URL that ends in `latest`, because the cache keeps the first file that it gets for that URL.
+
+The first service worker also takes control of the page that installed it (`clientsClaim`). A game that a player starts before that moment loads its models and pictures outside the service worker. When the game starts, `cacheLoadedFiles` in `src/updates.ts` asks the service worker to put these files in its caches, so the game also starts offline later.
 
 `netlify.toml` tells browsers to check `index.html`, `sw.js` and the web manifest on each load. Files in `/assets/`, `/voice/` and `/music/` have a hash in the name, so browsers keep them for a year.
 

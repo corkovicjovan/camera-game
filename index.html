@@ -47,6 +47,10 @@
     <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/art/splash/apple-splash-750x1334.png" />
     <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="/art/splash/apple-splash-1334x750.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The menu background is the largest picture of the first screen (src/styles.css, .overlay):
+         it starts to load with the code, not after it -->
+    <link rel="preload" as="image" href="/art/menu/menu-bg-portrait.webp" media="(orientation: portrait)" />
+    <link rel="preload" as="image" href="/art/menu/menu-bg-landscape.webp" media="(orientation: landscape)" />
     <title>Camera Games</title>
   </head>
   <body>

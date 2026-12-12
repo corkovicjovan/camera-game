@@ -1,0 +1,9 @@
+{
+  "$comment": "Size limits for the build in dist/, checked by scripts/size-budget.mjs after `vite build`. Gzip sizes are about what a phone downloads. Raise a limit only on purpose, and say why in the PR.",
+  "entryJsGzipKB": 105,
+  "entryCssGzipKB": 11,
+  "chunkJsGzipKB": 45,
+  "imageKB": 240,
+  "menuCardKB": 18,
+  "precacheKB": 1900
+}
