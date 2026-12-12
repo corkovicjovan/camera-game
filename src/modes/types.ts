@@ -69,6 +69,11 @@ export interface ModeInfo {
    */
   needs?: 'body' | 'hands'
   /**
+   * Look for the face of each person in view (pose/FaceDetector); pose frames then have
+   * `faces`. Only such games load and run the face model. The faces stay in memory (PRIVACY.md).
+   */
+  faces?: boolean
+  /**
    * Calibration steps this game reads (see pose/calibration). The shell runs them before the
    * first round, once per player and session, and hands the result to `calibrated`.
    */

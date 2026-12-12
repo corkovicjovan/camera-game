@@ -2,6 +2,7 @@ import type { MPMask, NormalizedLandmark, PoseLandmarker } from '@mediapipe/task
 import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
 import { FrameColors, type ColorReader } from './appearance'
 import type { TrackedHand } from './HandDetector'
+import type { TrackedFace } from './faces'
 import { Tracker } from './tracking'
 
 /**
@@ -95,6 +96,8 @@ export interface PoseFrame {
   timestamp: number
   /** The hands seen in this frame, only for games that ask for hands (ModeInfo.hands). */
   hands?: TrackedHand[]
+  /** The faces seen in this frame, one at most per person, only for games that ask for faces (ModeInfo.faces). */
+  faces?: TrackedFace[]
 }
 
 const JUMP_COOLDOWN_MS = 500

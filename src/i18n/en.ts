@@ -322,7 +322,7 @@ export const en = {
   // The "For parents" screen (game/ParentsScreen.ts): only what the code really does
   'parents.title': 'For parents',
   'parents.free': 'The game is free. It has no ads, no accounts and no in-app purchases.',
-  'parents.camera': 'The camera picture never leaves this device. The game finds the body in the picture right here, in the browser. It never uses the microphone.',
+  'parents.camera': 'The camera picture never leaves this device. The game finds the body in the picture right here, in the browser. Some games also find where the face is, on this device only. The game does not save or send the face, and it does not know who the person is. It never uses the microphone.',
   'parents.noRecording': 'The game does not record or save pictures, video or sound, and it sends no picture, video or sound anywhere.',
   'parents.noTracking': 'The game has no analytics, no tracking code, no cookies and no accounts.',
   'parents.saved': 'Settings, best scores, stickers and player profiles stay in this browser only. A profile is a name, a color and two body sizes (no picture). Clear the website data of the browser to delete them.',

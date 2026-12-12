@@ -20,6 +20,7 @@ export const GAME_TRACKS: Readonly<Record<string, MusicTrack | null>> = {
   // Calm: slow games and games for looking and posing
   playroom: 'calm',
   windowwipe: 'calm',
+  peekaboo: 'calm',
   'mirror-solo': 'calm',
   mirror: 'calm',
   simon: 'calm',

@@ -34,6 +34,7 @@ export type VoiceLineId =
   | 'intro.sportsday'
   | 'intro.rps'
   | 'intro.rps_duo'
+  | 'intro.peekaboo'
   | 'start.rotate'
   | 'start.rotate_friends'
   | 'start.rotate_arms'
@@ -67,6 +68,8 @@ export type VoiceLineId =
   | 'find.simon.2'
   | 'find.puppets'
   | 'find.puppets.2'
+  | 'find.peekaboo'
+  | 'find.peekaboo.2'
   | 'find.rps'
   | 'find.rps.2'
   | 'find.rps_duo'
@@ -259,6 +262,19 @@ export type VoiceLineId =
   | 'rps.paper_beats'
   | 'rps.scissors_beats'
   | 'over.beat_robot'
+  | 'peek.hide'
+  | 'peek.hide.2'
+  | 'peek.hide_blue'
+  | 'peek.hide_pink'
+  | 'peek.where'
+  | 'peek.where.2'
+  | 'peek.where_blue'
+  | 'peek.where_pink'
+  | 'peek.found'
+  | 'peek.found.2'
+  | 'peek.found.3'
+  | 'over.peekaboo'
+  | 'over.peekaboo_game'
   | 'bop.hand'
   | 'bop.hands'
   | 'bop.head'
@@ -475,6 +491,9 @@ export type VoiceLineId =
   | 'tutorial.windowwipe.goal'
   | 'tutorial.windowwipe.move'
   | 'tutorial.windowwipe.tip'
+  | 'tutorial.peekaboo.goal'
+  | 'tutorial.peekaboo.move'
+  | 'tutorial.peekaboo.tip'
   | 'tutorial.playroom.goal'
   | 'tutorial.playroom.move'
   | 'tutorial.playroom.tip'
@@ -617,6 +636,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "sports day. run on the spot, then jump far or throw far. win medals": [{"id": "intro.sportsday", "file": "voice/en/intro.sportsday.163a177d.mp3", "ms": 3565}],
   "rock paper scissors. rock, paper, scissors, shoot! beat the robot": [{"id": "intro.rps", "file": "voice/en/intro.rps.b8f8bb0e.mp3", "ms": 3412}],
   "rock paper scissors duel. rock, paper, scissors, shoot! beat your friend": [{"id": "intro.rps_duo", "file": "voice/en/intro.rps_duo.85cd3c72.mp3", "ms": 3703}],
+  "peekaboo. hide behind your hands, then peek out": [{"id": "intro.peekaboo", "file": "voice/en/intro.peekaboo.55546df1.mp3", "ms": 2512}],
   "turn your phone sideways, so you both fit": [{"id": "start.rotate", "file": "voice/en/start.rotate.ebe47e07.mp3", "ms": 2087}],
   "turn your phone sideways, so your friends fit too": [{"id": "start.rotate_friends", "file": "voice/en/start.rotate_friends.cf8c0b0b.mp3", "ms": 2462}],
   "turn your phone sideways, so your arms fit": [{"id": "start.rotate_arms", "file": "voice/en/start.rotate_arms.4314b9ff.mp3", "ms": 2198}],
@@ -640,6 +660,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera sees you. friends can dance too": [{"id": "find.freeze", "file": "voice/en/find.freeze.c1ec19ad.mp3", "ms": 2916}, {"id": "find.freeze.2", "file": "voice/en/find.freeze.2.a7bf5aec.mp3", "ms": 3108}],
   "step back so the camera sees you from head to feet. friends can play too": [{"id": "find.simon", "file": "voice/en/find.simon.b2c9ec2d.mp3", "ms": 4086}, {"id": "find.simon.2", "file": "voice/en/find.simon.2.f2f167ed.mp3", "ms": 3114}],
   "hold up your hands so the camera can see them": [{"id": "find.puppets", "file": "voice/en/find.puppets.df89cb5c.mp3", "ms": 2346}, {"id": "find.puppets.2", "file": "voice/en/find.puppets.2.2c145435.mp3", "ms": 2236}],
+  "stand where the camera sees your face and your hands. a friend can play too": [{"id": "find.peekaboo", "file": "voice/en/find.peekaboo.bb7ec693.mp3", "ms": 3915}, {"id": "find.peekaboo.2", "file": "voice/en/find.peekaboo.2.8af52b56.mp3", "ms": 2584}],
   "sit close and hold one hand up near the camera": [{"id": "find.rps", "file": "voice/en/find.rps.2497e901.mp3", "ms": 2485}, {"id": "find.rps.2", "file": "voice/en/find.rps.2.5f9066c3.mp3", "ms": 2296}],
   "two players: sit side by side, blue on the left, pink on the right. hold one hand up each": [{"id": "find.rps_duo", "file": "voice/en/find.rps_duo.3454ba31.mp3", "ms": 4370}, {"id": "find.rps_duo.2", "file": "voice/en/find.rps_duo.2.93069ad8.mp3", "ms": 3743}],
   "step back so the camera sees all of you": [{"id": "find.runner", "file": "voice/en/find.runner.eaa494c9.mp3", "ms": 2170}, {"id": "find.runner.2", "file": "voice/en/find.runner.2.2816d833.mp3", "ms": 2403}],
@@ -773,6 +794,15 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "paper covers rock": [{"id": "rps.paper_beats", "file": "voice/en/rps.paper_beats.83db5efa.mp3", "ms": 1099}],
   "scissors cut paper": [{"id": "rps.scissors_beats", "file": "voice/en/rps.scissors_beats.770ef253.mp3", "ms": 1034}],
   "you beat the robot": [{"id": "over.beat_robot", "file": "voice/en/over.beat_robot.996df375.mp3", "ms": 1220}],
+  "hide your face with your hands": [{"id": "peek.hide", "file": "voice/en/peek.hide.14b7b6b1.mp3", "ms": 1524}, {"id": "peek.hide.2", "file": "voice/en/peek.hide.2.219f2d18.mp3", "ms": 2023}],
+  "blue, hide your face": [{"id": "peek.hide_blue", "file": "voice/en/peek.hide_blue.f7411154.mp3", "ms": 999}],
+  "pink, hide your face": [{"id": "peek.hide_pink", "file": "voice/en/peek.hide_pink.1b66e2c7.mp3", "ms": 1054}],
+  "where did you go": [{"id": "peek.where", "file": "voice/en/peek.where.e3b9f06d.mp3", "ms": 994}, {"id": "peek.where.2", "file": "voice/en/peek.where.2.c0e37f07.mp3", "ms": 966}],
+  "where is blue": [{"id": "peek.where_blue", "file": "voice/en/peek.where_blue.9b1b30cd.mp3", "ms": 905}],
+  "where is pink": [{"id": "peek.where_pink", "file": "voice/en/peek.where_pink.1fdf9eb9.mp3", "ms": 890}],
+  "peekaboo! i see you": [{"id": "peek.found", "file": "voice/en/peek.found.c8264aab.mp3", "ms": 1044}, {"id": "peek.found.2", "file": "voice/en/peek.found.2.166f0f6d.mp3", "ms": 1084}, {"id": "peek.found.3", "file": "voice/en/peek.found.3.1120e238.mp3", "ms": 1535}],
+  "peekaboo": [{"id": "over.peekaboo", "file": "voice/en/over.peekaboo.f19dc127.mp3", "ms": 620}],
+  "what a great game of peekaboo": [{"id": "over.peekaboo_game", "file": "voice/en/over.peekaboo_game.f54f48d7.mp3", "ms": 1437}],
   "hand": [{"id": "bop.hand", "file": "voice/en/bop.hand.cda23a15.mp3", "ms": 628}],
   "hands": [{"id": "bop.hands", "file": "voice/en/bop.hands.f9eb94b2.mp3", "ms": 694}],
   "head": [{"id": "bop.head", "file": "voice/en/bop.head.56ac478d.mp3", "ms": 580}],
@@ -963,6 +993,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "a picture hides behind the foggy window": [{"id": "tutorial.windowwipe.goal", "file": "voice/en/tutorial.windowwipe.goal.157b5e7b.mp3", "ms": 1973}],
   "wipe with your hands in big circles": [{"id": "tutorial.windowwipe.move", "file": "voice/en/tutorial.windowwipe.move.ed535514.mp3", "ms": 1936}],
   "a grown-up or a friend can wipe too": [{"id": "tutorial.windowwipe.tip", "file": "voice/en/tutorial.windowwipe.tip.421670d5.mp3", "ms": 1864}],
+  "hide your face behind your hands": [{"id": "tutorial.peekaboo.goal", "file": "voice/en/tutorial.peekaboo.goal.2e08bc46.mp3", "ms": 1558}],
+  "then open your hands and say peekaboo": [{"id": "tutorial.peekaboo.move", "file": "voice/en/tutorial.peekaboo.move.fe513b1c.mp3", "ms": 1875}],
+  "a friend can play too. the chick finds you one by one": [{"id": "tutorial.peekaboo.tip", "file": "voice/en/tutorial.peekaboo.tip.53f1eeab.mp3", "ms": 2703}],
   "snow, leaves and bubbles play with you": [{"id": "tutorial.playroom.goal", "file": "voice/en/tutorial.playroom.goal.b2402201.mp3", "ms": 1795}],
   "wiggle, wave and shake your whole body": [{"id": "tutorial.playroom.move", "file": "voice/en/tutorial.playroom.move.ab81e0cb.mp3", "ms": 1879}],
   "put both hands up for a new place": [{"id": "tutorial.playroom.tip", "file": "voice/en/tutorial.playroom.tip.2986a174.mp3", "ms": 1812}],

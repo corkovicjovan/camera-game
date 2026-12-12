@@ -1,5 +1,6 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { HandDetector } from '../pose/HandDetector'
+import type { FaceDetector } from '../pose/FaceDetector'
 import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
 import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
@@ -36,6 +37,7 @@ const SLOW_WINDOWS = 2
  *
  * Games that ask for hands also get the hand model on the same picture, so hand points
  * and body points share one coordinate space. A hands-only game skips the pose model.
+ * Games that ask for faces get the face model on the head of each person the pose model found.
  */
 export class VisionLoop {
   private handle = 0
@@ -53,6 +55,8 @@ export class VisionLoop {
   runPose = true
   /** Look for this many hands; 0 does not run the hand model. */
   maxHands = 0
+  /** Look for the face of each person; false does not run the face model. */
+  findFaces = false
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
   /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
@@ -68,6 +72,7 @@ export class VisionLoop {
     private readonly video: HTMLVideoElement,
     private readonly pose: PoseDetector,
     private readonly hands: HandDetector,
+    private readonly faces: FaceDetector,
     private readonly segmenter: BodySegmenter,
     private readonly framing: Framing,
     private readonly cropper: FrameCropper,
@@ -129,6 +134,7 @@ export class VisionLoop {
       : this.pose.detect(this.image, captured, plan.source === 'mask' ? this.onMasks : undefined, this.showOnly)
     const posed = performance.now()
     if (this.maxHands > 0) frame.hands = this.hands.detect(this.image, captured)
+    if (this.findFaces) frame.faces = this.faces.detect(this.image, frame.people)
     const handsAt = performance.now()
     if (plan.source === 'body-figure') {
       const only = this.showOnly

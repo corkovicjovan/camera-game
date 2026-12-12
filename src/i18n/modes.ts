@@ -156,6 +156,11 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     description: 'Prebaci loptu preko mreže!',
     findHint: 'Dva igrača: stanite jedno pored drugog, Plavi levo, Roze desno'
   },
+  peekaboo: {
+    title: 'Ku-ku',
+    description: 'Sakrij se iza ruku, pa proviri!',
+    findHint: 'Stani tako da ti kamera vidi lice i ruke. I drugar može da se igra!'
+  },
   windowwipe: {
     title: 'Čist prozor',
     description: 'Obriši prozor rukama. Šta se krije iza?',
