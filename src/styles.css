@@ -2123,6 +2123,11 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 /* Portrait and narrow screens: the picture on top, the controls below, and the page scrolls.
    A phone on its side keeps them side by side, and only the controls scroll. */
 @media (orientation: portrait), (max-width: 760px) and (min-height: 501px) {
+  /* A long title ("Podešavanje sobe") does not fit beside Back here: it goes below Back */
+  .setup-title {
+    padding: 52px 0 0;
+  }
+
   .setup {
     flex-direction: column;
     flex: none;
