@@ -1471,7 +1471,8 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   align-self: flex-start;
   font-size: calc(14px * var(--text));
   font-weight: 800;
-  opacity: 0.6;
+  /* Ink at 0.75 on the white card: contrast 5.9 to 1 (WCAG AA asks for 4.5 at this size) */
+  opacity: 0.75;
 }
 
 .tour-demo {
