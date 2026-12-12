@@ -11,3 +11,6 @@ __pycache__/
 # Python: the venv of scripts/voice/generate.py
 .venv/
 *.pyc
+
+# Screenshots of npm run check:layout
+layout-shots/

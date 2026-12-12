@@ -560,7 +560,9 @@ export class Game {
     this.modeTargets = document.createElement('div')
     this.modeTargets.className = 'mode-targets hidden'
     this.modeTargets.innerHTML = DISPLAY_MODES.map((mode) => `<button class="mode-target" data-display="${mode}" data-dwell>
-        <span class="mode-target-icon">${displayInfo(mode).icon}</span><span class="mode-target-label"></span></button>`).join('')
+        <img class="mode-target-art" src="${artUrl(displayInfo(mode).art)}" alt=""><span class="mode-target-label"></span></button>`).join('')
+    // A picture that cannot load (offline before the first load): the label stays
+    for (const img of this.modeTargets.querySelectorAll('img')) img.addEventListener('error', () => img.remove(), { once: true })
     app.appendChild(this.modeTargets)
     this.showLanguage()
     // A new language in Settings: the bar, the corner buttons and the page show it at once.
@@ -1127,7 +1129,7 @@ export class Game {
     this.overlay.classList.remove('hidden')
     this.overlay.scrollTop = 0
     // Art that cannot load (offline, not cached yet): the fallback sprite, or no picture
-    for (const img of this.overlay.querySelectorAll<HTMLImageElement>('img.card-art, img.state-art, img.win-burst, img.medal, img.book-medal, img.book-daily-medal, img.daily-medal, img.reward-medal')) {
+    for (const img of this.overlay.querySelectorAll<HTMLImageElement>('img.card-art, img.state-art, img.win-burst, img.medal, img.book-medal, img.book-daily-medal, img.daily-medal, img.reward-medal, img.display-choice-art')) {
       img.addEventListener('error', () => {
         const fallback = img.dataset.fallback
         if (fallback && img.src !== new URL(fallback, location.href).href) img.src = fallback
@@ -1309,16 +1311,16 @@ export class Game {
     })
   }
 
-  /** First start: "See me" (Camera) or Shadow, as two big buttons. */
+  /** First start: "See me" (Camera), Shadow or Avatar, as three big buttons. */
   private askForDisplay(run: number): Promise<boolean> {
     void this.voice.say(SAY_DISPLAY, { interrupt: true })
     return this.showCard(run, `
       <h1 class="title card-title">${t('look.title')}</h1>
       <div class="display-choices">
         ${DISPLAY_MODES.map((mode) => {
-          const { icon, label } = displayInfo(mode)
+          const { art, label } = displayInfo(mode)
           return `<button class="game-over-button display-choice" data-display="${mode}">
-            <span class="display-choice-icon">${icon}</span>${mode === 'camera' ? t('look.seeMe') : label}</button>`
+            <img class="display-choice-art" src="${artUrl(art)}" alt=""><span class="display-choice-label">${mode === 'camera' ? t('look.seeMe') : label}</span></button>`
         }).join('')}
       </div>
       <p class="card-note">${t('look.note')}</p>

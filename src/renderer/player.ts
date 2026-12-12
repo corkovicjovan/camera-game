@@ -19,9 +19,9 @@ type PlayerDrawer = (
 ) => void
 
 interface DisplayInfo {
-  /** Label (in the language of the screen) and icon for the menu switch. */
+  /** Label (in the language of the screen) and picture of the look, a path in public/art (see ART.md). */
   readonly label: string
-  readonly icon: string
+  readonly art: string
   /**
    * Camera pixels may show on screen: the players (or the hands in Puppet Show) cut out of
    * the camera picture over the game scene, and the whole picture in the Room setup preview
@@ -38,11 +38,11 @@ interface DisplayInfo {
  * one more name in `DisplayMode`; the games call `drawPlayer` and need no change.
  */
 const MODES: Record<DisplayMode, DisplayInfo> = {
-  camera: { get label() { return t('look.camera') }, icon: '🎥', showsCamera: true, usesMask: true, draw: drawBody },
-  shadow: { get label() { return t('look.shadow') }, icon: '👤', showsCamera: false, usesMask: true, draw: drawShadow },
+  camera: { get label() { return t('look.camera') }, art: 'settings/look-camera.webp', showsCamera: true, usesMask: true, draw: drawBody },
+  shadow: { get label() { return t('look.shadow') }, art: 'settings/look-shadow.webp', showsCamera: false, usesMask: true, draw: drawShadow },
   // A robot drawn from the pose points (renderer/avatar); it needs no silhouette
   avatar: {
-    get label() { return t('look.avatar') }, icon: '🤖', showsCamera: false, usesMask: false,
+    get label() { return t('look.avatar') }, art: 'settings/look-avatar.webp', showsCamera: false, usesMask: false,
     draw: (ctx, _layers, centerX, top, height, color) => drawAvatars(ctx, centerX, top, height, color, costume)
   }
 }
