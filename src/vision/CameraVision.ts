@@ -1,6 +1,6 @@
 import { CameraManager } from '../camera/CameraManager'
 import { HandDetector } from '../pose/HandDetector'
-import { FaceDetector } from '../pose/FaceDetector'
+import type { FaceDetector } from '../pose/FaceDetector'
 import { PoseDetector, type PoseFrame, type PoseModel } from '../pose/PoseDetector'
 import { displayUsesMask } from '../renderer/player'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
@@ -30,7 +30,8 @@ export class CameraVision implements VisionSource {
   private readonly camera: CameraManager
   private readonly pose = new PoseDetector(MODEL)
   private readonly hands = new HandDetector()
-  private readonly faces = new FaceDetector()
+  /** The face model; its code loads with it, the first time a game needs faces. */
+  private faces: FaceDetector | null = null
   private readonly segmenter = new BodySegmenter()
   private readonly cropper = new FrameCropper()
   private onFrame: (frame: PoseFrame) => void = () => {}
@@ -42,7 +43,7 @@ export class CameraVision implements VisionSource {
 
   constructor(private readonly video: HTMLVideoElement) {
     this.camera = new CameraManager(video)
-    this.loop = new VisionLoop(video, this.pose, this.hands, this.faces, this.segmenter, this.framing, this.cropper, (frame) => {
+    this.loop = new VisionLoop(video, this.pose, this.hands, this.segmenter, this.framing, this.cropper, (frame) => {
       this.onFrame(frame)
       this.syncCameraZoom()
       this.camera.observe(frame.people, frame.hands)
@@ -89,19 +90,20 @@ export class CameraVision implements VisionSource {
     const masks = displayUsesMask()
     const lite = liteOn()
     visionStats.lite = liteState()
+    // The face model looks in the heads of the people, so it needs the pose model
+    const faces = needs.faces && people > 0
     await Promise.all([
       this.camera.start(CAMERA_WIDTH || (lite ? LITE_CAMERA_WIDTH : sharp ? 1280 : 640)),
       people > 0 ? this.pose.setMaxPeople(people, !lite).then(() => this.pose.setMasks(masks && !lite)) : null,
       // The hand model loads the first time a game needs it
       needs.hands > 0 ? this.hands.load().then(() => this.hands.setMaxHands(needs.hands)) : null,
-      // The face model too; it looks in the heads of the people, so it needs the pose model
-      needs.faces && people > 0 ? this.faces.load() : null
+      faces ? this.loadFaces() : null
     ])
     if (needs.hands > 0) visionStats.handModel = this.hands.delegate
     visionStats.numPoses = people > 0 ? this.pose.numPoses : 0
     this.loop.runPose = people > 0
     this.loop.maxHands = needs.hands
-    this.loop.findFaces = needs.faces && people > 0
+    this.loop.faces = faces ? this.faces : null
     this.loop.masks = masks
     this.loop.lite = lite
     // Too slow for the full profile: Lite from the next game start on, so the camera and the
@@ -114,6 +116,18 @@ export class CameraVision implements VisionSource {
     const zoom = this.camera.zoom
     visionStats.camera = `${this.video.videoWidth}x${this.video.videoHeight}${zoom ? ` zoom ${zoom.min}-${zoom.max}` : ''}`
     this.loop.start()
+  }
+
+  /**
+   * Loads the face model and its code once; later calls wait for the same load. The code is a
+   * chunk of its own, so the first menu does not download it (scripts/size-budget.json).
+   */
+  private async loadFaces(): Promise<void> {
+    if (!this.faces) {
+      const { FaceDetector } = await import('../pose/FaceDetector')
+      this.faces ??= new FaceDetector()
+    }
+    await this.faces.load()
   }
 
   /**
@@ -173,6 +187,6 @@ export class CameraVision implements VisionSource {
     this.close()
     this.pose.destroy()
     this.hands.destroy()
-    this.faces.destroy()
+    this.faces?.destroy()
   }
 }
