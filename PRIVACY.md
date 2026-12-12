@@ -1,0 +1,71 @@
+# Privacy
+
+The rule of this game: no data leaves the device. The camera picture never leaves the device. The game makes no requests to other sites. It has no tracking, no analytics, no cookies and no accounts.
+
+Netlify hosts the website of the game. Like any web host, Netlify gets the requests for the files of the game, with the IP address of the device. The game sends nothing else to Netlify.
+
+## What the game does
+
+- The camera picture stays in the browser. MediaPipe finds the body and the hands in the picture on the device, with WebAssembly (WASM, code that runs in the browser) and the GPU.
+- The game does not save or send a camera picture, a video, a sound or face data. Cut-outs of the players stay in memory only.
+- Settings, scores, stickers and player profiles stay in `localStorage` of the browser.
+- The game asks for the camera only, never for the microphone (`audio: false` in `src/camera/CameraManager.ts`).
+- If a voice line has no recording, the game speaks it with a voice of the device. It never uses a network voice, because a network voice sends the text to a server (`src/audio/Voice.ts`).
+
+## Every request the game makes
+
+All requests go to the origin of the game (the same scheme, host and port as the page).
+
+| Request | Path | When |
+|---|---|---|
+| The page | `/`, `/index.html` | Each start |
+| App code, styles and sprites | `/assets/*` | Each start, then from the service worker |
+| The MediaPipe code | `/assets/vision_bundle-*.js` | When a camera game starts |
+| The MediaPipe WASM | `/mediapipe/<version>/wasm/vision_wasm_internal.js` and `.wasm` (or the `nosimd` files on old browsers) | When the first camera game starts |
+| Pose model, lite or full | `/models/pose_landmarker/...` | When the first camera game starts |
+| Hand model | `/models/hand_landmarker/...` | When the first hand game starts |
+| Art | `/art/**` | When a screen needs a picture |
+| Voice lines | `/voice/en/*.mp3` | When the coach speaks a line |
+| Music | `/music/*.mp3` | After the first tap, and when a game starts |
+| Icons and launch screens | `/favicon.*`, `/icons/*`, `/art/splash/*` | When the browser shows or installs the app |
+| Web manifest | `/manifest.webmanifest` | When the browser reads the app details |
+| Service worker | `/sw.js`, `/workbox-*.js`, `/sw-prompt-migrate.js`, `/sw-cdn-cleanup.js` | After the page loads, every 30 minutes, and when the app comes back to the screen |
+| Precache of the service worker | The code, styles and small pictures | When a new version installs |
+
+The game uses the fonts of the system, so it loads no font file. The "See the code on GitHub" link (Parents screen) and the "Music credits" link (Settings) open `github.com` only when a person taps them.
+
+## How the game blocks other requests
+
+`netlify.toml` sends these headers with each file:
+
+- `Content-Security-Policy`: the browser loads, connects to, runs and shows only files of the origin of the game (`'self'`). Styles in `style=""` attributes are allowed, because the menus set colors in them. `'wasm-unsafe-eval'` lets MediaPipe start its WASM. `'unsafe-eval'` is there only for Safari 15 and older (old iPads), which do not know `'wasm-unsafe-eval'`. It allows no request to another site, because `connect-src` stays `'self'`. `frame-ancestors 'none'` stops other sites from showing the game in a frame.
+- `Referrer-Policy: no-referrer`: a tapped link tells the other site nothing about the page.
+- `Permissions-Policy`: the camera, fullscreen and the screen wake lock are for the game itself. The microphone, the location and the other device features are off.
+
+`@mediapipe/tasks-vision` is pinned to one exact 0.10.x version. Version 1.0 and later sends usage metrics to Google (`odml.pa.googleapis.com`), and no option turns it off. Do not move to 1.x.
+
+## The privacy check
+
+`scripts/privacy-check.mjs` runs at the end of `npm run build`, so a failure stops the deploy. Run it alone with `npm run privacy`. Without `dist/`, it checks the source only. The check fails when:
+
+- `src/`, `index.html`, `vite.config.ts`, `public/` or `dist/` has a URL to another site. The allowed URLs are in `ALLOWED_URLS` in the script: the GitHub links that a person taps, SVG namespace names, and the text of a Workbox warning.
+- A file of the source, the build or the MediaPipe package names a known telemetry host, for example `odml.pa.googleapis.com`.
+- `@mediapipe/tasks-vision` in `package.json` or `package-lock.json` is not one exact 0.10.x version.
+- A file in `public/models/` has no entry in `scripts/models.mjs`, or its SHA-256 is different, or the MediaPipe license notice in `public/licenses/mediapipe/` is missing.
+- The `Content-Security-Policy` in `netlify.toml` allows a source other than the origin of the game, or `Referrer-Policy` or `Permissions-Policy` is missing.
+
+## Privacy rules for new features
+
+1. Serve every new file from the origin of the game. Put a model in `public/models/` at the path of its source URL, with the version in the path. Add an entry to `scripts/models.mjs` with the source URL, the SHA-256, the license and the date. Run `npm run models` to download it and compare the SHA-256. Commit the file.
+2. Do not load code, styles, fonts, pictures, sound or models from a CDN or another site. Do not add a host to the `Content-Security-Policy`.
+3. Do not save or send a camera picture, a video, a sound or face data. Keep cut-outs and masks in memory only.
+4. Do not add analytics, crash reports, ads, accounts or cookies.
+5. Make sure that `npm run build` passes, with the privacy check at its end.
+6. If a new third-party file has a license, add its text and notice to `public/licenses/`.
+
+## Netlify site settings
+
+The repository cannot see two settings of the Netlify site. The owner of the site must keep them off:
+
+- Netlify Analytics. It counts visits on the server, from the logs of Netlify.
+- Snippet injection. It adds code to each page, for example an analytics script. The `Content-Security-Policy` blocks inline scripts and scripts from other sites, so an injected snippet does not run. It also shows errors in the console.

@@ -16,11 +16,13 @@ export function loadVisionTasks(): Promise<typeof VisionTasks> {
   return import('@mediapipe/tasks-vision')
 }
 
-// One WASM fileset shared by pose and segmentation, pinned to the installed
-// package version so the JS API and the WASM binary always match.
+// One WASM fileset shared by pose and segmentation. The game serves the WASM files itself
+// (vite.config.ts copies them from the installed package), so the JS API and the WASM binary
+// always match and no file comes from another site (PRIVACY.md). The version in the path is
+// the cache key of the service worker.
 export function getVisionFileset(): Promise<VisionFileset> {
   fileset ??= loadVisionTasks().then(({ FilesetResolver }) => FilesetResolver.forVisionTasks(
-    `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${__MEDIAPIPE_VERSION__}/wasm`
+    `${import.meta.env.BASE_URL}mediapipe/${__MEDIAPIPE_VERSION__}/wasm`
   ))
   return fileset
 }

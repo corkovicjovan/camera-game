@@ -5,9 +5,9 @@ import { t, type ShellKey } from '../i18n'
  * Each line states only what the code does; change a line when the code changes:
  * - camera: CameraManager asks for video only (`audio: false`); pose/ and segmentation/ run
  *   the models in the browser (MediaPipe WASM), and no code sends or saves a frame.
- * - downloads: vision/fileset.ts (WASM from jsDelivr) and pose/*Detector.ts (models from
- *   storage.googleapis.com) are the only requests to other sites; the other requests get the
- *   game's own files (art, music, voice).
+ * - downloads: every request gets a file of the game's own origin (code, art, music, voice, the
+ *   MediaPipe WASM in /mediapipe/ and the models in /models/). netlify.toml blocks requests to
+ *   other sites, and scripts/privacy-check.mjs fails the build on such a URL (PRIVACY.md).
  * - saved: localStorage only (settings, level, scores, stickers, profiles in game/profiles).
  */
 

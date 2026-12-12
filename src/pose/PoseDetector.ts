@@ -228,14 +228,15 @@ const SPARE_PEOPLE = 2
 
 export type PoseModel = 'lite' | 'full'
 
-const MODEL_URL = {
-  lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-  full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
+/** The game serves the models itself, under its base URL (public/models, scripts/models.mjs, PRIVACY.md). */
+const MODEL_FILE = {
+  lite: 'models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  full: 'models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
 }
 
 /**
  * Downloads a model file and reports the progress. The service worker caches the file by its
- * URL, as it did when MediaPipe fetched it itself.
+ * URL (the `models` cache in vite.config.ts).
  */
 async function downloadModel(url: string, onProgress?: (fraction: number) => void): Promise<Uint8Array> {
   const response = await fetch(url)
@@ -280,7 +281,7 @@ export class PoseDetector {
   /** `onProgress` gets the part of the model file downloaded so far, 0-1, when the size is known. */
   async init(onProgress?: (fraction: number) => void): Promise<void> {
     const [{ PoseLandmarker }, fileset, model] = await Promise.all([
-      loadVisionTasks(), getVisionFileset(), downloadModel(MODEL_URL[this.model], onProgress)
+      loadVisionTasks(), getVisionFileset(), downloadModel(import.meta.env.BASE_URL + MODEL_FILE[this.model], onProgress)
     ])
     const create = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetBuffer: model, delegate },

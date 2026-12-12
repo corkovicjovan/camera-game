@@ -1,10 +1,37 @@
-import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vite'
+import { createReadStream, readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const mediapipeVersion: string = JSON.parse(
   readFileSync(new URL('./node_modules/@mediapipe/tasks-vision/package.json', import.meta.url), 'utf8')
 ).version
+
+/**
+ * Serves the MediaPipe WASM files of the installed package from the game's own origin, at
+ * /mediapipe/<version>/wasm/ (src/vision/fileset.ts): the dev server sends them from
+ * node_modules, and the build copies them to dist. The lock file pins their content, so they
+ * are not in git. No player downloads them from a CDN (PRIVACY.md).
+ */
+function mediapipeWasm(): Plugin {
+  const dir = fileURLToPath(new URL('./node_modules/@mediapipe/tasks-vision/wasm/', import.meta.url))
+  const base = `mediapipe/${mediapipeVersion}/wasm/`
+  const names = readdirSync(dir)
+  return {
+    name: 'mediapipe-wasm',
+    configureServer(server) {
+      server.middlewares.use(`/${base}`, (req, res, next) => {
+        const name = (req.url ?? '').replace(/^\//, '').replace(/[?#].*$/, '')
+        if (!names.includes(name)) return next()
+        res.setHeader('Content-Type', name.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
+        createReadStream(dir + name).pipe(res)
+      })
+    },
+    generateBundle() {
+      for (const name of names) this.emitFile({ type: 'asset', fileName: base + name, source: readFileSync(dir + name) })
+    }
+  }
+}
 
 export default defineConfig({
   define: {
@@ -16,6 +43,7 @@ export default defineConfig({
     assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined)
   },
   plugins: [
+    mediapipeWasm(),
     VitePWA({
       // The new service worker waits, so it never takes over a running game.
       // src/updates.ts registers it and switches to it when the menu shows.
@@ -61,36 +89,39 @@ export default defineConfig({
         // The precache holds the app code and changes with each deploy. The big WASM and
         // model files stay out of it, so a code update does not download them again.
         globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
-        // Generated art (several MB) loads when a screen needs it, see the art cache below
-        globIgnores: ['art/**'],
+        // Generated art (several MB) loads when a screen needs it, see the art cache below.
+        // The MediaPipe WASM and the models have caches of their own, see below.
+        globIgnores: ['art/**', 'mediapipe/**', 'models/**'],
         // The first install also takes control of the page that installed it. Without this, the
         // first visit is not controlled: the models, art, voice and music of a game played in
         // that visit miss the runtime caches below, and the game does not start offline later.
         clientsClaim: true,
-        // One-time switch from the old autoUpdate workers, see the file
-        importScripts: ['sw-prompt-migrate.js'],
+        // One-time switch from the old autoUpdate workers, and the removal of the old CDN
+        // caches, see the files
+        importScripts: ['sw-prompt-migrate.js', 'sw-cdn-cleanup.js'],
         // The model and WASM URLs hold their version, so the URL is the version key: a new
         // version is a new URL and a new cache entry, and maxEntries drops the oldest one.
         // No maxAgeSeconds: a versioned file never gets stale, and an offline phone keeps it.
         runtimeCaching: [
           {
-            // MediaPipe WASM, pinned to the installed package version (src/vision/fileset.ts)
-            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
+            // MediaPipe WASM, served by the game at /mediapipe/<package version>/wasm/
+            // (the mediapipeWasm plugin above, src/vision/fileset.ts)
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/mediapipe/'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'mediapipe-cache',
+              cacheName: 'mediapipe-wasm',
               expiration: { maxEntries: 10, purgeOnQuotaError: true },
               // Only real files: an error kept in a cache with no expiry would stay forever
               cacheableResponse: { statuses: [200] }
             }
           },
           {
-            // Pose and hand models, so the games also start offline. A model is cached
-            // the first time a game that uses it starts.
-            urlPattern: /^https:\/\/storage\.googleapis\.com\/mediapipe-models\/.*/i,
+            // Pose and hand models (public/models), so the games also start offline. A model
+            // is cached the first time a game that uses it starts.
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/models/'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'mediapipe-models',
+              cacheName: 'models',
               expiration: { maxEntries: 6, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }

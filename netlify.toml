@@ -5,10 +5,29 @@
 [build.environment]
   NODE_VERSION = "20"
 
+# Privacy (PRIVACY.md): the browser may load, connect to, run and show only files of the game's
+# own origin. scripts/privacy-check.mjs fails the build when a source here is another site.
+# - script-src: 'wasm-unsafe-eval' lets MediaPipe compile its WASM. 'unsafe-eval' is there only
+#   for Safari 15 and older (old iPads), which know no 'wasm-unsafe-eval'. It allows no request
+#   to another site: connect-src stays 'self'.
+# - style-src: the menus set colors in style="" attributes. style-src-attr allows them and
+#   style-src-elem allows only the game's own stylesheets. Older browsers that know neither
+#   use style-src.
+# - Permissions-Policy: the camera only for the game itself, fullscreen and the screen wake lock
+#   for the game itself, and no other device feature.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=(), fullscreen=(self), screen-wake-lock=(self), accelerometer=(), gyroscope=(), magnetometer=(), bluetooth=(), usb=(), serial=(), hid=(), midi=(), payment=(), display-capture=(), encrypted-media=(), idle-detection=(), local-fonts=(), picture-in-picture=(), publickey-credentials-get=(), xr-spatial-tracking=(), browsing-topics=(), clipboard-read=(), window-management=()"
+    X-Content-Type-Options = "nosniff"
+
 # The page, the service worker and the manifest must be checked on each load, so a deploy
-# reaches the players. Only the files in /assets/, the voice lines in /voice/ and the music in
-# /music/ have a content hash in the name: they never change, so the browser may keep them for
-# a year.
+# reaches the players. The files in /assets/, the voice lines in /voice/ and the music in
+# /music/ have a content hash in the name. The MediaPipe WASM in /mediapipe/ and the models in
+# /models/ have a version in the path (scripts/models.mjs). These files never change, so the
+# browser may keep them for a year.
 [[headers]]
   for = "/assets/*"
   [headers.values]
@@ -21,6 +40,16 @@
 
 [[headers]]
   for = "/music/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/mediapipe/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/models/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
@@ -41,6 +70,11 @@
 
 [[headers]]
   for = "/sw-prompt-migrate.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/sw-cdn-cleanup.js"
   [headers.values]
     Cache-Control = "no-cache"
 
