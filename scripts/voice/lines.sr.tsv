@@ -1,0 +1,765 @@
+# The Serbian recording of each line in lines.tsv. scripts/voice/generate.py sr records each row.
+#
+# Columns, separated by one tab:
+#   id     The id of the row in lines.tsv. Every row of lines.tsv needs a row here.
+#   text   What the Serbian voice says. Latin script, ekavian, "ti" for one player.
+#          The text follows the Serbian screen text of the line (src/i18n/**, src/modes/*/text.ts)
+#          where the screen shows the line. Write numbers as words, and English names as they sound
+#          ("Bit Bloks" for Beat Blocks), because the voice reads the letters the Serbian way.
+#   take   Optional. A whole number: the next take of the row, with another seed. Raise it when a
+#          recording sounds wrong. Empty is take 0.
+#
+# The game finds the row by the English text that it says (lines.tsv), and plays this recording
+# when the screen language is Serbian.
+id	text	take
+
+# Menu
+menu.voice_on	Glas je uključen!
+menu.voice_on.2	Zdravo! Glas je uključen!
+menu.sound_on	Zvuk je uključen!
+settings.open	Ovde menjaš kako igra izgleda i kako zvuči.
+settings.voice_volume	Da li je ovako dovoljno glasno?
+
+# Start of each game: title and how-to
+intro.stars	Hvataj zvezde! Hvataj zvezde i srca. Izbegavaj oblake i crvene ikseve.
+intro.stars_rush	Zvezdana trka! Imaš devedeset sekundi. Uhvati što više zvezda!
+intro.runner	Metro jurnjava! Menjaj staze, skači i čučni da izbegneš prepreke.
+intro.boxing	Robot boks! Udari svetle tačke. Blokiraj ili izmakni se!
+intro.archery	Streličar! Ispruži ruku, povuci i pusti strelu!
+intro.puppets	Lutke! Tvoje ruke su lutke. Otvori šaku i njam!
+intro.slice	Seci voće! Zamahni i iseci voće. Pazi na bombe!
+intro.dance	Plesna žurka! Ponavljaj pokrete plesača u ritmu.
+intro.freeze	Ples i kip! Pleši uz muziku. Kad muzika stane, budi kip!
+intro.simon	Jakov kaže! Uradi pokret, ali samo kad Jakov kaže!
+intro.bowling_solo	Kuglanje! Korakom nišani, zamahni rukom nisko i kotrljaj!
+intro.duel	Bitka balona! Buši balone svoje boje. Pobedi drugara!
+intro.volley	Odbojka na plaži! Prebaci loptu preko mreže!
+intro.mirror	Ponovi pozu! Napravi pozu. Drugar mora da je ponovi!
+intro.race	Trka! Trči u mestu. Preskoči prepone!
+intro.bowling	Kuglanje u dvoje! Zamahni rukom nisko i kotrljaj. Obori sve čunjeve!
+intro.bodybop	Bodi bop! Probuši mehurić delom tela koji je na njemu!
+intro.windowwipe	Čist prozor! Obriši prozor rukama. Šta se krije iza?
+intro.shapewall	Zid oblika! Stiže zid sa rupom! Napravi isti oblik da prođeš.
+intro.duel_solo	Baloni! Buši plave balone rukama ili glavom!
+intro.volley_solo	Lopta gore! Odbijaj loptu nagore. Ne daj joj da padne!
+intro.mirror_solo	Ponovi za trenerom! Gledaj trenerovu pozu, pa je ponovi!
+intro.race_solo	Trka sa satom! Trči u mestu. Obori svoj rekord!
+intro.beatblocks	Bit bloks! Preseci svaki blok kako strelica pokazuje. Leva ruka plava, desna roze!
+intro.playroom	Čarobna igraonica! Sneg, lišće i mehurići se igraju s tobom. Mrdaj se i tresi!
+intro.sportsday	Sportski dan! Trči u mestu, pa skoči daleko ili baci daleko. Osvoji medalje!
+intro.rps	Kamen, papir, makaze! Kamen, papir, makaze, sad! Pobedi robota.
+intro.rps_duo	Dvoboj: kamen, papir, makaze! Kamen, papir, makaze, sad! Pobedi drugara.
+intro.peekaboo	Ku-ku! Sakrij se iza ruku, pa proviri!
+intro.funnyfaces	Smešna lica! Ponovi smešna lica. Osmeh, naduvani obrazi, otvorena usta!
+intro.spaceflap_puff	Svemirski let, duvaj! Naduvaj obraze da letiš. Nagni se da skreneš. Skupljaj zvezde!
+intro.showfind	Pokaži i nađi! Nađi stvar koju tražim, i podigni je!
+intro.feedmonster	Nahrani čudovište! Prinesi pravu bananu, jabuku ili pomorandžu ustima čudovišta!
+intro.toyhero	Igračka heroj! Podigni igračku visoko, i ne mrdaj. Tvoja igračka postaje heroj igre!
+start.rotate	Okreni telefon položeno, da oboje stanete u sliku!
+start.rotate_friends	Okreni telefon položeno, da i tvoji drugari stanu u sliku!
+start.rotate_arms	Okreni telefon položeno, da ti ruke stanu u sliku!
+start.camera	Zamoli nekog odraslog da dodirne zeleno dugme.
+start.blocked	Kamera je blokirana. Zamoli nekog odraslog za pomoć.
+start.nobody	Još te ne vidim! Stani ispred kamere.
+hands.up	Podigni obe ruke da igraš opet!
+hands.thumbs_up	Pokaži palac gore da igraš opet!
+hands.paused	Pauza! Drži ruku na dugmetu.
+hands.pick	Izaberi igru! Drži ruku na njoj.
+display.ask	Da li želiš da vidiš sebe, senku ili robota?
+display.camera	Kamera!
+display.shadow	Senka!
+display.avatar	Robot!
+find.one	Odmakni se dok te kamera ne vidi.
+find.one.2	Napravi nekoliko velikih koraka unazad, da te vidim!
+find.one.3	Još malo unazad. Hoću da te vidim od glave do pete!
+find.two	Dva igrača! Stanite jedno pored drugog, da vas kamera vidi oboje.
+find.two.2	Dva igrača, jedno pored drugog, molim! Hoću da vidim oboje.
+find.two_colors	Dva igrača! Stanite jedno pored drugog. Plavi levo, Roze desno.
+find.two_colors.2	Plavi levo, Roze desno. Stanite jedno pored drugog!
+find.archery	Odmakni se, da ti kamera vidi obe ruke.
+find.archery.2	Napravi korak unazad. Moram da vidim obe tvoje ruke!
+find.boxing	Odmakni se, da ti kamera vidi ruke i glavu.
+find.boxing.2	Odmakni se malo! Moram da vidim tvoje ruke i glavu.
+find.dance	Odmakni se dok te kamera ne vidi od glave do kolena.
+find.dance.2	Malo unazad! Hoću da te vidim od glave do kolena.
+find.freeze	Odmakni se, da te kamera vidi. I drugari mogu da plešu!
+find.freeze.2	Odmakni se malo! I dovedi drugare, i oni mogu da plešu!
+find.simon	Odmakni se, da te kamera vidi od glave do pete. I drugari mogu da igraju!
+find.simon.2	Napravi veliki korak unazad! I dovedi drugare, i oni mogu da igraju!
+find.puppets	Podigni ruke, da ih kamera vidi.
+find.puppets.2	Gde su tvoje lutke? Podigni ruke!
+find.peekaboo	Stani tako da ti kamera vidi lice i ruke. I drugar može da se igra!
+find.peekaboo.2	Gde ti je lice? Pokaži mi lice i ruke!
+find.funnyfaces	Stani tako da ti kamera vidi lice. I drugar može da se igra!
+find.funnyfaces.2	Gde je tvoje smešno lice? Gledaj u kameru!
+find.spaceflap_puff	Stani tako da ti kamera vidi lice i ramena.
+find.rps	Sedi blizu, i podigni jednu ruku kod kamere.
+find.rps.2	Priđi bliže! Pokaži mi jednu ruku, kod kamere.
+find.rps_duo	Dva igrača! Sedite jedno pored drugog. Plavi levo, Roze desno. Svako podigne jednu ruku.
+find.rps_duo.2	Sedite blizu jedno drugog! Plavi levo, Roze desno. Svako jednu ruku gore!
+find.runner	Odmakni se, da te kamera vidi od glave do pete.
+find.runner.2	Napravi veliki korak unazad. Hoću da te vidim od glave do pete!
+find.slice	Odmakni se, da ti kamera vidi ruke.
+find.slice.2	Odmakni se i pokaži mi ruke!
+find.bodybop	Odmakni se, da te kamera vidi od glave do pete.
+find.bodybop.2	Napravi veliki korak unazad! Hoću da te vidim od glave do pete.
+find.windowwipe	Odmakni se, da te kamera vidi. Neko odrasli može da pomogne u brisanju!
+find.windowwipe.2	Odmakni se malo! Neko odrasli može da ti pomogne da brišeš.
+find.shapewall	Odmakni se, da te kamera vidi. I drugar može da se pridruži!
+find.shapewall.2	Odmakni se malo! I drugar može da igra!
+find.beatblocks	Odmakni se, da te kamera vidi, i obe tvoje ruke.
+find.beatblocks.2	Napravi korak unazad! Pokaži mi obe ruke.
+find.playroom	Odmakni se, da te kamera vidi. I drugari mogu da se igraju!
+find.playroom.2	Odmakni se malo! I dovedi drugare, i oni mogu da se igraju!
+
+find.showfind	Stani tako da ti kamera vidi tebe i ruke. I drugar može da pomogne!
+find.showfind.2	Zdravo! Stani tako da vidim tebe i tvoje ruke!
+find.feedmonster	Stani tako da ti kamera vidi tebe i ruke.
+find.feedmonster.2	Čudovište čeka! Stani tako da te kamera vidi.
+find.toyhero	Stani tako da te kamera vidi, i tvoju igračku.
+find.toyhero.2	Pokaži mi sebe i svoju omiljenu igračku!
+
+# Countdown
+count.3	Tri!
+count.2	Dva!
+count.1	Jedan!
+count.go	Kreni!
+count.go.2	Idemo!
+count.go.3	Kreni, kreni, kreni!
+
+# Come back
+lost.hands	Vrati se! Podigni ruke.
+lost.hands.2	Gde su ti ruke? Podigni ih!
+lost.one	Vrati se! Kamera te ne vidi.
+lost.one.2	Hej, gde si? Vrati se!
+lost.one.3	Ku-ku! Vrati se, da te vidim!
+lost.both	Vratite se! Kamera ne vidi oboje.
+lost.both.2	Hej, vratite se, vas dvoje! Ne vidim oboje.
+
+# Turns
+turn.player1	Prvi igrač, ti si na redu!
+turn.player1.2	Prvi igrač, spremi se!
+turn.player2	Drugi igrač, ti si na redu!
+turn.player2.2	Drugi igrač, spremi se!
+
+# Hints
+edge.step_left	Napravi korak ulevo!
+edge.step_right	Napravi korak udesno!
+edge.step_back	Napravi korak unazad!
+edge.come_closer	Priđi malo bliže!
+edge.hands_in	Drži ruke u slici!
+edge.move_apart	Napravite mesta! Razmaknite se malo.
+
+# Game over
+over.game_over	Kraj igre!
+over.game_over.2	I to je kraj igre!
+over.great_try	Dobar pokušaj!
+over.great_try.2	Lepo pokušano!
+over.great_try.3	Skoro! Dobar pokušaj!
+over.high_score	Novi rekord!
+over.high_score.2	Juhu! Novi rekord!
+over.high_score.3	Ura! Novi rekord!
+over.champion	Ti si šampion!
+over.knockout	Nokaut!
+over.knockout.2	Bum! Nokaut!
+over.time	Vreme je isteklo!
+over.time_is_up	Vreme je isteklo!
+over.time_is_up.2	Vreme je isteklo! Super hvatanje!
+over.times_up	Vreme je isteklo!
+over.times_up.2	I vreme je isteklo!
+over.well_done	Bravo!
+over.finish	Cilj!
+over.new_best_rally	Nova najduža razmena!
+over.great_bopping	Super bušenje!
+over.great_bopping.2	Juhu! Super bušenje!
+over.all_clean	Sve je čisto!
+over.all_clean.2	Čisto, da sija!
+over.found_all	Sve slike su nađene!
+over.blue_wins	Plavi pobeđuje!
+over.blue_wins.2	Ura za Plavog! Plavi pobeđuje!
+over.pink_wins	Roze pobeđuje!
+over.pink_wins.2	Ura za Roze! Roze pobeđuje!
+over.green_wins	Zeleni pobeđuje!
+over.orange_wins	Narandžasti pobeđuje!
+over.tie	Nerešeno!
+over.tie.2	Opa, nerešeno!
+over.bravo	Bravo!
+over.bravo.2	Bravo! Kakva predstava!
+over.puppy	Vau! Kuče te je uhvatilo!
+over.nice_moves	Lepi pokreti!
+over.great_dancing	Super ples!
+over.dance_star	Ti si zvezda plesa!
+over.made_it	Uspelo je!
+over.ice_cold	Ledeni kip!
+over.best_freezer	Najbolji kip na podijumu!
+over.super_listening	Super slušaš!
+over.great_listening	Svi super slušate!
+over.best_listener	Najbolje sluša u sobi!
+over.dancing_everyone	Svi super plešete!
+over.super_close	Tesno! Još jednom?
+over.great_bowling	Bravo, oboje!
+over.great_battle	Super borba, bravo oboma!
+over.copy_cats	Savršeni imitatori!
+over.great_posing	Super poze, oboje!
+over.photo_finish	Kakav foto-finiš!
+over.great_race	Bravo, super trka!
+over.great_game	Bravo za oboje!
+over.dodging	Opa, super odbrana!
+over.rally	Kakva razmena!
+over.wall_master	Ti si majstor zidova!
+over.all_walls	Svi zidovi su gotovi!
+over.every_wall	Kroz svaki zid, bravo!
+over.super_shapes	Super figure, oboje!
+over.great_shapes	Lepe figure, oboje!
+over.song_over	I to je kraj pesme!
+over.great_rhythm	Super ritam!
+over.great_rhythm.2	Opa, super ritam!
+over.sports_day	Kakav sportski dan!
+over.what_a_champion	Svaka čast!
+over.what_a_champion.2	Ura! Svaka čast!
+
+# Calibration
+cal.tpose	Stani pravo i raširi ruke kao slovo T.
+cal.tpose.2	Raširi ruke, kao veliko slovo T!
+cal.reach	Sad se ispruži visoko, do neba!
+cal.reach.2	Ispruži se visoko! Dodirni nebo!
+cal.swing	Zamahni jednom rukom napred i nazad, kao da kotrljaš loptu.
+cal.swing.2	Zamahni rukom nazad i napred, kao da baciš kuglu!
+cal.welcome	Opet si tu!
+cal.welcome.2	Hej, opet si tu!
+cal.great	Super!
+cal.great.2	Odlično!
+cal.great.3	Divno!
+cal.all_set	Sve je spremno!
+cal.all_set.2	Sve je spremno! Hajde da igramo!
+
+# Freeze Dance
+freeze.dance	Pleši!
+freeze.dance.2	Hajde da plešemo!
+freeze.dance.3	Pleši, pleši, pleši!
+freeze.faster	Brže! Pleši!
+freeze.faster.2	Sad brže! Pleši!
+freeze.last	Poslednja runda! Pleši!
+freeze.freeze	Stani!
+freeze.freeze.2	I... stani!
+freeze.freeze.3	Stani! Kao kip!
+freeze.you_moved	Ups! Mrdaš se!
+freeze.you_moved.2	Videla sam to mrdanje!
+freeze.blue_moved	Plavi se mrda!
+freeze.pink_moved	Roze se mrda!
+freeze.green_moved	Zeleni se mrda!
+freeze.orange_moved	Narandžasti se mrda!
+freeze.blue_out	Plavi ispada!
+freeze.pink_out	Roze ispada!
+freeze.green_out	Zeleni ispada!
+freeze.orange_out	Narandžasti ispada!
+freeze.great_freeze	Kao kip!
+freeze.great_freeze.2	Opa, kao od leda!
+freeze.great_freeze.3	Kao ledeni kip!
+freeze.everyone_froze	Svi su kao kipovi!
+freeze.everyone_froze.2	Brrr! Svi su kao kipovi!
+freeze.keep_dancing	Pleši dalje!
+freeze.keep_dancing.2	Ne staj! Pleši dalje!
+freeze.keep_dancing.3	Mrdaj, mrdaj! Pleši dalje!
+freeze.blue_keep_dancing	Plavi, pleši dalje!
+freeze.pink_keep_dancing	Roze, pleši dalje!
+freeze.green_keep_dancing	Zeleni, pleši dalje!
+freeze.orange_keep_dancing	Narandžasti, pleši dalje!
+
+# Simon Says (Jakov kaže)
+simon.says	Jakov kaže,
+simon.hands_up	Ruke gore!
+simon.head	Ruke na glavu!
+simon.plane	Raširi ruke kao avion!
+simon.victory	Napravi V rukama!
+simon.knees	Dodirni kolena!
+simon.squat	Čučni dole!
+simon.step_left	Korak ulevo!
+simon.step_right	Korak udesno!
+simon.jump	Skoči!
+simon.tree	Poza drveta! Stani na jednu nogu, spoji ruke visoko gore!
+simon.didnt_say	Ups! Jakov to nije rekao!
+simon.didnt_say.2	Oho! Jakov to nije rekao!
+simon.got_it	Bravo!
+simon.got_it.2	Da! Bravo!
+simon.got_it.3	Super! Bravo!
+simon.everybody	Svi su uspeli!
+simon.everybody.2	Opa! Svi su uspeli!
+simon.good_listening	Dobro slušaš!
+simon.good_listening.2	Dobro slušaš! Jakov to nije rekao!
+simon.last	Poslednji pokret!
+
+# Rock Paper Scissors (Kamen, papir, makaze)
+rps.rock	Kamen!
+rps.paper	Papir!
+rps.scissors	Makaze!
+rps.shoot	Sad!
+rps.show_hand	Pokaži mi ruku!
+rps.show_hand.2	Gde ti je ruka? Pokaži mi ruku!
+rps.blue_show_hand	Plavi, pokaži mi ruku!
+rps.pink_show_hand	Roze, pokaži mi ruku!
+rps.make_throw	Napravi kamen, papir ili makaze!
+rps.same	Isto! Hajde opet!
+rps.you_win	Pobeda!
+rps.you_win.2	Da! Pobeda!
+rps.robot_wins	Robot pobeđuje!
+rps.robot_wins.2	Bip bup! Robot pobeđuje!
+rps.point_blue	Poen za Plavog!
+rps.point_pink	Poen za Roze!
+rps.rock_beats	Kamen lomi makaze!
+rps.paper_beats	Papir pokriva kamen!
+rps.scissors_beats	Makaze seku papir!
+over.beat_robot	Opa! Robot je pobeđen!
+
+# Peekaboo (Ku-ku)
+peek.hide	Sakrij lice rukama!
+peek.hide.2	Možeš li da sakriješ lice? Koristi ruke!
+peek.hide_blue	Plavi, sakrij lice!
+peek.hide_pink	Roze, sakrij lice!
+peek.where	Oj! Gde se kriješ?
+peek.where.2	Hm, gde se kriješ?
+peek.where_blue	Hm, gde je Plavi?
+peek.where_pink	Hm, gde je Roze?
+peek.found	Ku-ku! Vidim te!
+peek.found.2	Ku-ku! Tu si!
+peek.found.3	Ha ha! Ku-ku! Vidim te!
+over.peekaboo	Ku-ku!
+over.peekaboo_game	Baš lepa igra ku-ku!
+
+# Funny Faces (Smešna lica)
+face.calm	Pogledaj me mirnim licem. Lepo i mirno.
+face.mouth	Otvori usta široko!
+face.mouth.2	Otvori usta široko, kao krokodil!
+face.smile	Pokaži mi veliki osmeh!
+face.smile.2	Pokaži mi svoj najveći osmeh!
+face.puff	Naduvaj obraze!
+face.puff.2	Naduvaj obraze, kao balon!
+face.eyes	Zatvori oči!
+face.eyes.2	Čvrsto zatvori oči!
+face.brows	Podigni obrve!
+face.brows.2	Obrve gore, gore, gore!
+face.surprise	Napravi iznenađeno lice!
+face.surprise.2	Oh! Napravi iznenađeno lice!
+face.great	Super lice!
+face.great.2	Kakvo smešno lice!
+face.great.3	Da! Super lice!
+face.next	Hajde da probamo drugo lice!
+over.funny_faces	Kakva smešna lica!
+over.face_champion	Ti si šampion smešnih lica!
+
+# Body Bop
+bop.hand	Ruka!
+bop.hands	Ruke!
+bop.head	Glava!
+bop.elbow	Lakat!
+bop.elbows	Laktovi!
+bop.knee	Koleno!
+bop.knees	Kolena!
+bop.foot	Stopalo!
+bop.feet	Stopala!
+bop.five	Pet zaredom!
+bop.ten	Deset zaredom! Neverovatno!
+bop.super	Ti si super bušač!
+bop.use_hand	Koristi ruku!
+bop.use_hand.2	Ups! Koristi ruku!
+bop.use_head	Koristi glavu!
+bop.use_head.2	Ups! Koristi glavu!
+bop.use_elbow	Koristi lakat!
+bop.use_elbow.2	Ups! Koristi lakat!
+bop.use_knee	Koristi koleno!
+bop.use_knee.2	Ups! Koristi koleno!
+bop.use_foot	Koristi stopalo!
+bop.use_foot.2	Ups! Koristi stopalo!
+
+# Window Wipe (Čist prozor)
+wipe.start	Obriši prozor! Šta se krije iza?
+wipe.mud	Oh ne, blato! Obriši ga!
+wipe.fog	Zamagljen prozor! Briši, briši, briši!
+wipe.see	Nešto vidim!
+wipe.see.2	Oho! Nešto vidim!
+wipe.puppy	Kuče! Vau, vau!
+wipe.kitties	Dve mace! Mjau!
+wipe.robot	Robot! Bip bup!
+wipe.fish	Riba! Blub, blub!
+wipe.fruit	Voće! Njam, njam!
+wipe.balloons	Baloni! Gore, gore, gore!
+wipe.disco	Disko kugla! Hajde da plešemo!
+wipe.treats	Slatkiši! Njam, njam!
+wipe.rainbow	Duga i zvezda!
+wipe.farm	Farma! Muu! Kvik, kvik!
+wipe.aquarium	Akvarijum! Toliko riba!
+wipe.space	Svemirska stanica! Poletanje!
+wipe.jungle	Džungla! Vidi majmune!
+wipe.castle	Zamak! Opa!
+wipe.dinosaurs	Dinosaurusi! Rrrr!
+wipe.toyshop	Prodavnica igračaka! Toliko igračaka!
+wipe.train	Železnička stanica! Ću, ću!
+wipe.bakery	Pekara! Slatkiši, njam!
+wipe.pirates	Gusarsko ostrvo! Ahoj!
+
+# Shape Wall (Zid oblika)
+shapewall.rocket	Raketa! Ruke visoko gore!
+shapewall.airplane	Avion! Raširi ruke!
+shapewall.hooray	Ura! Ruke gore, u slovo V!
+shapewall.hand_up	Podigni jednu ruku!
+shapewall.muscles	Pokaži mišiće!
+shapewall.bunny	Zečje uši! Ruke na glavu!
+shapewall.star	Zvezda! Raširi ruke i noge!
+shapewall.teapot	Ja sam mali čajnik!
+shapewall.plane_turn	Avion skreće! Nagni se!
+shapewall.flamingo	Flamingo! Jednu nogu gore!
+shapewall.superhero	Superheroj! Jednu pesnicu gore!
+shapewall.stretch	Veliko istezanje u stranu!
+shapewall.frog	Žaba! Čučni dole!
+shapewall.last_wall	Poslednji zid!
+shapewall.perfect	Savršeno pristaje!
+shapewall.perfect.2	Savršeno! Pravo kroz rupu!
+shapewall.fit	Prolaziš!
+shapewall.fit.2	Da! Prolaziš!
+shapewall.close	Skoro!
+shapewall.close.2	Oho, skoro!
+shapewall.bonk	Bum! Ups!
+shapewall.bonk.2	Boing! Bum!
+shapewall.tip_arms_up	Ruke više!
+shapewall.tip_arms_down	Ruke malo niže!
+shapewall.tip_arm_up	Ruku više!
+shapewall.tip_arm_down	Ruku malo niže!
+shapewall.tip_legs_out	Noge šire!
+shapewall.tip_legs_in	Noge malo uže!
+shapewall.tip_leg_out	Nogu više u stranu!
+shapewall.tip_leg_in	Nogu malo unutra!
+shapewall.tip_lean	Nagni se više!
+shapewall.tip_straight	Uspravi se!
+shapewall.next_one	Probaj sledeći!
+shapewall.both_fit	Oboje prolazite!
+shapewall.blue_fits	Plavi prolazi!
+shapewall.pink_fits	Roze prolazi!
+shapewall.bonk_next	Bum! Sledeći zid!
+
+# Goalie (Golman)
+intro.goalie	Golman! Brani lopte rukama, glavom ili telom!
+find.goalie	Odmakni se, da te kamera vidi. I drugar može da igra!
+find.goalie.2	Odmakni se malo! I drugar može da bude golman!
+goalie.here_it_comes	Evo je! Gledaj krug!
+goalie.here_it_comes.2	Spremi se! Lopta ide u krug!
+goalie.save	Odbranjeno!
+goalie.save.2	Super odbrana!
+goalie.save.3	Zaustavljena!
+goalie.header	Kakva glava!
+goalie.oops	Ups! Sledeća!
+goalie.oops.2	Skoro! Uhvati sledeću!
+goalie.oops.3	Skoro! Sledeća!
+goalie.three	Tri odbrane zaredom!
+goalie.five	Pet zaredom! Super golman!
+goalie.ten	Deset odbrana zaredom! Opa!
+goalie.faster	Sad brže lopte! Spremi se!
+goalie.curve	Lopta sa falšom! Gledaj krug!
+goalie.big_step	Ova je daleko! Napravi veliki korak!
+over.full_time	Kraj utakmice!
+over.super_keeper	Ti si super golman!
+over.great_team	Kakav super tim!
+
+# Space Flap (Svemirski let)
+intro.spaceflap	Svemirski let! Mahni rukama da letiš. Nagni se da skreneš. Skupljaj zvezde!
+spaceflap.start	Mahni rukama da poletiš!
+spaceflap.start.2	Mahni rukama kao krilima, i poleti!
+spaceflap.lean	Nagni se u stranu da skreneš!
+spaceflap.flap	Mahni, mahni, mahni!
+spaceflap.flap.2	Mahni krilima! Gore, gore, gore!
+spaceflap.super_star	Super zvezda!
+spaceflap.super_star.2	Opa, super zvezda!
+spaceflap.rocks	Ups! Pazi na stene!
+spaceflap.rocks.2	Bum! Leti oko stena!
+spaceflap.level	Sledeći nivo! Još zvezda!
+spaceflap.ten	Deset zvezda zaredom!
+spaceflap.twenty	Dvadeset zvezda zaredom! Opa!
+spaceflap.puff_start	Naduvaj obraze da poletiš!
+spaceflap.puff_start.2	Naduvaj obraze, i poleti!
+spaceflap.puff	Duvaj, duvaj, duvaj!
+spaceflap.puff.2	Naduvaj obraze! Gore, gore, gore!
+over.star_catcher	Ti si hvatač zvezda!
+
+# Show and Find (Pokaži i nađi)
+show.cup	Nađi šolju!
+show.cup.2	Možeš li da nađeš šolju?
+show.book	Nađi knjigu!
+show.book.2	Možeš li da nađeš knjigu?
+show.teddy	Nađi medu!
+show.teddy.2	Možeš li da nađeš medu?
+show.banana	Nađi bananu!
+show.banana.2	Možeš li da nađeš bananu?
+show.apple	Nađi jabuku!
+show.apple.2	Možeš li da nađeš jabuku?
+show.orange	Nađi pomorandžu!
+show.orange.2	Možeš li da nađeš pomorandžu?
+show.ball	Nađi loptu!
+show.ball.2	Možeš li da nađeš loptu?
+show.cup_look	Potraži šolju po sobi!
+show.book_look	Potraži knjigu po sobi!
+show.teddy_look	Potraži medu po sobi!
+show.banana_look	Potraži bananu po sobi!
+show.apple_look	Potraži jabuku po sobi!
+show.orange_look	Potraži pomorandžu po sobi!
+show.ball_look	Potraži loptu po sobi!
+show.cup_that	To je šolja!
+show.book_that	To je knjiga!
+show.teddy_that	To je meda!
+show.banana_that	To je banana!
+show.apple_that	To je jabuka!
+show.orange_that	To je pomorandža!
+show.ball_that	To je lopta!
+show.found	Da! Bravo, nađeno!
+show.found.2	Ura! Bravo, nađeno!
+show.found.3	Svaka čast! Nađeno!
+show.else	Nema veze! Hajde da nađemo nešto drugo!
+show.skip	Dobro, hajde da nađemo nešto drugo!
+over.great_finding	Super traženje!
+over.super_finder	Ti si super tragač!
+
+# Feed the Monster (Nahrani čudovište)
+monster.hungry	Baš sam gladno! Imaš li bananu, jabuku ili pomorandžu?
+monster.more	Mmm. Još, molim te!
+monster.more.2	Još, molim te! Još sam gladno!
+monster.look	Potraži po sobi bananu, jabuku ili pomorandžu!
+monster.closer	Prinesi je ovde, mojim ustima!
+monster.yum	Njam njam! Hvala!
+monster.yum.2	Mmm, baš je ukusno! Hvala!
+monster.yum.3	Njam, njam, njam! Slatko!
+over.tummy_full	Stomak mi je pun!
+over.yummy_food	Hvala na ukusnoj hrani!
+
+# Toy Hero (Igračka heroj)
+toyhero.raise	Podigni igračku visoko!
+toyhero.raise.2	Pokaži mi igračku! Podigni je visoko!
+toyhero.still	Ne mrdaj!
+toyhero.wow	Vau! Kakva super igračka!
+toyhero.wow.2	Vau! Tvoja igračka izgleda neverovatno!
+toyhero.miss	Ne vidim igračku. Podigni je visoko i probaj opet!
+toyhero.keep	Hoćeš li da zadržiš igračku? Obe ruke gore da je zadržiš!
+
+# Beat Blocks
+beat.ten	Deset zaredom! Lepo!
+beat.twenty	Dvadeset zaredom! Neverovatno!
+beat.master	Ti si majstor ritma!
+beat.blue_left	Plavi krugovi, leva ruka!
+beat.pink_right	Roze trouglovi, desna ruka!
+beat.arrow	Zamahni na stranu na koju pokazuje strelica!
+beat.arrow.2	Prati strelicu! Zamahni na tu stranu!
+beat.every_way	Sad na sve strane! Gore, dole, levo i desno!
+beat.faster	Sad brže!
+beat.both	Obe ruke odjednom!
+
+# Magic Playroom (Čarobna igraonica)
+playroom.snow	Neka pada sneg! Budi miran i hvataj sneg. Onda ga otresi!
+playroom.forest	Ispruži ruku i budi miran. Možda ti leptir sleti na nju!
+playroom.space	Buši svemirske mehuriće! Svaki mehurić peva jedan ton.
+playroom.shake	Fiju! Tresi, tresi, tresi!
+playroom.butterfly	Vidi, leptir! Budi miran!
+
+# Sports Day (Sportski dan)
+sports.longjump	Skok udalj! Trči u mestu, pa skoči u žutoj zoni!
+sports.javelin	Bacanje koplja! Trči u mestu, pa baci rukom visoko!
+sports.again	Drugi pokušaj! Trči, trči, trči!
+sports.jump	Skoči!
+sports.throw	Baci!
+sports.bronze	Bronzana medalja!
+sports.silver	Srebrna medalja!
+sports.gold	Opa! Zlatna medalja!
+sports.good_jump	Dobar skok!
+sports.good_throw	Dobro bacanje!
+sports.new_best	I novi rekord!
+sports.medal_time	Vreme je za medalje!
+
+# Metro Dash (Metro jurnjava)
+runner.mission_done	Zadatak je gotov!
+runner.mission_done.2	Zadatak ispunjen! Bravo!
+runner.mission_done.3	Uspeh! Zadatak je gotov!
+runner.missions_all	Sva tri zadatka su gotova! Opa!
+runner.arms_on	Igra rukama! Nagni se da promeniš stazu. Ruke gore za skok. Ruke dole da se sagneš.
+runner.arms_off	Igra celim telom! Korakni, skoči i čučni.
+runner.land_city	Nazad u grad!
+runner.land_beach	Stižemo na plažu!
+runner.land_snow	Snežna zemlja! Brrr!
+runner.new_costume	Oho! Novi kostim!
+runner.more_coins	Treba ti još novčića! Trči i skupljaj ih!
+
+# Welcome back: the names of the profile list
+profile.welcome.mia	Opet si tu, Mia!
+profile.welcome.emma	Opet si tu, Ema!
+profile.welcome.olivia	Opet si tu, Olivija!
+profile.welcome.ava	Opet si tu, Ejva!
+profile.welcome.sofia	Opet si tu, Sofija!
+profile.welcome.lily	Opet si tu, Lili!
+profile.welcome.ella	Opet si tu, Ela!
+profile.welcome.zoe	Opet si tu, Zoi!
+profile.welcome.anna	Opet si tu, Ana!
+profile.welcome.lena	Opet si tu, Lena!
+profile.welcome.sara	Opet si tu, Sara!
+profile.welcome.nina	Opet si tu, Nina!
+profile.welcome.mila	Opet si tu, Mila!
+profile.welcome.luna	Opet si tu, Luna!
+profile.welcome.eva	Opet si tu, Eva!
+profile.welcome.noah	Opet si tu, Noa!
+profile.welcome.liam	Opet si tu, Lijam!
+profile.welcome.leo	Opet si tu, Leo!
+profile.welcome.luka	Opet si tu, Luka!
+profile.welcome.max	Opet si tu, Maks!
+profile.welcome.sam	Opet si tu, Sem!
+profile.welcome.ben	Opet si tu, Ben!
+profile.welcome.tom	Opet si tu, Tom!
+profile.welcome.jack	Opet si tu, Džek!
+profile.welcome.oliver	Opet si tu, Oliver!
+profile.welcome.lucas	Opet si tu, Lukas!
+profile.welcome.adam	Opet si tu, Adam!
+profile.welcome.alex	Opet si tu, Aleks!
+profile.welcome.david	Opet si tu, David!
+profile.welcome.marko	Opet si tu, Marko!
+profile.welcome.mom	Opet si tu, mama!
+profile.welcome.mum	Opet si tu, mama!
+profile.welcome.mama	Opet si tu, mama!
+profile.welcome.dad	Opet si tu, tata!
+profile.welcome.papa	Opet si tu, tata!
+profile.welcome.grandma	Opet si tu, bako!
+profile.welcome.grandpa	Opet si tu, deko!
+profile.who	Ko se igra?
+
+# Stickers and the daily challenge
+sticker.book	Evo tvoje knjige nalepnica!
+sticker.new	Dobijaš novu nalepnicu!
+sticker.new.2	Opa, nova nalepnica!
+daily.done	Današnji izazov je ispunjen! Evo zlatne nalepnice!
+daily.done.2	Ura! Današnji izazov je ispunjen!
+
+# App tour
+tour.app.place	Uspravi telefon ili laptop u visini struka, pa napravi dva velika koraka unazad.
+tour.app.pick	Dodirni poster da izabereš igru.
+tour.app.hands	U igri drži jednu ruku mirno na dugmetu da ga pritisneš, a podigni obe ruke da igraš ponovo.
+tour.app.back	Dodirni Nazad, ili dugme Nazad u pregledaču, da se vratiš ili izađeš iz igre.
+tour.app.gear	Tokom igre dodirni zupčanik ili drži ruku na njemu da pauziraš i promeniš brza podešavanja.
+tour.app.settings	U Podešavanjima biraš Kameru, Senku ili Robota, i menjaš zvuk, kameru, težinu igara i koje igre se vide.
+tour.app.player	Dodirni svoje ime da promeniš igrača, a zvezdu da vidiš svoje nalepnice.
+tour.app.daily	Igraj današnji izazov i osvoji zlatnu nalepnicu.
+tour.app.help	Dodirni upitnik kad god želiš da ovo vidiš ponovo.
+
+# Game tutorials: the Serbian text of src/i18n/tutorials.ts
+tutorial.stars.goal	Hvataj zvezde i srca koja padaju svojim telom.
+tutorial.stars.move	Koračaj levo i desno da staneš ispod njih.
+tutorial.stars.tip	Izbegavaj olujne oblake i crvene ikseve.
+tutorial.stars_rush.goal	Uhvati što više zvezda za devedeset sekundi.
+tutorial.stars_rush.tip	Kad sat pocrveni, požuri!
+tutorial.windowwipe.goal	Iza zamagljenog prozora krije se slika.
+tutorial.windowwipe.move	Briši rukama u velikim krugovima.
+tutorial.windowwipe.tip	I odrasli ili drugar mogu da brišu.
+tutorial.peekaboo.goal	Sakrij lice iza ruku.
+tutorial.peekaboo.move	Onda otvori ruke i reci: ku-ku!
+tutorial.peekaboo.tip	I drugar može da se igra. Pile vas nalazi jedno po jedno.
+tutorial.funnyfaces.goal	Slušaj, pa napravi smešno lice.
+tutorial.funnyfaces.move	Zadrži lice malo, pa dobijaš zvezdu.
+tutorial.funnyfaces.tip	Gledaj u kameru da ti vidi lice. I drugar može da se igra!
+tutorial.playroom.goal	Sneg, lišće i mehurići se igraju s tobom.
+tutorial.playroom.move	Mrdaj se, mahaj i tresi celo telo!
+tutorial.playroom.tip	Podigni obe ruke za novo mesto.
+tutorial.runner.goal	Trči po šinama i skupljaj novčiće.
+tutorial.runner.move	Zakorači levo ili desno da promeniš traku.
+tutorial.runner.tip	Preskači prepreke i čučni ispod šipki.
+tutorial.boxing.goal	Udaraj svetle tačke na robotu.
+tutorial.boxing.move	Udaraj jednom, pa drugom rukom.
+tutorial.boxing.tip	Kad robot zamahne, blokiraj ili se skloni.
+tutorial.archery.goal	Gađaj strelama mete i balone.
+tutorial.archery.move	Ispruži jednu ruku, a drugu povuci do obraza.
+tutorial.archery.tip	Budi miran, pa pusti da strela poleti!
+tutorial.puppets.goal	Tvoje ruke su lutke na maloj sceni.
+tutorial.puppets.move	Otvaraj i zatvaraj šaku da pojedeš grickalice.
+tutorial.puppets.tip	Ne jedi smrdljivu čarapu!
+tutorial.rps.goal	Sedi blizu i podigni jednu ruku ka kameri.
+tutorial.rps.move	Pesnica je kamen, ravna šaka je papir, dva prsta su makaze.
+tutorial.rps.tip	Kamen lomi makaze, papir pokriva kamen, makaze seku papir.
+tutorial.slice.goal	Seci voće koje leti rukama.
+tutorial.slice.move	Zamahni brzo, kao mačem!
+tutorial.slice.tip	Ne diraj bombe!
+tutorial.beatblocks.goal	Seci blokove u ritmu muzike.
+tutorial.beatblocks.move	Plave krugove levom rukom, roze trouglove desnom.
+tutorial.bodybop.goal	Probuši mehuriće delom tela koji je na njima.
+tutorial.bodybop.move	Slušaj: ruka, glava, lakat, koleno ili stopalo!
+tutorial.bodybop.tip	Probuši više zaredom za duple poene.
+tutorial.goalie.goal	Zaustavi lopte pre nego što uđu u gol.
+tutorial.goalie.move	Stavi ruku, glavu ili telo na krug.
+tutorial.goalie.tip	Neke lopte idu daleko, zato napravi veliki korak!
+tutorial.spaceflap.goal	Leti svemirskom pticom i hvataj zvezde.
+tutorial.spaceflap.move	Mahni rukama nadole da poletiš.
+tutorial.spaceflap_puff.move	Naduvaj obraze da poletiš. Drži ih naduvane da lebdiš.
+tutorial.bowling_solo.goal	Zakotrljaj kuglu i obori sve čunjeve.
+tutorial.bowling_solo.move	Zakorači levo ili desno da naciljaš.
+tutorial.bowling_solo.tip	Zamahni rukom nazad i napred da zakotrljaš.
+tutorial.sportsday.goal	Osvoji medalju u skoku udalj i bacanju koplja.
+tutorial.sportsday.move	Trči u mestu što brže možeš.
+tutorial.sportsday.tip	U žutoj zoni skoči ili baci rukom visoko.
+tutorial.dance.goal	Ponovi pokret kad njegova kartica stigne do kruga.
+tutorial.dance.move	Koristi ruke i noge, baš kao plesač.
+tutorial.dance.tip	Neke pokrete treba zadržati, zato budi miran!
+tutorial.freeze.goal	Pleši dok muzika svira.
+tutorial.freeze.move	Kad muzika stane, ukoči se kao kip!
+tutorial.freeze.tip	Ako se pomeriš dok si kip, gubiš srce.
+tutorial.simon.goal	Jakov kaže pokret. Uradi ga i zadrži!
+tutorial.simon.move	Drži pokret dok ne dobiješ zelenu kvačicu.
+tutorial.simon.tip	Ako Jakov to nije rekao, ne mrdaj!
+tutorial.shapewall.goal	Zid sa rupom ide ka tebi.
+tutorial.shapewall.move	Napravi isti oblik telom da prođeš kroz rupu.
+tutorial.shapewall.tip	Delovi koji pozelene su dobri, popravi ostale.
+tutorial.duel_solo.goal	Probuši što više balona.
+tutorial.duel_solo.move	Pruži ruke ili udari glavom.
+tutorial.duel_solo.tip	Čuvaj se bodljikavog balona!
+tutorial.volley_solo.goal	Drži loptu za plažu u vazduhu.
+tutorial.volley_solo.move	Odbij je nagore rukama ili glavom.
+tutorial.volley_solo.tip	Ne daj joj da padne u pesak!
+tutorial.mirror_solo.goal	Gledaj kako trener pozira.
+tutorial.mirror_solo.move	Onda ponovi pozu pre nego što istekne vreme.
+tutorial.mirror_solo.tip	Što bolja kopija, to više poena.
+tutorial.race_solo.goal	Pretrči sto metara što brže možeš.
+tutorial.race_solo.move	Trči u mestu i diži kolena visoko.
+tutorial.race_solo.tip	Preskači prepone!
+tutorial.duel.goal	Plavi levo, Roze desno: bušite balone na svojoj strani.
+tutorial.duel.tip	Baloni tvoje boje nose dva poena.
+tutorial.rps_duo.goal	Sedite jedno pored drugog: Plavi levo, Roze desno.
+tutorial.rps_duo.tip	Ko prvi pobedi tri puta, dobija igru.
+tutorial.volley.goal	Prebaci loptu preko mreže na drugarovu stranu.
+tutorial.volley.tip	Ako padne na tvoju stranu, drugar dobija poen.
+tutorial.mirror.goal	Smenjujte se: vođa napravi pozu.
+tutorial.mirror.move	Drugi igrač brzo ponovi pozu!
+tutorial.mirror.tip	Smela poza donosi vođi poen više.
+tutorial.race.goal	Trkaj se sa drugarom do cilja.
+tutorial.bowling.goal	Smenjujte se i oborite sve čunjeve.
+
+tutorial.showfind.goal	Slušaj! Tražiću od tebe jednu stvar.
+tutorial.showfind.move	Nađi je u sobi i podigni je pred kameru.
+tutorial.showfind.tip	Stavi ruku na strelicu da preskočiš stvar.
+tutorial.feedmonster.goal	Čudovište je gladno! Hajde da ga nahranimo!
+tutorial.feedmonster.move	Prinesi mu bananu, jabuku ili pomorandžu ustima.
+tutorial.feedmonster.tip	Čudovište jede samo kao. Voće ostaje tebi!
+tutorial.toyhero.goal	Donesi omiljenu igračku. Ona postaje heroj igre!
+tutorial.toyhero.move	Podigni igračku visoko i ne mrdaj.
+tutorial.toyhero.tip	Zadrži igračku, i ona leti u Svemirskom letu!
+
+# Seated play
+seated.find_one	Sedi tako da ti kamera vidi glavu, ruke i šake.
+seated.find_two	Dva igrača! Sedite jedno pored drugog. Plavi levo, Roze desno.
+seated.nobody	Još te ne vidim! Sedi ispred kamere.
+seated.move_left	Pomeri se malo ulevo!
+seated.move_right	Pomeri se malo udesno!
+seated.move_back	Pomeri se malo nazad!
+seated.cal_tpose	Sedi pravo i raširi ruke kao slovo T.
+tutorial.stars.move_seated	Nagni se levo i desno da budeš ispod njih.
+tutorial.runner.move_seated	Nagni se levo ili desno da promeniš traku.
+tutorial.runner.tip_seated	Podigni obe ruke za skok, a spusti obe ruke da se sagneš.
+tutorial.bodybop.move_seated	Slušaj: ruka, glava ili lakat!
+tutorial.goalie.tip_seated	Neke lopte idu u stranu, zato se ispruži daleko!
+tutorial.bowling.move_seated	Nagni se levo ili desno da naciljaš.
+tutorial.sportsday.move_seated	Maši rukama kao da trčiš, što brže možeš.
+tutorial.sportsday.tip_seated	U žutoj zoni podigni obe ruke visoko.
+tutorial.dance.move_seated	Koristi ruke, baš kao plesač.
+tutorial.shapewall.move_seated	Napravi isti oblik rukama da prođeš kroz rupu.
+tutorial.race.move_seated	Maši rukama brzo da trčiš.
+tutorial.race.tip_seated	Podigni obe ruke da preskočiš prepone!
+sports.longjump_seated	Skok udalj! Maši rukama, pa podigni obe ruke u žutoj zoni!
+sports.javelin_seated	Bacanje koplja! Maši rukama, pa baci rukom visoko!
+sports.hands_up	Ruke gore!

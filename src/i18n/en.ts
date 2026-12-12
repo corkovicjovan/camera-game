@@ -288,7 +288,7 @@ export const en = {
   'settings.music': 'Music',
   'settings.voiceCoach': 'Voice coach',
   'settings.voice': 'Voice',
-  'settings.voiceNote': 'The voice coach speaks English.',
+  'settings.voiceNote': 'The voice coach speaks the language of the screen.',
   'settings.on': 'On',
   'settings.off': 'Off',
   'settings.volume': '{label} volume',

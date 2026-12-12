@@ -1,779 +1,784 @@
-# Every line the game speaks. scripts/voice/generate.py records each row once as an MP3 file.
+# Every line the game speaks. scripts/voice/generate.py en records each row once as an MP3 file.
+# The Serbian text of each row is in lines.sr.tsv, under the same id.
 #
 # Columns, separated by one tab:
 #   id     Stable name of the recording. It is part of the file name. Do not reuse an old id.
 #   key    The text that the game passes to voice.say(). The player finds the recording by this text
 #          (case, an end . ! or ? and curly quotes do not count). {n} matches any number.
 #   text   What the voice says. Empty: the voice says the key.
-#   speed  Optional. Overrides SPEED in generate.py for this row. Higher is faster.
+#   emotion  How the line sounds: happy, excited, surprised, calm, gentle, encouraging or neutral.
+#          EMOTIONS in generate.py gives the ZONOS3 controls of each emotion.
+#   take   Optional. A whole number: the next take of the row, with another seed. Raise it when a
+#          recording sounds wrong. Empty is take 0.
 #
 # Rows with the same key are variants of one line. The game plays one of them at random, but never
 # the variant it played last time. Give the variants ids that end in .2, .3 and so on.
-# A text that has no row here falls back to the speech synthesis of the browser.
-id	key	text	speed
+# On an English screen, a text that has no row here falls back to the speech synthesis of the
+# browser. A Serbian screen does not speak it.
+id	key	text	emotion	take
 
 # Menu
-menu.voice_on	Voice on!
-menu.voice_on.2	Voice on!	Hi there! Voice on!
-menu.sound_on	Sound on!
-settings.open	Here you can change how the game looks and sounds.
-settings.voice_volume	Is this loud enough?
+menu.voice_on	Voice on!		happy
+menu.voice_on.2	Voice on!	Hi there! Voice on!	happy
+menu.sound_on	Sound on!		happy
+settings.open	Here you can change how the game looks and sounds.		calm
+settings.voice_volume	Is this loud enough?		calm
 
 # Start of each game: "<title>. <how-to>", from title and description in src/modes/*/index.ts
-intro.stars	Catch the Stars. Catch stars and hearts. Dodge clouds and red Xs.	Catch the Stars! Catch stars and hearts. Dodge clouds and red X's.
-intro.stars_rush	Star Rush. Catch as many stars as you can in 90 seconds.	Star Rush! You have ninety seconds. Catch as many stars as you can!
-intro.runner	Metro Dash. Change lanes, jump and squat to dodge.	Metro Dash! Change lanes, jump and squat to dodge.
-intro.boxing	Robot Boxing. Punch the glowing spots. Block or dodge!	Robot Boxing! Punch the glowing spots. Block or dodge!
-intro.archery	Bow Hero. Arm out, pull back, let go to shoot!	Bow Hero! Arm out, pull back, let go to shoot!
-intro.puppets	Puppet Show. Your hands are puppets. Open wide to chomp!	Puppet Show! Your hands are puppets. Open wide to chomp!
-intro.slice	Super Slice. Swipe to slice fruit. Miss the bombs!	Super Slice! Swipe to slice fruit. Miss the bombs!
-intro.dance	Dance Party. Copy the dancer’s moves on the beat.	Dance Party! Copy the dancer’s moves on the beat.
-intro.freeze	Freeze Dance. Dance to the music. When it stops, freeze!	Freeze Dance! Dance to the music. When it stops, freeze!
-intro.simon	Simon Says. Do the move, but only when Simon says!	Simon Says! Do the move, but only when Simon says!
-intro.bowling_solo	Solo Bowling. Step to aim, swing your arm low to roll!	Solo Bowling! Step to aim, swing your arm low to roll!
-intro.duel	Balloon Battle. Pop balloons in your color. Beat your friend!	Balloon Battle! Pop balloons in your color. Beat your friend!
-intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump the beach ball over the net!
-intro.mirror	Copy Cat. Strike a pose. Your friend has to copy it!	Copy Cat! Strike a pose. Your friend has to copy it!
-intro.race	Sprint Race. Run on the spot. Jump over the hurdles!	Sprint Race! Run on the spot. Jump over the hurdles!
-intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!
-intro.bodybop	Body Bop. Pop each bubble with the body part it shows!	Body Bop! Pop each bubble with the body part it shows!
-intro.windowwipe	Window Wipe. Wipe the window clean with your hands. What is hiding?	Window Wipe! Wipe the window clean with your hands. What is hiding?
-intro.shapewall	Shape Wall. A wall with a hole is coming! Make the same shape to fit through.	Shape Wall! A wall with a hole is coming! Make the same shape to fit through.
-intro.duel_solo	Balloon Pop. Pop the blue balloons with your hands or head!	Balloon Pop! Pop the blue balloons with your hands or head!
-intro.volley_solo	Keep It Up. Bump the beach ball up. Don’t let it land!	Keep It Up! Bump the beach ball up. Don’t let it land!
-intro.mirror_solo	Copy the Coach. Watch the coach strike a pose, then copy it!	Copy the Coach! Watch the coach strike a pose, then copy it!
-intro.race_solo	Race the Clock. Run on the spot. Beat your best time!	Race the Clock! Run on the spot. Beat your best time!
-intro.beatblocks	Beat Blocks. Swipe each block the way its arrow points. Left hand blue, right hand pink!	Beat Blocks! Swipe each block the way its arrow points. Left hand blue, right hand pink!
-intro.playroom	Magic Playroom. Snow, leaves and bubbles play with you. Move, wiggle and shake!	Magic Playroom! Snow, leaves and bubbles play with you. Move, wiggle and shake!
-intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win medals!	Sports Day! Run on the spot, then jump far or throw far. Win medals!
-intro.rps	Rock Paper Scissors. Rock, paper, scissors, shoot! Beat the robot.	Rock Paper Scissors! Rock, paper, scissors, shoot! Beat the robot.
-intro.rps_duo	Rock Paper Scissors Duel. Rock, paper, scissors, shoot! Beat your friend.	Rock Paper Scissors Duel! Rock, paper, scissors, shoot! Beat your friend.
-intro.peekaboo	Peekaboo. Hide behind your hands, then peek out!	Peekaboo! Hide behind your hands, then peek out!
-intro.funnyfaces	Funny Faces. Copy the funny faces: smile, puff, open wide!	Funny Faces! Copy the funny faces. Smile, puff, open wide!
-intro.showfind	Show and Find. Find the thing the voice asks for and hold it up!	Show and Find! Find the thing I ask for, and hold it up!
-intro.feedmonster	Feed the Monster. Hold a real banana, apple or orange up to the monster’s mouth!	Feed the Monster! Hold a real banana, apple or orange up to the monster’s mouth!
-intro.spaceflap_puff	Space Flap: Puff. Puff your cheeks to fly. Lean to steer. Pop the stars!	Space Flap Puff! Puff your cheeks to fly. Lean to steer. Pop the stars!
-intro.toyhero	Toy Hero. Hold your toy up high and hold still. Your toy becomes a game hero!	Toy Hero! Hold your toy up high, and hold still. Your toy becomes a game hero!
+intro.stars	Catch the Stars. Catch stars and hearts. Dodge clouds and red Xs.	Catch the Stars! Catch stars and hearts. Dodge clouds and red X's.	excited
+intro.stars_rush	Star Rush. Catch as many stars as you can in 90 seconds.	Star Rush! You have ninety seconds. Catch as many stars as you can!	excited
+intro.runner	Metro Dash. Change lanes, jump and squat to dodge.	Metro Dash! Change lanes, jump and squat to dodge.	excited
+intro.boxing	Robot Boxing. Punch the glowing spots. Block or dodge!	Robot Boxing! Punch the glowing spots. Block or dodge!	excited
+intro.archery	Bow Hero. Arm out, pull back, let go to shoot!	Bow Hero! Arm out, pull back, let go to shoot!	excited
+intro.puppets	Puppet Show. Your hands are puppets. Open wide to chomp!	Puppet Show! Your hands are puppets. Open wide to chomp!	excited
+intro.slice	Super Slice. Swipe to slice fruit. Miss the bombs!	Super Slice! Swipe to slice fruit. Miss the bombs!	excited
+intro.dance	Dance Party. Copy the dancer’s moves on the beat.	Dance Party! Copy the dancer’s moves on the beat.	excited
+intro.freeze	Freeze Dance. Dance to the music. When it stops, freeze!	Freeze Dance! Dance to the music. When it stops, freeze!	excited
+intro.simon	Simon Says. Do the move, but only when Simon says!	Simon Says! Do the move, but only when Simon says!	excited
+intro.bowling_solo	Solo Bowling. Step to aim, swing your arm low to roll!	Solo Bowling! Step to aim, swing your arm low to roll!	excited
+intro.duel	Balloon Battle. Pop balloons in your color. Beat your friend!	Balloon Battle! Pop balloons in your color. Beat your friend!	excited	1
+intro.volley	Beach Volley. Bump the beach ball over the net!	Beach Volley! Bump the beach ball over the net!	excited	1
+intro.mirror	Copy Cat. Strike a pose. Your friend has to copy it!	Copy Cat! Strike a pose. Your friend has to copy it!	excited
+intro.race	Sprint Race. Run on the spot. Jump over the hurdles!	Sprint Race! Run on the spot. Jump over the hurdles!	excited
+intro.bowling	Bowling Party. Swing your arm low to roll. Knock all pins!	Bowling Party! Swing your arm low to roll. Knock all pins!	excited	1
+intro.bodybop	Body Bop. Pop each bubble with the body part it shows!	Body Bop! Pop each bubble with the body part it shows!	excited
+intro.windowwipe	Window Wipe. Wipe the window clean with your hands. What is hiding?	Window Wipe! Wipe the window clean with your hands. What is hiding?	excited
+intro.shapewall	Shape Wall. A wall with a hole is coming! Make the same shape to fit through.	Shape Wall! A wall with a hole is coming! Make the same shape to fit through.	excited
+intro.duel_solo	Balloon Pop. Pop the blue balloons with your hands or head!	Balloon Pop! Pop the blue balloons with your hands or head!	excited
+intro.volley_solo	Keep It Up. Bump the beach ball up. Don’t let it land!	Keep It Up! Bump the beach ball up. Don’t let it land!	excited
+intro.mirror_solo	Copy the Coach. Watch the coach strike a pose, then copy it!	Copy the Coach! Watch the coach strike a pose, then copy it!	excited
+intro.race_solo	Race the Clock. Run on the spot. Beat your best time!	Race the Clock! Run on the spot. Beat your best time!	excited
+intro.beatblocks	Beat Blocks. Swipe each block the way its arrow points. Left hand blue, right hand pink!	Beat Blocks! Swipe each block the way its arrow points. Left hand blue, right hand pink!	excited
+intro.playroom	Magic Playroom. Snow, leaves and bubbles play with you. Move, wiggle and shake!	Magic Playroom! Snow, leaves and bubbles play with you. Move, wiggle and shake!	excited
+intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win medals!	Sports Day! Run on the spot, then jump far or throw far. Win medals!	excited
+intro.rps	Rock Paper Scissors. Rock, paper, scissors, shoot! Beat the robot.	Rock Paper Scissors! Rock, paper, scissors, shoot! Beat the robot.	excited
+intro.rps_duo	Rock Paper Scissors Duel. Rock, paper, scissors, shoot! Beat your friend.	Rock Paper Scissors Duel! Rock, paper, scissors, shoot! Beat your friend.	excited
+intro.peekaboo	Peekaboo. Hide behind your hands, then peek out!	Peekaboo! Hide behind your hands, then peek out!	excited
+intro.funnyfaces	Funny Faces. Copy the funny faces: smile, puff, open wide!	Funny Faces! Copy the funny faces. Smile, puff, open wide!	excited
+intro.showfind	Show and Find. Find the thing the voice asks for and hold it up!	Show and Find! Find the thing I ask for, and hold it up!	excited
+intro.feedmonster	Feed the Monster. Hold a real banana, apple or orange up to the monster’s mouth!	Feed the Monster! Hold a real banana, apple or orange up to the monster’s mouth!	excited
+intro.spaceflap_puff	Space Flap: Puff. Puff your cheeks to fly. Lean to steer. Pop the stars!	Space Flap Puff! Puff your cheeks to fly. Lean to steer. Pop the stars!	excited
+intro.toyhero	Toy Hero. Hold your toy up high and hold still. Your toy becomes a game hero!	Toy Hero! Hold your toy up high, and hold still. Your toy becomes a game hero!	excited
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
-start.rotate	Turn your phone sideways, so you both fit!
-start.rotate_friends	Turn your phone sideways, so your friends fit too!
-start.rotate_arms	Turn your phone sideways, so your arms fit!
-start.camera	Ask a grown-up to tap the green button.
-start.blocked	The camera is blocked. Ask a grown-up for help.
-start.nobody	I can’t see you yet. Stand in front of the camera.	I can't see you yet! Stand in front of the camera.
+start.rotate	Turn your phone sideways, so you both fit!		gentle
+start.rotate_friends	Turn your phone sideways, so your friends fit too!		gentle
+start.rotate_arms	Turn your phone sideways, so your arms fit!		gentle
+start.camera	Ask a grown-up to tap the green button.		gentle
+start.blocked	The camera is blocked. Ask a grown-up for help.		gentle
+start.nobody	I can’t see you yet. Stand in front of the camera.	I can't see you yet! Stand in front of the camera.	gentle
 
 # Hands-free buttons: src/game/Game.ts SAY_HANDS_UP, SAY_PAUSED, SAY_PICK
-hands.up	Hands up to play again!	Put both hands up to play again!
-hands.thumbs_up	Thumbs up to play again!	Show me a thumbs up to play again!
-hands.paused	Paused. Hold your hand on a button.	Paused! Hold your hand on a button.
-hands.pick	Pick a game. Hold your hand on it.	Pick a game! Hold your hand on it.
+hands.up	Hands up to play again!	Put both hands up to play again!	gentle
+hands.thumbs_up	Thumbs up to play again!	Show me a thumbs up to play again!	gentle
+hands.paused	Paused. Hold your hand on a button.	Paused! Hold your hand on a button.	gentle
+hands.pick	Pick a game. Hold your hand on it.	Pick a game! Hold your hand on it.	gentle
 
 # Display mode: src/game/Game.ts SAY_DISPLAY, SAY_MODE
-display.ask	Do you want to see yourself, a shadow, or a robot?
-display.camera	Camera mode!
-display.shadow	Shadow mode!
-display.avatar	Avatar mode!
+display.ask	Do you want to see yourself, a shadow, or a robot?		neutral
+display.camera	Camera mode!		happy
+display.shadow	Shadow mode!		happy
+display.avatar	Avatar mode!		happy
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
-find.one	Step back until the camera can see you	Step back until the camera can see you.
-find.one.2	Step back until the camera can see you	Take a few big steps back, so I can see you!
-find.one.3	Step back until the camera can see you	A little further back. I want to see all of you!
-find.two	Two players: stand side by side so the camera sees you both	Two players! Stand side by side, so the camera sees you both.
-find.two.2	Two players: stand side by side so the camera sees you both	Two players, side by side, please! I want to see you both.
-find.two_colors	Two players: stand side by side, Blue on the left, Pink on the right	Two players! Stand side by side. Blue on the left, Pink on the right.
-find.two_colors.2	Two players: stand side by side, Blue on the left, Pink on the right	Blue on the left, Pink on the right. Stand side by side!
-find.archery	Step back so the camera can see both your arms	Step back, so the camera can see both your arms.
-find.archery.2	Step back so the camera can see both your arms	Take a step back. I need to see both of your arms!
-find.boxing	Step back so the camera sees your hands and head	Step back, so the camera sees your hands and head.
-find.boxing.2	Step back so the camera sees your hands and head	Step back, champ! I need to see your hands and your head.
-find.dance	Step back until the camera sees you from head to knees	Step back until the camera sees you from head to knees.
-find.dance.2	Step back until the camera sees you from head to knees	Back up a little! I want to see you from your head to your knees.
-find.freeze	Step back so the camera sees you. Friends can dance too!	Step back, so the camera sees you. Friends can dance too!
-find.freeze.2	Step back so the camera sees you. Friends can dance too!	Step back a bit! And bring your friends, they can dance too!
-find.simon	Step back so the camera sees you from head to feet. Friends can play too!	Step back, so the camera sees you from your head to your feet. Friends can play too!
-find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!
-find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.
-find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!
-find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!
-find.peekaboo.2	Stand where the camera sees your face and your hands. A friend can play too!	Where is your face? Show me your face and your hands!
-find.funnyfaces	Stand where the camera sees your face. A friend can play too!	Stand where the camera can see your face. A friend can play too!
-find.funnyfaces.2	Stand where the camera sees your face. A friend can play too!	Where is your funny face? Look at the camera!
-find.showfind	Stand where the camera sees you and your hands. A friend can help!	Stand where the camera can see you and your hands. A friend can help!
-find.showfind.2	Stand where the camera sees you and your hands. A friend can help!	Hello! Stand where I can see you and your hands!
-find.feedmonster	Stand where the camera sees you and your hands	Stand where the camera can see you and your hands.
-find.feedmonster.2	Stand where the camera sees you and your hands	The monster is waiting! Stand where the camera can see you.
-find.spaceflap_puff	Stand where the camera sees your face and your shoulders	Stand where the camera can see your face and your shoulders.
-find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one hand up near the camera.
-find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.
-find.rps_duo	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Two players! Sit side by side. Blue on the left, Pink on the right. Hold up one hand each.
-find.rps_duo.2	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Sit close together! Blue on the left, Pink on the right. One hand up each!
-find.runner	Step back so the camera sees all of you	Step back, so the camera sees all of you.
-find.runner.2	Step back so the camera sees all of you	Take a big step back. I want to see all of you!
-find.slice	Step back so the camera can see your hands	Step back, so the camera can see your hands.
-find.slice.2	Step back so the camera can see your hands	Step back and show me your hands!
-find.bodybop	Step back so the camera sees all of you, from head to feet	Step back, so the camera sees all of you, from head to feet.
-find.bodybop.2	Step back so the camera sees all of you, from head to feet	Take a big step back! I want to see you from your head to your feet.
-find.windowwipe	Step back so the camera sees you. A grown-up can help wipe!	Step back, so the camera sees you. A grown-up can help wipe!
-find.windowwipe.2	Step back so the camera sees you. A grown-up can help wipe!	Step back a little! A grown-up can help you wipe.
-find.shapewall	Step back so the camera sees you. A friend can join!	Step back, so the camera sees you. A friend can join!
-find.shapewall.2	Step back so the camera sees you. A friend can join!	Step back a bit! And a friend can play too!
-find.beatblocks	Step back so the camera sees you and both your hands	Step back, so the camera sees you and both your hands.
-find.beatblocks.2	Step back so the camera sees you and both your hands	Take a step back! Show me both of your hands.
-find.playroom	Step back so the camera sees you. Friends can play too!	Step back, so the camera sees you. Friends can play too!
-find.playroom.2	Step back so the camera sees you. Friends can play too!	Step back a bit! And bring your friends, they can play too!
-find.toyhero	Stand where the camera sees you and your toy	Stand where the camera sees you, and your toy.
-find.toyhero.2	Stand where the camera sees you and your toy	Show me you and your favorite toy!
+find.one	Step back until the camera can see you	Step back until the camera can see you.	gentle
+find.one.2	Step back until the camera can see you	Take a few big steps back, so I can see you!	gentle
+find.one.3	Step back until the camera can see you	A little further back. I want to see all of you!	gentle
+find.two	Two players: stand side by side so the camera sees you both	Two players! Stand side by side, so the camera sees you both.	gentle
+find.two.2	Two players: stand side by side so the camera sees you both	Two players, side by side, please! I want to see you both.	gentle
+find.two_colors	Two players: stand side by side, Blue on the left, Pink on the right	Two players! Stand side by side. Blue on the left, Pink on the right.	gentle
+find.two_colors.2	Two players: stand side by side, Blue on the left, Pink on the right	Blue on the left, Pink on the right. Stand side by side!	gentle
+find.archery	Step back so the camera can see both your arms	Step back, so the camera can see both your arms.	gentle
+find.archery.2	Step back so the camera can see both your arms	Take a step back. I need to see both of your arms!	gentle
+find.boxing	Step back so the camera sees your hands and head	Step back, so the camera sees your hands and head.	gentle
+find.boxing.2	Step back so the camera sees your hands and head	Step back, champ! I need to see your hands and your head.	gentle
+find.dance	Step back until the camera sees you from head to knees	Step back until the camera sees you from head to knees.	gentle
+find.dance.2	Step back until the camera sees you from head to knees	Back up a little! I want to see you from your head to your knees.	gentle
+find.freeze	Step back so the camera sees you. Friends can dance too!	Step back, so the camera sees you. Friends can dance too!	gentle
+find.freeze.2	Step back so the camera sees you. Friends can dance too!	Step back a bit! And bring your friends, they can dance too!	gentle
+find.simon	Step back so the camera sees you from head to feet. Friends can play too!	Step back, so the camera sees you from your head to your feet. Friends can play too!	gentle
+find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!	gentle
+find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.	gentle
+find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!	gentle
+find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!	gentle	1
+find.peekaboo.2	Stand where the camera sees your face and your hands. A friend can play too!	Where is your face? Show me your face and your hands!	gentle
+find.funnyfaces	Stand where the camera sees your face. A friend can play too!	Stand where the camera can see your face. A friend can play too!	gentle
+find.funnyfaces.2	Stand where the camera sees your face. A friend can play too!	Where is your funny face? Look at the camera!	gentle
+find.showfind	Stand where the camera sees you and your hands. A friend can help!	Stand where the camera can see you and your hands. A friend can help!	gentle
+find.showfind.2	Stand where the camera sees you and your hands. A friend can help!	Hello! Stand where I can see you and your hands!	gentle
+find.feedmonster	Stand where the camera sees you and your hands	Stand where the camera can see you and your hands.	gentle
+find.feedmonster.2	Stand where the camera sees you and your hands	The monster is waiting! Stand where the camera can see you.	gentle
+find.spaceflap_puff	Stand where the camera sees your face and your shoulders	Stand where the camera can see your face and your shoulders.	gentle
+find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one hand up near the camera.	gentle
+find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.	gentle
+find.rps_duo	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Two players! Sit side by side. Blue on the left, Pink on the right. Hold up one hand each.	gentle
+find.rps_duo.2	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Sit close together! Blue on the left, Pink on the right. One hand up each!	gentle
+find.runner	Step back so the camera sees all of you	Step back, so the camera sees all of you.	gentle
+find.runner.2	Step back so the camera sees all of you	Take a big step back. I want to see all of you!	gentle
+find.slice	Step back so the camera can see your hands	Step back, so the camera can see your hands.	gentle
+find.slice.2	Step back so the camera can see your hands	Step back and show me your hands!	gentle
+find.bodybop	Step back so the camera sees all of you, from head to feet	Step back, so the camera sees all of you, from head to feet.	gentle
+find.bodybop.2	Step back so the camera sees all of you, from head to feet	Take a big step back! I want to see you from your head to your feet.	gentle
+find.windowwipe	Step back so the camera sees you. A grown-up can help wipe!	Step back, so the camera sees you. A grown-up can help wipe!	gentle
+find.windowwipe.2	Step back so the camera sees you. A grown-up can help wipe!	Step back a little! A grown-up can help you wipe.	gentle
+find.shapewall	Step back so the camera sees you. A friend can join!	Step back, so the camera sees you. A friend can join!	gentle
+find.shapewall.2	Step back so the camera sees you. A friend can join!	Step back a bit! And a friend can play too!	gentle
+find.beatblocks	Step back so the camera sees you and both your hands	Step back, so the camera sees you and both your hands.	gentle
+find.beatblocks.2	Step back so the camera sees you and both your hands	Take a step back! Show me both of your hands.	gentle
+find.playroom	Step back so the camera sees you. Friends can play too!	Step back, so the camera sees you. Friends can play too!	gentle
+find.playroom.2	Step back so the camera sees you. Friends can play too!	Step back a bit! And bring your friends, they can play too!	gentle
+find.toyhero	Stand where the camera sees you and your toy	Stand where the camera sees you, and your toy.	gentle
+find.toyhero.2	Stand where the camera sees you and your toy	Show me you and your favorite toy!	gentle
 
 # Countdown: src/game/Game.ts COUNT_WORDS. A word plays every 800 ms, so keep these short.
-count.3	Three	Three!	1.05
-count.2	Two		1.15
-count.1	One		1.15
-count.go	Go!		1.15
-count.go.2	Go!	Let's go!	1.15
-count.go.3	Go!	Go go go!	1.15
+count.3	Three	Three!	excited
+count.2	Two		excited
+count.1	One		excited
+count.go	Go!		excited
+count.go.2	Go!	Let's go!	excited
+count.go.3	Go!	Go go go!	excited
 
 # Player lost (repeats every 8 s): src/game/Game.ts updateHint
-lost.hands	Come back! Hold up your hands	Come back! Hold up your hands.
-lost.hands.2	Come back! Hold up your hands	Where did your hands go? Hold them up!
-lost.one	Come back! The camera can’t see you	Come back! The camera can’t see you.
-lost.one.2	Come back! The camera can’t see you	Hey, where did you go? Come back!
-lost.one.3	Come back! The camera can’t see you	Peekaboo! Come back, so I can see you!
-lost.both	Come back! The camera can’t see you both	Come back! The camera can’t see you both.
-lost.both.2	Come back! The camera can’t see you both	Hey, come back, you two! I can’t see you both.
-turn.player1	Player 1, it’s your turn!	Player one, it’s your turn!
-turn.player1.2	Player 1, it’s your turn!	Player one, get ready!
-turn.player2	Player 2, it’s your turn!	Player two, it’s your turn!
-turn.player2.2	Player 2, it’s your turn!	Player two, get ready!
+lost.hands	Come back! Hold up your hands	Come back! Hold up your hands.	gentle
+lost.hands.2	Come back! Hold up your hands	Where did your hands go? Hold them up!	gentle
+lost.one	Come back! The camera can’t see you	Come back! The camera can’t see you.	gentle
+lost.one.2	Come back! The camera can’t see you	Hey, where did you go? Come back!	gentle
+lost.one.3	Come back! The camera can’t see you	Peekaboo! Come back, so I can see you!	gentle
+lost.both	Come back! The camera can’t see you both	Come back! The camera can’t see you both.	gentle
+lost.both.2	Come back! The camera can’t see you both	Hey, come back, you two! I can’t see you both.	gentle
+turn.player1	Player 1, it’s your turn!	Player one, it’s your turn!	happy
+turn.player1.2	Player 1, it’s your turn!	Player one, get ready!	happy
+turn.player2	Player 2, it’s your turn!	Player two, it’s your turn!	happy
+turn.player2.2	Player 2, it’s your turn!	Player two, get ready!	happy
 
 # Edge and distance hints during play (at most one every 6 s): src/game/Game.ts HINT_SAY
-edge.step_left	Step left	Take a step to the left!
-edge.step_right	Step right	Take a step to the right!
-edge.step_back	Step back	Take a step back!
-edge.come_closer	Come closer	Come a little closer!
-edge.hands_in	Hands in the picture	Keep your hands in the picture!
-edge.move_apart	Move apart	Make some room! Move apart a little.
+edge.step_left	Step left	Take a step to the left!	gentle
+edge.step_right	Step right	Take a step to the right!	gentle
+edge.step_back	Step back	Take a step back!	gentle
+edge.come_closer	Come closer	Come a little closer!	gentle
+edge.hands_in	Hands in the picture	Keep your hands in the picture!	gentle
+edge.move_apart	Move apart	Make some room! Move apart a little.	gentle
 
 # Game over: "<headline>. <cheer>", from src/game/Game.ts endRound and headline / cheer in src/modes
-over.game_over	Game over	Game over!
-over.game_over.2	Game over	And that’s the game!
-over.great_try	Great try!
-over.great_try.2	Great try!	Nice try!
-over.great_try.3	Great try!	So close! Great try!
-over.high_score	New high score!
-over.high_score.2	New high score!	Woohoo! New high score!
-over.high_score.3	New high score!	Hooray! A new high score!
-over.champion	Champion!	You’re the champion!
-over.knockout	Knockout!
-over.knockout.2	Knockout!	Pow! Knockout!
-over.time	Time!	Time’s up!
-over.time_is_up	Time is up!
-over.time_is_up.2	Time is up!	Time’s up! Great catching!
-over.times_up	Time’s up!
-over.times_up.2	Time’s up!	And time’s up!
-over.well_done	Well done!
-over.finish	Finish!
-over.new_best_rally	New best rally!
-over.great_bopping	Great bopping!
-over.great_bopping.2	Great bopping!	Woohoo! Great bopping!
-over.all_clean	All clean!
-over.all_clean.2	All clean!	Squeaky clean!
-over.found_all	You found them all!
-over.blue_wins	Blue wins!
-over.blue_wins.2	Blue wins!	Hooray for Blue! Blue wins!
-over.pink_wins	Pink wins!
-over.pink_wins.2	Pink wins!	Hooray for Pink! Pink wins!
-over.green_wins	Green wins!
-over.orange_wins	Orange wins!
-over.tie	It’s a tie!
-over.tie.2	It’s a tie!	Wow, it’s a tie!
-over.bravo	Bravo!
-over.bravo.2	Bravo!	Bravo! What a show!
-over.puppy	The puppy caught you!	Woof! The puppy caught you!
-over.nice_moves	Nice moves!
-over.great_dancing	Great dancing!
-over.dance_star	Dance star!	You’re a dance star!
-over.made_it	You made it!
-over.ice_cold	Ice cold freezing!
-over.best_freezer	Best freezer on the floor!
-over.super_listening	Super listening!
-over.great_listening	Great listening, everyone!
-over.best_listener	Best listener in the room!
-over.dancing_everyone	Great dancing, everyone!
-over.super_close	Super close! Play again?
-over.great_bowling	Great bowling, both of you!
-over.great_battle	Great battle, both of you!
-over.copy_cats	Perfect copy cats!
-over.great_posing	Great posing, both of you!
-over.photo_finish	What a photo finish!
-over.great_race	Great race, both of you!
-over.great_game	Great game, both of you!
-over.dodging	Great dodging: {n} saves!	Wow, great dodging!
-over.rally	Longest rally: {n} times over the net!	What a rally!
-over.wall_master	Wall master!	You are a wall master!
-over.all_walls	All walls done!
-over.every_wall	You fit through every wall!
-over.super_shapes	Super shapes, both of you!
-over.great_shapes	Great shapes, both of you!
-over.song_over	Song over!	And that’s the song!
-over.great_rhythm	Great rhythm!
-over.great_rhythm.2	Great rhythm!	Wow, great rhythm!
-over.sports_day	Sports Day!	What a sports day!
-over.what_a_champion	What a champion!
-over.what_a_champion.2	What a champion!	Hooray! What a champion!
+over.game_over	Game over	Game over!	neutral
+over.game_over.2	Game over	And that’s the game!	neutral
+over.great_try	Great try!		encouraging
+over.great_try.2	Great try!	Nice try!	encouraging
+over.great_try.3	Great try!	So close! Great try!	encouraging
+over.high_score	New high score!		excited
+over.high_score.2	New high score!	Woohoo! New high score!	excited
+over.high_score.3	New high score!	Hooray! A new high score!	excited
+over.champion	Champion!	You’re the champion!	excited
+over.knockout	Knockout!		excited
+over.knockout.2	Knockout!	Pow! Knockout!	excited
+over.time	Time!	Time’s up!	neutral
+over.time_is_up	Time is up!		neutral
+over.time_is_up.2	Time is up!	Time’s up! Great catching!	happy
+over.times_up	Time’s up!		neutral
+over.times_up.2	Time’s up!	And time’s up!	neutral
+over.well_done	Well done!		happy
+over.finish	Finish!		neutral
+over.new_best_rally	New best rally!		excited
+over.great_bopping	Great bopping!		happy
+over.great_bopping.2	Great bopping!	Woohoo! Great bopping!	happy
+over.all_clean	All clean!		happy
+over.all_clean.2	All clean!	Squeaky clean!	happy
+over.found_all	You found them all!		happy
+over.blue_wins	Blue wins!		excited
+over.blue_wins.2	Blue wins!	Hooray for Blue! Blue wins!	excited
+over.pink_wins	Pink wins!		excited	1
+over.pink_wins.2	Pink wins!	Hooray for Pink! Pink wins!	excited
+over.green_wins	Green wins!		excited
+over.orange_wins	Orange wins!		excited
+over.tie	It’s a tie!		happy
+over.tie.2	It’s a tie!	Wow, it’s a tie!	happy
+over.bravo	Bravo!		happy
+over.bravo.2	Bravo!	Bravo! What a show!	happy
+over.puppy	The puppy caught you!	Woof! The puppy caught you!	encouraging
+over.nice_moves	Nice moves!		happy
+over.great_dancing	Great dancing!		happy
+over.dance_star	Dance star!	You’re a dance star!	excited
+over.made_it	You made it!		happy
+over.ice_cold	Ice cold freezing!		happy
+over.best_freezer	Best freezer on the floor!		happy
+over.super_listening	Super listening!		happy
+over.great_listening	Great listening, everyone!		happy
+over.best_listener	Best listener in the room!		happy
+over.dancing_everyone	Great dancing, everyone!		happy
+over.super_close	Super close! Play again?		encouraging
+over.great_bowling	Great bowling, both of you!		happy
+over.great_battle	Great battle, both of you!		happy
+over.copy_cats	Perfect copy cats!		happy
+over.great_posing	Great posing, both of you!		happy
+over.photo_finish	What a photo finish!		excited	1
+over.great_race	Great race, both of you!		happy
+over.great_game	Great game, both of you!		happy
+over.dodging	Great dodging: {n} saves!	Wow, great dodging!	happy
+over.rally	Longest rally: {n} times over the net!	What a rally!	happy
+over.wall_master	Wall master!	You are a wall master!	excited
+over.all_walls	All walls done!		happy
+over.every_wall	You fit through every wall!		happy
+over.super_shapes	Super shapes, both of you!		happy
+over.great_shapes	Great shapes, both of you!		happy
+over.song_over	Song over!	And that’s the song!	neutral
+over.great_rhythm	Great rhythm!		happy
+over.great_rhythm.2	Great rhythm!	Wow, great rhythm!	happy
+over.sports_day	Sports Day!	What a sports day!	happy
+over.what_a_champion	What a champion!		excited
+over.what_a_champion.2	What a champion!	Hooray! What a champion!	excited
 
 # Calibration: src/game/CalibrationWizard.ts
-cal.tpose	Stand tall and hold your arms out like a T.
-cal.tpose.2	Stand tall and hold your arms out like a T.	Arms out wide, like a big letter T!
-cal.reach	Now reach up high, to the sky!
-cal.reach.2	Now reach up high, to the sky!	Reach up high! Touch the sky!
-cal.swing	Swing one arm forward and back, like you roll a ball.
-cal.swing.2	Swing one arm forward and back, like you roll a ball.	Swing your arm back and forward, like a bowling ball!
-cal.welcome	Welcome back!
-cal.welcome.2	Welcome back!	Hey, welcome back!
-cal.great	Great!
-cal.great.2	Great!	Awesome!
-cal.great.3	Great!	Super!
-cal.all_set	All set!
-cal.all_set.2	All set!	All set! Let’s play!
+cal.tpose	Stand tall and hold your arms out like a T.		gentle
+cal.tpose.2	Stand tall and hold your arms out like a T.	Arms out wide, like a big letter T!	gentle
+cal.reach	Now reach up high, to the sky!		gentle
+cal.reach.2	Now reach up high, to the sky!	Reach up high! Touch the sky!	gentle
+cal.swing	Swing one arm forward and back, like you roll a ball.		gentle
+cal.swing.2	Swing one arm forward and back, like you roll a ball.	Swing your arm back and forward, like a bowling ball!	gentle
+cal.welcome	Welcome back!		happy
+cal.welcome.2	Welcome back!	Hey, welcome back!	happy
+cal.great	Great!		happy
+cal.great.2	Great!	Awesome!	happy
+cal.great.3	Great!	Super!	happy
+cal.all_set	All set!		happy
+cal.all_set.2	All set!	All set! Let’s play!	happy
 
 # Freeze Dance: src/modes/freeze/index.ts, player names from src/modes/freeze/FreezeRenderer.ts
-freeze.dance	Dance!
-freeze.dance.2	Dance!	Let’s dance!
-freeze.dance.3	Dance!	Dance, dance, dance!
-freeze.faster	Faster! Dance!
-freeze.faster.2	Faster! Dance!	Faster now! Dance!
-freeze.last	Last round! Dance!
-freeze.freeze	Freeze!
-freeze.freeze.2	Freeze!	And... freeze!
-freeze.freeze.3	Freeze!	Freeze! Like a statue!
-freeze.you_moved	You moved!	Oops! You moved!
-freeze.you_moved.2	You moved!	I saw that wiggle!
-freeze.blue_moved	Blue moved!
-freeze.pink_moved	Pink moved!
-freeze.green_moved	Green moved!
-freeze.orange_moved	Orange moved!
-freeze.blue_out	Blue is out!
-freeze.pink_out	Pink is out!
-freeze.green_out	Green is out!
-freeze.orange_out	Orange is out!
-freeze.great_freeze	Great freeze!
-freeze.great_freeze.2	Great freeze!	Wow, frozen solid!
-freeze.great_freeze.3	Great freeze!	Like an ice statue!
-freeze.everyone_froze	Everyone froze!
-freeze.everyone_froze.2	Everyone froze!	Brrr! Everyone froze!
-freeze.keep_dancing	Keep dancing!
-freeze.keep_dancing.2	Keep dancing!	Don’t stop! Keep dancing!
-freeze.keep_dancing.3	Keep dancing!	Wiggle wiggle! Keep dancing!
-freeze.blue_keep_dancing	Blue, keep dancing!
-freeze.pink_keep_dancing	Pink, keep dancing!
-freeze.green_keep_dancing	Green, keep dancing!
-freeze.orange_keep_dancing	Orange, keep dancing!
+freeze.dance	Dance!		excited
+freeze.dance.2	Dance!	Let’s dance!	excited
+freeze.dance.3	Dance!	Dance, dance, dance!	excited
+freeze.faster	Faster! Dance!		excited
+freeze.faster.2	Faster! Dance!	Faster now! Dance!	excited
+freeze.last	Last round! Dance!		excited
+freeze.freeze	Freeze!		excited
+freeze.freeze.2	Freeze!	And... freeze!	excited
+freeze.freeze.3	Freeze!	Freeze! Like a statue!	excited
+freeze.you_moved	You moved!	Oops! You moved!	surprised
+freeze.you_moved.2	You moved!	I saw that wiggle!	surprised
+freeze.blue_moved	Blue moved!		surprised
+freeze.pink_moved	Pink moved!		surprised
+freeze.green_moved	Green moved!		surprised
+freeze.orange_moved	Orange moved!		surprised
+freeze.blue_out	Blue is out!		neutral
+freeze.pink_out	Pink is out!		neutral
+freeze.green_out	Green is out!		neutral
+freeze.orange_out	Orange is out!		neutral
+freeze.great_freeze	Great freeze!		happy
+freeze.great_freeze.2	Great freeze!	Wow, frozen solid!	happy
+freeze.great_freeze.3	Great freeze!	Like an ice statue!	happy
+freeze.everyone_froze	Everyone froze!		happy
+freeze.everyone_froze.2	Everyone froze!	Brrr! Everyone froze!	happy
+freeze.keep_dancing	Keep dancing!		encouraging
+freeze.keep_dancing.2	Keep dancing!	Don’t stop! Keep dancing!	encouraging
+freeze.keep_dancing.3	Keep dancing!	Wiggle wiggle! Keep dancing!	encouraging
+freeze.blue_keep_dancing	Blue, keep dancing!		encouraging
+freeze.pink_keep_dancing	Pink, keep dancing!		encouraging
+freeze.green_keep_dancing	Green, keep dancing!		encouraging
+freeze.orange_keep_dancing	Orange, keep dancing!		encouraging
 
 # Simon Says: src/modes/simon/index.ts. A Simon move is "Simon says." and then the move line, two
 # recordings in a row; a trick is the move line alone. Keep the move lines short.
 # "Faster!", "Oops! Next one!" and "<color> is out!" are the lines of other games.
-simon.says	Simon says	Simon says,
-simon.hands_up	Hands up!
-simon.head	Hands on your head!
-simon.plane	Arms out like a plane!
-simon.victory	Make a V with your arms!
-simon.knees	Touch your knees!
-simon.squat	Squat down low!
-simon.step_left	Step to the left!
-simon.step_right	Step to the right!
-simon.jump	Jump!
-simon.tree	Tree pose!	Tree pose! Stand on one leg, hands together up high!
-simon.didnt_say	Simon didn’t say!	Oops! Simon didn’t say!
-simon.didnt_say.2	Simon didn’t say!	Uh oh! Simon didn’t say that!
-simon.got_it	You got it!
-simon.got_it.2	You got it!	Yes! You got it!
-simon.got_it.3	You got it!	Super! You got it!
-simon.everybody	Everybody got it!
-simon.everybody.2	Everybody got it!	Wow! Everybody got it!
-simon.good_listening	Good listening!
-simon.good_listening.2	Good listening!	Good listening! Simon didn’t say it!
-simon.last	Last move!
+simon.says	Simon says	Simon says,	happy
+simon.hands_up	Hands up!		excited
+simon.head	Hands on your head!		excited
+simon.plane	Arms out like a plane!		excited
+simon.victory	Make a V with your arms!		excited
+simon.knees	Touch your knees!		excited
+simon.squat	Squat down low!		excited
+simon.step_left	Step to the left!		excited
+simon.step_right	Step to the right!		excited
+simon.jump	Jump!		excited
+simon.tree	Tree pose!	Tree pose! Stand on one leg, hands together up high!	excited
+simon.didnt_say	Simon didn’t say!	Oops! Simon didn’t say!	surprised
+simon.didnt_say.2	Simon didn’t say!	Uh oh! Simon didn’t say that!	surprised
+simon.got_it	You got it!		happy
+simon.got_it.2	You got it!	Yes! You got it!	happy
+simon.got_it.3	You got it!	Super! You got it!	happy
+simon.everybody	Everybody got it!		happy
+simon.everybody.2	Everybody got it!	Wow! Everybody got it!	happy
+simon.good_listening	Good listening!		happy
+simon.good_listening.2	Good listening!	Good listening! Simon didn’t say it!	happy
+simon.last	Last move!		excited
 
 # Rock Paper Scissors: src/modes/rps/index.ts. One count word per beat, so keep them short;
 # "You win!" and "The robot wins!" are also the headlines of the game-over panel.
-rps.rock	Rock!
-rps.paper	Paper!
-rps.scissors	Scissors!
-rps.shoot	Shoot!
-rps.show_hand	Show me your hand!
-rps.show_hand.2	Show me your hand!	Where is your hand? Show me your hand!
-rps.blue_show_hand	Blue, show me your hand!
-rps.pink_show_hand	Pink, show me your hand!
-rps.make_throw	Make a rock, paper or scissors!	Make a rock, paper, or scissors!
-rps.same	Same! Go again!	Same! Let’s go again!
-rps.you_win	You win!
-rps.you_win.2	You win!	Yes! You win!
-rps.robot_wins	The robot wins!
-rps.robot_wins.2	The robot wins!	Beep boop! The robot wins!
-rps.point_blue	Point for Blue!
-rps.point_pink	Point for Pink!
-rps.rock_beats	Rock breaks scissors!
-rps.paper_beats	Paper covers rock!
-rps.scissors_beats	Scissors cut paper!
-over.beat_robot	You beat the robot!	Wow! You beat the robot!
+rps.rock	Rock!		excited
+rps.paper	Paper!		excited
+rps.scissors	Scissors!		excited
+rps.shoot	Shoot!		excited
+rps.show_hand	Show me your hand!		gentle
+rps.show_hand.2	Show me your hand!	Where is your hand? Show me your hand!	gentle
+rps.blue_show_hand	Blue, show me your hand!		gentle
+rps.pink_show_hand	Pink, show me your hand!		gentle
+rps.make_throw	Make a rock, paper or scissors!	Make a rock, paper, or scissors!	gentle
+rps.same	Same! Go again!	Same! Let’s go again!	happy
+rps.you_win	You win!		excited
+rps.you_win.2	You win!	Yes! You win!	excited
+rps.robot_wins	The robot wins!		encouraging
+rps.robot_wins.2	The robot wins!	Beep boop! The robot wins!	encouraging
+rps.point_blue	Point for Blue!		happy
+rps.point_pink	Point for Pink!		happy
+rps.rock_beats	Rock breaks scissors!		excited	1
+rps.paper_beats	Paper covers rock!		excited
+rps.scissors_beats	Scissors cut paper!		excited
+over.beat_robot	You beat the robot!	Wow! You beat the robot!	excited
 
 # Peekaboo: src/modes/peekaboo/index.ts. "Peekaboo!" and the last line are also the game-over panel.
-peek.hide	Hide your face with your hands!
-peek.hide.2	Hide your face with your hands!	Can you hide your face? Use your hands!
-peek.hide_blue	Blue, hide your face!
-peek.hide_pink	Pink, hide your face!
-peek.where	Where did you go?	Oh! Where did you go?
-peek.where.2	Where did you go?	Hmm. Where did you go?
-peek.where_blue	Where is Blue?	Hmm. Where is Blue?
-peek.where_pink	Where is Pink?	Hmm. Where is Pink?
-peek.found	Peekaboo! I see you!
-peek.found.2	Peekaboo! I see you!	Peekaboo! There you are!
-peek.found.3	Peekaboo! I see you!	Ha ha! Peekaboo! I see you!
-over.peekaboo	Peekaboo!
-over.peekaboo_game	What a great game of peekaboo!
+peek.hide	Hide your face with your hands!		gentle
+peek.hide.2	Hide your face with your hands!	Can you hide your face? Use your hands!	gentle
+peek.hide_blue	Blue, hide your face!		gentle
+peek.hide_pink	Pink, hide your face!		gentle
+peek.where	Where did you go?	Oh! Where did you go?	gentle
+peek.where.2	Where did you go?	Hmm. Where did you go?	gentle
+peek.where_blue	Where is Blue?	Hmm. Where is Blue?	gentle
+peek.where_pink	Where is Pink?	Hmm. Where is Pink?	gentle
+peek.found	Peekaboo! I see you!		surprised
+peek.found.2	Peekaboo! I see you!	Peekaboo! There you are!	surprised
+peek.found.3	Peekaboo! I see you!	Ha ha! Peekaboo! I see you!	surprised
+over.peekaboo	Peekaboo!		happy
+over.peekaboo_game	What a great game of peekaboo!		happy
 
 # Funny Faces: src/modes/funnyfaces (index.ts, the asks in moves.ts ASK). "What funny faces!" and the
 # champion line are also the game-over panel.
-face.calm	Look at me with a calm face.	Look at me with a calm face. Nice and still.
-face.mouth	Open your mouth wide!
-face.mouth.2	Open your mouth wide!	Open your mouth wide, like a crocodile!
-face.smile	Show me a big smile!
-face.smile.2	Show me a big smile!	Show me your biggest smile!
-face.puff	Puff up your cheeks!
-face.puff.2	Puff up your cheeks!	Puff up your cheeks, like a balloon!
-face.eyes	Close your eyes!
-face.eyes.2	Close your eyes!	Close your eyes tight!
-face.brows	Raise your eyebrows!
-face.brows.2	Raise your eyebrows!	Eyebrows up, up, up!
-face.surprise	Make a surprised face!
-face.surprise.2	Make a surprised face!	Oh! Make a surprised face!
-face.great	Great face!
-face.great.2	Great face!	What a funny face!
-face.great.3	Great face!	Yes! Great face!
-face.next	Let’s try another face!
-over.funny_faces	What funny faces!
-over.face_champion	You are a funny face champion!
+face.calm	Look at me with a calm face.	Look at me with a calm face. Nice and still.	calm
+face.mouth	Open your mouth wide!		happy
+face.mouth.2	Open your mouth wide!	Open your mouth wide, like a crocodile!	happy
+face.smile	Show me a big smile!		happy
+face.smile.2	Show me a big smile!	Show me your biggest smile!	happy
+face.puff	Puff up your cheeks!		happy
+face.puff.2	Puff up your cheeks!	Puff up your cheeks, like a balloon!	happy
+face.eyes	Close your eyes!		happy
+face.eyes.2	Close your eyes!	Close your eyes tight!	happy
+face.brows	Raise your eyebrows!		happy
+face.brows.2	Raise your eyebrows!	Eyebrows up, up, up!	happy
+face.surprise	Make a surprised face!		surprised
+face.surprise.2	Make a surprised face!	Oh! Make a surprised face!	surprised
+face.great	Great face!		happy
+face.great.2	Great face!	What a funny face!	happy
+face.great.3	Great face!	Yes! Great face!	happy
+face.next	Let’s try another face!		happy
+over.funny_faces	What funny faces!		happy
+over.face_champion	You are a funny face champion!		excited
 
 # Show and Find: src/modes/showfind (index.ts, the things in things.ts). A thing held up by mistake
 # is "That is a ball!" and then the ask again. The last two lines are also the game-over panel.
-show.cup	Find a cup!
-show.cup.2	Find a cup!	Can you find a cup?
-show.book	Find a book!
-show.book.2	Find a book!	Can you find a book?
-show.teddy	Find a teddy bear!
-show.teddy.2	Find a teddy bear!	Can you find a teddy bear?
-show.banana	Find a banana!
-show.banana.2	Find a banana!	Can you find a banana?
-show.apple	Find an apple!
-show.apple.2	Find an apple!	Can you find an apple?
-show.orange	Find an orange!
-show.orange.2	Find an orange!	Can you find an orange?
-show.ball	Find a ball!
-show.ball.2	Find a ball!	Can you find a ball?
-show.cup_look	Look around the room for a cup!
-show.book_look	Look around the room for a book!
-show.teddy_look	Look around the room for a teddy bear!
-show.banana_look	Look around the room for a banana!
-show.apple_look	Look around the room for an apple!
-show.orange_look	Look around the room for an orange!
-show.ball_look	Look around the room for a ball!
-show.cup_that	That is a cup!
-show.book_that	That is a book!
-show.teddy_that	That is a teddy bear!
-show.banana_that	That is a banana!
-show.apple_that	That is an apple!
-show.orange_that	That is an orange!
-show.ball_that	That is a ball!
-show.found	You found it!	Yes! You found it!
-show.found.2	You found it!	Hooray! You found it!
-show.found.3	You found it!	Well done! You found it!
-show.else	Let’s find something else!	That’s okay! Let’s find something else!
-show.skip	Okay, let’s find something else!
-over.great_finding	Great finding!
-over.super_finder	You are a super finder!
+show.cup	Find a cup!		happy
+show.cup.2	Find a cup!	Can you find a cup?	happy
+show.book	Find a book!		happy
+show.book.2	Find a book!	Can you find a book?	happy
+show.teddy	Find a teddy bear!		happy
+show.teddy.2	Find a teddy bear!	Can you find a teddy bear?	happy
+show.banana	Find a banana!		happy
+show.banana.2	Find a banana!	Can you find a banana?	happy
+show.apple	Find an apple!		happy
+show.apple.2	Find an apple!	Can you find an apple?	happy
+show.orange	Find an orange!		happy
+show.orange.2	Find an orange!	Can you find an orange?	happy
+show.ball	Find a ball!		happy
+show.ball.2	Find a ball!	Can you find a ball?	happy
+show.cup_look	Look around the room for a cup!		gentle
+show.book_look	Look around the room for a book!		gentle
+show.teddy_look	Look around the room for a teddy bear!		gentle
+show.banana_look	Look around the room for a banana!		gentle
+show.apple_look	Look around the room for an apple!		gentle
+show.orange_look	Look around the room for an orange!		gentle
+show.ball_look	Look around the room for a ball!		gentle
+show.cup_that	That is a cup!		neutral
+show.book_that	That is a book!		neutral
+show.teddy_that	That is a teddy bear!		neutral
+show.banana_that	That is a banana!		neutral
+show.apple_that	That is an apple!		neutral
+show.orange_that	That is an orange!		neutral
+show.ball_that	That is a ball!		neutral
+show.found	You found it!	Yes! You found it!	excited
+show.found.2	You found it!	Hooray! You found it!	excited
+show.found.3	You found it!	Well done! You found it!	excited
+show.else	Let’s find something else!	That’s okay! Let’s find something else!	encouraging
+show.skip	Okay, let’s find something else!		encouraging
+over.great_finding	Great finding!		happy
+over.super_finder	You are a super finder!		excited
 
 # Feed the Monster: src/modes/feedmonster/index.ts. The last two lines are also the game-over panel.
-monster.hungry	I am so hungry! Do you have a banana, an apple or an orange?
-monster.more	More, please!	Mmm. More, please!
-monster.more.2	More, please!	More, please! I am still hungry!
-monster.look	Look around the room for a banana, an apple or an orange!
-monster.closer	Bring it to my mouth!	Bring it here, to my mouth!
-monster.yum	Yum yum! Thank you!
-monster.yum.2	Yum yum! Thank you!	Mmm, so tasty! Thank you!
-monster.yum.3	Yum yum! Thank you!	Nom nom nom! Yummy!
-over.tummy_full	My tummy is full!
-over.yummy_food	Thank you for the yummy food!
+monster.hungry	I am so hungry! Do you have a banana, an apple or an orange?		happy
+monster.more	More, please!	Mmm. More, please!	happy	1
+monster.more.2	More, please!	More, please! I am still hungry!	happy
+monster.look	Look around the room for a banana, an apple or an orange!		gentle
+monster.closer	Bring it to my mouth!	Bring it here, to my mouth!	gentle
+monster.yum	Yum yum! Thank you!		happy
+monster.yum.2	Yum yum! Thank you!	Mmm, so tasty! Thank you!	happy
+monster.yum.3	Yum yum! Thank you!	Nom nom nom! Yummy!	happy
+over.tummy_full	My tummy is full!		happy
+over.yummy_food	Thank you for the yummy food!		happy
 
 # Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
 # new bubble, so keep these short. "Your" makes the one-word lines clearer.
-bop.hand	Hand!	Your hand!
-bop.hands	Hands!	Your hands!
-bop.head	Head!	Your head!
-bop.elbow	Elbow!	Your elbow!
-bop.elbows	Elbows!	Your elbows!
-bop.knee	Knee!	Your knee!
-bop.knees	Knees!	Your knees!
-bop.foot	Foot!	Your foot!
-bop.feet	Feet!	Your feet!
-bop.five	Five in a row!
-bop.ten	Ten in a row! Wow!	Ten in a row! Amazing!
-bop.super	Super bopper!	You’re a super bopper!
-bop.use_hand	Use your hand!
-bop.use_hand.2	Use your hand!	Oops! Use your hand!
-bop.use_head	Use your head!
-bop.use_head.2	Use your head!	Oops! Use your head!
-bop.use_elbow	Use your elbow!
-bop.use_elbow.2	Use your elbow!	Oops! Use your elbow!
-bop.use_knee	Use your knee!
-bop.use_knee.2	Use your knee!	Oops! Use your knee!
-bop.use_foot	Use your foot!
-bop.use_foot.2	Use your foot!	Oops! Use your foot!
+bop.hand	Hand!	Your hand!	excited
+bop.hands	Hands!	Your hands!	excited
+bop.head	Head!	Your head!	excited
+bop.elbow	Elbow!	Your elbow!	excited
+bop.elbows	Elbows!	Your elbows!	excited
+bop.knee	Knee!	Your knee!	excited
+bop.knees	Knees!	Your knees!	excited
+bop.foot	Foot!	Your foot!	excited
+bop.feet	Feet!	Your feet!	excited
+bop.five	Five in a row!		excited
+bop.ten	Ten in a row! Wow!	Ten in a row! Amazing!	excited
+bop.super	Super bopper!	You’re a super bopper!	excited
+bop.use_hand	Use your hand!		encouraging
+bop.use_hand.2	Use your hand!	Oops! Use your hand!	encouraging
+bop.use_head	Use your head!		encouraging
+bop.use_head.2	Use your head!	Oops! Use your head!	encouraging
+bop.use_elbow	Use your elbow!		encouraging
+bop.use_elbow.2	Use your elbow!	Oops! Use your elbow!	encouraging
+bop.use_knee	Use your knee!		encouraging
+bop.use_knee.2	Use your knee!	Oops! Use your knee!	encouraging
+bop.use_foot	Use your foot!		encouraging
+bop.use_foot.2	Use your foot!	Oops! Use your foot!	encouraging
 
 # Window Wipe: src/modes/windowwipe/index.ts, picture lines from src/modes/windowwipe/pictures.ts
-wipe.start	Wipe the window! What is hiding?
-wipe.mud	Oh no, mud! Wipe it off!
-wipe.fog	Foggy window! Wipe, wipe, wipe!
-wipe.see	I can see something!
-wipe.see.2	I can see something!	Ooh! I can see something!
-wipe.puppy	A puppy! Woof woof!
-wipe.kitties	Two kitties! Meow!
-wipe.robot	A robot! Beep boop!
-wipe.fish	A fish! Blub blub!
-wipe.fruit	Yummy fruit!
-wipe.balloons	Balloons! Up, up, up!
-wipe.disco	A disco ball! Let’s dance!
-wipe.treats	Yummy treats!
-wipe.rainbow	A rainbow and a star!
-wipe.farm	A farm! Moo! Oink!
-wipe.aquarium	An aquarium! So many fish!
-wipe.space	A space station! Blast off!
-wipe.jungle	A jungle! Look at the monkeys!
-wipe.castle	A castle! Wow!
-wipe.dinosaurs	Dinosaurs! Roar!
-wipe.toyshop	A toy shop! So many toys!
-wipe.train	A train station! Choo choo!
-wipe.bakery	A bakery! Yummy treats!
-wipe.pirates	A pirate island! Ahoy!
+wipe.start	Wipe the window! What is hiding?		gentle
+wipe.mud	Oh no, mud! Wipe it off!		surprised
+wipe.fog	Foggy window! Wipe, wipe, wipe!		surprised
+wipe.see	I can see something!		surprised
+wipe.see.2	I can see something!	Ooh! I can see something!	surprised
+wipe.puppy	A puppy! Woof woof!		surprised
+wipe.kitties	Two kitties! Meow!		surprised
+wipe.robot	A robot! Beep boop!		surprised
+wipe.fish	A fish! Blub blub!		surprised
+wipe.fruit	Yummy fruit!		surprised
+wipe.balloons	Balloons! Up, up, up!		surprised
+wipe.disco	A disco ball! Let’s dance!		surprised
+wipe.treats	Yummy treats!		surprised
+wipe.rainbow	A rainbow and a star!		surprised
+wipe.farm	A farm! Moo! Oink!		surprised	1
+wipe.aquarium	An aquarium! So many fish!		surprised
+wipe.space	A space station! Blast off!		surprised
+wipe.jungle	A jungle! Look at the monkeys!		surprised
+wipe.castle	A castle! Wow!		surprised	1
+wipe.dinosaurs	Dinosaurs! Roar!		surprised
+wipe.toyshop	A toy shop! So many toys!		surprised
+wipe.train	A train station! Choo choo!		surprised	1
+wipe.bakery	A bakery! Yummy treats!		surprised
+wipe.pirates	A pirate island! Ahoy!		surprised
 # Shape Wall: src/modes/shapewall (index.ts, the shapes in shapes.ts, the tips in ShapeWallState.ts)
-shapewall.rocket	Rocket! Arms up high!
-shapewall.airplane	Airplane! Arms out wide!
-shapewall.hooray	Hooray! Arms up in a V!
-shapewall.hand_up	Put one hand up!
-shapewall.muscles	Show your muscles!
-shapewall.bunny	Bunny ears! Hands on your head!
-shapewall.star	Star! Arms and legs out!
-shapewall.teapot	I am a little teapot!	I’m a little teapot!
-shapewall.plane_turn	Airplane, turn! Lean over!
-shapewall.flamingo	Flamingo! One leg up!
-shapewall.superhero	Superhero! One fist up!
-shapewall.stretch	Big side stretch!
-shapewall.frog	Frog! Squat down low!
-shapewall.last_wall	Last wall!
-shapewall.perfect	Perfect fit!
-shapewall.perfect.2	Perfect fit!	Perfect! Right through!
-shapewall.fit	You fit!
-shapewall.fit.2	You fit!	Yes! You fit!
-shapewall.close	So close!
-shapewall.close.2	So close!	Ooh, so close!
-shapewall.bonk	Bonk!	Bonk! Oops!
-shapewall.bonk.2	Bonk!	Boing! Bonk!
-shapewall.tip_arms_up	Arms up more!
-shapewall.tip_arms_down	Arms down a bit!
-shapewall.tip_arm_up	Arm up more!
-shapewall.tip_arm_down	Arm down a bit!
-shapewall.tip_legs_out	Legs out more!
-shapewall.tip_legs_in	Legs in a bit!
-shapewall.tip_leg_out	Leg out more!
-shapewall.tip_leg_in	Leg in a bit!
-shapewall.tip_lean	Lean over more!
-shapewall.tip_straight	Stand up straighter!
-shapewall.next_one	Try the next one!
-shapewall.both_fit	You both fit!
-shapewall.blue_fits	Blue fits!
-shapewall.pink_fits	Pink fits!
-shapewall.bonk_next	Bonk! Next wall!
+shapewall.rocket	Rocket! Arms up high!		excited
+shapewall.airplane	Airplane! Arms out wide!		excited
+shapewall.hooray	Hooray! Arms up in a V!		excited
+shapewall.hand_up	Put one hand up!		excited
+shapewall.muscles	Show your muscles!		excited
+shapewall.bunny	Bunny ears! Hands on your head!		excited
+shapewall.star	Star! Arms and legs out!		excited
+shapewall.teapot	I am a little teapot!	I’m a little teapot!	excited
+shapewall.plane_turn	Airplane, turn! Lean over!		excited
+shapewall.flamingo	Flamingo! One leg up!		excited
+shapewall.superhero	Superhero! One fist up!		excited
+shapewall.stretch	Big side stretch!		excited
+shapewall.frog	Frog! Squat down low!		excited
+shapewall.last_wall	Last wall!		excited
+shapewall.perfect	Perfect fit!		happy
+shapewall.perfect.2	Perfect fit!	Perfect! Right through!	happy
+shapewall.fit	You fit!		happy
+shapewall.fit.2	You fit!	Yes! You fit!	happy
+shapewall.close	So close!		encouraging
+shapewall.close.2	So close!	Ooh, so close!	encouraging
+shapewall.bonk	Bonk!	Bonk! Oops!	encouraging
+shapewall.bonk.2	Bonk!	Boing! Bonk!	encouraging
+shapewall.tip_arms_up	Arms up more!		encouraging
+shapewall.tip_arms_down	Arms down a bit!		encouraging
+shapewall.tip_arm_up	Arm up more!		encouraging
+shapewall.tip_arm_down	Arm down a bit!		encouraging
+shapewall.tip_legs_out	Legs out more!		encouraging
+shapewall.tip_legs_in	Legs in a bit!		encouraging
+shapewall.tip_leg_out	Leg out more!		encouraging
+shapewall.tip_leg_in	Leg in a bit!		encouraging
+shapewall.tip_lean	Lean over more!		encouraging
+shapewall.tip_straight	Stand up straighter!		encouraging
+shapewall.next_one	Try the next one!		encouraging
+shapewall.both_fit	You both fit!		happy
+shapewall.blue_fits	Blue fits!		happy
+shapewall.pink_fits	Pink fits!		happy
+shapewall.bonk_next	Bonk! Next wall!		encouraging
 # Goalie: src/modes/goalie/index.ts
-intro.goalie	Goalie. Stop the balls with your hands, head or body!	Goalie! Stop the balls with your hands, head or body!
-find.goalie	Step back so the camera sees you. A friend can play too!	Step back, so the camera sees you. A friend can play too!
-find.goalie.2	Step back so the camera sees you. A friend can play too!	Step back a little! A friend can be goalie too!
-goalie.here_it_comes	Here it comes! Watch the ring!
-goalie.here_it_comes.2	Here it comes! Watch the ring!	Get ready! The ball goes to the ring!
-goalie.save	Save!
-goalie.save.2	Save!	Great save!
-goalie.save.3	Save!	Blocked it!
-goalie.header	What a header!
-goalie.oops	Oops! Next one!
-goalie.oops.2	Oops! Next one!	So close! Get the next one!
-goalie.oops.3	Oops! Next one!	Almost! Next one!
-goalie.three	Three saves in a row!
-goalie.five	Five in a row! Super keeper!
-goalie.ten	Ten saves in a row!	Ten saves in a row! Wow!
-goalie.faster	Faster balls!	Faster balls now! Get ready!
-goalie.curve	Curve ball! Watch the ring!
-goalie.big_step	Take a big step!	This one is far! Take a big step!
-over.full_time	Full time!	That’s full time!
-over.super_keeper	Super keeper!	You’re a super keeper!
-over.great_team	Great team!	What a great team!
+intro.goalie	Goalie. Stop the balls with your hands, head or body!	Goalie! Stop the balls with your hands, head or body!	excited
+find.goalie	Step back so the camera sees you. A friend can play too!	Step back, so the camera sees you. A friend can play too!	gentle
+find.goalie.2	Step back so the camera sees you. A friend can play too!	Step back a little! A friend can be goalie too!	gentle
+goalie.here_it_comes	Here it comes! Watch the ring!		excited
+goalie.here_it_comes.2	Here it comes! Watch the ring!	Get ready! The ball goes to the ring!	excited
+goalie.save	Save!		excited
+goalie.save.2	Save!	Great save!	excited
+goalie.save.3	Save!	Blocked it!	excited
+goalie.header	What a header!		excited
+goalie.oops	Oops! Next one!		encouraging
+goalie.oops.2	Oops! Next one!	So close! Get the next one!	encouraging
+goalie.oops.3	Oops! Next one!	Almost! Next one!	encouraging
+goalie.three	Three saves in a row!		excited
+goalie.five	Five in a row! Super keeper!		excited
+goalie.ten	Ten saves in a row!	Ten saves in a row! Wow!	excited
+goalie.faster	Faster balls!	Faster balls now! Get ready!	excited
+goalie.curve	Curve ball! Watch the ring!		excited
+goalie.big_step	Take a big step!	This one is far! Take a big step!	encouraging
+over.full_time	Full time!	That’s full time!	neutral
+over.super_keeper	Super keeper!	You’re a super keeper!	excited
+over.great_team	Great team!	What a great team!	happy
 
 # Space Flap: src/modes/spaceflap/index.ts
-intro.spaceflap	Space Flap. Flap your arms to fly. Lean to steer. Pop the stars!	Space Flap! Flap your arms to fly. Lean to steer. Pop the stars!
-spaceflap.start	Flap your arms to fly up!
-spaceflap.start.2	Flap your arms to fly up!	Flap your arms like wings, and fly up!
-spaceflap.lean	Lean to the side to steer!
-spaceflap.flap	Flap, flap, flap!
-spaceflap.flap.2	Flap, flap, flap!	Flap your wings! Up, up, up!
-spaceflap.super_star	Super star!
-spaceflap.super_star.2	Super star!	Wow, a super star!
-spaceflap.rocks	Oops! Watch out for the rocks!
-spaceflap.rocks.2	Oops! Watch out for the rocks!	Bonk! Fly around the rocks!
-spaceflap.level	Level {n}! More stars!	Next level! More stars!
-spaceflap.ten	Ten stars in a row!
-spaceflap.twenty	Twenty stars in a row! Wow!
-spaceflap.puff_start	Puff your cheeks to fly up!
-spaceflap.puff_start.2	Puff your cheeks to fly up!	Puff up your cheeks, and fly up!
-spaceflap.puff	Puff, puff, puff!
-spaceflap.puff.2	Puff, puff, puff!	Puff your cheeks! Up, up, up!
-over.star_catcher	Star catcher!	You’re a star catcher!
+intro.spaceflap	Space Flap. Flap your arms to fly. Lean to steer. Pop the stars!	Space Flap! Flap your arms to fly. Lean to steer. Pop the stars!	excited
+spaceflap.start	Flap your arms to fly up!		excited
+spaceflap.start.2	Flap your arms to fly up!	Flap your arms like wings, and fly up!	excited
+spaceflap.lean	Lean to the side to steer!		excited
+spaceflap.flap	Flap, flap, flap!		excited
+spaceflap.flap.2	Flap, flap, flap!	Flap your wings! Up, up, up!	excited
+spaceflap.super_star	Super star!		excited
+spaceflap.super_star.2	Super star!	Wow, a super star!	excited
+spaceflap.rocks	Oops! Watch out for the rocks!		encouraging
+spaceflap.rocks.2	Oops! Watch out for the rocks!	Bonk! Fly around the rocks!	encouraging
+spaceflap.level	Level {n}! More stars!	Next level! More stars!	excited
+spaceflap.ten	Ten stars in a row!		excited
+spaceflap.twenty	Twenty stars in a row! Wow!		excited
+spaceflap.puff_start	Puff your cheeks to fly up!		excited
+spaceflap.puff_start.2	Puff your cheeks to fly up!	Puff up your cheeks, and fly up!	excited
+spaceflap.puff	Puff, puff, puff!		excited	1
+spaceflap.puff.2	Puff, puff, puff!	Puff your cheeks! Up, up, up!	excited
+over.star_catcher	Star catcher!	You’re a star catcher!	excited
 
 # Toy Hero: src/modes/toyhero/index.ts, and the keep panel in src/game/Game.ts SAY_KEEP_TOY
-toyhero.raise	Hold your toy up high!
-toyhero.raise.2	Hold your toy up high!	Show me your toy! Hold it up high!
-toyhero.still	Hold still!
-toyhero.wow	Wow! What a cool toy!
-toyhero.wow.2	Wow! What a cool toy!	Wow! Your toy looks amazing!
-toyhero.miss	I can’t see a toy. Hold it up high and try again!
-toyhero.keep	Do you want to keep your toy? Both hands up to keep it!
+toyhero.raise	Hold your toy up high!		excited	1
+toyhero.raise.2	Hold your toy up high!	Show me your toy! Hold it up high!	excited
+toyhero.still	Hold still!		gentle
+toyhero.wow	Wow! What a cool toy!		excited
+toyhero.wow.2	Wow! What a cool toy!	Wow! Your toy looks amazing!	excited
+toyhero.miss	I can’t see a toy. Hold it up high and try again!		encouraging
+toyhero.keep	Do you want to keep your toy? Both hands up to keep it!		happy
 
 # Beat Blocks: src/modes/beatblocks (index.ts, the part lines in chart.ts)
-beat.ten	Ten in a row!	Ten in a row! Nice!
-beat.twenty	Twenty in a row!	Twenty in a row! Amazing!
-beat.master	Beat master!	You’re a beat master!
-beat.blue_left	Blue circles: left hand!	Blue circles, left hand!
-beat.pink_right	Pink triangles: right hand!	Pink triangles, right hand!
-beat.arrow	Swipe the way the arrow points!
-beat.arrow.2	Swipe the way the arrow points!	Follow the arrow! Swipe that way!
-beat.every_way	Now every way!	Now every way! Up, down, left and right!
-beat.faster	Faster!	Faster now!
-beat.both	Both hands!	Both hands at once!
+beat.ten	Ten in a row!	Ten in a row! Nice!	excited
+beat.twenty	Twenty in a row!	Twenty in a row! Amazing!	excited
+beat.master	Beat master!	You’re a beat master!	excited
+beat.blue_left	Blue circles: left hand!	Blue circles, left hand!	excited
+beat.pink_right	Pink triangles: right hand!	Pink triangles, right hand!	excited
+beat.arrow	Swipe the way the arrow points!		encouraging
+beat.arrow.2	Swipe the way the arrow points!	Follow the arrow! Swipe that way!	encouraging
+beat.every_way	Now every way!	Now every way! Up, down, left and right!	excited
+beat.faster	Faster!	Faster now!	excited
+beat.both	Both hands!	Both hands at once!	excited
 
 # Magic Playroom: src/modes/playroom (index.ts, the intro of each scene in snow.ts, forest.ts, space.ts)
-playroom.snow	Let it snow! Hold still and catch the snow. Then shake it off!
-playroom.forest	Hold out your hand and stay still. A butterfly may land on it!
-playroom.space	Pop the space bubbles! Every bubble sings a note.
-playroom.shake	Whoosh! Shake, shake, shake!
-playroom.butterfly	A butterfly! Hold still!	Look, a butterfly! Hold still!
+playroom.snow	Let it snow! Hold still and catch the snow. Then shake it off!		gentle
+playroom.forest	Hold out your hand and stay still. A butterfly may land on it!		gentle
+playroom.space	Pop the space bubbles! Every bubble sings a note.		gentle
+playroom.shake	Whoosh! Shake, shake, shake!		excited
+playroom.butterfly	A butterfly! Hold still!	Look, a butterfly! Hold still!	gentle
 
 # Sports Day: src/modes/sportsday/index.ts. The landing line is a medal line, then "New best!" for a new best.
-sports.longjump	Long jump! Run on the spot, then jump in the yellow zone!
-sports.javelin	Javelin! Run on the spot, then throw your arm up high!
-sports.again	Try two! Run fast!	Try two! Run, run, run!
-sports.jump	Jump!		1.15
-sports.throw	Throw!		1.15
-sports.bronze	Bronze medal!	A bronze medal!
-sports.silver	Silver medal!	A silver medal!
-sports.gold	Gold medal!	Wow! A gold medal!
-sports.good_jump	Good jump!
-sports.good_throw	Good throw!
-sports.new_best	New best!	And a new best!
-sports.medal_time	Medal time!	It’s medal time!
+sports.longjump	Long jump! Run on the spot, then jump in the yellow zone!		excited
+sports.javelin	Javelin! Run on the spot, then throw your arm up high!		excited
+sports.again	Try two! Run fast!	Try two! Run, run, run!	excited
+sports.jump	Jump!		excited
+sports.throw	Throw!		excited
+sports.bronze	Bronze medal!	A bronze medal!	excited
+sports.silver	Silver medal!	A silver medal!	excited
+sports.gold	Gold medal!	Wow! A gold medal!	excited
+sports.good_jump	Good jump!		happy
+sports.good_throw	Good throw!		happy
+sports.new_best	New best!	And a new best!	excited
+sports.medal_time	Medal time!	It’s medal time!	excited
 
 # Metro Dash: src/modes/runner (missions and arms only in index.ts, lands in themes.ts, shop in RunnerMenu.ts)
-runner.mission_done	Mission done!
-runner.mission_done.2	Mission done!	Mission complete! Great job!
-runner.mission_done.3	Mission done!	You did it! Mission done!
-runner.missions_all	All three missions done!	All three missions done! Wow!
-runner.arms_on	Arms mode! Lean to change lanes. Hands up to jump. Hands down to duck.
-runner.arms_off	Full body mode! Step, jump and squat.
-runner.land_city	Back to the city!
-runner.land_beach	Welcome to the beach!
-runner.land_snow	Snow land! Brr!	Snow land! Brrr!
-runner.new_costume	New costume!	Ooh! A new costume!
-runner.more_coins	You need more coins!	You need more coins! Run and collect them!
+runner.mission_done	Mission done!		excited
+runner.mission_done.2	Mission done!	Mission complete! Great job!	excited
+runner.mission_done.3	Mission done!	You did it! Mission done!	excited
+runner.missions_all	All three missions done!	All three missions done! Wow!	excited
+runner.arms_on	Arms mode! Lean to change lanes. Hands up to jump. Hands down to duck.		neutral
+runner.arms_off	Full body mode! Step, jump and squat.		neutral
+runner.land_city	Back to the city!		excited
+runner.land_beach	Welcome to the beach!		excited
+runner.land_snow	Snow land! Brr!	Snow land! Brrr!	excited
+runner.new_costume	New costume!	Ooh! A new costume!	excited
+runner.more_coins	You need more coins!	You need more coins! Run and collect them!	encouraging
 
 # Player profiles: src/game/Game.ts recognize, names from src/game/profiles.ts WELCOME_LINES.
 # A typed name that is not here gets "Welcome back!" (cal.welcome) without the name.
-profile.welcome.mia	Welcome back, Mia!
-profile.welcome.emma	Welcome back, Emma!
-profile.welcome.olivia	Welcome back, Olivia!
-profile.welcome.ava	Welcome back, Ava!
-profile.welcome.sofia	Welcome back, Sofia!
-profile.welcome.lily	Welcome back, Lily!
-profile.welcome.ella	Welcome back, Ella!
-profile.welcome.zoe	Welcome back, Zoe!
-profile.welcome.anna	Welcome back, Anna!
-profile.welcome.lena	Welcome back, Lena!
-profile.welcome.sara	Welcome back, Sara!
-profile.welcome.nina	Welcome back, Nina!
-profile.welcome.mila	Welcome back, Mila!
-profile.welcome.luna	Welcome back, Luna!
-profile.welcome.eva	Welcome back, Eva!
-profile.welcome.noah	Welcome back, Noah!
-profile.welcome.liam	Welcome back, Liam!
-profile.welcome.leo	Welcome back, Leo!
-profile.welcome.luka	Welcome back, Luka!
-profile.welcome.max	Welcome back, Max!
-profile.welcome.sam	Welcome back, Sam!
-profile.welcome.ben	Welcome back, Ben!
-profile.welcome.tom	Welcome back, Tom!
-profile.welcome.jack	Welcome back, Jack!
-profile.welcome.oliver	Welcome back, Oliver!
-profile.welcome.lucas	Welcome back, Lucas!
-profile.welcome.adam	Welcome back, Adam!
-profile.welcome.alex	Welcome back, Alex!
-profile.welcome.david	Welcome back, David!
-profile.welcome.marko	Welcome back, Marko!
-profile.welcome.mom	Welcome back, Mom!
-profile.welcome.mum	Welcome back, Mum!
-profile.welcome.mama	Welcome back, Mama!
-profile.welcome.dad	Welcome back, Dad!
-profile.welcome.papa	Welcome back, Papa!
-profile.welcome.grandma	Welcome back, Grandma!
-profile.welcome.grandpa	Welcome back, Grandpa!
-profile.who	Who is playing?
+profile.welcome.mia	Welcome back, Mia!		happy
+profile.welcome.emma	Welcome back, Emma!		happy
+profile.welcome.olivia	Welcome back, Olivia!		happy
+profile.welcome.ava	Welcome back, Ava!		happy
+profile.welcome.sofia	Welcome back, Sofia!		happy
+profile.welcome.lily	Welcome back, Lily!		happy
+profile.welcome.ella	Welcome back, Ella!		happy
+profile.welcome.zoe	Welcome back, Zoe!		happy
+profile.welcome.anna	Welcome back, Anna!		happy
+profile.welcome.lena	Welcome back, Lena!		happy
+profile.welcome.sara	Welcome back, Sara!		happy
+profile.welcome.nina	Welcome back, Nina!		happy
+profile.welcome.mila	Welcome back, Mila!		happy
+profile.welcome.luna	Welcome back, Luna!		happy
+profile.welcome.eva	Welcome back, Eva!		happy
+profile.welcome.noah	Welcome back, Noah!		happy
+profile.welcome.liam	Welcome back, Liam!		happy
+profile.welcome.leo	Welcome back, Leo!		happy
+profile.welcome.luka	Welcome back, Luka!		happy
+profile.welcome.max	Welcome back, Max!		happy
+profile.welcome.sam	Welcome back, Sam!		happy
+profile.welcome.ben	Welcome back, Ben!		happy
+profile.welcome.tom	Welcome back, Tom!		happy
+profile.welcome.jack	Welcome back, Jack!		happy
+profile.welcome.oliver	Welcome back, Oliver!		happy
+profile.welcome.lucas	Welcome back, Lucas!		happy
+profile.welcome.adam	Welcome back, Adam!		happy
+profile.welcome.alex	Welcome back, Alex!		happy
+profile.welcome.david	Welcome back, David!		happy
+profile.welcome.marko	Welcome back, Marko!		happy
+profile.welcome.mom	Welcome back, Mom!		happy
+profile.welcome.mum	Welcome back, Mum!		happy
+profile.welcome.mama	Welcome back, Mama!		happy
+profile.welcome.dad	Welcome back, Dad!		happy
+profile.welcome.papa	Welcome back, Papa!		happy
+profile.welcome.grandma	Welcome back, Grandma!		happy
+profile.welcome.grandpa	Welcome back, Grandpa!		happy
+profile.who	Who is playing?		happy
 
 # Sticker book and daily challenge: src/game/Game.ts
-sticker.book	Your sticker book!	Here is your sticker book!
-sticker.new	New sticker!	You got a new sticker!
-sticker.new.2	New sticker!	Wow, a new sticker!
-daily.done	You did today’s challenge!	You did today’s challenge! Here is a gold sticker!
-daily.done.2	You did today’s challenge!	Hooray! You did today’s challenge!
+sticker.book	Your sticker book!	Here is your sticker book!	excited
+sticker.new	New sticker!	You got a new sticker!	excited
+sticker.new.2	New sticker!	Wow, a new sticker!	excited
+daily.done	You did today’s challenge!	You did today’s challenge! Here is a gold sticker!	excited
+daily.done.2	You did today’s challenge!	Hooray! You did today’s challenge!	excited
 
 # The app tour: src/game/appTour.ts. One line per step; the Help button in the bar of the menu opens it
-tour.app.place	Stand the phone or laptop up at waist height, then take two big steps back.
-tour.app.pick	Tap a poster to pick a game.
-tour.app.hands	In a game, hold one hand still on a button to press it, and put both hands up to play again.
-tour.app.back	Tap Back, or the Back button of the browser, to go back or to leave a game.
-tour.app.gear	During a game, tap the gear or hold your hand on it to pause and change quick settings.
-tour.app.settings	In Settings, pick Camera, Shadow or Avatar, and change the sound, the camera, how hard the games are, and which games show.
-tour.app.player	Tap your name to change the player, and the star to see your stickers.
-tour.app.daily	Play today’s challenge to win a gold sticker.
-tour.app.help	Tap the question mark any time to see this again.
+tour.app.place	Stand the phone or laptop up at waist height, then take two big steps back.		calm
+tour.app.pick	Tap a poster to pick a game.		calm
+tour.app.hands	In a game, hold one hand still on a button to press it, and put both hands up to play again.		calm
+tour.app.back	Tap Back, or the Back button of the browser, to go back or to leave a game.		calm
+tour.app.gear	During a game, tap the gear or hold your hand on it to pause and change quick settings.		calm
+tour.app.settings	In Settings, pick Camera, Shadow or Avatar, and change the sound, the camera, how hard the games are, and which games show.		calm
+tour.app.player	Tap your name to change the player, and the star to see your stickers.		calm
+tour.app.daily	Play today’s challenge to win a gold sticker.		calm
+tour.app.help	Tap the question mark any time to see this again.		calm
 
 # The game tutorials: src/modes/<id>/tutorial.ts. One line per step; a step that says the same as
 # another game reuses its line. The "?" button while a game looks for the players opens them
-tutorial.stars.goal	Catch the falling stars and hearts with your body.
-tutorial.stars.move	Step left and right to get under them.
-tutorial.stars.tip	Dodge the storm clouds and the red Xs.
-tutorial.stars_rush.goal	Catch as many stars as you can in 90 seconds.
-tutorial.stars_rush.tip	When the clock turns red, hurry up!
-tutorial.windowwipe.goal	A picture hides behind the foggy window.
-tutorial.windowwipe.move	Wipe with your hands in big circles.
-tutorial.windowwipe.tip	A grown-up or a friend can wipe too.
-tutorial.peekaboo.goal	Hide your face behind your hands.
-tutorial.peekaboo.move	Then open your hands and say peekaboo!
-tutorial.peekaboo.tip	A friend can play too. The chick finds you one by one.
-tutorial.funnyfaces.goal	Listen, and make the funny face.
-tutorial.funnyfaces.move	Hold the face for a moment to get a star.
-tutorial.funnyfaces.tip	Look at the camera, so it sees your face. A friend can play too!
-tutorial.showfind.goal	Listen! The voice asks for a thing.	Listen! I will ask you for a thing.
-tutorial.showfind.move	Find it in the room and hold it up to the camera.
-tutorial.showfind.tip	Put your hand on the arrow to skip a thing.
-tutorial.feedmonster.goal	The monster is hungry!	The monster is hungry! Let’s feed it!
-tutorial.feedmonster.move	Hold a banana, an apple or an orange up to its mouth.
-tutorial.feedmonster.tip	The monster eats just for pretend. You keep the fruit!
-tutorial.playroom.goal	Snow, leaves and bubbles play with you.
-tutorial.playroom.move	Wiggle, wave and shake your whole body!
-tutorial.playroom.tip	Put both hands up for a new place.
-tutorial.runner.goal	Run along the train tracks and collect coins.
-tutorial.runner.move	Step left or right to change lanes.
-tutorial.runner.tip	Jump over hurdles and squat under bars.
-tutorial.boxing.goal	Punch the glowing spots on the robot.
-tutorial.boxing.move	Punch with one hand, then the other.
-tutorial.boxing.tip	When the robot swings, block or lean away.
-tutorial.archery.goal	Shoot arrows at the targets and balloons.
-tutorial.archery.move	Hold one arm out, and pull the other hand back to your cheek.
-tutorial.archery.tip	Hold still, then let go to shoot!
-tutorial.puppets.goal	Your hands are puppets on a little stage.
-tutorial.puppets.move	Open and close your hand to eat the snacks.
-tutorial.puppets.tip	Do not eat the stinky sock!
-tutorial.rps.goal	Sit close and hold one hand up to the camera.
-tutorial.rps.move	Make a fist for rock, a flat hand for paper, or two fingers for scissors.
-tutorial.rps.tip	Rock breaks scissors, paper covers rock, scissors cut paper.
-tutorial.slice.goal	Slice the flying fruit with your hands.
-tutorial.slice.move	Swipe fast, like a sword!
-tutorial.slice.tip	Do not touch the bombs!
-tutorial.beatblocks.goal	Cut the blocks on the beat of the music.
-tutorial.beatblocks.move	Blue circles with your left hand, pink triangles with your right.
-tutorial.bodybop.goal	Pop the bubbles with the body part they show.
-tutorial.bodybop.move	Listen: hand, head, elbow, knee or foot!
-tutorial.bodybop.tip	Pop many in a row for double points.
-tutorial.goalie.goal	Stop the balls before they reach the goal.
-tutorial.goalie.move	Put a hand, your head or your body on the ring.
-tutorial.goalie.tip	Some balls go far, so take a big step!
-tutorial.spaceflap.goal	Fly the space bird and catch the stars.
-tutorial.spaceflap.move	Flap your arms down to fly up.
-tutorial.spaceflap_puff.move	Puff your cheeks to fly up. Keep them puffed to glide.
-tutorial.bowling_solo.goal	Roll the ball and knock down all the pins.
-tutorial.bowling_solo.move	Step left or right to aim.
-tutorial.bowling_solo.tip	Swing your arm back and forward to roll.
-tutorial.sportsday.goal	Win a medal in the long jump and the javelin.
-tutorial.sportsday.move	Run on the spot as fast as you can.
-tutorial.sportsday.tip	In the yellow zone, jump up or throw your arm up high.
-tutorial.dance.goal	Copy each move when its card reaches the ring.
-tutorial.dance.move	Use your arms and legs, just like the dancer.
-tutorial.dance.tip	Some moves are holds, so keep still!
-tutorial.freeze.goal	Dance while the music plays.
-tutorial.freeze.move	When the music stops, freeze like a statue!
-tutorial.freeze.tip	If you move in the freeze, you lose a heart.
-tutorial.simon.goal	Simon says a move. Do it and hold it!
-tutorial.simon.move	Hold the move until you get a green tick.
-tutorial.simon.tip	If Simon did not say it, do not move!
-tutorial.shapewall.goal	A wall with a hole comes toward you.
-tutorial.shapewall.move	Make the same shape with your body to fit through.
-tutorial.shapewall.tip	Parts that turn green fit, so fix the rest.
-tutorial.duel_solo.goal	Pop as many balloons as you can.
-tutorial.duel_solo.move	Reach out with your hands, or use your head.
-tutorial.duel_solo.tip	Stay away from the spiky balloon!
-tutorial.volley_solo.goal	Keep the beach ball up in the air.
-tutorial.volley_solo.move	Bump it up with your hands or your head.
-tutorial.volley_solo.tip	Do not let it land in the sand!
-tutorial.mirror_solo.goal	Watch the coach strike a pose.
-tutorial.mirror_solo.move	Then copy it before the time runs out.
-tutorial.mirror_solo.tip	A close copy gives more points.
-tutorial.race_solo.goal	Run 100 meters as fast as you can.
-tutorial.race_solo.move	Run on the spot, and lift your knees high.
-tutorial.race_solo.tip	Jump over the hurdles!
-tutorial.duel.goal	Blue on the left, Pink on the right: pop the balloons on your side.
-tutorial.duel.tip	Balloons in your own color give two points.
-tutorial.rps_duo.goal	Sit side by side: Blue on the left, Pink on the right.
-tutorial.rps_duo.tip	The first to win three times wins the game.
-tutorial.volley.goal	Bump the ball over the net to your friend’s side.
-tutorial.volley.tip	If it lands on your side, your friend gets a point.
-tutorial.mirror.goal	Take turns: the leader strikes a pose.
-tutorial.mirror.move	The other player copies it, fast!
-tutorial.mirror.tip	A bold pose gives the leader a bonus point.
-tutorial.race.goal	Race your friend to the finish line.
-tutorial.bowling.goal	Take turns, and knock down all the pins.
-tutorial.toyhero.goal	Bring your favorite toy. It becomes a game hero!
-tutorial.toyhero.move	Hold your toy up high and keep still.
-tutorial.toyhero.tip	Keep your toy, and it flies in Space Flap!
+tutorial.stars.goal	Catch the falling stars and hearts with your body.		calm
+tutorial.stars.move	Step left and right to get under them.		calm
+tutorial.stars.tip	Dodge the storm clouds and the red Xs.		calm
+tutorial.stars_rush.goal	Catch as many stars as you can in 90 seconds.		calm
+tutorial.stars_rush.tip	When the clock turns red, hurry up!		calm
+tutorial.windowwipe.goal	A picture hides behind the foggy window.		calm
+tutorial.windowwipe.move	Wipe with your hands in big circles.		calm
+tutorial.windowwipe.tip	A grown-up or a friend can wipe too.		calm
+tutorial.peekaboo.goal	Hide your face behind your hands.		calm
+tutorial.peekaboo.move	Then open your hands and say peekaboo!		calm
+tutorial.peekaboo.tip	A friend can play too. The chick finds you one by one.		calm
+tutorial.funnyfaces.goal	Listen, and make the funny face.		calm
+tutorial.funnyfaces.move	Hold the face for a moment to get a star.		calm
+tutorial.funnyfaces.tip	Look at the camera, so it sees your face. A friend can play too!		calm
+tutorial.showfind.goal	Listen! The voice asks for a thing.	Listen! I will ask you for a thing.	calm
+tutorial.showfind.move	Find it in the room and hold it up to the camera.		calm
+tutorial.showfind.tip	Put your hand on the arrow to skip a thing.		calm
+tutorial.feedmonster.goal	The monster is hungry!	The monster is hungry! Let’s feed it!	calm
+tutorial.feedmonster.move	Hold a banana, an apple or an orange up to its mouth.		calm
+tutorial.feedmonster.tip	The monster eats just for pretend. You keep the fruit!		calm
+tutorial.playroom.goal	Snow, leaves and bubbles play with you.		calm
+tutorial.playroom.move	Wiggle, wave and shake your whole body!		calm
+tutorial.playroom.tip	Put both hands up for a new place.		calm
+tutorial.runner.goal	Run along the train tracks and collect coins.		calm
+tutorial.runner.move	Step left or right to change lanes.		calm
+tutorial.runner.tip	Jump over hurdles and squat under bars.		calm
+tutorial.boxing.goal	Punch the glowing spots on the robot.		calm
+tutorial.boxing.move	Punch with one hand, then the other.		calm
+tutorial.boxing.tip	When the robot swings, block or lean away.		calm
+tutorial.archery.goal	Shoot arrows at the targets and balloons.		calm
+tutorial.archery.move	Hold one arm out, and pull the other hand back to your cheek.		calm
+tutorial.archery.tip	Hold still, then let go to shoot!		calm
+tutorial.puppets.goal	Your hands are puppets on a little stage.		calm
+tutorial.puppets.move	Open and close your hand to eat the snacks.		calm
+tutorial.puppets.tip	Do not eat the stinky sock!		calm
+tutorial.rps.goal	Sit close and hold one hand up to the camera.		calm
+tutorial.rps.move	Make a fist for rock, a flat hand for paper, or two fingers for scissors.		calm
+tutorial.rps.tip	Rock breaks scissors, paper covers rock, scissors cut paper.		calm
+tutorial.slice.goal	Slice the flying fruit with your hands.		calm
+tutorial.slice.move	Swipe fast, like a sword!		calm
+tutorial.slice.tip	Do not touch the bombs!		calm
+tutorial.beatblocks.goal	Cut the blocks on the beat of the music.		calm
+tutorial.beatblocks.move	Blue circles with your left hand, pink triangles with your right.		calm
+tutorial.bodybop.goal	Pop the bubbles with the body part they show.		calm
+tutorial.bodybop.move	Listen: hand, head, elbow, knee or foot!		calm
+tutorial.bodybop.tip	Pop many in a row for double points.		calm
+tutorial.goalie.goal	Stop the balls before they reach the goal.		calm
+tutorial.goalie.move	Put a hand, your head or your body on the ring.		calm
+tutorial.goalie.tip	Some balls go far, so take a big step!		calm
+tutorial.spaceflap.goal	Fly the space bird and catch the stars.		calm
+tutorial.spaceflap.move	Flap your arms down to fly up.		calm
+tutorial.spaceflap_puff.move	Puff your cheeks to fly up. Keep them puffed to glide.		calm
+tutorial.bowling_solo.goal	Roll the ball and knock down all the pins.		calm
+tutorial.bowling_solo.move	Step left or right to aim.		calm
+tutorial.bowling_solo.tip	Swing your arm back and forward to roll.		calm
+tutorial.sportsday.goal	Win a medal in the long jump and the javelin.		calm
+tutorial.sportsday.move	Run on the spot as fast as you can.		calm
+tutorial.sportsday.tip	In the yellow zone, jump up or throw your arm up high.		calm
+tutorial.dance.goal	Copy each move when its card reaches the ring.		calm
+tutorial.dance.move	Use your arms and legs, just like the dancer.		calm
+tutorial.dance.tip	Some moves are holds, so keep still!		calm
+tutorial.freeze.goal	Dance while the music plays.		calm
+tutorial.freeze.move	When the music stops, freeze like a statue!		calm
+tutorial.freeze.tip	If you move in the freeze, you lose a heart.		calm
+tutorial.simon.goal	Simon says a move. Do it and hold it!		calm
+tutorial.simon.move	Hold the move until you get a green tick.		calm
+tutorial.simon.tip	If Simon did not say it, do not move!		calm
+tutorial.shapewall.goal	A wall with a hole comes toward you.		calm
+tutorial.shapewall.move	Make the same shape with your body to fit through.		calm
+tutorial.shapewall.tip	Parts that turn green fit, so fix the rest.		calm
+tutorial.duel_solo.goal	Pop as many balloons as you can.		calm
+tutorial.duel_solo.move	Reach out with your hands, or use your head.		calm
+tutorial.duel_solo.tip	Stay away from the spiky balloon!		calm
+tutorial.volley_solo.goal	Keep the beach ball up in the air.		calm
+tutorial.volley_solo.move	Bump it up with your hands or your head.		calm
+tutorial.volley_solo.tip	Do not let it land in the sand!		calm
+tutorial.mirror_solo.goal	Watch the coach strike a pose.		calm
+tutorial.mirror_solo.move	Then copy it before the time runs out.		calm
+tutorial.mirror_solo.tip	A close copy gives more points.		calm
+tutorial.race_solo.goal	Run 100 meters as fast as you can.		calm
+tutorial.race_solo.move	Run on the spot, and lift your knees high.		calm
+tutorial.race_solo.tip	Jump over the hurdles!		calm
+tutorial.duel.goal	Blue on the left, Pink on the right: pop the balloons on your side.		calm
+tutorial.duel.tip	Balloons in your own color give two points.		calm
+tutorial.rps_duo.goal	Sit side by side: Blue on the left, Pink on the right.		calm
+tutorial.rps_duo.tip	The first to win three times wins the game.		calm
+tutorial.volley.goal	Bump the ball over the net to your friend’s side.		calm
+tutorial.volley.tip	If it lands on your side, your friend gets a point.		calm
+tutorial.mirror.goal	Take turns: the leader strikes a pose.		calm
+tutorial.mirror.move	The other player copies it, fast!		calm
+tutorial.mirror.tip	A bold pose gives the leader a bonus point.		calm
+tutorial.race.goal	Race your friend to the finish line.		calm
+tutorial.bowling.goal	Take turns, and knock down all the pins.		calm
+tutorial.toyhero.goal	Bring your favorite toy. It becomes a game hero!		calm
+tutorial.toyhero.move	Hold your toy up high and keep still.		calm
+tutorial.toyhero.tip	Keep your toy, and it flies in Space Flap!		calm
 
 # "I play sitting down" (src/game/seated.ts): the hints and tutorial steps for a seated kid.
 # Find hints and the "nobody" line: src/game/Game.ts SEATED_FIND_HINTS, SEATED_NOBODY_HINT
-seated.find_one	Sit where the camera can see your head, arms and hands	Sit where the camera can see your head, your arms and your hands.
-seated.find_two	Two players: sit side by side, Blue on the left, Pink on the right	Two players! Sit side by side. Blue on the left, Pink on the right.
-seated.nobody	I can’t see you yet. Sit in front of the camera.	I can't see you yet! Sit in front of the camera.
+seated.find_one	Sit where the camera can see your head, arms and hands	Sit where the camera can see your head, your arms and your hands.	gentle
+seated.find_two	Two players: sit side by side, Blue on the left, Pink on the right	Two players! Sit side by side. Blue on the left, Pink on the right.	gentle
+seated.nobody	I can’t see you yet. Sit in front of the camera.	I can't see you yet! Sit in front of the camera.	gentle
 # Edge hints: SEATED_HINTS in src/game/seated.ts
-seated.move_left	Move left	Move a little to the left!
-seated.move_right	Move right	Move a little to the right!
-seated.move_back	Move back	Move back a little!
+seated.move_left	Move left	Move a little to the left!	gentle
+seated.move_right	Move right	Move a little to the right!	gentle
+seated.move_back	Move back	Move back a little!	gentle
 # Calibration: src/game/CalibrationWizard.ts SEATED_TPOSE
-seated.cal_tpose	Sit tall and hold your arms out like a T.
+seated.cal_tpose	Sit tall and hold your arms out like a T.		gentle
 # Tutorial steps: the `seated` variant of a step in src/modes/<id>/tutorial.ts
-tutorial.stars.move_seated	Lean left and right to get under them.
-tutorial.runner.move_seated	Lean left or right to change lanes.
-tutorial.runner.tip_seated	Put both hands up to jump, and both hands down to duck.
-tutorial.bodybop.move_seated	Listen: hand, head or elbow!
-tutorial.goalie.tip_seated	Some balls go wide, so reach out far!
-tutorial.bowling.move_seated	Lean left or right to aim.
-tutorial.sportsday.move_seated	Pump your arms as fast as you can.
-tutorial.sportsday.tip_seated	In the yellow zone, throw both hands up high.
-tutorial.dance.move_seated	Use your arms, just like the dancer.
-tutorial.shapewall.move_seated	Make the same shape with your arms to fit through.
-tutorial.race.move_seated	Pump your arms fast to run.
-tutorial.race.tip_seated	Put both hands up to jump the hurdles!
+tutorial.stars.move_seated	Lean left and right to get under them.		calm
+tutorial.runner.move_seated	Lean left or right to change lanes.		calm
+tutorial.runner.tip_seated	Put both hands up to jump, and both hands down to duck.		calm
+tutorial.bodybop.move_seated	Listen: hand, head or elbow!		calm
+tutorial.goalie.tip_seated	Some balls go wide, so reach out far!		calm
+tutorial.bowling.move_seated	Lean left or right to aim.		calm
+tutorial.sportsday.move_seated	Pump your arms as fast as you can.		calm
+tutorial.sportsday.tip_seated	In the yellow zone, throw both hands up high.		calm
+tutorial.dance.move_seated	Use your arms, just like the dancer.		calm
+tutorial.shapewall.move_seated	Make the same shape with your arms to fit through.		calm
+tutorial.race.move_seated	Pump your arms fast to run.		calm
+tutorial.race.tip_seated	Put both hands up to jump the hurdles!		calm
 # Sports Day seated: SEATED_INTROS and SEATED_CUES in src/modes/sportsday/index.ts
-sports.longjump_seated	Long jump! Pump your arms, then put both hands up in the yellow zone!
-sports.javelin_seated	Javelin! Pump your arms, then throw your arm up high!
-sports.hands_up	Hands up!		1.15
+sports.longjump_seated	Long jump! Pump your arms, then put both hands up in the yellow zone!		excited
+sports.javelin_seated	Javelin! Pump your arms, then throw your arm up high!		excited
+sports.hands_up	Hands up!		excited

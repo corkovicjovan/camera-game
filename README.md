@@ -279,7 +279,7 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 
 The bottom bar of the menu has the ⚙️ Settings and ❓ Help buttons on the left, and the player button and ⭐ Stickers on the right. On a phone, Help and Stickers show only their icon, and on a narrow phone Settings does too. The bar is see-through, so the stage shows through it. The Settings screen has seven sections, each with a picture or an icon. Each choice applies at once, and the browser saves it.
 
-- Language / Jezik: English or Srpski for the text on the screen (see [On-screen Text](#on-screen-text)). The voice always speaks English.
+- Language / Jezik: English or Srpski for the text on the screen and the voice coach (see [On-screen Text](#on-screen-text)).
 - Look: Camera, Shadow or Avatar, each with a preview picture. With Avatar chosen, the robot costumes show below. With Camera chosen, "Paint my shirt" and "Team shirts" show below (see [Paint My Shirt](#paint-my-shirt)).
 - Sound: sound on or off, the music volume, the voice coach on or off, and the voice volume. A press on a volume button plays a short bit of music or a voice line at the new volume.
 - Camera: the front or the back camera, the mirror, Lite and Room setup. The camera choice shows only on a device with two cameras. Some browsers list one camera only until the camera started once.
@@ -367,7 +367,9 @@ While the game looks for the players, it shows the game scene and a dashed body 
 
 A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints and the edge hints of [Edge Hints](#edge-hints), counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
 
-Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. If a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line. It uses only an English voice of the device. A network voice would send the text to a server, so without a device voice the line is not spoken.
+Each line is a recorded MP3 file, so the voice sounds the same on every device. The English files are in `public/voice/en/`, and the Serbian files are in `public/voice/sr/`. The voice speaks the language of the screen: on a Serbian screen it plays the Serbian recording of the line. If a line has no Serbian recording, the game plays the English one. The game loads a file the first time it needs it (about 10 to 20 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. On an English screen, if a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line. It uses only an English voice of the device. A network voice would send the text to a server, so without a device voice the line is not spoken. On a Serbian screen, the game never uses the speech synthesis: such a line is not spoken.
+
+The coach voices are synthetic. Text-to-speech models made them on a developer computer: [ZONOS3-Mini](https://huggingface.co/Zyphra/ZONOS3-Mini) for English (the voice Savannah) and [StyleTTS2-76M Serbian](https://huggingface.co/adlinga/styletts2-76m-serbian) for Serbian (the voice dragana). No person recorded these lines. `VOICE-CREDITS.md` names the models, their licenses and the credit of the Serbian voice dataset.
 
 The voice says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The music plays quieter while the voice speaks. The voice is silent while the sound is muted. The Sound section of Settings turns it off and sets its volume, and the browser saves these choices. When the voice is on, the first countdown of a game waits until the how-to line ends.
 
@@ -383,26 +385,26 @@ All spoken lines are in `scripts/voice/lines.tsv`, one row per recording. The co
 |--------|---------|
 | `id` | Stable name of the recording, for example `over.great_try.2`. Do not reuse an old id. |
 | `key` | The text that the game passes to `voice.say()`. Case and an end `.`, `!` or `?` do not count. `{n}` matches any number. |
-| `text` | What the voice says. If this column is empty, the voice says the key. |
-| `speed` | Optional. A speed for this row only. |
+| `text` | What the English voice says. If this column is empty, the voice says the key. |
+| `emotion` | How the line sounds: `happy`, `excited`, `surprised`, `calm`, `gentle`, `encouraging` or `neutral`. `EMOTIONS` at the top of `scripts/voice/generate.py` gives the controls of each emotion. |
+| `take` | Optional. A whole number. Raise it to make the line again with another seed when a recording sounds wrong. |
 
 Rows with the same key are variants of one line. The game also plays a text of several sentences ("Game over. Great try!") as one recording per part.
 
-You record the files once on your computer with [Kitten TTS](https://github.com/KittenML/KittenTTS). The build and the browser never run the model. You need Python 3.12 and ffmpeg (`brew install ffmpeg`).
+`scripts/voice/lines.sr.tsv` has the Serbian text of each row, under the same id: the columns `id`, `text` and `take`. The Serbian text follows the Serbian screen text of the line. Write numbers as words, and write English names as they sound in Serbian ("Bit bloks" for Beat Blocks).
 
-1. Install the Python packages once:
-   ```bash
-   python3.12 -m venv scripts/voice/.venv
-   scripts/voice/.venv/bin/pip install -r scripts/voice/requirements.txt
-   ```
-2. Add or change a row in `scripts/voice/lines.tsv`.
-3. Run `npm run voice`. The script records only the new and changed rows. It deletes the files that no row uses, and it writes the manifest `src/audio/voiceLines.generated.ts`. The first run downloads the model (about 100 MB).
-4. Run `npm run voice:check`. It makes sure that every row has its file, made from the current text and settings. It also reads the code (`scripts/voice/spoken.mjs`) and finds every text that a `voice.say()` call can say, including the title, how-to, find hint, headline and cheer of each game. The check fails for each such text that has no recording, and it names the text and the file. It also fails when it cannot work out the text of a call. Then write the text as a string, a `const`, or a list or object of strings in the code.
-5. Commit `scripts/voice/lines.tsv`, `public/voice/en/` and `src/audio/voiceLines.generated.ts`.
+You record the files once on your computer. The build and the browser never run the models. You need an Apple Silicon Mac, `uv`, git and ffmpeg (`brew install uv ffmpeg`).
 
-To change the voice for all lines, edit `VOICE`, `SPEED` or `PITCH` at the top of `scripts/voice/generate.py`, then run `npm run voice` again. To hear a voice before you change it, record a few lines to another folder: `npm run voice -- --voice Max --ids count.go,over.great_try --out /tmp/max`.
+1. Set up the models once: `scripts/voice/setup.sh all`. It puts the models and their Python environments in `~/.cache/camera-game-voice-pilot` (set `VOICE_CACHE` for another folder). It downloads about 4 GB.
+2. Add or change a row in `scripts/voice/lines.tsv`, and its Serbian row in `scripts/voice/lines.sr.tsv`.
+3. Run `npm run voice -- en` and `npm run voice -- sr`. Each run records only the new and changed rows of its language, one model at a time. It deletes the files that no row uses, and it writes the manifest of the language: `src/audio/voiceLines.generated.ts` (English) or `src/audio/voiceLines.sr.generated.ts` (Serbian). The English run starts the ZONOS3 server on `127.0.0.1:1919` and stops it at the end. Each row has a fixed seed. When a take ends on its last sample (the speech was cut), has a silence over 1.5 s, is almost silent or is much longer than its text, the script makes it again with the next seed. It lists these rows at the end.
+4. Optional: run `python3 scripts/voice/listen.py en` (or `sr`). Whisper transcribes the files and lists the lines that it hears with other words. Listen to each one. If it sounds wrong, raise its `take` and run step 3 again.
+5. Run `npm run voice:check`. It makes sure that every row has its English and its Serbian file, made from the current text and settings. It decodes each file and fails when the file does not end in silence, has a silence over 1.5 s inside, or has a peak outside 0.8 to 1.0. It also reads the code (`scripts/voice/spoken.mjs`) and finds every text that a `voice.say()` call can say, including the title, how-to, find hint, headline and cheer of each game. The check fails for each such text that has no recording, and it names the text and the file. It also fails when it cannot work out the text of a call. Then write the text as a string, a `const`, or a list or object of strings in the code.
+6. Commit `scripts/voice/lines.tsv`, `scripts/voice/lines.sr.tsv`, `public/voice/` and the two manifests.
 
-The voice is Serena of the model [kitten-tts-2-mini](https://huggingface.co/KittenML/kitten-tts-2-mini) by KittenML, at a fixed Hugging Face commit, made with the Python package `kittenml` 0.9.9. The model and the package use the Apache-2.0 license, so the recordings can be shared freely. Do not use the model `KittenML/kitten-tts-2` (1.7B). Its license is not open, and the script refuses it.
+To change a voice for all lines, edit `ENGLISH`, `EMOTIONS` or `SERBIAN` at the top of `scripts/voice/generate.py`, then run `npm run voice -- en` or `sr` again. To hear a change before you make it, record a few lines to another folder: `npm run voice -- en --ids count.go,over.great_try --out /tmp/try`.
+
+The English voice is Savannah, a default voice of ZONOS3-Mini, in reference mode (the model reads the codes of her reference clip before the text) with the quantized edit backbone `backbone-ptq-edit.gguf` and LACI, the alignment guard of the model against run-on speech. The Serbian voice is the preset `dragana` of StyleTTS2-76M Serbian. It has no emotion control, so the `emotion` column applies to English only.
 
 ## Music
 
@@ -425,7 +427,7 @@ Each loop is an MP3 file, mono, 44.1 kHz, 64 kbit/s, at -16 LUFS. MP3 plays in e
 
 ## On-screen Text
 
-All text on the screen is in English and in Serbian (Latin script). The player picks the language in Settings, under "Language / Jezik". The first time, the game uses Serbian when the first language of the browser is `sr`, `hr`, `bs` or `sh`, and English for any other. The browser saves the choice in the key `camera-game-lang`. A new choice changes the text at once, without a reload. The voice coach always speaks English, because its lines are recordings.
+All text on the screen is in English and in Serbian (Latin script). The player picks the language in Settings, under "Language / Jezik". The first time, the game uses Serbian when the first language of the browser is `sr`, `hr`, `bs` or `sh`, and English for any other. The browser saves the choice in the key `camera-game-lang`. A new choice changes the text at once, without a reload. The voice coach speaks the language of the screen (see [Voice Coach](#voice-coach)).
 
 The text is in tables of keys, never in the code:
 
@@ -482,7 +484,7 @@ The player button on the menu shows who plays: a colored dot and a name. Tap it 
 
 The camera knows a player again by body shape. A 1-player game looks at the player for about one second before the countdown. It measures the torso length and the head width against the shoulder width (`bodyShape` in `src/pose/calibration.ts`). The first time a player plays, the chosen player learns this shape. Later, the game compares the shape with the shapes of all players (`matchProfile`). If the shape fits another player, that player plays now. Then a banner says "Welcome back, Mia!", and the voice welcomes the player before the countdown. If the shape fits two players, the chosen player wins. Kids with a similar build can get mixed up. Then change the player on the menu, or use "Learn the body shape again" in the ✏️ form.
 
-The voice can say only recorded names: Mia, Emma, Olivia, Ava, Sofia, Lily, Ella, Zoe, Anna, Lena, Sara, Nina, Mila, Luna, Eva, Noah, Liam, Leo, Luka, Max, Sam, Ben, Tom, Jack, Oliver, Lucas, Adam, Alex, David, Marko, Mom, Mum, Mama, Dad, Papa, Grandma and Grandpa. The name field suggests these names. For any other name, the voice says "Welcome back!" and the banner shows the name. The game never sends a typed name to the speech synthesis of the browser. To add a name, add it to `WELCOME_LINES` in `src/game/profiles.ts` and a `profile.welcome.<name>` row to `scripts/voice/lines.tsv`, then run `npm run voice`.
+The voice can say only recorded names: Mia, Emma, Olivia, Ava, Sofia, Lily, Ella, Zoe, Anna, Lena, Sara, Nina, Mila, Luna, Eva, Noah, Liam, Leo, Luka, Max, Sam, Ben, Tom, Jack, Oliver, Lucas, Adam, Alex, David, Marko, Mom, Mum, Mama, Dad, Papa, Grandma and Grandpa. The name field suggests these names. For any other name, the voice says "Welcome back!" and the banner shows the name. The game never sends a typed name to the speech synthesis of the browser. To add a name, add it to `WELCOME_LINES` in `src/game/profiles.ts` and a `profile.welcome.<name>` row to `scripts/voice/lines.tsv` and `lines.sr.tsv`, then run `npm run voice -- en` and `npm run voice -- sr`.
 
 The game saves no picture and no camera image. A player profile holds the name, the color and two numbers for the body shape. All of it stays in `localStorage` on the device. The best scores of the first player stay under the old key `camera-game-stats`, so the scores from before the profiles stay. The code is in `src/game/profiles.ts` and `src/game/ProfilePanel.ts`.
 
@@ -573,7 +575,7 @@ During play, the shell tells a kid when the screen is about to lose them. The ru
 | Hands in the picture | A wrist is more than 2 % past a screen edge. |
 | Move apart | Two players stand nearer than 1.4 shoulder widths. |
 
-A hint shows when its condition holds for 1.2 s. It shows for 3 s at most, and it goes away when the kid fixes it. The shell shows at most one new hint every 6 s, never during the countdown or "Go!", and the "Come back" hint goes first. The voice says each hint once, in English. The screen shows it in the language of the screen.
+A hint shows when its condition holds for 1.2 s. It shows for 3 s at most, and it goes away when the kid fixes it. The shell shows at most one new hint every 6 s, never during the countdown or "Go!", and the "Come back" hint goes first. The voice says each hint once, and the screen shows it, in the language of the screen.
 
 A colored half circle at the screen edge marks a head, a hand or a foot of a player that is out of the screen (feet only in games for the whole body). Games that draw the player in a place of their own, not over the whole screen, set `customView` in `meta.ts` (Bow Hero, Robot Boxing, the bowling games, Dance Party, the race games, Metro Dash, Sports Day and the star games). For them the hints use the whole view, and the edge markers do not show. In Avatar mode, an arm or a leg that reaches out of the camera picture points to that edge, instead of dropping to the idle pose.
 
@@ -660,7 +662,7 @@ src/
 └── styles.css      # Styling
 scripts/blender/    # Script that builds and renders the game art
 scripts/voice/      # Spoken lines and the script that records them
-public/voice/en/    # Recorded voice lines (MP3)
+public/voice/       # Recorded voice lines (MP3), en/ and sr/
 ```
 
 ## Add a Game
@@ -673,7 +675,7 @@ public/voice/en/    # Recorded voice lines (MP3)
 6. Add `src/modes/<name>/levels.ts` with the numbers of the game for each difficulty: one row per number, `[Easy, Normal, Hard]` (see `src/modes/stars/levels.ts`). In `reset()`, read `context.level` and take that column with `atLevel` from `src/game/level.ts`.
 7. Add `src/modes/<name>/text.ts` with the on-screen text of the game in English and Serbian (see [Add a Text](#add-a-text)), and the Serbian title and how-to in `src/i18n/modes.ts`.
 8. Add `src/modes/<name>/tutorial.ts` with the tutorial of the game (see [Add a Game Tutorial](#add-a-game-tutorial)). `npm test` fails for a game without one.
-9. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv`, then run `npm run voice` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and `src/audio/voiceLines.generated.ts` with the game.
+9. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv` and `lines.sr.tsv`, then run `npm run voice -- en`, `npm run voice -- sr` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and the two manifests with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players`. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
 
@@ -725,7 +727,7 @@ The code:
 Each step of a tour has:
 
 - `text`: the key of the sentence on the screen, in a text table (see [Add a Text](#add-a-text)).
-- `say`: the English line that the voice says. Add a row for it to `scripts/voice/lines.tsv`, then run `npm run voice` (see [Add or Change a Voice Line](#add-or-change-a-voice-line)).
+- `say`: the English line that the voice says. Add a row for it to `scripts/voice/lines.tsv` and `lines.sr.tsv`, then run `npm run voice -- en` and `npm run voice -- sr` (see [Add or Change a Voice Line](#add-or-change-a-voice-line)).
 - `target` (optional): a CSS selector of the part of the screen that the step explains. One spotlight goes around all matches that show. If no match shows, the card stands in the middle of the screen.
 - `demo` (optional): what the card shows above the sentence. There are three kinds:
   - `{ poses: ['hands-up', 'step-l'] }`: the coach figure moves into each pose in turn. A pose is a pose of `src/modes/dance/poses.ts` or a move of `COACH_MOVES` in `src/game/tour.ts`. `COACH_MOVES` holds the moves that no dance game uses, for example a side step, a punch, a bow draw and a bowling swing. They are not in `poses.ts`, because Copy the Coach picks its poses from all poses there.
@@ -738,7 +740,7 @@ A tour with `auto: true` goes on by itself. Each step stays until its voice line
 
 ## Game Tutorials
 
-Each game has a tutorial of 2 to 4 short steps: the goal, the main move, and a tip. Many players are 3 to 10 years old and cannot read. Thus each step has one English sentence that the voice says, the same sentence on the screen in English or Serbian, and a picture or a move. The picture is the poster of the game, an object of the game or a few emojis. The coach figure of Dance Party shows the moves.
+Each game has a tutorial of 2 to 4 short steps: the goal, the main move, and a tip. Many players are 3 to 10 years old and cannot read. Thus each step has one sentence that the voice says and the screen shows, in English or Serbian, and a picture or a move. The picture is the poster of the game, an object of the game or a few emojis. The coach figure of Dance Party shows the moves.
 
 - The tutorial opens by itself at the first start of each game on the device, when the game looks for the players. The browser saves the key `camera-game-tour-<game id>`, for example `camera-game-tour-stars`, when the tutorial opens.
 - While the game looks for the players, the bottom bar shows ❓. A tap on it, or the hand cursor held on it for 1.2 s, opens the tutorial again.
@@ -756,7 +758,7 @@ The code:
 
 1. Add the step texts to `src/i18n/tutorials.ts`, in English and in Serbian. Name the keys `<game id>.goal`, `<game id>.move` and `<game id>.tip`. Keep each sentence short: about 10 words.
 2. Write `src/modes/<id>/tutorial.ts`: `export const TUTORIAL: Tour<TutorialKey> = { id: '<id>', t: tutorialText, auto: true, steps: [...] }`. The `id` must be the game id. The `say` of each step is its English text, word for word. Give each step a `demo` (see [Tour Steps](#tour-steps)).
-3. Add a row to `scripts/voice/lines.tsv` for each new sentence, with the id `tutorial.<game>.<step>`. A sentence that another tutorial says already needs no new row. Then run `npm run voice`.
+3. Add a row to `scripts/voice/lines.tsv` for each new sentence, with the id `tutorial.<game>.<step>`. Add its Serbian text to `scripts/voice/lines.sr.tsv`. A sentence that another tutorial says already needs no new row. Then run `npm run voice -- en` and `npm run voice -- sr`.
 4. Run `npm test` and `npm run voice:check`. `scripts/tutorials.test.mjs` makes sure that each game has a tutorial of 2 to 4 steps, that each step has its text in English and Serbian, a recorded voice line and a demo that exists, and that no tutorial takes more than 20 s.
 
 ## Game Art
@@ -821,7 +823,7 @@ The first service worker also takes control of the page that installed it (`clie
 
 MIT License, see [LICENSE](LICENSE). Feel free to use, modify, and share!
 
-The MIT license covers the code only. Each music file in `public/music/` keeps its own license, see [MUSIC-CREDITS.md](MUSIC-CREDITS.md). The MediaPipe WASM and model files that the game serves are under the Apache License 2.0, see [public/licenses/mediapipe/](public/licenses/mediapipe/NOTICE.txt).
+The MIT license covers the code only. Each music file in `public/music/` keeps its own license, see [MUSIC-CREDITS.md](MUSIC-CREDITS.md). The voice coach files in `public/voice/` are synthetic. [VOICE-CREDITS.md](VOICE-CREDITS.md) names the models that made them (ZONOS3-Mini, StyleTTS2-76M Serbian), their licenses and the credit of the Serbian voice dataset (CC BY 4.0). The MediaPipe WASM and model files that the game serves are under the Apache License 2.0, see [public/licenses/mediapipe/](public/licenses/mediapipe/NOTICE.txt).
 
 ## Related Projects
 
