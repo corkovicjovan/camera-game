@@ -3,6 +3,7 @@ import { BowlingGame, type GameEvents } from './BowlingGame'
 import { BowlingRenderer, COLORS, NAMES } from './BowlingRenderer'
 import { scoreSheet } from './scoring'
 import { t } from './text'
+import { simProgress } from '../progress'
 import { playerName } from '../../i18n'
 import {
   playBallHit, playBumper, playBumpersUp, playGutter, playPinHit, playPins, playRelease, playRumble,
@@ -37,6 +38,8 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
   let lastClack = 0
   let lastRumble = 0
   let rollSpeed = 0
+  /** Balls this game that a swing rolled, not the automatic roll, for the simulator check. */
+  let swings = 0
   let lastPoseAt = 0
 
   const clack = (play: () => void) => {
@@ -67,6 +70,7 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
       playTurn(audio, player)
     },
     release(_player, speed, auto) {
+      if (!auto) swings++
       rollSpeed = speed
       playRelease(audio, speed)
       renderer.showPopup(auto ? t('release.auto') : t('speed', { n: Math.round(speed * 3.6) }), 'white', 1300)
@@ -97,6 +101,9 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
       renderer.clearEffects()
       // Both bowling modes exist from the start; the handle points at the one that runs
       if (sim) window.bowling = game
+      swings = 0
+      // The ball rolls by itself after a while: only a swing counts
+      simProgress('balls bowled by a swing', 1, () => swings)
     },
 
     calibrated(bodies) {

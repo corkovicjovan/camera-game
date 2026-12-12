@@ -7,6 +7,7 @@ import type { Scene, SceneEvents } from './scene'
 import { SnowScene } from './snow'
 import { playKick, playLand, playPop, playScene, playShake } from './sounds'
 import { SpaceScene } from './space'
+import { simProgress } from '../progress'
 
 /** A shake sound no sooner than this after the last one, ms. */
 const SHAKE_SOUND_MS = 400
@@ -35,8 +36,11 @@ declare global {
 export const mode: ModeDefinition = {
   create({ ctx, audio, voice, body, cameraAspect }) {
     let lastShake = 0
+    /** Shake-offs, bubble pops, butterflies and kicked leaves this visit, for the simulator check. */
+    let reactions = 0
     const events: SceneEvents = {
       shake(count) {
+        reactions++
         const now = performance.now()
         if (now - lastShake < SHAKE_SOUND_MS) return
         lastShake = now
@@ -44,13 +48,16 @@ export const mode: ModeDefinition = {
         if (count >= SHAKE_CHEER_COUNT) void voice.say(SHAKE_CHEER, { repeatAfter: SHAKE_CHEER_MS })
       },
       pop(note) {
+        reactions++
         playPop(audio, note)
       },
       land() {
+        reactions++
         playLand(audio)
         void voice.say(LAND_CHEER, { repeatAfter: LAND_CHEER_MS })
       },
       kick() {
+        reactions++
         playKick(audio)
       }
     }
@@ -71,6 +78,8 @@ export const mode: ModeDefinition = {
         state.reset()
         scenes[0].reset(state.world)
         introduced = false
+        reactions = 0
+        simProgress('scene reactions', 1, () => reactions)
       },
 
       onPose(frame, now) {

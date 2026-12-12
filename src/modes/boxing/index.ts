@@ -4,6 +4,7 @@ import { BoxingState, LEVELS } from './BoxingState'
 import { PunchInput } from './PunchInput'
 import { BoxingSounds } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 declare global {
   interface Window {
@@ -34,6 +35,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         input.reset()
+        simProgress('punches landed', 1, () => state.hits)
       },
 
       onPose({ players: [person] }, now) {

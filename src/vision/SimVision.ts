@@ -1,5 +1,6 @@
 import { HAND_POINT_COUNT, HandFrameBuilder, type RawHand } from '../pose/HandDetector'
 import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame } from '../pose/PoseDetector'
+import { PART_COUNT } from '../pose/poseMatch'
 import { coverRect } from '../renderer/body'
 import { Framing } from './Framing'
 import type { VisionNeeds, VisionSource } from './VisionSource'
@@ -10,7 +11,9 @@ import type { VisionNeeds, VisionSource } from './VisionSource'
  *
  *   Player 1: ← → move, ↑ jump, ↓ squat (hold), mouse = right hand (hold Shift: left hand)
  *   Player 2: J L move, I jump, K squat (hold)
- *   `?sim=auto`: everyone moves on their own (sways, jumps, squats, waves).
+ *   `?sim=auto`: everyone moves on their own (sways, jumps, squats, waves). Games whose main
+ *   move this does not do get a move of their own (MOVES below): draw and release a bow,
+ *   punch, copy a pose, run up and jump or throw.
  *
  * `window.sim.people[i]` can be changed from the browser console or a test script.
  * Set `size` below 1 to make a player stand farther away, to try the room zoom.
@@ -28,6 +31,18 @@ export interface SimPerson {
   leftHand: { x: number; y: number } | null  // pins the wrist here (mirrored camera coords)
   rightHand: { x: number; y: number } | null
   size: number       // 1 = normal; smaller stands farther from the camera (feet stay at the bottom)
+  /** Knee lifts, 0 standing - 1 knee up (running on the spot). */
+  leftKnee?: number
+  rightKnee?: number
+  /** The wrist pushed toward the camera (MediaPipe z): 1 a full punch, negative swings it back. */
+  leftPush?: number
+  rightPush?: number
+  /**
+   * Part angles in the order of pose/poseMatch (upper arm, forearm, left and right, then thigh,
+   * shin, torso): the limbs take them. NaN, or no `pose`, leaves a part as the other fields set it.
+   * The torso stays upright.
+   */
+  pose?: ArrayLike<number> | null
 }
 
 /** A simulated hand, held like a sock puppet: the fingers are the upper jaw, the thumb the lower jaw. */
@@ -65,6 +80,28 @@ const PALM = 0.085
 const JAW = 0.9
 /** How fast a simulated mouth opens or closes, full travel per second. */
 const JAW_SPEED = 9
+/** Half the shoulder width and the bones, in frame heights, for a person of size 1. */
+const HALF_SHOULDER = 0.085
+const UPPER_ARM = 0.13
+const FOREARM = 0.12
+const THIGH = 0.19
+const SHIN = 0.16
+/** Shoulder height of a person standing (squat 0, no jump), in frame heights. */
+const SHOULDER_Y = 0.35
+/** How far a full punch brings the wrist toward the camera (MediaPipe z, about frame widths). */
+const PUSH_Z = 0.2
+
+/** The parts of a pose (pose/poseMatch order): first joint, end joint, length, and the points below the end that move along. */
+const POSE_PARTS: readonly (readonly [number, number, number, readonly number[]])[] = [
+  [LM.leftShoulder, LM.leftElbow, UPPER_ARM, [LM.leftWrist, 17, 19, 21]],
+  [LM.leftElbow, LM.leftWrist, FOREARM, [17, 19, 21]],
+  [LM.rightShoulder, LM.rightElbow, UPPER_ARM, [LM.rightWrist, 18, 20, 22]],
+  [LM.rightElbow, LM.rightWrist, FOREARM, [18, 20, 22]],
+  [LM.leftHip, LM.leftKnee, THIGH, [LM.leftAnkle, 29, LM.leftFootIndex]],
+  [LM.leftKnee, LM.leftAnkle, SHIN, [29, LM.leftFootIndex]],
+  [LM.rightHip, LM.rightKnee, THIGH, [LM.rightAnkle, 30, LM.rightFootIndex]],
+  [LM.rightKnee, LM.rightAnkle, SHIN, [30, LM.rightFootIndex]]
+]
 
 const BONES: [number, number][] = [
   [LM.leftShoulder, LM.leftElbow], [LM.leftElbow, LM.leftWrist],
@@ -113,6 +150,8 @@ export class SimVision implements VisionSource {
   private readonly keys = new Set<string>()
   private readonly jumpStart: number[] = []
   private readonly auto: boolean
+  /** The game picked last on the menu (its data-mode), for its own move with `?sim=auto`. */
+  private game = ''
   people: SimPerson[] = []
   /** Simulated hands, only while a game that needs hands runs. */
   hands: SimHand[] = []
@@ -142,6 +181,11 @@ export class SimVision implements VisionSource {
       this.keys.delete(key)
       this.closeMouth(key, false)
     })
+    // The game a menu card (or the daily card) starts
+    document.addEventListener('click', (e) => {
+      const card = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-mode]') : null
+      if (card?.dataset.mode) this.game = card.dataset.mode
+    }, true)
     window.addEventListener('mousedown', (e) => { if (e.button === 0 && this.hands[0]) this.hands[0].open = 0 })
     window.addEventListener('mouseup', (e) => { if (e.button === 0 && this.hands[0]) this.hands[0].open = 1 })
     window.addEventListener('mousemove', (e) => {
@@ -220,11 +264,17 @@ export class SimVision implements VisionSource {
     if (now - (this.jumpStart[i] ?? -Infinity) > JUMP_MS) this.jumpStart[i] = now
   }
 
+  /** Ends a jump of person i at once. */
+  land(i: number): void {
+    this.jumpStart[i] = -Infinity
+  }
+
   private tick(now: number): void {
     this.moveHands(now)
     this.people.forEach((person, i) => {
       if (this.auto) {
-        this.animate(person, i, now)
+        const move = MOVES[this.game]
+        if (!move?.(this, person, i, now)) this.animate(person, i, now)
       } else if (CONTROLS[i]) { // Only players 1 and 2 have keys; more people stand still
         const c = CONTROLS[i]
         if (this.keys.has(c.left)) person.x -= MOVE_PER_FRAME
@@ -258,6 +308,8 @@ export class SimVision implements VisionSource {
       for (const p of lm) {
         p.x = (p.x - crop.x) / crop.w
         p.y = (p.y - crop.y) / crop.h
+        // Depth has about the scale of x, as with the pose model on the view
+        p.z /= crop.w
       }
     }
     const frame = this.frames.build(skeletons, now)
@@ -358,10 +410,16 @@ export class SimVision implements VisionSource {
     ctx.restore()
   }
 
+  /** Where person i stands when nobody moves them: the middle, or side by side. */
+  home(i: number): number {
+    return this.people.length === 1 ? 0.5 : 0.3 + 0.4 * i
+  }
+
   /** `?sim=auto`: sway, wave, jump every few seconds and squat now and then. */
-  private animate(person: SimPerson, i: number, now: number): void {
+  animate(person: SimPerson, i: number, now: number): void {
+    rest(person)
     const t = now / 1000 + i * 1.7
-    const home = this.people.length === 1 ? 0.5 : 0.3 + 0.4 * i
+    const home = this.home(i)
     person.x = home + Math.sin(t * 0.9) * (this.people.length === 1 ? 0.3 : 0.12)
     person.leftArm = 1.6 + Math.sin(t * 2.1) * 1.3
     person.rightArm = 1.6 + Math.sin(t * 2.1 + 2) * 1.3
@@ -441,7 +499,7 @@ function skeleton(person: SimPerson): Landmark[] {
   const lm: Landmark[] = Array.from({ length: LANDMARK_COUNT }, () => ({ x: 0, y: 0, z: 0, visibility: 1 }))
   const set = (index: number, x: number, y: number) => { lm[index].x = x; lm[index].y = y }
   const cx = person.x
-  const hipY = 0.6 + person.squat * 0.14 - person.lift
+  const hipY = SHOULDER_Y + 0.25 + person.squat * 0.14 - person.lift
   const shoulderY = hipY - 0.25
   const noseY = shoulderY - 0.11
 
@@ -454,18 +512,18 @@ function skeleton(person: SimPerson): Landmark[] {
 
   for (const side of [-1, 1] as const) {
     const left = side === -1
-    const shoulder = { x: cx + (side * 0.085) / ASPECT, y: shoulderY }
+    const shoulder = { x: cx + (side * HALF_SHOULDER) / ASPECT, y: shoulderY }
     set(left ? LM.leftShoulder : LM.rightShoulder, shoulder.x, shoulder.y)
 
     const angle = left ? person.leftArm : person.rightArm
     const pinned = left ? person.leftHand : person.rightHand
     let elbow = {
-      x: shoulder.x + (side * Math.sin(angle) * 0.13) / ASPECT,
-      y: shoulder.y + Math.cos(angle) * 0.13
+      x: shoulder.x + (side * Math.sin(angle) * UPPER_ARM) / ASPECT,
+      y: shoulder.y + Math.cos(angle) * UPPER_ARM
     }
     let wrist = {
-      x: elbow.x + (side * Math.sin(angle + 0.2) * 0.12) / ASPECT,
-      y: elbow.y + Math.cos(angle + 0.2) * 0.12
+      x: elbow.x + (side * Math.sin(angle + 0.2) * FOREARM) / ASPECT,
+      y: elbow.y + Math.cos(angle + 0.2) * FOREARM
     }
     if (pinned) {
       wrist = pinned
@@ -480,7 +538,7 @@ function skeleton(person: SimPerson): Landmark[] {
 
     const hip = { x: cx + (side * 0.06) / ASPECT, y: hipY }
     const kneeOut = 0.03 + person.squat * 0.07
-    const knee = { x: hip.x + (side * kneeOut) / ASPECT, y: hip.y + 0.19 - person.squat * 0.08 }
+    const knee = { x: hip.x + (side * kneeOut) / ASPECT, y: hip.y + THIGH - person.squat * 0.08 }
     const ankle = { x: hip.x + (side * 0.025) / ASPECT, y: 0.95 - person.lift }
     set(left ? LM.leftHip : LM.rightHip, hip.x, hip.y)
     set(left ? LM.leftKnee : LM.rightKnee, knee.x, knee.y)
@@ -488,6 +546,40 @@ function skeleton(person: SimPerson): Landmark[] {
     set(left ? 29 : 30, ankle.x, ankle.y + 0.015)
     set(left ? LM.leftFootIndex : LM.rightFootIndex, ankle.x + (side * 0.03) / ASPECT, ankle.y + 0.02)
   }
+  // Running on the spot: a lifted knee comes up and forward, its foot off the floor
+  for (const side of [-1, 1] as const) {
+    const lift = (side === -1 ? person.leftKnee : person.rightKnee) ?? 0
+    if (lift <= 0) continue
+    const [hip, knee, ankle, heel, toe] = side === -1
+      ? [LM.leftHip, LM.leftKnee, LM.leftAnkle, 29, LM.leftFootIndex]
+      : [LM.rightHip, LM.rightKnee, LM.rightAnkle, 30, LM.rightFootIndex]
+    set(knee, lm[knee].x, lm[hip].y + (THIGH - person.squat * 0.08) * (1 - 0.7 * lift))
+    for (const index of [ankle, heel, toe]) lm[index].y -= 0.1 * lift
+  }
+
+  // A pose: each part takes its angle (0 points down, PI / 2 to the right of the screen)
+  const pose = person.pose
+  if (pose) {
+    POSE_PARTS.forEach(([from, to, length, below], k) => {
+      if (Number.isNaN(pose[k])) return
+      const x = lm[from].x + (Math.sin(pose[k]) * length) / ASPECT
+      const y = lm[from].y + Math.cos(pose[k]) * length
+      const dx = x - lm[to].x
+      const dy = y - lm[to].y
+      set(to, x, y)
+      for (const index of below) set(index, lm[index].x + dx, lm[index].y + dy)
+    })
+  }
+
+  // A punch: the wrist (and half as much the elbow) comes toward the camera
+  for (const side of [-1, 1] as const) {
+    const push = (side === -1 ? person.leftPush : person.rightPush) ?? 0
+    if (push === 0) continue
+    const z = -push * PUSH_Z
+    for (const index of side === -1 ? [LM.leftWrist, 17, 19, 21] : [LM.rightWrist, 18, 20, 22]) lm[index].z = z
+    lm[side === -1 ? LM.leftElbow : LM.rightElbow].z = z / 2
+  }
+
   // Farther away: smaller around the point between the feet
   if (person.size !== 1) {
     for (const p of lm) {
@@ -496,4 +588,183 @@ function skeleton(person: SimPerson): Landmark[] {
     }
   }
   return lm
+}
+
+/** Back to just standing: no pinned hands, lifted knees, punches or pose. */
+function rest(person: SimPerson): void {
+  person.leftHand = person.rightHand = null
+  person.leftKnee = person.rightKnee = 0
+  person.leftPush = person.rightPush = 0
+  person.pose = null
+}
+
+/**
+ * A point by the body, in mirrored camera coordinates, for a person of size 1 who does not jump
+ * or squat: `x` shoulder widths right of the body middle on screen, `y` below the shoulders.
+ */
+function bodyPoint(person: SimPerson, x: number, y: number): { x: number; y: number } {
+  return { x: person.x + (x * 2 * HALF_SHOULDER) / ASPECT, y: SHOULDER_Y + y * 2 * HALF_SHOULDER }
+}
+
+/** The point `k` (0-1, clamped) of the way from a to b. */
+function between(a: { x: number; y: number }, b: { x: number; y: number }, k: number): { x: number; y: number } {
+  const t = Math.max(0, Math.min(1, k))
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+}
+
+/**
+ * The main move of one game with `?sim=auto`, for person i: it sets the person for this frame.
+ * False: the game is not ready for it, and the person moves as usual this frame.
+ */
+type Move = (sim: SimVision, person: SimPerson, i: number, now: number) => boolean
+
+/** Stands at home with the arms down, for a move that sets only what it needs. */
+function stand(sim: SimVision, person: SimPerson, i: number): void {
+  rest(person)
+  person.x = sim.home(i)
+  person.squat = 0
+  person.leftArm = person.rightArm = 0.25
+}
+
+/** Bow Hero (archery/BowInput): one draw and shot each BOW_MS. */
+const BOW_MS = 3200
+
+/**
+ * Bow Hero: the left arm holds the bow out to the side; the right hand comes to the bow to nock
+ * an arrow, pulls back to the anchor by the cheek, holds still, and drops to let go.
+ */
+const bow: Move = (sim, person, i, now) => {
+  stand(sim, person, i)
+  const t = now % BOW_MS
+  const down = bodyPoint(person, 0.35, 0.9)
+  const nock = bodyPoint(person, -1.45, -0.15)
+  // By the cheek on the pull side: 0.4 shoulder widths in from the right shoulder, a little up
+  const anchor = bodyPoint(person, 0.1, -0.2)
+  const dropped = bodyPoint(person, 0.1, 0.55)
+  person.leftHand = bodyPoint(person, -1.85, -0.15)
+  person.rightHand = t < 500 ? down
+    : t < 900 ? between(down, nock, (t - 500) / 400)
+      : t < 1600 ? between(nock, anchor, (t - 900) / 700)
+        : t < 2200 ? anchor
+          : t < 2300 ? between(anchor, dropped, (t - 2200) / 100)
+            : between(dropped, down, (t - 2300) / 900)
+  return true
+}
+
+/** Robot Boxing (boxing/PunchInput): one punch each PUNCH_MS, left and right hand in turn. */
+const PUNCH_MS = 500
+/** Where the punches go, in body points: the robot's face and body, on the left and the right. */
+const PUNCH_TARGETS: readonly (readonly [number, number])[] = [[-0.13, -0.25], [0.13, -0.25], [-0.13, 0.55], [0.13, 0.55]]
+
+/**
+ * Robot Boxing: the guard by the chest, then punches at the robot's face and body in turn: the
+ * glove goes out and toward the camera, as a real punch at the screen does.
+ */
+const punch: Move = (sim, person, i, now) => {
+  stand(sim, person, i)
+  const guard = [bodyPoint(person, -0.35, 0.05), bodyPoint(person, 0.35, 0.05)]
+  person.leftHand = guard[0]
+  person.rightHand = guard[1]
+  const n = Math.floor(now / PUNCH_MS)
+  const t = now % PUNCH_MS
+  const [x, y] = PUNCH_TARGETS[n % PUNCH_TARGETS.length]
+  const side = x < 0 ? 0 : 1
+  const target = bodyPoint(person, x, y)
+  const push = t < 110 ? t / 110 : t < 260 ? 1 : Math.max(0, 1 - (t - 260) / 200)
+  const hand = t < 110 ? between(guard[side], target, t / 110) : between(guard[side], target, push)
+  if (side === 0) {
+    person.leftHand = hand
+    person.leftPush = push
+  } else {
+    person.rightHand = hand
+    person.rightPush = push
+  }
+  return true
+}
+
+/** The copied pose of each person, reused every frame. */
+const COPIES = Array.from({ length: 4 }, () => new Float32Array(PART_COUNT))
+
+/**
+ * Copy the Coach and Copy Cat (mirror): while it is this person's turn to copy, take the frozen
+ * pose of the coach or the leader. The rest of the time move as usual, also as the leader.
+ */
+const copyPose: Move = (sim, person, i, now) => {
+  const game = window.mirror
+  if (!game || game.phase !== 'copy' || game.copier !== i || !COPIES[i]) return false
+  sim.animate(person, i, now)
+  person.x = sim.home(i)
+  person.squat = 0
+  const { angle, ok } = game.frozenAngles
+  const copy = COPIES[i]
+  for (let k = 0; k < PART_COUNT; k++) copy[k] = ok[k] ? angle[k] : NaN
+  person.pose = copy
+  return true
+}
+
+/** Sports Day: steps a second while running on the spot (the most that counts is 4.4). */
+const RUN_STEPS = 3.6
+
+/**
+ * Sports Day: stand still until the start, then run on the spot, knees up; in the last meters
+ * before the line jump (long jump) or swing the right hand up over the head (javelin).
+ */
+const athlete: Move = (sim, person, i, now) => {
+  const game = window.sportsday
+  if (!game) return false
+  stand(sim, person, i)
+  if (game.phase !== 'run') return true
+  const step = Math.sin((now / 1000) * RUN_STEPS * Math.PI)
+  person.leftKnee = Math.max(0, step)
+  person.rightKnee = Math.max(0, -step)
+  const event = game.current
+  const zone = event.runway - event.zone
+  if (event.id === 'longjump') {
+    if (game.distance >= zone + 1.2) sim.jump(i, now)
+  } else if (game.distance >= zone + 1) {
+    person.rightHand = bodyPoint(person, 0.6, -1.4)
+  }
+  return true
+}
+
+/** Bowling (bowling/swing): one swing each BOWL_MS while it is this person's turn to bowl. */
+const BOWL_MS = 3000
+/** Swing angle at the back and at the front of the swing, in push units (about 50°). */
+const BOWL_SWING = 0.8
+
+/**
+ * Bowling: on this person's turn, the right arm hangs still, swings back (away from the camera
+ * and a little up) and then forward through the bottom: an underarm roll.
+ */
+const bowl: Move = (sim, person, i, now) => {
+  const game = window.bowling
+  if (!game || game.phase !== 'aim' || game.active !== i) return false
+  stand(sim, person, i)
+  const t = now % BOWL_MS
+  const swing = t < 1400 ? 0
+    : t < 1800 ? -BOWL_SWING * ((t - 1400) / 400)
+      : t < 2300 ? BOWL_SWING * (-1 + (2 * (t - 1800)) / 500)
+        : BOWL_SWING * Math.max(0, 1 - (t - 2300) / 500)
+  person.rightPush = swing
+  person.rightArm = 0.25 + Math.abs(swing) * 0.6
+  return true
+}
+
+/** Freeze Dance: dance as usual, and hold still from the moment the music stops. */
+const freeze: Move = (sim, _person, i) => {
+  if (window.freeze?.phase !== 'freeze') return false
+  sim.land(i)
+  return true
+}
+
+/** Games whose main move the usual `?sim=auto` moves do not do, by their id (data-mode). */
+const MOVES: Readonly<Record<string, Move>> = {
+  archery: bow,
+  boxing: punch,
+  bowling: bowl,
+  'bowling-solo': bowl,
+  freeze,
+  mirror: copyPose,
+  'mirror-solo': copyPose,
+  sportsday: athlete
 }

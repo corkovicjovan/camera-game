@@ -1,6 +1,6 @@
 import { BP } from '../../game/bodyPoints'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { displayMode, drawPlayer } from '../../renderer/player'
 import { preloadArt, Scene } from '../../game/art'
 import { createLayer, drawLayer, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
@@ -11,6 +11,13 @@ const CONFETTI = ['#FF5D8F', '#FFC93C', '#3DDC97', '#5EC8F2', '#B57BFF', '#FF7A5
 const MAX_PARTICLES = 220
 /** A hand this fast (px per 60 Hz frame) blows soap bubbles. */
 const BUBBLE_SPEED = 6
+/**
+ * How much the players show over the picture, while wiping and while the found picture shows:
+ * faint, so the picture stays the star. The robots of Avatar mode are thin parts with the
+ * picture between them, and at the alpha of a silhouette they are hard to see, so they get more.
+ */
+const PLAYER_ALPHA = { wipe: 0.45, reveal: 0.25 }
+const ROBOT_ALPHA = { wipe: 0.7, reveal: 0.35 }
 
 type Kind = 'bubble' | 'confetti' | 'sparkle'
 
@@ -116,7 +123,8 @@ export class WipeRenderer {
 
     // The player, faint, so the picture stays the star
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    ctx.globalAlpha = state.phase === 'reveal' ? 0.25 : 0.45
+    const look = displayMode() === 'avatar' ? ROBOT_ALPHA : PLAYER_ALPHA
+    ctx.globalAlpha = state.phase === 'reveal' ? look.reveal : look.wipe
     drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
     ctx.globalAlpha = 1
 

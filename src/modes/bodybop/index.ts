@@ -4,6 +4,7 @@ import { BodyBopRenderer, PART_COLORS } from './BodyBopRenderer'
 import { BodyBopState, type BodyBopEvents } from './BodyBopState'
 import { playBoing, playCall, playCombo, playFizz, playPop, playTick } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [8, 18, 30]
@@ -69,6 +70,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         renderer.clearEffects()
+        simProgress('bubbles popped', 1, () => state.pops)
       },
 
       onPose(frame, now) {

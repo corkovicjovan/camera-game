@@ -3,6 +3,7 @@ import { ArcheryRenderer } from './ArcheryRenderer'
 import { ArcheryState } from './ArcheryState'
 import { ArcherySounds } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 declare global {
   interface Window {
@@ -32,6 +33,7 @@ export const mode: ModeDefinition = {
 
       reset() {
         state.reset(context.level)
+        simProgress('arrows shot', 1, () => state.shots)
       },
 
       calibrated([profile]) {

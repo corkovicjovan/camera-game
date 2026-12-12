@@ -4,6 +4,7 @@ import { FREEZE_POINTS, FreezeState, ROUNDS, type FreezeEvents } from './FreezeS
 import { FreezeSounds } from './sounds'
 import { playerName } from '../../i18n'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 declare global {
   interface Window {
@@ -79,6 +80,7 @@ export const mode: ModeDefinition = {
         state.reset(context.level)
         sounds.stopDrums()
         renderer.clearEffects()
+        simProgress('freezes held', 1, () => state.players.reduce((n, p) => n + p.held, 0))
       },
 
       onPose(frame, now) {

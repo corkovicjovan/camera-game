@@ -6,6 +6,14 @@ import {
 } from './sounds'
 import { playerName } from '../../i18n'
 import { t } from './text'
+import { simProgress } from '../progress'
+
+declare global {
+  interface Window {
+    /** The running Copy Cat or Copy the Coach rules, in the simulator (`?sim`), for the simulator and test scripts. */
+    mirror?: MirrorState
+  }
+}
 
 /**
  * Stars on the game-over panel, by the winner's score out of the most possible: a great copy
@@ -80,6 +88,9 @@ function createMirror(context: ModeContext, solo: boolean): ModeInstance {
       state.reset(context.level)
       renderer.clearEffects()
       greats = 0
+      // Both mirror modes exist from the start; the handle points at the one that runs
+      if (window.sim) window.mirror = state
+      simProgress('great copies', 1, () => greats)
     },
 
     onPose(frame, now) {

@@ -4,6 +4,7 @@ import { EVENTS, SportsState, type EventId, type SportsEvents } from './SportsSt
 import { playLand, playStep, playTakeoff, playWhistle } from './sounds'
 import { formatNumber } from '../../i18n'
 import { eventName, t } from './text'
+import { simProgress } from '../progress'
 
 const INTROS: Record<EventId, string> = {
   longjump: 'Long jump! Run on the spot, then jump in the yellow zone!',
@@ -60,6 +61,8 @@ export const mode: ModeDefinition = {
 
       reset() {
         state.reset(context.level)
+        // A run-up and a jump at the board, not the hop of a kid who only jogs
+        simProgress('long jump (m)', EVENTS[0].medals[0], () => state.roundBest(0))
       },
 
       onPose(frame, now) {

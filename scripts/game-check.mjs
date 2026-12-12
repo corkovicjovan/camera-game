@@ -14,8 +14,15 @@
 // The first start of each game opens its tutorial by itself: the check fails when it does not
 // open, when the round starts under it, or when Skip does not close it.
 //
-// Set SHOT to a folder to save three screenshots of each game: <id>-tutorial.png of the
-// tutorial, <id>.png after 3 s of play, and <id>-slow.png after the slow frames.
+// Then it waits for the main action of the game: arrows shot, punches landed, poses copied, a
+// long jump of a fair length (`window.progress`, see src/modes/progress.ts). The check fails
+// when the simulated players cannot do it within MAIN_MS of play, so a game whose main move
+// the simulator (src/vision/SimVision.ts) cannot do is noticed.
+//
+// Set SHOT to a folder to save four screenshots of each game: <id>-tutorial.png of the
+// tutorial, <id>.png after 3 s of play, <id>-slow.png after the slow frames, and <id>-main.png
+// once the main action happened.
+// Set LOOK to camera, shadow or avatar to play in that display mode (default: the first one).
 // Set CHROME to use another browser binary (default: Google Chrome in /Applications).
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -32,6 +39,9 @@ const COUNTDOWN_MS = 3000
 /** The game tutorial shows this long before Skip; the simulated players are in view meanwhile. */
 const TUTORIAL_WAIT_MS = 2500
 const START_TIMEOUT_MS = 30000
+/** The main action of the game must happen this soon after the start of play. */
+const MAIN_MS = 45000
+const MAIN_POLL_MS = 500
 /** The check looks this many times, this far apart; one frame with a full picture passes. */
 const LOOKS = 3
 const LOOK_GAP_MS = 300
@@ -50,6 +60,7 @@ if (!existsSync(join(root, 'dist', 'index.html'))) {
 }
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+const round = (value) => Math.round(value * 100) / 100
 const freePort = () => new Promise((resolve, reject) => {
   const server = createServer().listen(0, '127.0.0.1', () => {
     const { port } = server.address()
@@ -176,6 +187,19 @@ try {
     const { data } = await send('Page.captureScreenshot', { format: 'png' })
     writeFileSync(join(process.env.SHOT, name), Buffer.from(data, 'base64'))
   }
+  /** Waits until the main-action signal of the game reaches its goal; returns the signal. */
+  const mainAction = async (playStart) => {
+    for (;;) {
+      const progress = await evaluate('window.progress?.() ?? null')
+      if (errors.length) throw new Error('the page has an uncaught error')
+      if (!progress) throw new Error('the game sets no main-action signal (window.progress, see src/modes/progress.ts)')
+      if (progress.value >= progress.goal) return progress
+      if (Date.now() - playStart > MAIN_MS) {
+        throw new Error(`the main action never happened in ${MAIN_MS / 1000} s of play: ${progress.what} ${round(progress.value)}, needs ${progress.goal}`)
+      }
+      await sleep(MAIN_POLL_MS)
+    }
+  }
   const until = async (expression, ms, what) => {
     const end = Date.now() + ms
     while (!(await evaluate(`!!(${expression})`))) {
@@ -199,7 +223,7 @@ try {
     errors.length = 0
     try {
       // A fresh menu for each game
-      await send('Page.navigate', { url: `http://127.0.0.1:${port}/?sim=auto` })
+      await send('Page.navigate', { url: `http://127.0.0.1:${port}/?sim=auto${process.env.LOOK ? `&display=${process.env.LOOK}` : ''}` })
       await until(`document.querySelector('[data-mode="${id}"]')`, START_TIMEOUT_MS, `no menu card [data-mode="${id}"]`)
       // The app tour opens by itself on the first visit
       await sleep(500)
@@ -221,6 +245,7 @@ try {
       await until(`document.querySelector('.calib-skip') || document.querySelector('.hint')?.textContent === '3'`, START_TIMEOUT_MS, 'no countdown')
       await evaluate(`document.querySelector('.calib-skip')?.click()`)
       await until(`document.querySelector('.hint')?.textContent === '3'`, START_TIMEOUT_MS, 'no countdown')
+      const playStart = Date.now() + COUNTDOWN_MS
       await sleep(COUNTDOWN_MS + PLAY_MS)
       const playing = await look(`after ${PLAY_MS / 1000} s of play`)
       await shot(`${id}.png`)
@@ -230,7 +255,9 @@ try {
       await shot(`${id}-slow.png`)
       const slowed = await look(`after ${SLOW_PLAY_MS / 1000} s of slow frames`)
       await evaluate('window.slowFrames = false')
-      console.log(`game-check: ok   ${id} (${((Date.now() - start) / 1000).toFixed(1)} s; most common color: ${playing}% of the play area, ${slowed}% with slow frames)`)
+      const main = await mainAction(playStart)
+      await shot(`${id}-main.png`)
+      console.log(`game-check: ok   ${id} (${((Date.now() - start) / 1000).toFixed(1)} s; most common color: ${playing}% of the play area, ${slowed}% with slow frames; ${main.what}: ${round(main.value)} after ${((Date.now() - playStart) / 1000).toFixed(0)} s of play)`)
     } catch (error) {
       failed++
       console.error(`game-check: FAIL ${id}: ${error.message}`)

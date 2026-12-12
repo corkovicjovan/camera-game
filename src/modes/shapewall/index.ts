@@ -4,6 +4,7 @@ import { POINTS, ShapeWallState, TIPS, type ShapeWallEvents } from './ShapeWallS
 import { playBonk, playClose, playCount, playFitting, playPass, playWall } from './sounds'
 import { playerName } from '../../i18n'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 declare global {
   interface Window {
@@ -80,6 +81,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         renderer.clearEffects()
+        simProgress('walls fit through', 1, () => state.players.reduce((n, p) => n + p.fits, 0))
       },
 
       onPose(frame, now) {

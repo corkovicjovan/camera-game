@@ -234,6 +234,11 @@ export class DanceGame {
     this.coachAngles.set(REST.angles)
   }
 
+  /** Moves judged Good or Perfect this round. */
+  get goodMoves(): number {
+    return this.counts[0] + this.counts[1]
+  }
+
   // ---------------------------------------------------------------- shell hooks
 
   resize(view: Viewport): void {

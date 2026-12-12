@@ -3,6 +3,7 @@ import { SliceRenderer } from './SliceRenderer'
 import { SliceState } from './SliceState'
 import { SliceSounds } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 export const mode: ModeDefinition = {
   create(context) {
@@ -24,6 +25,7 @@ export const mode: ModeDefinition = {
 
       reset() {
         state.reset(context.level)
+        simProgress('fruit sliced', 1, () => state.sliced)
       },
 
       onPose({ players: [person] }, now) {

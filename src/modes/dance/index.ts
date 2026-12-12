@@ -1,5 +1,6 @@
 import type { ModeDefinition } from '../types'
 import { DanceGame } from './DanceGame'
+import { simProgress } from '../progress'
 
 declare global {
   interface Window {
@@ -15,7 +16,10 @@ export const mode: ModeDefinition = {
     if (new URLSearchParams(location.search).has('sim')) window.dance = game
     return {
       resize: (view) => game.resize(view),
-      reset: () => game.reset(context.level),
+      reset: () => {
+        game.reset(context.level)
+        simProgress('moves danced Good or Perfect', 1, () => game.goodMoves)
+      },
       onPose: ({ players: [person] }) => { if (person) game.onPose(person.landmarks) },
       update: (deltaTime, now) => game.update(deltaTime, now),
       render: (now, debug) => game.render(now, debug)

@@ -3,6 +3,7 @@ import { GoalieRenderer } from './GoalieRenderer'
 import { GoalieState, type GoalieEvents } from './GoalieState'
 import { playAim, playCombo, playGoal, playKick, playSave, playTick } from './sounds'
 import { t } from './text'
+import { simProgress } from '../progress'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [6, 12, 20]
@@ -73,6 +74,7 @@ export const mode: ModeDefinition = {
       reset() {
         state.reset(context.level)
         renderer.clearEffects()
+        simProgress('saves', 1, () => state.saves)
       },
 
       onPose(frame, now) {
