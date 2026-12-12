@@ -16,7 +16,7 @@ The menu always shows all games. The difficulty does not change the menu. Each p
 
 Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
+1 player: Catch the Stars, Star Rush, Window Wipe, Peekaboo (a friend can join), Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party, Rock Paper Scissors Duel.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race), Solo Bowling (Bowling Party) and Rock Paper Scissors (Rock Paper Scissors Duel). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -31,6 +31,13 @@ Catch the Stars with a clock: catch as many stars as you can in 90 seconds. The 
 
 ### Window Wipe
 Made for the youngest players, ages 3 to 5. Fog or mud covers the window, and a picture hides behind it. Wipe the window with your hands and arms. Each hand is a sponge, and big arm circles clean the most. When the window is clean enough, the rest of the dirt melts away and the voice names the picture: a puppy, a robot, a fish and more. A round has 5 pictures. The game has no fail and no timer. If a kid stops wiping, the picture shows by itself after a short time. A grown-up or a friend can wipe too.
+
+### Peekaboo
+Made for the youngest players, ages 3 to 5. A chick plays peekaboo with the kid. The kid hides the face behind the hands. The chick loses the kid, says "Where did you go?" and looks all around. The kid opens the hands, and the chick finds them: it laughs, stars fly out of the kid's face, and a surprise pops up (a puppy, balloons, the cats or falling hearts). The stars at the top count the peekaboos: 5 on Easy, 6 on Normal and 8 on Hard. The game has no fail, no timer and no best score. If the kid does not hide, the chick asks again after a while.
+
+A second kid can join. Then the chick plays with each kid in turn, says the name of the kid ("Pink, hide your face!"), and an arrow in the color of the kid shows over the head. If one kid walks away, the chick plays with the other one.
+
+The game uses the pose model and the MediaPipe face model (see [Tracking Performance](#tracking-performance)). Hiding means: the camera sees the kid, at least one hand (Easy) or both hands (Normal, Hard) are at the face, and the face model finds no face. A kid who walks out of the picture is not hiding. The hide must last 0.35 to 0.6 s (by level), so a face that the model misses for a frame or two does not count. The kid is found when the face shows for 0.15 s, or when the hands are away from the face for 0.7 s, also if the face model does not find the face (for example in bad light). The numbers are in `src/modes/peekaboo/levels.ts` and `src/modes/peekaboo/PeekabooState.ts`.
 
 ### Magic Playroom
 Made for the youngest players, ages 3 to 6. The game has no score, no fail and no end. Three painted scenes play with your body. In the snow park, snow falls and piles up on your head, shoulders and arms. Shake, and the snow flies off. In the forest, leaves fall and your hands blow them away. Your feet kick up the leaves on the floor. Hold a hand still, and a butterfly lands on it. In space, bubbles float up, and each bubble sings a note when you pop it with any part of your body. Your hands leave a trail of stars. A new scene comes every 60 seconds, or when someone holds both hands up over the head. Up to 4 kids can play together. Press Back when you are done. The game has no score and no Easy or Hard on purpose, because it is free play for the youngest kids.
@@ -180,6 +187,7 @@ Run `npm run check:game -- <game id>` after `npm run build` to check that a game
 |--------|-------------|
 | Catch (Stars) | Move your body left or right under the falling stars |
 | Wipe (Window Wipe) | Move your hands and arms over the window, like with a sponge |
+| Hide and peek (Peekaboo) | Cover your face with your hands, then open them |
 | Change lane (Metro Dash) | Step left or right. Arms only: lean to the side |
 | Jump (Metro Dash) | Jump up, or raise both hands above your head |
 | Duck (Metro Dash) | Squat down. Arms only: both hands down, or bend down |
@@ -282,6 +290,7 @@ With the switch on, the find hint, the "nobody" hint, the edge hints and the cal
 |------|--------|--------------------------|
 | Catch the Stars, Star Rush | adapted | The catcher follows a lean of the shoulders, with extra gain: a lean of about 0.6 torso lengths reaches an edge. |
 | Window Wipe | chair | Nothing. The auto-reveal helps a kid who cannot reach the corners. |
+| Peekaboo | chair | Nothing. |
 | Magic Playroom | chair | Nothing. The hands can make every effect. |
 | Metro Dash | adapted | Arms mode for the whole round: lean to change lanes, both hands up to jump, both hands down to duck. The hints and missions say "Hands up!" and "Hands down!". |
 | Robot Boxing | chair | Nothing. Block or lean away with the upper body. |
@@ -472,6 +481,8 @@ Some games need a main move that the usual sway and wave do not make. With `?sim
 
 Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. Hold 1, 2, 3 or 4 to give hand 1 a fist, an open palm, a V (Victory) or a thumbs up, as the gesture model names them. In the console, `sim.hands[i].gesture = 'Victory'` does the same. With `?sim=auto`, the hands show a fist, an open palm and a V in turn, so Rock Paper Scissors plays by itself. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
 
+Games that use faces (Peekaboo) get a face on each stick figure. When both wrists of a figure are at its face, the face is hidden, as hands in front of a real face hide it. Hold H to put the hands of player 1 on the face. With `?sim=auto`, each figure in Peekaboo hides its face for 2 s and then peeks out, so the game plays by itself. In the console, `peekaboo` holds the game rules.
+
 In `?sim`, the calibration steps work with the stick figure: set `sim.people[0].leftArm` and `rightArm` to `Math.PI / 2` for the T, to `Math.PI` to reach up, and change `rightArm` back and forth to swing.
 
 In Freeze Dance, `freeze` holds the game: `freeze.phase` (`'dance'`, `'freeze'`, `'result'` or `'over'`) and `freeze.players` (lives, points, motion and wobble of each player). For example, `freeze.players[0].lives = 1` ends the game at the next move.
@@ -536,6 +547,8 @@ The Lite profile makes each frame cheaper. The pose model looks only for the pla
 
 Lite turns on by itself when the device is slow. That is the case when the pose model runs on the CPU (the GPU could not start), or when the pose rate stays under 15 Hz for 8 seconds while the loop skips camera frames. The change applies at the next game start, so a running round does not change. The browser saves the finding, so the next visit starts in Lite. Room setup and the Camera section of Settings have a "Lite" switch, and a choice by hand stays. The `?stats` line "Lite profile" shows the state and the reason, and `numPoses` shows how many people the model looks for. Add `?lite=1` or `?lite=0` to the address to force it for one page load. The code is in `src/vision/lite.ts`.
 
+Games that use faces (Peekaboo) also run the MediaPipe face model (BlazeFace short range, `src/pose/FaceDetector.ts`). This model is made for faces near a selfie camera, so a small kid 1 to 2 m away has too small a face for it. Thus the game cuts the head of each person out of the picture of the pose model first, with the nose, the ears and the shoulders: a square of 3 head widths, drawn 192 pixels wide (`headCrop` in `src/pose/faces.ts`). Then the model runs on each head cut. So each face belongs to a person, and a person who walks out has no face. Only these games download and run the face model. The faces stay in memory (see PRIVACY.md). The cost of the face model was not measured on a device yet.
+
 Games that use hands (Puppet Show, Rock Paper Scissors) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. The hand model is the MediaPipe Gesture Recognizer. It gives the same 21 hand points and hand side as the MediaPipe Hand Landmarker, and also a gesture for each hand, for example `Closed_Fist`, `Open_Palm`, `Victory` or `Thumb_Up` (`src/pose/gestures.ts`). Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model. In Camera mode, it cuts the hands out of the camera picture with shapes drawn from the hand points, and shows them behind the puppets over the forest scene, not the room. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz. These numbers are from the Hand Landmarker, before the swap to the Gesture Recognizer. The model file of the Gesture Recognizer holds the same hand landmark model (the same SHA-256), the same hand detector (its file differs only in 2 bytes of a packed metadata file), and a small gesture classifier. Google gives 0 to 9 ms more per frame on a Pixel 6 for the gesture step. It is not measured in this game yet.
 
 To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
@@ -556,6 +569,7 @@ src/
 │   ├── stars/      # Catch the Stars
 │   ├── stars-rush/ # Star Rush: the 90 s menu entry of Catch the Stars
 │   ├── windowwipe/ # Window Wipe
+│   ├── peekaboo/   # Peekaboo: hide behind your hands, the chick finds you
 │   ├── playroom/   # Magic Playroom
 │   ├── runner/     # Metro Dash
 │   ├── boxing/     # Robot Boxing
@@ -579,7 +593,7 @@ src/
 │   ├── rps/        # Rock Paper Scissors (against the robot) and Rock Paper Scissors Duel
 │   ├── rps-duo/    # The 2-player card of Rock Paper Scissors
 │   └── *-solo/     # Solo versions: a menu card, and the solo mode of its game
-├── pose/           # MediaPipe pose detection (up to 2 people) and hand detection
+├── pose/           # MediaPipe pose detection (up to 2 people), hand detection and face detection
 ├── renderer/       # Shared drawing helpers
 ├── segmentation/   # Body silhouette extraction
 ├── vision/         # Camera + models, and the camera-free simulator

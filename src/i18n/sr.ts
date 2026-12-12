@@ -305,7 +305,7 @@ export const sr: Translation<typeof en> = {
 
   'parents.title': 'Za roditelje',
   'parents.free': 'Igra je besplatna. Nema reklama, naloga ni kupovina u igri.',
-  'parents.camera': 'Slika sa kamere nikad ne napušta ovaj uređaj. Igra pronalazi telo na slici ovde, u pregledaču. Mikrofon se nikad ne koristi.',
+  'parents.camera': 'Slika sa kamere nikad ne napušta ovaj uređaj. Igra pronalazi telo na slici ovde, u pregledaču. Neke igre pronalaze i gde je lice, samo na ovom uređaju. Igra ne čuva i ne šalje lice, i ne zna ko je osoba. Mikrofon se nikad ne koristi.',
   'parents.noRecording': 'Igra ne snima i ne čuva slike, video ni zvuk, i nigde ne šalje sliku, video ni zvuk.',
   'parents.noTracking': 'Igra nema analitiku, kod za praćenje, kolačiće ni naloge.',
   'parents.saved': 'Podešavanja, najbolji rezultati, nalepnice i profili igrača ostaju samo u ovom pregledaču. Profil je ime, boja i dve mere tela (bez slike). Obrišite podatke sajta u pregledaču da ih izbrišete.',

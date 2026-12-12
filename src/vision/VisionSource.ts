@@ -8,6 +8,8 @@ export interface VisionNeeds {
   people: number
   /** Look for up to this many hands. 0: the hand model does not load or run. */
   hands: number
+  /** Look for the face of each person. False: the face model does not load or run. */
+  faces: boolean
 }
 
 /**

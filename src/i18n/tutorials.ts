@@ -19,6 +19,10 @@ export const en = {
   'windowwipe.goal': 'A picture hides behind the foggy window.',
   'windowwipe.move': 'Wipe with your hands in big circles.',
   'windowwipe.tip': 'A grown-up or a friend can wipe too.',
+  // Peekaboo
+  'peekaboo.goal': 'Hide your face behind your hands.',
+  'peekaboo.move': 'Then open your hands and say peekaboo!',
+  'peekaboo.tip': 'A friend can play too. The chick finds you one by one.',
   // Magic Playroom
   'playroom.goal': 'Snow, leaves and bubbles play with you.',
   'playroom.move': 'Wiggle, wave and shake your whole body!',
@@ -161,6 +165,10 @@ export const sr: Translation<typeof en> = {
   'windowwipe.goal': 'Iza zamagljenog prozora krije se slika.',
   'windowwipe.move': 'Briši rukama u velikim krugovima.',
   'windowwipe.tip': 'I odrasli ili drugar mogu da brišu.',
+  // Ku-ku
+  'peekaboo.goal': 'Sakrij lice iza ruku.',
+  'peekaboo.move': 'Onda otvori ruke i reci: ku-ku!',
+  'peekaboo.tip': 'I drugar može da se igra. Pile vas nalazi jedno po jedno.',
   // Magic Playroom
   'playroom.goal': 'Sneg, lišće i mehurići se igraju s tobom.',
   'playroom.move': 'Mrdaj se, mahaj i tresi celo telo!',

@@ -48,6 +48,7 @@ intro.playroom	Magic Playroom. Snow, leaves and bubbles play with you. Move, wig
 intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win medals!	Sports Day! Run on the spot, then jump far or throw far. Win medals!
 intro.rps	Rock Paper Scissors. Rock, paper, scissors, shoot! Beat the robot.	Rock Paper Scissors! Rock, paper, scissors, shoot! Beat the robot.
 intro.rps_duo	Rock Paper Scissors Duel. Rock, paper, scissors, shoot! Beat your friend.	Rock Paper Scissors Duel! Rock, paper, scissors, shoot! Beat your friend.
+intro.peekaboo	Peekaboo. Hide behind your hands, then peek out!	Peekaboo! Hide behind your hands, then peek out!
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
 start.rotate	Turn your phone sideways, so you both fit!
@@ -89,6 +90,8 @@ find.simon	Step back so the camera sees you from head to feet. Friends can play 
 find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!
 find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.
 find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!
+find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!
+find.peekaboo.2	Stand where the camera sees your face and your hands. A friend can play too!	Where is your face? Show me your face and your hands!
 find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one hand up near the camera.
 find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.
 find.rps_duo	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Two players! Sit side by side. Blue on the left, Pink on the right. Hold up one hand each.
@@ -300,6 +303,21 @@ rps.rock_beats	Rock breaks scissors!
 rps.paper_beats	Paper covers rock!
 rps.scissors_beats	Scissors cut paper!
 over.beat_robot	You beat the robot!	Wow! You beat the robot!
+
+# Peekaboo: src/modes/peekaboo/index.ts. "Peekaboo!" and the last line are also the game-over panel.
+peek.hide	Hide your face with your hands!
+peek.hide.2	Hide your face with your hands!	Can you hide your face? Use your hands!
+peek.hide_blue	Blue, hide your face!
+peek.hide_pink	Pink, hide your face!
+peek.where	Where did you go?	Oh! Where did you go?
+peek.where.2	Where did you go?	Hmm. Where did you go?
+peek.where_blue	Where is Blue?	Hmm. Where is Blue?
+peek.where_pink	Where is Pink?	Hmm. Where is Pink?
+peek.found	Peekaboo! I see you!
+peek.found.2	Peekaboo! I see you!	Peekaboo! There you are!
+peek.found.3	Peekaboo! I see you!	Ha ha! Peekaboo! I see you!
+over.peekaboo	Peekaboo!
+over.peekaboo_game	What a great game of peekaboo!
 
 # Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
 # new bubble, so keep these short. "Your" makes the one-word lines clearer.
@@ -543,6 +561,9 @@ tutorial.stars_rush.tip	When the clock turns red, hurry up!
 tutorial.windowwipe.goal	A picture hides behind the foggy window.
 tutorial.windowwipe.move	Wipe with your hands in big circles.
 tutorial.windowwipe.tip	A grown-up or a friend can wipe too.
+tutorial.peekaboo.goal	Hide your face behind your hands.
+tutorial.peekaboo.move	Then open your hands and say peekaboo!
+tutorial.peekaboo.tip	A friend can play too. The chick finds you one by one.
 tutorial.playroom.goal	Snow, leaves and bubbles play with you.
 tutorial.playroom.move	Wiggle, wave and shake your whole body!
 tutorial.playroom.tip	Put both hands up for a new place.

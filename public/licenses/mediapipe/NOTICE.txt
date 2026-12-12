@@ -19,8 +19,10 @@ Copyright Google LLC.
    - pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
    - pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
    - gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
+   - face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite
    Model cards: https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
                 https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer
+                https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector
 
 The SHA-256 of each model file is in scripts/models.mjs of the game's repository.
 The game's own code is under the MIT license (LICENSE in the repository).

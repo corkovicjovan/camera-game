@@ -1,6 +1,7 @@
 import { HAND_POINT_COUNT, HandFrameBuilder, type RawHand } from '../pose/HandDetector'
 import type { Gesture } from '../pose/gestures'
-import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame } from '../pose/PoseDetector'
+import type { TrackedFace } from '../pose/faces'
+import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
 import { PART_COUNT } from '../pose/poseMatch'
 import { coverRect } from '../renderer/body'
 import { Framing } from './Framing'
@@ -24,6 +25,10 @@ import type { VisionNeeds, VisionSource } from './VisionSource'
  *           1 2 3 4 (hold) show a fist, an open palm, a V (Victory) or a thumbs up
  *   Hand 2: W A S D move it; Q (hold) closes its mouth
  *   `?sim=auto`: the hands also show a fist, an open palm and a V in turn.
+ *
+ * Games that need faces get a face on each stick figure. Both wrists at the face hide it, as
+ * hands in front of a real face do: hold H to put the hands of player 1 on the face.
+ *   `?sim=auto`: in Peekaboo, each player hides the face and peeks out in turn.
  */
 export interface SimPerson {
   x: number          // body center, 0-1 across the camera frame (mirrored, like landmarks)
@@ -157,7 +162,7 @@ export class SimVision implements VisionSource {
   private readonly glowCtx = context2d(this.layers.glowCanvas)
   private readonly frames = new PoseFrameBuilder()
   private readonly handFrames = new HandFrameBuilder(false)
-  private needs: VisionNeeds = { people: 1, hands: 0 }
+  private needs: VisionNeeds = { people: 1, hands: 0, faces: false }
   private readonly keys = new Set<string>()
   private readonly jumpStart: number[] = []
   private readonly auto: boolean
@@ -185,6 +190,7 @@ export class SimVision implements VisionSource {
         CONTROLS.forEach((c, i) => { if (key === c.jump) this.jump(i) })
         this.closeMouth(key, true)
         if (key in GESTURE_KEYS && this.hands[0]) this.hands[0].gesture = GESTURE_KEYS[key]
+        if (key === 'h' && this.needs.faces && this.people[0]) coverFace(this.people[0], true)
       }
       this.keys.add(key)
     })
@@ -193,6 +199,7 @@ export class SimVision implements VisionSource {
       this.keys.delete(key)
       this.closeMouth(key, false)
       if (key in GESTURE_KEYS && this.hands[0]?.gesture === GESTURE_KEYS[key]) this.hands[0].gesture = 'None' // i18n-ignore
+      if (key === 'h' && this.needs.faces && this.people[0]) coverFace(this.people[0], false)
     })
     // The game a menu card (or the daily card) starts
     document.addEventListener('click', (e) => {
@@ -331,6 +338,7 @@ export class SimVision implements VisionSource {
     // Like the camera: no pose model, no people
     if (this.needs.people === 0) frame.people = []
     if (this.needs.hands > 0) frame.hands = this.handFrames.build(hands, now)
+    if (this.needs.faces) frame.faces = frame.people.flatMap((person) => simFace(person) ?? [])
     this.onFrame(frame)
   }
 
@@ -604,6 +612,39 @@ function skeleton(person: SimPerson): Landmark[] {
   return lm
 }
 
+/** Both hands this close to the nose (in shoulder widths) hide the face of a stick figure. */
+const HIDE_REACH = 0.6
+
+/**
+ * The face of a stick figure, like the face model gives it (pose/faces): a box around the
+ * nose and the 6 face points. None when both wrists are at the face, or the nose is out of view.
+ */
+function simFace(person: TrackedPerson): TrackedFace | null {
+  const lm = person.landmarks
+  const nose = lm[LM.nose]
+  if (person.id === undefined || nose.x < 0 || nose.x > 1 || nose.y < 0 || nose.y > 1) return null
+  const shoulders = Math.hypot((lm[LM.leftShoulder].x - lm[LM.rightShoulder].x) * ASPECT, lm[LM.leftShoulder].y - lm[LM.rightShoulder].y)
+  const atFace = (wrist: Landmark) => Math.hypot((wrist.x - nose.x) * ASPECT, wrist.y - nose.y) < shoulders * HIDE_REACH
+  if (atFace(lm[LM.leftWrist]) && atFace(lm[LM.rightWrist])) return null
+  const size = shoulders * 0.5
+  return {
+    personId: person.id,
+    box: { x: nose.x - size / 2 / ASPECT, y: nose.y - size * 0.6, width: size / ASPECT, height: size * 1.1 },
+    score: 0.9,
+    points: [LM.rightEye, LM.leftEye, LM.nose, LM.nose, LM.rightEar, LM.leftEar].map((k) => ({ x: lm[k].x, y: lm[k].y }))
+  }
+}
+
+/** Puts both hands of a stick figure on its face (Peekaboo), or lets them go. */
+function coverFace(person: SimPerson, cover: boolean): void {
+  if (!cover) {
+    person.leftHand = person.rightHand = null
+    return
+  }
+  person.leftHand = bodyPoint(person, -0.12, -0.45)
+  person.rightHand = bodyPoint(person, 0.12, -0.45)
+}
+
 /** Back to just standing: no pinned hands, lifted knees, punches or pose. */
 function rest(person: SimPerson): void {
   person.leftHand = person.rightHand = null
@@ -771,8 +812,19 @@ const freeze: Move = (sim, _person, i) => {
   return true
 }
 
+/** Peekaboo: one hide and peek each PEEK_MS; the second player hides in the other half. */
+const PEEK_MS = 5000
+
+/** Peekaboo: stand still, cover the face with both hands for 2 s, then open them. */
+const peek: Move = (sim, person, i, now) => {
+  stand(sim, person, i)
+  coverFace(person, (now + i * (PEEK_MS / 2)) % PEEK_MS < 2000)
+  return true
+}
+
 /** Games whose main move the usual `?sim=auto` moves do not do, by their id (data-mode). */
 const MOVES: Readonly<Record<string, Move>> = {
+  peekaboo: peek,
   archery: bow,
   boxing: punch,
   bowling: bowl,

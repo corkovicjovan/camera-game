@@ -43,6 +43,15 @@ export const MODELS = [
     sha256: '97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482',
     license: 'Apache-2.0',
     retrieved: '2026-12-12'
+  },
+  {
+    // The face model of the game: BlazeFace short range, a box and 6 points per face
+    // (src/pose/FaceDetector.ts). The game runs it on the head of each person, cut out of the view.
+    file: 'models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+    source: `${MEDIAPIPE}face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite`,
+    sha256: 'b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
   }
 ]
 
