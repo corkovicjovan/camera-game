@@ -23,6 +23,7 @@ This test takes about 30 minutes. It checks what the simulator (`?sim`) cannot c
 - `pose 29.8 Hz`: the pose rate, poses per second.
 - `work 12.3 ms (p95 18.0)`: the time per camera frame, and the slowest 5 %.
 - `Lite profile off (auto)`: the state of the Lite profile, and why.
+- `camera settings wb continuous · exposure +0.33 EV (to +1.00) · blur off`: the camera settings that the browser accepted. `none` means that the browser offers none of them.
 
 The numbers count from the moment the page loads. Thus reload the page before each reading.
 
@@ -61,6 +62,8 @@ Use one phone. Write which phone in the table.
 13. Start Catch the Stars. The kid leans left and right. Write if the catcher reaches both screen edges, and if the lean must be too big, too small or right (C8).
 14. Start Solo Bowling. The kid makes 5 swings from the lap. Write how many balls roll (C9).
 15. Turn off "I play sitting down".
+16. Dim room (C11): open `https://camera-game.dropapp.net/?stats`. Turn off the big lights, so that only a small lamp stays on. Start Balloon Pop. The kid stands at 2.5 m for 30 seconds. Write the `exposure` part of the `camera settings` line at the start and after 30 seconds. Write if the picture flickers or pumps. Then turn the lights on again, wait 30 seconds and write the `exposure` part again. It must go back to `+0.00 EV`. Only Android phones show `exposure`.
+17. Blur note (C12): on an iPhone or a Mac, turn on Portrait in Video Effects (Control Center, or the camera icon in the menu bar of the Mac). Start Balloon Pop. Make sure that a note about the background blur shows at the top for a few seconds, and that the game still plays. Start a second game. The note must not show again. Turn Portrait off again.
 
 ## Part 3: the games (10 minutes)
 
@@ -124,6 +127,8 @@ Also write:
 | C6 | Kids keep their color after a swap (yes/no) | | | `BODY_SHAPE.matchMax`, `TIE`, `COLOR_WEIGHT` in `src/pose/tracking.ts` |
 | C7 | Grown-up drawn? Kid lost? | | | `SPARE_PEOPLE` in `src/pose/PoseDetector.ts`, `TAKEOVER_MS` in `src/pose/players.ts`, `LOST_MS`, `SURE_DETECTION` in `src/pose/tracking.ts` |
 | C10 | Close group: lost players and swapped colors, smallest distance. Default, then `?presence=0.9` | | | `PRESENCE` in `src/pose/PoseDetector.ts` |
+| C11 | Dim room: exposure at the start, after 30 s, after the lights are on. Flicker (yes/no) | | | `EXPOSURE` in `src/camera/controls.ts` |
+| C12 | Blur note shows once, game plays (yes/no) | | | `BlurNotice` in `src/camera/controls.ts`, `NOTE_MS` in `src/camera/blurNote.ts` |
 | C8 | Seated lean reaches both edges? Lean too big, too small, right | | | `EDGE_LEAN` in `src/modes/stars/lean.ts` |
 | C9 | Seated bowling: rolls of 5 | | | `SEATED` in `src/modes/bowling/swing.ts` |
 | G1 | Bow Hero: shots of 5, shots by mistake | | | `MIN_DRAW`, `NOCK_DIST`, `FLICK_SPEED` in `src/modes/archery/BowInput.ts` |
@@ -148,6 +153,7 @@ The person who changes the code reads this part.
 - Distance hints (C2, C3): the torso looks smaller on the screen when the kid stands farther away, in proportion to the distance. If a hint starts at distance A but must start at distance B, multiply the constant by A / B. Example: "Step back" starts at 1.5 m, play is still good down to 1.0 m: `TOO_CLOSE.body` becomes 0.38 × 1.5 / 1.0 = 0.57. Use the same factor for `arms` and `jump` unless a test gives them their own number. If C3 is "none", "Come closer" starts past 3 m at 2x, so the test gives no number for it.
 - Move apart (C5): the measured value is the mix-up distance divided by the shoulder width. Set `MOVE_APART` a little above that value, so that the hint shows before the mix-up.
 - Close group (C10): if `?presence=0.9` gives fewer lost players or a smaller distance, and a kid who plays alone is not lost more often with it, set `PRESENCE` to 0.9. If it gives no gain, keep 0.5. If kids in different shirt colors still swap colors after they stand close (C6, C10), raise `COLOR_WEIGHT` in `src/pose/tracking.ts`.
+- Dim room (C11): the exposure goes up when the picture is darker than `EXPOSURE.dark` (0.28) and the tracking is weaker than `EXPOSURE.weak` (0.6). If the exposure does not go up in a room where the game loses the kid, raise `dark` a little. If the picture flickers, raise `windowMs`. Keep `dark` well under `bright` (0.45), so that the picture does not go up and down.
 - Lite (P1 to P6): auto turns Lite on when the pose rate stays under `SLOW_HZ` (15) for `SLOW_WINDOWS` (2) windows of 4 s while the loop skips frames. If a phone plays badly or gets hot in the full profile at 15 Hz or more, raise `SLOW_HZ` above the pose rate of that phone.
 - Game counts (G1 to G8): if a game counts fewer than 4 of 5 real moves, make the named threshold easier by about 10 %. Numbers in a `levels.ts` file have three values: Easy, Normal and Hard. This test played Normal, the middle value.
 - Loop points (E1, E4): change the loop in `scripts/music/tracks.mjs`, then run `npm run music` with the source files (see the PR #59 description).

@@ -9,6 +9,7 @@ Netlify hosts the website of the game. Like any web host, Netlify gets the reque
 - The camera picture stays in the browser. MediaPipe finds the body and the hands in the picture on the device, with WebAssembly (WASM, code that runs in the browser) and the GPU.
 - The game does not save or send a camera picture, a video, a sound or face data. Cut-outs of the players stay in memory only.
 - To tell the players apart, the tracker keeps three numbers per player: the mean shirt color (`src/pose/appearance.ts`). It reads them from a small copy of the camera picture (64 pixels wide). The numbers and the copy stay in memory only, and the game forgets them when the camera closes.
+- In a dim room the camera code reads the mean brightness of the picture, one number per second, from a copy of 16 x 12 pixels (`src/camera/CameraManager.ts`). It does this only when the camera lets the game set the exposure (Chrome on Android, some webcams). The number and the copy stay in memory only. The game reads and sets camera settings (white balance, exposure, frame rate, power use) and saves none of them.
 - Settings, scores, stickers and player profiles stay in `localStorage` of the browser.
 - The game asks for the camera only, never for the microphone (`audio: false` in `src/camera/CameraManager.ts`).
 - If a voice line has no recording, the game speaks it with a voice of the device. It never uses a network voice, because a network voice sends the text to a server (`src/audio/Voice.ts`).
