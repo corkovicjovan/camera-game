@@ -18,9 +18,9 @@ Copyright Google LLC.
    (the same path under that address):
    - pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
    - pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
-   - hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+   - gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task
    Model cards: https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
-                https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker
+                https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer
 
 The SHA-256 of each model file is in scripts/models.mjs of the game's repository.
 The game's own code is under the MIT license (LICENSE in the repository).

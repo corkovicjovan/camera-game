@@ -131,6 +131,8 @@ const HINT_TEXT: Record<EdgeHint, ShellKey> = {
 const SAY_CAMERA = 'Ask a grown-up to tap the green button.'
 const SAY_BLOCKED = 'The camera is blocked. Ask a grown-up for help.'
 const SAY_HANDS_UP = 'Hands up to play again!'
+/** Games that run the hand model teach the thumbs up (HandsFree.thumbsUp) instead. */
+const SAY_THUMBS_UP = 'Thumbs up to play again!'
 const SAY_PAUSED = 'Paused. Hold your hand on a button.'
 const SAY_PICK = 'Pick a game. Hold your hand on it.'
 const SAY_DISPLAY = 'Do you want to see yourself, a shadow, or a robot?'
@@ -1637,8 +1639,12 @@ export class Game {
     return true
   }
 
-  /** "Leave the game?" Yes goes to the menu; No, Back and both hands up stay. */
+  /**
+   * "Leave the game?" Yes goes to the menu; No, Back and both hands up stay. In games that run
+   * the hand model, a thumbs up says Yes.
+   */
   private showLeaveQuestion(): void {
+    const thumbs = this.needs.hands > 0
     this.setOverlay(`
       <div class="panel">
         <h1 class="title">${t('leave.title')}</h1>
@@ -1646,14 +1652,16 @@ export class Game {
           <button class="game-over-button change-game-button leave-yes" data-dwell>${t('leave.yes')}</button>
           <button class="game-over-button play-again-button leave-no" data-dwell>${t('leave.no')}</button>
         </div>
-        <p class="hands-hint">${t('leave.hint')}</p>
+        <p class="hands-hint">${t(thumbs ? 'leave.hintThumb' : 'leave.hint')}</p>
       </div>
     `, 'scrim')
     const no = this.overlay.querySelector<HTMLButtonElement>('.leave-no')!
+    const yes = this.overlay.querySelector<HTMLButtonElement>('.leave-yes')!
     no.addEventListener('click', () => nav.back())
-    this.overlay.querySelector('.leave-yes')!.addEventListener('click', () => nav.home())
+    yes.addEventListener('click', () => nav.home())
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = no
+    this.handsFree.thumbsUp = yes
     this.showModeTargets(false)
   }
 
@@ -1744,8 +1752,11 @@ export class Game {
       ? { say: 'New high score!', text: t('result.newHighScore') }
       : { say: 'Great try!', text: t('result.greatTry') })
     void this.voice.say(sentences(headline.say, cheer.say), { interrupt: true })
+    // Games that run the hand model take a thumbs up for "Play again" (HandsFree.thumbsUp)
+    const thumbs = this.needs.hands > 0
+    const again = thumbs ? SAY_THUMBS_UP : SAY_HANDS_UP
     // Waits for the line above, so the kid hears it right after the cheer
-    void this.voice.say(daily ? sentences(SAY_DAILY, SAY_HANDS_UP) : sticker ? sentences(SAY_STICKER, SAY_HANDS_UP) : SAY_HANDS_UP)
+    void this.voice.say(daily ? sentences(SAY_DAILY, again) : sticker ? sentences(SAY_STICKER, again) : again)
     const reward = daily ? { medal: 3, text: t('over.dailyDone') } : sticker ? { medal: result.rating, text: t('over.sticker') } : null
     this.setOverlay(`
       <div class="panel over${isBest ? ' new-best' : ''}">
@@ -1766,7 +1777,7 @@ export class Game {
             <button class="game-over-button change-game-button" data-dwell>${t('over.moreGames')}</button>
             <button class="game-over-button stickers-panel-button" data-dwell>${t('panel.stickers')}</button>
           </div>
-          <p class="hands-hint"><span class="ready-ring" aria-hidden="true"></span>${t('over.hint')}</p>
+          <p class="hands-hint"><span class="ready-ring" aria-hidden="true"></span>${t(thumbs ? 'over.hintThumb' : 'over.hint')}</p>
         </div>
       </div>
     `, 'scrim')
@@ -1777,6 +1788,7 @@ export class Game {
     this.overlay.querySelector('.stickers-panel-button')!.addEventListener('click', () => this.openStickerBook())
     this.handsFree.setEnabled(true)
     this.handsFree.handsUp = playAgain
+    this.handsFree.thumbsUp = playAgain
     // Kids who still flap or cheer do not start the next round at once (readyGate.ts)
     this.handsFree.holdOff(this.overlay.querySelector<HTMLElement>('.ready-ring')!, performance.now())
     this.backButton.toggleAttribute('data-dwell', true)

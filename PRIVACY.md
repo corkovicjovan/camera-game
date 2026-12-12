@@ -24,7 +24,7 @@ All requests go to the origin of the game (the same scheme, host and port as the
 | The MediaPipe code | `/assets/vision_bundle-*.js` | When a camera game starts |
 | The MediaPipe WASM | `/mediapipe/<version>/wasm/vision_wasm_internal.js` and `.wasm` (or the `nosimd` files on old browsers) | When the first camera game starts |
 | Pose model, lite or full | `/models/pose_landmarker/...` | When the first camera game starts |
-| Hand model | `/models/hand_landmarker/...` | When the first hand game starts |
+| Hand model (the gesture model) | `/models/gesture_recognizer/...` | When the first hand game starts |
 | Art | `/art/**` | When a screen needs a picture |
 | Voice lines | `/voice/en/*.mp3` | When the coach speaks a line |
 | Music | `/music/*.mp3` | After the first tap, and when a game starts |

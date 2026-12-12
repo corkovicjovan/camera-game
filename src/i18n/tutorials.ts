@@ -39,6 +39,10 @@ export const en = {
   'puppets.goal': 'Your hands are puppets on a little stage.',
   'puppets.move': 'Open and close your hand to eat the snacks.',
   'puppets.tip': 'Do not eat the stinky sock!',
+  // Rock Paper Scissors
+  'rps.goal': 'Sit close and hold one hand up to the camera.',
+  'rps.move': 'Make a fist for rock, a flat hand for paper, or two fingers for scissors.',
+  'rps.tip': 'Rock breaks scissors, paper covers rock, scissors cut paper.',
   // Super Slice
   'slice.goal': 'Slice the flying fruit with your hands.',
   'slice.move': 'Swipe fast, like a sword!',
@@ -104,6 +108,10 @@ export const en = {
   'duel.move': 'Reach out with your hands, or use your head.',
   'duel.tip': 'Balloons in your own color give two points.',
   'duel.tip2': 'Stay away from the spiky balloon!',
+  // Rock Paper Scissors Duel
+  'rps-duo.goal': 'Sit side by side: Blue on the left, Pink on the right.',
+  'rps-duo.move': 'Make a fist for rock, a flat hand for paper, or two fingers for scissors.',
+  'rps-duo.tip': 'The first to win three times wins the game.',
   // Beach Volley
   'volley.goal': 'Bump the ball over the net to your friend’s side.',
   'volley.move': 'Bump it up with your hands or your head.',
@@ -173,6 +181,10 @@ export const sr: Translation<typeof en> = {
   'puppets.goal': 'Tvoje ruke su lutke na maloj sceni.',
   'puppets.move': 'Otvaraj i zatvaraj šaku da pojedeš grickalice.',
   'puppets.tip': 'Ne jedi smrdljivu čarapu!',
+  // Kamen, papir, makaze
+  'rps.goal': 'Sedi blizu i podigni jednu ruku ka kameri.',
+  'rps.move': 'Pesnica je kamen, ravna šaka je papir, dva prsta su makaze.',
+  'rps.tip': 'Kamen lomi makaze, papir pokriva kamen, makaze seku papir.',
   // Super Slice
   'slice.goal': 'Seci voće koje leti rukama.',
   'slice.move': 'Zamahni brzo, kao mačem!',
@@ -238,6 +250,10 @@ export const sr: Translation<typeof en> = {
   'duel.move': 'Pruži ruke ili udari glavom.',
   'duel.tip': 'Baloni tvoje boje nose dva poena.',
   'duel.tip2': 'Čuvaj se bodljikavog balona!',
+  // Dvoboj: kamen, papir, makaze
+  'rps-duo.goal': 'Sedite jedno pored drugog: Plavi levo, Roze desno.',
+  'rps-duo.move': 'Pesnica je kamen, ravna šaka je papir, dva prsta su makaze.',
+  'rps-duo.tip': 'Ko prvi pobedi tri puta, dobija igru.',
   // Beach Volley
   'volley.goal': 'Prebaci loptu preko mreže na drugarovu stranu.',
   'volley.move': 'Odbij je nagore rukama ili glavom.',

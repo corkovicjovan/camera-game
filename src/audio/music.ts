@@ -28,6 +28,8 @@ export const GAME_TRACKS: Readonly<Record<string, MusicTrack | null>> = {
   'bowling-solo': 'upbeat',
   bowling: 'upbeat',
   puppets: 'upbeat',
+  rps: 'upbeat',
+  'rps-duo': 'upbeat',
   runner: 'upbeat',
   shapewall: 'upbeat',
   // Dance: bouncy music for popping and slicing
