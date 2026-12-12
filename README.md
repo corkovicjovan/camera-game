@@ -127,10 +127,16 @@ Players take turns, 5 frames each. Step left or right to aim, then swing your ar
 - **Body Silhouette** - See yourself in the game with real-time body segmentation
 - **Kid-Friendly** - Large collision zones, forgiving jump timing, fun celebrations
 - **Offline Support** - Works as a PWA, install it on your device
-- **No Data Collection** - Everything runs locally, camera feed never leaves your device
+- **No Data Collection** - Everything runs locally, camera feed never leaves your device. See [Privacy](#privacy)
 - **Players, Stickers and a Daily Challenge** - Each player has a name, a color, best scores and a sticker book, saved only on the device
 - **App Tour** - A short tour with a voice shows how to use the app. It opens on the first visit, and the ❓ Help button opens it again
 - **Game Tutorials** - Each game has a tutorial of 2 to 4 short steps with a voice, a picture or a move of the coach figure. It opens at the first start of the game, and the ❓ button opens it again while the game looks for the players
+
+## Privacy
+
+The camera picture never leaves the device. The game finds the body in the picture in the browser and does not save or send a picture, a video or a sound. The game makes no requests to other sites: it serves every file itself, also the MediaPipe WASM and the models. It has no tracking, no analytics, no cookies and no accounts. Netlify hosts the website and serves its files, like any web host.
+
+The headers in `netlify.toml` tell the browser to block requests to other sites. `npm run build` ends with a privacy check (`scripts/privacy-check.mjs`) that fails on a URL to another site, on a telemetry host, and when `@mediapipe/tasks-vision` is not pinned to one exact 0.10.x version. [PRIVACY.md](PRIVACY.md) lists every request of the game and the privacy rules for new features.
 
 ## Quick Start
 
@@ -154,7 +160,7 @@ Run `npm test` for the unit tests: the settings store (`scripts/settings.test.mj
 
 Run `npm run smoke` before you open a pull request. It builds the app and loads it in headless Chrome with the sound off and a fresh profile. Then it reloads the page, as a returning visit. The test fails when the menu shows no game cards within 15 s, or when the page has an uncaught error or an unhandled promise rejection. No game starts, and the test takes a few seconds. If Chrome is not in `/Applications`, set `CHROME` to the path of the browser binary.
 
-`npm run build` ends with a size budget check (`scripts/size-budget.mjs`, also `npm run size` after a build). The limits are in `scripts/size-budget.json`. The build fails when the entry JS or CSS that the menu waits for grows over its gzip limit, when another JS chunk does, when one picture is over its limit (a small menu card has a lower limit), or when the precache of the service worker grows over its limit. To raise a limit, change it in that file and say why in the pull request.
+`npm run build` ends with a size budget check (`scripts/size-budget.mjs`, also `npm run size` after a build). The limits are in `scripts/size-budget.json`. The build fails when the entry JS or CSS that the menu waits for grows over its gzip limit, when another JS chunk does, when one picture is over its limit (a small menu card has a lower limit), or when the precache of the service worker grows over its limit. To raise a limit, change it in that file and say why in the pull request. After the size budget, the build runs the privacy check (`scripts/privacy-check.mjs`, also `npm run privacy`), see [PRIVACY.md](PRIVACY.md).
 
 Run `npm run check:game -- <game id>` after `npm run build` to check that a game draws its world, for example `npm run check:game -- runner` for Metro Dash. The game id is the `data-mode` of its menu card, and you can give more than one id. The check starts each game in headless Chrome with the sound off and simulated players (`?sim=auto`). It looks at the lower middle of the game picture after 3 s of play, and again after 3 s of slow frames (about 20 frames a second, as on a hot laptop). The check fails when that area is one flat color, or when the page has an uncaught error. Before the round, the check makes sure that the tutorial of the game opens by itself, that the round does not start under it, and that Skip closes it. After the looks, the check waits up to 45 s of play for the main action of the game: arrows shot in Bow Hero, punches landed in Robot Boxing, great copies in Copy the Coach, a long jump of 2.5 m or more in Sports Day, and so on. Each game gives this count in `window.progress` (see `src/modes/progress.ts`). The check fails when the simulated players never do the main action, so a game whose main move the simulator cannot do is found. One game takes about 15 to 30 s. Set `SHOT` to a folder to save a screenshot of the tutorial, of each look and of the main action (`<id>-tutorial.png`, `<id>.png`, `<id>-slow.png` and `<id>-main.png`). Set `LOOK` to `camera`, `shadow` or `avatar` to play in that display mode.
 
@@ -309,7 +315,7 @@ While the game looks for the players, it shows the game scene and a dashed body 
 
 A voice reads the how-to line of a game when it starts, says the "step back" and "come back" hints and the edge hints of [Edge Hints](#edge-hints), counts 3-2-1, says "Go!" and reads the game-over line. Freeze Dance also says "Dance!", "Freeze!" and who moved. Kids who cannot read yet get the same help as the text hints.
 
-Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. If a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line.
+Each line is a recorded MP3 file in `public/voice/en/`, so the voice sounds the same on every device. The game loads a file the first time it needs it (about 10 kB). Some lines have two or three recordings with different words, for example "Great try!", "Nice try!" and "So close! Great try!". The game plays one of them at random, but not the one it played last time. The service worker keeps each file after it played once, so the line also plays offline. If a line has no recording, or a file does not load (for example offline before the line played once), the game uses the speech synthesis of the browser for that line. It uses only an English voice of the device. A network voice would send the text to a server, so without a device voice the line is not spoken.
 
 The voice says one line at a time: a new line waits until the line before it ends, and only the newest waiting line is kept. The music plays quieter while the voice speaks. The voice is silent while the sound is muted. The Sound section of Settings turns it off and sets its volume, and the browser saves these choices. When the voice is on, the first countdown of a game waits until the how-to line ends.
 
@@ -717,17 +723,17 @@ A push to `main` makes Netlify build and publish a new version. The service work
 
 The service worker keeps the code file of each game too, so all games start offline. A tab can still run the old version when another tab switched to the new one, or when there is no service worker. If such a tab cannot load the code of a game, it goes to the menu, shows "New games!" and reloads once. A second failure within a minute, or a failure offline without the service worker, shows the error panel instead (`src/game/Game.ts`, `gameLoadFailed`).
 
-The big MediaPipe files (the WASM and the models) stay in their own caches, so an update does not download them again. Their URLs hold a version number. To use a new model, change its URL. Do not use a URL that ends in `latest`, because the cache keeps the first file that it gets for that URL.
+The big MediaPipe files (the WASM and the models) stay in their own caches, so an update does not download them again. The game serves them itself: `vite.config.ts` copies the WASM of the installed package to `/mediapipe/<version>/wasm/`, and the models are in `public/models/` (listed in `scripts/models.mjs`). Their paths hold a version number. To use a new model, add it at a new path. Do not change a file at an old path, because the cache keeps the first file that it gets for that path.
 
 The first service worker also takes control of the page that installed it (`clientsClaim`). A game that a player starts before that moment loads its models and pictures outside the service worker. When the game starts, `cacheLoadedFiles` in `src/updates.ts` asks the service worker to put these files in its caches, so the game also starts offline later.
 
-`netlify.toml` tells browsers to check `index.html`, `sw.js` and the web manifest on each load. Files in `/assets/`, `/voice/` and `/music/` have a hash in the name, so browsers keep them for a year.
+`netlify.toml` tells browsers to check `index.html`, `sw.js` and the web manifest on each load. Files in `/assets/`, `/voice/` and `/music/` have a hash in the name, and files in `/mediapipe/` and `/models/` have a version in the path, so browsers keep them for a year.
 
 ## License
 
 MIT License, see [LICENSE](LICENSE). Feel free to use, modify, and share!
 
-The MIT license covers the code only. Each music file in `public/music/` keeps its own license, see [MUSIC-CREDITS.md](MUSIC-CREDITS.md).
+The MIT license covers the code only. Each music file in `public/music/` keeps its own license, see [MUSIC-CREDITS.md](MUSIC-CREDITS.md). The MediaPipe WASM and model files that the game serves are under the Apache License 2.0, see [public/licenses/mediapipe/](public/licenses/mediapipe/NOTICE.txt).
 
 ## Related Projects
 

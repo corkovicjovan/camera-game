@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// The model files of the game. The game serves them itself from public/models, so a player
+// never downloads a model from another site (PRIVACY.md). The path in public/models keeps the
+// path of the source URL, with its version. A new model or a new version is a new path, because
+// browsers and the service worker keep a file at a path for a year (netlify.toml).
+// scripts/privacy-check.mjs makes sure that every file in public/models has an entry here and
+// that its SHA-256 matches.
+//
+//   node scripts/models.mjs     downloads each missing file and makes sure that its SHA-256 matches
+//
+// To add a model: add an entry, run the command above, and commit the file. The license must be
+// one of LICENSES, and public/licenses/ must have its license text and notice.
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+/** SPDX IDs of the licenses that the repo takes for a model. */
+export const LICENSES = ['Apache-2.0']
+
+const MEDIAPIPE = 'https://storage.googleapis.com/mediapipe-models/'
+
+/** `file` is the path in public/; the game loads it from the same path on its own origin. */
+export const MODELS = [
+  {
+    file: 'models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+    source: `${MEDIAPIPE}pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`,
+    sha256: '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  },
+  {
+    file: 'models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+    source: `${MEDIAPIPE}pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task`,
+    sha256: '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  },
+  {
+    file: 'models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+    source: `${MEDIAPIPE}hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,
+    sha256: 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
+  }
+]
+
+export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const pub = join(import.meta.dirname, '..', 'public')
+  let failed = false
+  for (const model of MODELS) {
+    const path = join(pub, model.file)
+    if (existsSync(path) && sha256(readFileSync(path)) === model.sha256) continue
+    const response = await fetch(model.source)
+    if (!response.ok) throw new Error(`${model.source}: HTTP ${response.status}`)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    if (sha256(bytes) !== model.sha256) {
+      console.error(`models: ${model.source} has SHA-256 ${sha256(bytes)}, the entry says ${model.sha256}. Not saved.`)
+      failed = true
+      continue
+    }
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, bytes)
+    console.log(`models: saved public/${model.file}`)
+  }
+  if (failed) process.exit(1)
+  console.log('models: ok')
+}

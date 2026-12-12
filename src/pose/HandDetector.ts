@@ -80,8 +80,11 @@ export class HandFrameBuilder {
   }
 }
 
-/** Pinned to version 1, like the pose models, so a new model release cannot change the games. */
-const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
+/**
+ * Version 1, like the pose models, so a new model release cannot change the games. The game
+ * serves the model itself (public/models, scripts/models.mjs, PRIVACY.md).
+ */
+const MODEL_FILE = 'models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
 
 /**
  * MediaPipe HandLandmarker. It loads only when a game that needs hands starts, so the
@@ -108,7 +111,7 @@ export class HandDetector {
   private async create(): Promise<void> {
     const [{ HandLandmarker }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
     const create = (delegate: 'GPU' | 'CPU') => HandLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate },
+      baseOptions: { modelAssetPath: import.meta.env.BASE_URL + MODEL_FILE, delegate },
       runningMode: 'VIDEO',
       numHands: this.maxHands
     })

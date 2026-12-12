@@ -249,14 +249,15 @@ export class Voice {
     return buffer
   }
 
+  /** Speaks only with a voice of this device: a network voice would send the text to another site (PRIVACY.md). */
   private speak(text: string, speaking: Speaking, finish: () => void): void {
-    if (!this.synth) {
+    if (!this.synth || !this.voice) {
       finish()
       return
     }
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = this.voice?.lang ?? 'en-US'
-    if (this.voice) utterance.voice = this.voice
+    utterance.lang = this.voice.lang
+    utterance.voice = this.voice
     utterance.volume = this.volume
     utterance.rate = RATE
     utterance.pitch = PITCH
@@ -271,11 +272,13 @@ export class Voice {
     this.synth.speak(utterance)
   }
 
-  /** An English voice that runs on the device; else any English voice; else the default. */
+  /**
+   * An English voice that runs on the device, or none. A voice that is not `localService` (for
+   * example "Google US English" in Chrome) sends the text to a server, so the game never uses it.
+   */
   private pickVoice(): void {
-    const english = this.synth!.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en'))
-    const local = english.filter((v) => v.localService)
-    this.voice = local.find((v) => v.default) ?? local.find((v) => v.lang === 'en-US') ?? local[0] ?? english[0] ?? null
+    const local = this.synth!.getVoices().filter((v) => v.localService && v.lang.toLowerCase().startsWith('en'))
+    this.voice = local.find((v) => v.default) ?? local.find((v) => v.lang === 'en-US') ?? local[0] ?? null
   }
 }
 
