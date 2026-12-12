@@ -1,13 +1,15 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
-import type { HandDetector } from '../pose/HandDetector'
-import type { FaceFinder } from '../pose/faces'
-import type { PoseDetector, PoseFrame } from '../pose/PoseDetector'
+import type { FaceKind } from '../pose/faces'
+import type { PoseFrame } from '../pose/PoseDetector'
 import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
 import type { FrameCropper } from './FrameCropper'
 import type { Framing } from './Framing'
-import { layerPlan } from './layerPlan'
+import { layerPlan, type LayerPlan } from './layerPlan'
+import type { FrameJob, FrameTimes, VisionModels } from './VisionModels'
+import { FrameGate } from './visionPath'
 import { visionStats } from './VisionStats'
+import type { WorkerFrame, WorkerModels } from './WorkerModels'
 
 /**
  * Most of each camera frame the models may keep the main thread busy. Above this the
@@ -29,11 +31,24 @@ const SLOW_WARM_UP_MS = 3000
 const SLOW_WINDOW_MS = 4000
 const SLOW_WINDOWS = 2
 
+/** The frame that is in the worker now (one at a time, see FrameGate). */
+interface InFlight {
+  plan: LayerPlan
+  captured: number
+  /** Time to cut the view out of the camera frame, ms (0 when the whole frame is used). */
+  cropMs: number
+  /** Main-thread time to send it, ms. */
+  sendMs: number
+}
+
 /**
  * Runs the pose model once per new camera frame (not per display frame), on the view
  * the room setup picked (see Framing). The pose model also makes the players'
- * silhouettes, so one model run gives both, in step. When a run takes longer than the
- * device can afford, frames are skipped.
+ * silhouettes, so one model run gives both, in step.
+ *
+ * The models run in a worker (vision/visionPath) or on the main thread. In the worker, a
+ * camera frame that comes while the worker is still busy is dropped. On the main thread,
+ * when a run takes longer than the device can afford, frames are skipped.
  *
  * Games that ask for hands also get the hand model on the same picture, so hand points
  * and body points share one coordinate space. A hands-only game skips the pose model.
@@ -49,14 +64,20 @@ export class VisionLoop {
   private lastPresented = 0
   private skips = 0
   private image: HTMLVideoElement | HTMLCanvasElement
+  /** The models: on this thread, or in the worker; CameraVision.init sets them. */
+  private models: VisionModels | WorkerModels | null = null
+  private readonly gate = new FrameGate()
+  /** Counts the starts, so a worker result of an earlier start is dropped. */
+  private generation = 0
+  private inFlight: InFlight | null = null
   /** Zoom the camera itself applies, around the center of its widest picture. */
   cameraZoom = 1
   /** Run the pose model; off for hands-only games. */
   runPose = true
   /** Look for this many hands; 0 does not run the hand model. */
   maxHands = 0
-  /** The face model, to look for the face of each person; null does not run it. */
-  faces: FaceFinder | null = null
+  /** The face model, to look for the face of each person; null does not run one. */
+  faces: FaceKind | null = null
   /** Fill the players' layers (renderer/body); off when the display mode does not draw them. */
   masks = true
   /** Lite profile: the pose model makes no masks, so the layers are cut with a figure drawn from the points. */
@@ -70,8 +91,6 @@ export class VisionLoop {
 
   constructor(
     private readonly video: HTMLVideoElement,
-    private readonly pose: PoseDetector,
-    private readonly hands: HandDetector,
     private readonly segmenter: BodySegmenter,
     private readonly framing: Framing,
     private readonly cropper: FrameCropper,
@@ -80,9 +99,15 @@ export class VisionLoop {
     this.image = video
   }
 
+  setModels(models: VisionModels | WorkerModels): void {
+    this.models = models
+    if (models.path === 'worker') models.onFrame = this.onWorkerFrame
+  }
+
   start(): void {
     if (this.running) return
     this.running = true
+    this.generation++
     Object.assign(this.rate, { start: performance.now() + SLOW_WARM_UP_MS, runs: 0, skips: 0, slowWindows: 0 })
     this.handle = this.video.requestVideoFrameCallback(this.step)
   }
@@ -98,9 +123,25 @@ export class VisionLoop {
     if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - start)
   }
 
+  private plan(): LayerPlan {
+    return layerPlan({ runPose: this.runPose, lite: this.lite, masks: this.masks, camera: displayShowsCamera() })
+  }
+
+  private job(captured: number, plan: LayerPlan): FrameJob {
+    return {
+      timestamp: captured, pose: this.runPose, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0, faces: this.faces
+    }
+  }
+
   private step = (now: number, meta: VideoFrameCallbackMetadata): void => {
     if (!this.running) return
     this.handle = this.video.requestVideoFrameCallback(this.step)
+    const models = this.models
+    if (!models) return
+    if (models.path === 'worker') {
+      this.send(models, now, meta)
+      return
+    }
 
     // Time between camera frames, smoothed; a busy page can get one callback for two frames
     const frames = meta.presentedFrames - this.lastPresented
@@ -127,45 +168,108 @@ export class VisionLoop {
     this.framing.step(start)
     this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
     const cropped = performance.now()
-    const plan = layerPlan({ runPose: this.runPose, lite: this.lite, masks: this.masks, camera: displayShowsCamera() })
-    const frame: PoseFrame = !this.runPose
-      ? { people: [], timestamp: captured }
-      : this.pose.detect(this.image, captured, plan.source === 'mask' ? this.onMasks : undefined, this.showOnly)
-    const posed = performance.now()
-    if (this.maxHands > 0) frame.hands = this.hands.detect(this.image, captured)
-    const handsAt = performance.now()
-    if (this.faces) frame.faces = this.faces.detect(this.image, frame.people)
-    const facesAt = performance.now()
-    if (plan.source === 'body-figure') {
-      const only = this.showOnly
-      this.segmenter.figures(only === null ? frame.people : frame.people.filter((p) => p.id === only), this.image, plan.camera)
-    } else if (plan.source === 'hand-figure') {
-      this.segmenter.hands(frame.hands ?? [], this.image, plan.camera)
-    } else if (plan.source === 'none') {
-      // No silhouettes: the layers empty themselves, so no old camera picture stays in them
-      this.segmenter.update([], this.image, captured)
-    }
+    const plan = this.plan()
+    const { frame, times } = models.run(this.image, this.job(captured, plan), this.onMasks)
+    this.fillLayers(frame, plan, captured)
     const end = performance.now()
-    if (visionStats.enabled && (plan.source === 'body-figure' || plan.source === 'hand-figure')) {
-      visionStats.silhouetteFrame(end - facesAt)
-    }
     // The shell picks the players among the people and lets auto fit frame them (Framing.observe)
     this.onPose(frame)
 
     const sample = Math.min(MAX_SAMPLE_MS, end - start)
     this.rate.runs++
     this.workMs = this.workMs ? this.workMs * 0.8 + sample * 0.2 : sample
-    if (visionStats.enabled) {
-      visionStats.firstDetectMs ||= end - start
-      visionStats.delivered(end - captured, captured)
-      if (this.runPose) visionStats.pose(posed - cropped, frame.people.length)
-      if (frame.hands) visionStats.hands(handsAt - posed, frame.hands.length)
-      if (frame.faces) visionStats.faceDetect.add(facesAt - handsAt)
-      visionStats.crop(this.image === this.video ? 0 : cropped - start, this.framing.view.zoom)
-      visionStats.cameraFrame(end - start)
-      const first = frame.people[0]
-      visionStats.points(first?.rawLandmarks ?? null, first?.landmarks ?? null)
+    if (visionStats.enabled) this.report(frame, times, captured, this.image === this.video ? 0 : cropped - start, end - start, end)
+  }
+
+  /** The worker path: moves the camera frame to the worker, unless the worker is still busy. */
+  private send(models: WorkerModels, now: number, meta: VideoFrameCallbackMetadata): void {
+    // A queue would only add latency: the newest frame goes when the worker is free
+    if (!this.gate.tryStart()) {
+      this.rate.skips++
+      if (visionStats.enabled) visionStats.dropped()
+      return
     }
+    if (this.runPose && this.onSlow) this.checkRate(now)
+    const start = performance.now()
+    const captured = meta.captureTime ?? now
+    this.framing.step(start)
+    const plan = this.plan()
+    // Camera mode cuts the players out of this picture when the result comes back, so it must
+    // stay this frame: the canvas, which nothing draws into before then
+    this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom, plan.camera)
+    const cropped = performance.now()
+    const job = this.job(captured, plan)
+    const generation = this.generation
+    createImageBitmap(this.image).then((bitmap) => {
+      if (generation !== this.generation || !this.running) {
+        bitmap.close()
+        this.gate.done()
+        return
+      }
+      models.send(bitmap, job, generation)
+    }, (error: unknown) => {
+      console.warn('Camera frame for the vision worker failed', error)
+      this.gate.done()
+    })
+    this.inFlight = { plan, captured, cropMs: this.image === this.video ? 0 : cropped - start, sendMs: performance.now() - start }
+  }
+
+  /** A result of the worker path. */
+  private onWorkerFrame = (result: WorkerFrame, messageMs: number): void => {
+    this.gate.done()
+    const sent = this.inFlight
+    this.inFlight = null
+    const { frame, mask } = result
+    if (result.error) console.warn('Vision worker frame failed:', result.error)
+    if (!frame || !sent || result.generation !== this.generation || !this.running) {
+      mask?.close()
+      return
+    }
+    const start = performance.now()
+    this.lastTimestamp = sent.captured
+    this.fillLayers(frame, sent.plan, sent.captured, mask)
+    const end = performance.now()
+    this.onPose(frame)
+    this.rate.runs++
+    if (visionStats.enabled) {
+      visionStats.worker(result.times, result.maskMs, messageMs, mask !== null)
+      this.report(frame, result.times, sent.captured, sent.cropMs, sent.sendMs + end - start, end)
+    }
+  }
+
+  /**
+   * Fills the players' layers for this frame. The masks of the main-thread path went in during
+   * the model run (onMasks); `workerMask` is the silhouette picture of the worker path.
+   */
+  private fillLayers(frame: PoseFrame, plan: LayerPlan, captured: number, workerMask?: ImageBitmap | null): void {
+    const start = performance.now()
+    if (plan.source === 'mask') {
+      if (workerMask === undefined) return
+      this.segmenter.updateFromWorker(workerMask, this.image, captured)
+    } else if (plan.source === 'body-figure') {
+      const only = this.showOnly
+      this.segmenter.figures(only === null ? frame.people : frame.people.filter((p) => p.id === only), this.image, plan.camera)
+    } else if (plan.source === 'hand-figure') {
+      this.segmenter.hands(frame.hands ?? [], this.image, plan.camera)
+    } else {
+      // No silhouettes: the layers empty themselves, so no old camera picture stays in them
+      this.segmenter.update([], this.image, captured)
+      return
+    }
+    if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - start)
+  }
+
+  /** The `?stats` numbers of one delivered frame; `workMs` is the main-thread time it cost. */
+  private report(frame: PoseFrame, times: FrameTimes, captured: number, cropMs: number, workMs: number, end: number): void {
+    visionStats.firstDetectMs ||= times.pose + times.hands + times.faces
+    visionStats.delivered(end - captured, captured)
+    if (this.runPose) visionStats.pose(times.pose, frame.people.length)
+    if (frame.hands) visionStats.hands(times.hands, frame.hands.length)
+    if (frame.faces) visionStats.faceDetect.add(times.faces)
+    visionStats.crop(cropMs, this.framing.view.zoom)
+    visionStats.cameraFrame(workMs)
+    const first = frame.people[0]
+    visionStats.points(first?.rawLandmarks ?? null, first?.landmarks ?? null)
   }
 
   /** Closes a window of the slow check when it is full; see SLOW_HZ. */

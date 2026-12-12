@@ -37,7 +37,7 @@ export const MODELS = [
   },
   {
     // The hand model of the game: the 21 hand points, the hand side and a gesture per hand
-    // (src/pose/HandDetector.ts). It holds the hand landmark model and a small gesture classifier.
+    // (src/pose/GestureRecognizer.ts). It holds the hand landmark model and a small gesture classifier.
     file: 'models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task',
     source: `${MEDIAPIPE}gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task`,
     sha256: '97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482',

@@ -6,7 +6,7 @@ Netlify hosts the website of the game. Like any web host, Netlify gets the reque
 
 ## What the game does
 
-- The camera picture stays in the browser. MediaPipe finds the body and the hands in the picture on the device, with WebAssembly (WASM, code that runs in the browser) and the GPU.
+- The camera picture stays in the browser. MediaPipe finds the body and the hands in the picture on the device, with WebAssembly (WASM, code that runs in the browser) and the GPU. When the browser can, the models run in a Web Worker (a second thread of the same page, `src/vision/vision.worker.ts`). The page gives each camera frame to the worker in memory, and the worker gives back the points and the silhouettes. Neither of them saves or sends the frame.
 - Some games (Peekaboo) also find where the face of each player is, on the device (`src/pose/FaceDetector.ts`). The face model gives a box and 6 points (eyes, nose, mouth, ears) per face. It does not know who the person is. To find the face, the game copies the head of each player into a small picture (192 pixels wide). The copy and the boxes stay in memory only, and each new camera frame replaces them. The game does not save or send them.
 - Some games (Funny Faces, Space Flap: Puff) also read the facial expression of each player, on the device (`src/pose/FaceLandmarker.ts`). The face model gives 478 face points and 52 expression scores per face, for example how far the mouth is open. It does not know who the person is. The game copies the head of each player into a small picture (256 pixels wide), as for Peekaboo. The copy, the points and the scores stay in memory only. The game keeps only the last face of each player, and a new face replaces it. From the calm face at the start of a game, it keeps 8 numbers per player, the neutral face (`src/pose/expressions.ts`), until the next round starts or the page closes. The game does not save or send them.
 - The game does not save or send a camera picture, a video, a sound or face data. Cut-outs of the players stay in memory only.
@@ -25,7 +25,8 @@ All requests go to the origin of the game (the same scheme, host and port as the
 | The page | `/`, `/index.html` | Each start |
 | App code, styles and sprites | `/assets/*` | Each start, then from the service worker |
 | The MediaPipe code | `/assets/vision_bundle-*.js` | When a camera game starts |
-| The MediaPipe WASM | `/mediapipe/<version>/wasm/vision_wasm_internal.js` and `.wasm` (or the `nosimd` files on old browsers) | When the first camera game starts |
+| The vision worker | `/assets/vision.worker-*.js` | When a camera game starts, if the browser can run the models in a worker |
+| The MediaPipe WASM | `/mediapipe/<version>/wasm/vision_wasm_internal.js` and `.wasm` (or the `nosimd` files on old browsers). The worker loads `vision_wasm_module_internal.js` and `.wasm` | When the first camera game starts |
 | Pose model, lite or full | `/models/pose_landmarker/...` | When the first camera game starts |
 | Hand model (the gesture model) | `/models/gesture_recognizer/...` | When the first hand game starts |
 | Face model | `/models/face_detector/...` | When the first face game starts |
@@ -44,7 +45,7 @@ The game uses the fonts of the system, so it loads no font file. The "See the co
 
 `netlify.toml` sends these headers with each file:
 
-- `Content-Security-Policy`: the browser loads, connects to, runs and shows only files of the origin of the game (`'self'`). Styles in `style=""` attributes are allowed, because the menus set colors in them. `'wasm-unsafe-eval'` lets MediaPipe start its WASM. `'unsafe-eval'` is there only for Safari 15 and older (old iPads), which do not know `'wasm-unsafe-eval'`. It allows no request to another site, because `connect-src` stays `'self'`. `frame-ancestors 'none'` stops other sites from showing the game in a frame.
+- `Content-Security-Policy`: the browser loads, connects to, runs and shows only files of the origin of the game (`'self'`). Styles in `style=""` attributes are allowed, because the menus set colors in them. `'wasm-unsafe-eval'` lets MediaPipe start its WASM. `worker-src 'self'` lets the page start only the vision worker of the game's own origin, and the same policy applies inside the worker. `'unsafe-eval'` is there only for Safari 15 and older (old iPads), which do not know `'wasm-unsafe-eval'`. It allows no request to another site, because `connect-src` stays `'self'`. `frame-ancestors 'none'` stops other sites from showing the game in a frame.
 - `Referrer-Policy: no-referrer`: a tapped link tells the other site nothing about the page.
 - `Permissions-Policy`: the camera, fullscreen and the screen wake lock are for the game itself. The microphone, the location and the other device features are off.
 

@@ -1,0 +1,133 @@
+import type { FaceKind } from '../pose/faces'
+import type { PoseFrame } from '../pose/PoseDetector'
+import type { Delegate } from './fileset'
+import type { FrameJob, FrameTimes, ModelHost, ModelOptions } from './VisionModels'
+
+/** Messages from the main thread to the worker (vision/vision.worker). */
+export type ToWorker =
+  | { type: 'init'; id: number; options: ModelOptions; masks: boolean }
+  | { type: 'people'; id: number; count: number; spare: boolean }
+  | { type: 'masks'; id: number; on: boolean }
+  | { type: 'hands'; id: number; count: number }
+  | { type: 'faces'; id: number; kind: FaceKind }
+  | { type: 'forget' }
+  /** One camera frame; the bitmap is moved to the worker, not copied. */
+  | { type: 'frame'; bitmap: ImageBitmap; job: FrameJob; generation: number }
+
+/** The result of one camera frame, from the worker. */
+export interface WorkerFrame {
+  type: 'frame'
+  /** VisionLoop's start count when the frame was sent, so a late frame of an earlier run is dropped. */
+  generation: number
+  /** Null when the run failed; `error` says why. */
+  frame: PoseFrame | null
+  /** The silhouette picture (segmentation/maskPixels), moved, not copied; null without masks. */
+  mask: ImageBitmap | null
+  times: FrameTimes
+  /** Time in the worker to make the silhouette picture from the masks, ms. */
+  maskMs: number
+  /** When the worker posted the message: performance.timeOrigin + performance.now(), ms. */
+  postedAt: number
+  error?: string
+}
+
+/** Messages from the worker to the main thread. */
+export type FromWorker =
+  | { type: 'progress'; fraction: number }
+  | { type: 'done'; id: number; value?: unknown; error?: string }
+  | WorkerFrame
+
+/** Setup calls that the worker answers with a 'done' message (all but 'forget' and 'frame'). */
+type Call = Extract<ToWorker, { id: number }>
+type Spread<T> = T extends unknown ? Omit<T, 'id'> : never
+
+/**
+ * The main-thread side of the worker path (vision/visionPath): the same setup calls as
+ * VisionModels, sent to the models in a dedicated Web Worker. Camera frames go with `send`;
+ * their results come back to `onFrame`.
+ */
+export class WorkerModels implements ModelHost {
+  readonly path = 'worker'
+  /** Gets each frame result, with the time the message took to arrive, ms. */
+  onFrame: (result: WorkerFrame, messageMs: number) => void = (result) => result.mask?.close()
+  private readonly worker: Worker
+  private nextId = 1
+  private readonly pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
+  private onProgress?: (fraction: number) => void
+
+  constructor(private readonly options: ModelOptions) {
+    // A file of the game's own origin (CSP worker-src 'self'), a module worker (vite.config.ts worker.format)
+    this.worker = new Worker(new URL('./vision.worker.ts', import.meta.url), { type: 'module' })
+    this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+      if (data.type === 'frame') {
+        this.onFrame(data, performance.timeOrigin + performance.now() - data.postedAt)
+      } else if (data.type === 'progress') {
+        this.onProgress?.(data.fraction)
+      } else {
+        const call = this.pending.get(data.id)
+        this.pending.delete(data.id)
+        if (data.error === undefined) call?.resolve(data.value)
+        else call?.reject(new Error(data.error))
+      }
+    }
+    // The script did not load or start (no module workers, for example): every open call fails,
+    // so CameraVision.init takes the main-thread path
+    this.worker.onerror = (event) => {
+      event.preventDefault()
+      this.failAll(new Error(`Vision worker: ${event.message || 'did not start'}`))
+    }
+  }
+
+  private call<T>(message: Spread<Call>): Promise<T> {
+    const id = this.nextId++
+    // Not Promise.withResolvers: Chrome before 119 and Safari before 17.4 run this path too
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
+      this.worker.postMessage({ ...message, id })
+    })
+  }
+
+  private failAll(error: Error): void {
+    for (const call of this.pending.values()) call.reject(error)
+    this.pending.clear()
+  }
+
+  /** The worker picks its delegate (visionPath.workerDelegate) and loads the pose model. */
+  init(masks: boolean, onProgress?: (fraction: number) => void): Promise<Delegate> {
+    this.onProgress = onProgress
+    return this.call({ type: 'init', options: this.options, masks })
+  }
+
+  setPeople(count: number, spare: boolean): Promise<number> {
+    return this.call({ type: 'people', count, spare })
+  }
+
+  setMasks(on: boolean): Promise<void> {
+    return this.call({ type: 'masks', on })
+  }
+
+  loadHands(count: number): Promise<Delegate | '-'> {
+    return this.call({ type: 'hands', count })
+  }
+
+  loadFaces(kind: FaceKind): Promise<Delegate | '-'> {
+    return this.call({ type: 'faces', kind })
+  }
+
+  /** Moves the camera frame to the worker; the result comes back to `onFrame`. */
+  send(bitmap: ImageBitmap, job: FrameJob, generation: number): void {
+    const message: ToWorker = { type: 'frame', bitmap, job, generation }
+    this.worker.postMessage(message, [bitmap])
+  }
+
+  forget(): void {
+    const message: ToWorker = { type: 'forget' }
+    this.worker.postMessage(message)
+  }
+
+  /** Stops the worker; the models and their GPU memory go with it. */
+  destroy(): void {
+    this.worker.terminate()
+    this.failAll(new Error('Vision worker stopped'))
+  }
+}

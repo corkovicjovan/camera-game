@@ -19,7 +19,8 @@ This test takes about 30 minutes. It checks what the simulator (`?sim`) cannot c
 
 `?stats` at the end of the address shows a box of numbers on the screen. Read these lines:
 
-- `pose lite on GPU`: the first line. It shows if the pose model runs on the GPU or the CPU.
+- `vision: worker · draw 59.8 fps`: the first line. `worker` means that the models run on a second thread (a Web Worker). `main` means that they run on the main thread, with the reason in brackets. `draw` is the number of frames that the page draws per second.
+- `pose lite on GPU`: it shows if the pose model runs on the GPU or the CPU.
 - `pose 29.8 Hz`: the pose rate, poses per second.
 - `work 12.3 ms (p95 18.0)`: the time per camera frame, and the slowest 5 %.
 - `Lite profile off (auto)`: the state of the Lite profile, and why.
@@ -34,7 +35,7 @@ Do Part 1 on each phone. One kid plays.
 1. Open `https://camera-game.dropapp.net/?stats&lite=0` in Safari (iPhone) or Chrome (Android). Allow the camera.
 2. Tap Settings (or Skip, if the tour opens). Make sure that the menu music starts after this first tap (P9).
 3. In Settings, set Look to Camera. Reload the page.
-4. Start Catch the Stars. Play for 1 minute. Write the first line, the pose rate and the work time (P1).
+4. Start Catch the Stars. Play for 1 minute. Write the first two lines, the pose rate and the work time (P1).
 5. Do steps 3 and 4 again with Look set to Shadow (P2) and to Avatar (P3).
 6. Open `https://camera-game.dropapp.net/?stats&lite=1`. Set Look to Camera. Play Catch the Stars for 1 minute. Write the same numbers (P4).
 7. Open `https://camera-game.dropapp.net/?stats`. Play Catch the Stars in Camera for 5 minutes. Do not touch the phone.
@@ -42,6 +43,7 @@ Do Part 1 on each phone. One kid plays.
 9. After 5 minutes, write the `Lite profile` line (P5) and the pose rate (P6). Touch the back of the phone: cool, warm or hot (P7).
 10. Add the game to the home screen. iPhone: Share, then Add to Home Screen. Android: the Chrome menu, then Add to Home screen or Install app.
 11. Open the game from the new icon. Make sure that it opens without the browser bars, that the camera works and that a game starts (P10).
+12. Worker against main thread (P11). Open `https://camera-game.dropapp.net/?stats&lite=0`. Play Super Slice, Beat Blocks and Robot Boxing for 1 minute each. For each game, write the `draw` number of the first line, the pose rate, and if the game stutters (smooth, small stutter, bad stutter). Then open `https://camera-game.dropapp.net/?stats&lite=0&vision=main` and do the same again. The first line must show `vision: worker` in the first run and `vision: main (?vision=main)` in the second run.
 
 ## Part 2: the camera (10 minutes)
 
@@ -109,23 +111,24 @@ Also write:
 
 | ID | What | iPhone | Android | Code |
 |---|---|---|---|---|
-| P1 | Camera: first line, pose Hz, work ms (p95) | | | `SLOW_HZ`, `MAX_BUSY` in `src/vision/VisionLoop.ts` |
+| P1 | Camera: first two lines, pose Hz, work ms (p95) | | | `SLOW_HZ`, `MAX_BUSY` in `src/vision/VisionLoop.ts` |
 | P2 | Shadow: same | | | same as P1 |
 | P3 | Avatar: same | | | same as P1 |
 | P4 | Lite: same | | | `LITE_CAMERA_WIDTH` in `src/vision/CameraVision.ts`, `SLOW_HZ` |
 | P5 | `Lite profile` line after 5 min | | | `SLOW_HZ`, `SLOW_WINDOWS` in `src/vision/VisionLoop.ts` |
 | P6 | Pose Hz after 5 min | | | `SLOW_HZ` |
-| P7 | Phone after 5 min: cool, warm, hot | | | `MAX_BUSY` in `src/vision/VisionLoop.ts`, `SPARE_PEOPLE` in `src/pose/PoseDetector.ts` |
+| P7 | Phone after 5 min: cool, warm, hot | | | `MAX_BUSY` in `src/vision/VisionLoop.ts`, `SPARE_PEOPLE` in `src/pose/PoseLandmarker.ts` |
 | P8 | Screen stays on (yes/no) | | | `ScreenWake` in `src/game/device.ts` |
 | P9 | Music after the first tap (yes/no) | | | `unlock()` in `src/audio/AudioManager.ts` |
 | P10 | Home screen app works (yes/no) | | | `manifest` in `vite.config.ts` |
+| P11 | Super Slice, Beat Blocks, Robot Boxing: draw fps, pose Hz, stutter. Without `?vision=main`, then with it | | | `chooseVisionPath` in `src/vision/visionPath.ts`, `FrameGate` in the same file |
 | C1 | Cut-out: clean, room shows, blocky glow | | | `LOW`, `RAMP` in `src/segmentation/BodySegmenter.ts`, `HALO_RINGS` in `src/renderer/body.ts` |
 | C2 | "Step back" starts at ... m, play good down to ... m (1x) | | | `TOO_CLOSE.body`, `HEAD_TOP` in `src/game/edgeTuning.ts` |
 | C3 | "Come closer" starts at ... m, play good up to ... m (2x) | | | `TOO_FAR.body` in `src/game/edgeTuning.ts` |
 | C4 | Half circle: steady, flickers, none. Hands hint (yes/no) | | | `GUESS_MIN_VISIBILITY`, `HAND_OUT` in `src/game/edgeTuning.ts` |
 | C5 | "Move apart" at ... cm, mix-up at ... cm, shoulders ... cm | | | `MOVE_APART` in `src/game/edgeTuning.ts` |
 | C6 | Kids keep their color after a swap (yes/no) | | | `BODY_SHAPE.matchMax`, `TIE`, `COLOR_WEIGHT` in `src/pose/tracking.ts` |
-| C7 | Grown-up drawn? Kid lost? | | | `SPARE_PEOPLE` in `src/pose/PoseDetector.ts`, `TAKEOVER_MS` in `src/pose/players.ts`, `LOST_MS`, `SURE_DETECTION` in `src/pose/tracking.ts` |
+| C7 | Grown-up drawn? Kid lost? | | | `SPARE_PEOPLE` in `src/pose/PoseLandmarker.ts`, `TAKEOVER_MS` in `src/pose/players.ts`, `LOST_MS`, `SURE_DETECTION` in `src/pose/tracking.ts` |
 | C10 | Close group: lost players and swapped colors, smallest distance. Default, then `?presence=0.9` | | | `PRESENCE` in `src/pose/PoseDetector.ts` |
 | C11 | Dim room: exposure at the start, after 30 s, after the lights are on. Flicker (yes/no) | | | `EXPOSURE` in `src/camera/controls.ts` |
 | C12 | Blur note shows once, game plays (yes/no) | | | `BlurNotice` in `src/camera/controls.ts`, `NOTE_MS` in `src/camera/blurNote.ts` |
@@ -154,6 +157,7 @@ The person who changes the code reads this part.
 - Move apart (C5): the measured value is the mix-up distance divided by the shoulder width. Set `MOVE_APART` a little above that value, so that the hint shows before the mix-up.
 - Close group (C10): if `?presence=0.9` gives fewer lost players or a smaller distance, and a kid who plays alone is not lost more often with it, set `PRESENCE` to 0.9. If it gives no gain, keep 0.5. If kids in different shirt colors still swap colors after they stand close (C6, C10), raise `COLOR_WEIGHT` in `src/pose/tracking.ts`.
 - Dim room (C11): the exposure goes up when the picture is darker than `EXPOSURE.dark` (0.28) and the tracking is weaker than `EXPOSURE.weak` (0.6). If the exposure does not go up in a room where the game loses the kid, raise `dark` a little. If the picture flickers, raise `windowMs`. Keep `dark` well under `bright` (0.45), so that the picture does not go up and down.
+- Worker (P11): the worker path must draw at least as many frames as `?vision=main`, with less stutter. If the worker path is worse on a phone, write the phone, its browser and its version. `chooseVisionPath` in `src/vision/visionPath.ts` can then send that browser to the main thread.
 - Lite (P1 to P6): auto turns Lite on when the pose rate stays under `SLOW_HZ` (15) for `SLOW_WINDOWS` (2) windows of 4 s while the loop skips frames. If a phone plays badly or gets hot in the full profile at 15 Hz or more, raise `SLOW_HZ` above the pose rate of that phone.
 - Game counts (G1 to G8): if a game counts fewer than 4 of 5 real moves, make the named threshold easier by about 10 %. Numbers in a `levels.ts` file have three values: Easy, Normal and Hard. This test played Normal, the middle value.
 - Loop points (E1, E4): change the loop in `scripts/music/tracks.mjs`, then run `npm run music` with the source files (see the PR #59 description).

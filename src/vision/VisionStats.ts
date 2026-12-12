@@ -1,4 +1,5 @@
 import type { Landmark } from '../pose/PoseDetector'
+import type { FrameTimes } from './VisionModels'
 
 // i18n-ignore-file: the `?stats` overlay is for developers and stays in English
 
@@ -95,6 +96,20 @@ class Spread {
 
 export interface VisionSummary {
   seconds: number
+  /** Where the models run (vision/visionPath): 'worker', or 'main' and why. */
+  path: string
+  /** Frames the page drew per second (requestAnimationFrame). */
+  drawFps: number
+  /** Worker path: time of all models of one frame in the worker, mean and slowest 5 %. */
+  workerMs: number
+  workerP95: number
+  /** Worker path: share of camera frames dropped because the worker was busy, 0-1. */
+  dropShare: number
+  /** Worker path: time in the worker to make the silhouette picture from the masks. */
+  maskMakeMs: number
+  /** Worker path: time a result message takes to arrive, with the silhouette picture and without. */
+  maskMessageMs: number
+  messageMs: number
   delegate: string
   model: string
   /** Lite profile (vision/lite): on or off, the setting, and why auto found the device slow. */
@@ -154,6 +169,8 @@ export interface VisionSummary {
 
 class Stats {
   readonly enabled = new URLSearchParams(location.search).has('stats')
+  /** Where the models run: 'worker', or 'main (why)'. */
+  path = '-'
   delegate = '-'
   model = '-'
   lite = '-'
@@ -200,6 +217,12 @@ class Stats {
   private readonly age = new Samples()
   private readonly cropMs = new Samples()
   private zoom = 1
+  private drawFrames = 0
+  private droppedFrames = 0
+  private readonly workerModels = new Samples()
+  private readonly maskMake = new Samples()
+  private readonly message = new Samples()
+  private readonly maskMessage = new Samples()
 
   constructor() {
     if (!this.enabled) return
@@ -211,6 +234,7 @@ class Stats {
     setInterval(() => this.draw(), 500)
     // Age of the newest pose each time the screen is drawn: what the player feels
     const sample = () => {
+      this.drawFrames++
       if (this.lastCapturedAt) this.age.add(performance.now() - this.lastCapturedAt)
       requestAnimationFrame(sample)
     }
@@ -220,6 +244,23 @@ class Stats {
   cameraFrame(workMs: number): void {
     this.cameraFrames++
     this.work.add(workMs)
+  }
+
+  /** Worker path: a camera frame dropped because the worker was still busy. */
+  dropped(): void {
+    this.droppedFrames++
+    this.cameraFrame(0)
+  }
+
+  /** Worker path: the model times of one frame, the mask picture time and the message time, ms. */
+  worker(times: FrameTimes, maskMs: number, messageMs: number, withMask: boolean): void {
+    this.workerModels.add(times.pose + times.hands + times.faces)
+    if (withMask) {
+      this.maskMake.add(maskMs)
+      this.maskMessage.add(messageMs)
+    } else {
+      this.message.add(messageMs)
+    }
   }
 
   /** A frame of points went to the game (pose, hands or both). */
@@ -285,6 +326,11 @@ class Stats {
     this.start = performance.now()
     this.cameraFrames = this.poseFrames = this.silhouetteFrames = this.peopleSum = 0
     this.handFrames = this.handsSum = this.deliveredFrames = 0
+    this.drawFrames = this.droppedFrames = 0
+    this.workerModels.reset()
+    this.maskMake.reset()
+    this.message.reset()
+    this.maskMessage.reset()
     this.detect.reset()
     this.handDetect.reset()
     this.faceDetect.reset()
@@ -307,6 +353,14 @@ class Stats {
     const rawStep = this.rawStep / steps
     return {
       seconds: round(seconds),
+      path: this.path,
+      drawFps: round(this.drawFrames / seconds),
+      workerMs: round(this.workerModels.mean),
+      workerP95: round(this.workerModels.percentile(0.95)),
+      dropShare: round(this.droppedFrames / Math.max(1, this.cameraFrames)),
+      maskMakeMs: round(this.maskMake.mean),
+      maskMessageMs: round(this.maskMessage.mean),
+      messageMs: round(this.message.mean),
       delegate: this.delegate,
       model: this.model,
       lite: this.lite,
@@ -353,7 +407,12 @@ class Stats {
   private draw(): void {
     if (!this.overlay) return
     const s = this.summary()
+    const worker = s.path === 'worker'
+      ? `worker models ${s.workerMs.toFixed(1)} ms (p95 ${s.workerP95.toFixed(1)}) · dropped ${(s.dropShare * 100).toFixed(0)}%\n` +
+        `mask transfer: make ${s.maskMakeMs.toFixed(1)} ms · message ${s.maskMessageMs.toFixed(1)} ms (no mask ${s.messageMs.toFixed(1)} ms)\n`
+      : ''
     this.overlay.textContent =
+      `vision: ${s.path} · draw ${s.drawFps.toFixed(1)} fps\n` + worker +
       `pose ${s.model} on ${s.delegate} · camera ${s.camera} · zoom ${s.zoom.toFixed(2)}x\n` +
       `Lite profile ${s.lite} · numPoses ${s.numPoses}\n` +
       `camera settings ${s.cameraSettings}\n` +
