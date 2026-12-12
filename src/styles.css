@@ -1718,22 +1718,39 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   }
 }
 
-/* First start: the display mode as two big buttons */
+/* First start: the display mode as three big buttons of the same width, side by side. The card
+   is wider than other cards and is the container of the buttons: they lay out by its width, not
+   by the screen width. */
+.panel.card:has(> .display-choices) {
+  width: min(92vw, 520px);
+  max-width: none;
+  container-type: inline-size;
+}
+
 .display-choices {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   width: 100%;
 }
 
 .display-choice {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4px;
+  min-width: 0;
+  padding: 14px 6px;
+  /* As big as the button has room for: a label never wraps and never sticks out */
+  font-size: min(calc(22px * var(--text)), 4.8cqi);
   background: var(--sky);
   color: var(--ink);
   box-shadow: 0 6px 0 #2E9BC6;
+}
+
+.display-choice-label {
+  white-space: nowrap;
 }
 
 .display-choice:first-child {
@@ -1745,6 +1762,26 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .display-choice-icon {
   font-size: 48px;
   line-height: 1.1;
+}
+
+/* Too narrow for three side by side (a phone held upright): one under the other, each with the
+   icon left of the label */
+@container (max-width: 400px) {
+  .display-choices {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .display-choice {
+    flex-direction: row;
+    gap: 12px;
+    padding: 6px 16px;
+    font-size: calc(20px * var(--text));
+  }
+
+  .display-choice-icon {
+    font-size: 30px;
+  }
 }
 
 /* Hands-free game picker: four big cards in a row (two rows on a narrow screen) */
@@ -1803,9 +1840,16 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   text-align: center;
 }
 
+/* Below a card only the bottom bar: the card has the rest of the screen, so it fits a small
+   phone without scrolling */
+.overlay:has(> .panel.card) {
+  padding-bottom: calc(var(--bar-h) + 8px);
+}
+
 .panel .card-title {
-  font-size: clamp(30px, 7vw, 44px);
+  font-size: clamp(28px, 6.5vw, 40px);
   -webkit-text-stroke-width: 7px;
+  text-wrap: balance;
 }
 
 .card-text {
@@ -1822,6 +1866,23 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
 .card .game-over-button {
   width: 100%;
+}
+
+/* A full-width card button: less side room, so a long label fits on one line */
+.card > .game-over-button {
+  padding-inline: 16px;
+}
+
+/* Buttons that a short screen puts side by side (.game-over-buttons): one under the other when
+   their labels do not fit side by side, so a label never wraps */
+.card .game-over-buttons {
+  flex-wrap: wrap;
+}
+
+.card .game-over-buttons > .game-over-button {
+  flex: 1 1 auto;
+  width: auto;
+  white-space: nowrap;
 }
 
 .overlay .card-art {
@@ -1860,6 +1921,19 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 
   .guide-steps {
     font-size: calc(16px * var(--text));
+    line-height: 1.25;
+  }
+
+  .guide-steps li + li {
+    margin-top: 2px;
+  }
+
+  .display-choice {
+    padding-block: 8px;
+  }
+
+  .display-choice-icon {
+    font-size: 34px;
   }
 
   .hands-hint {

@@ -1309,7 +1309,7 @@ export class Game {
     })
   }
 
-  /** First start: "See me" (Camera) or Shadow, as two big buttons. */
+  /** First start: "See me" (Camera), Shadow or Avatar, as three big buttons. */
   private askForDisplay(run: number): Promise<boolean> {
     void this.voice.say(SAY_DISPLAY, { interrupt: true })
     return this.showCard(run, `
@@ -1318,7 +1318,7 @@ export class Game {
         ${DISPLAY_MODES.map((mode) => {
           const { icon, label } = displayInfo(mode)
           return `<button class="game-over-button display-choice" data-display="${mode}">
-            <span class="display-choice-icon">${icon}</span>${mode === 'camera' ? t('look.seeMe') : label}</button>`
+            <span class="display-choice-icon">${icon}</span><span class="display-choice-label">${mode === 'camera' ? t('look.seeMe') : label}</span></button>`
         }).join('')}
       </div>
       <p class="card-note">${t('look.note')}</p>
