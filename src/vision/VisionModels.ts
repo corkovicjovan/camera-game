@@ -4,6 +4,7 @@ import { HandDetector } from '../pose/GestureRecognizer'
 import type { ObjectDetector } from '../pose/ObjectDetector'
 import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
 import { PoseDetector } from '../pose/PoseLandmarker'
+import type { ToyMask, ToySegmenter } from '../segmentation/ToySegmenter'
 import type { Delegate } from './fileset'
 import type { VisionImage } from './image'
 
@@ -65,6 +66,13 @@ export interface ModelHost {
   loadFaces(kind: FaceKind): Promise<Delegate | '-'>
   /** Loads the object model the first time; gives its delegate. */
   loadObjects(): Promise<Delegate | '-'>
+  /** Loads the toy model of Toy Hero the first time (ToySegmenter); gives its delegate. */
+  loadToy(): Promise<Delegate | '-'>
+  /**
+   * Toy Hero: the mask of the thing at (x, y) of this picture of the view (normalized, not
+   * mirrored), or null. Loads the toy model first when it has not loaded.
+   */
+  cutToy(picture: HTMLCanvasElement, x: number, y: number): Promise<ToyMask | null>
   /** Forgets the people and their shirt colors, when the camera closes. */
   forget(): void
   destroy(): void
@@ -78,6 +86,8 @@ export class VisionModels implements ModelHost {
   private readonly faces = new Map<FaceKind, FaceFinder>()
   /** The object model; its code loads with it, the first time a game needs it. */
   private objects: ObjectDetector | null = null
+  /** The toy model and its code, loaded the first time Toy Hero needs it. */
+  private toy: Promise<ToySegmenter> | null = null
 
   constructor(private readonly options: ModelOptions) {
     this.pose = new PoseDetector(options.model, options.presence)
@@ -130,6 +140,23 @@ export class VisionModels implements ModelHost {
     return this.objects.delegate
   }
 
+  async loadToy(): Promise<Delegate | '-'> {
+    this.toy ??= import('../segmentation/ToySegmenter').then(({ ToySegmenter }) => new ToySegmenter())
+    // Code that did not load (offline) loads again at the next call
+    const toy = await this.toy.catch((error: unknown) => {
+      this.toy = null
+      throw error
+    })
+    await toy.load()
+    return toy.delegate
+  }
+
+  /** On this thread the picture is the canvas; in the worker an ImageBitmap of it. */
+  async cutToy(picture: VisionImage, x: number, y: number): Promise<ToyMask | null> {
+    await this.loadToy()
+    return (await this.toy!).cut(picture, x, y)
+  }
+
   /**
    * Runs the models of `job` on one camera frame (or the view cut out of it). `onMasks` gets
    * the silhouettes of the people; they are valid only during the call.
@@ -159,5 +186,6 @@ export class VisionModels implements ModelHost {
     this.hands.destroy()
     for (const face of this.faces.values()) face.destroy()
     this.objects?.destroy()
+    void this.toy?.then((toy) => toy.destroy())
   }
 }

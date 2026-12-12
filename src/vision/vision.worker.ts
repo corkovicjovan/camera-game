@@ -54,6 +54,8 @@ function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promis
     case 'hands': return models.loadHands(message.count)
     case 'faces': return models.loadFaces(message.kind)
     case 'objects': return models.loadObjects()
+    case 'toy': return models.loadToy()
+    case 'cut': return models.cutToy(message.bitmap, message.x, message.y).finally(() => message.bitmap.close())
   }
 }
 

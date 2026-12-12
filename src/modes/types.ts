@@ -6,6 +6,8 @@ import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
 import type { Viewport } from '../renderer/canvas'
 import type { SpriteName } from '../renderer/sprites'
+import type { ViewPoint } from '../pose/objects'
+import type { ToyShot } from '../vision/VisionSource'
 
 /**
  * One game on the menu. Each game lives in its own folder, src/modes/<id>/. Its meta.ts
@@ -82,6 +84,11 @@ export interface ModeInfo {
    */
   objects?: boolean
   /**
+   * Toy Hero: load the toy model (segmentation/ToySegmenter) with the game, for
+   * `ModeContext.cutToy`. Only such games download it.
+   */
+  toy?: boolean
+  /**
    * Calibration steps this game reads (see pose/calibration). The shell runs them before the
    * first round, once per player and session, and hands the result to `calibrated`.
    */
@@ -138,6 +145,12 @@ export interface ModeContext {
   readonly seated: boolean
   /** Best saved score of this game at the current level. */
   best(): number
+  /**
+   * Toy Hero (`ModeInfo.toy`): a picture of the view now, and the mask of the thing at
+   * `point` (mirrored view coordinates, like the pose points), or null when the model finds
+   * nothing there. 0.2 to 0.6 s; keep the result in memory only (PRIVACY.md).
+   */
+  cutToy(point: ViewPoint): Promise<ToyShot | null>
 }
 
 /** A pose frame for a game. `people` is everyone in view, sorted left to right on screen. */
@@ -196,4 +209,9 @@ export interface RoundResult {
   cheer?: { say: string; text: string }    // default "New high score!" or "Great try!"
   record?: boolean         // false: do not save as best score, e.g. a race nobody finished
   strikes?: number         // bowling: strikes in the round, for the daily challenge
+  /**
+   * Toy Hero: the cut-out toy. The shell shows it on a panel of its own, "Keep it" or
+   * "Try again", in place of the score and the stars, and saves nothing.
+   */
+  toy?: HTMLCanvasElement
 }

@@ -4,6 +4,7 @@ import { coverRect, type BodyLayers } from '../../renderer/body'
 import { BACK_BOTTOM, createGlow, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { drawSprite } from '../../renderer/sprites'
+import { drawToy } from '../toyhero/cutout'
 import { GROUND, ROUND_MS, type Bird, type FlapState, type Thing } from './FlapState'
 import { t } from './text'
 
@@ -58,6 +59,8 @@ export class FlapRenderer {
   private height = 0
   private background: HTMLCanvasElement | null = null
   private readonly birdBody = makeBirdBody()
+  /** The kid's own toy from Toy Hero (game/toyBox): it flies in place of the bird body. */
+  toy: HTMLCanvasElement | null = null
   /** The Nano Banana space rock; the Blender rock until it loads. */
   private readonly meteorArt = loadArt('objects/flap-meteor.webp')
   private readonly starGlow = createGlow('rgba(255, 220, 90, 0.9)', 96)
@@ -244,10 +247,12 @@ export class FlapRenderer {
       ctx.restore()
     }
     const s = b.r * 2.3
-    ctx.drawImage(this.birdBody, -s / 2, -s / 2, s, s)
+    // A toy has a face of its own: no bird eyes on it
+    if (this.toy) drawToy(ctx, this.toy, 0, 0, s * 1.1)
+    else ctx.drawImage(this.birdBody, -s / 2, -s / 2, s, s)
     // Closed happy eyes while dizzy, else big round eyes that look where the bird goes
     const look = Math.max(-1, Math.min(1, (b.targetX - b.x) / (b.r * 3)))
-    for (const ex of [-0.32, 0.32]) {
+    for (const ex of this.toy ? [] : [-0.32, 0.32]) {
       const x = ex * b.r
       const y = -b.r * 0.2
       if (dizzy) {

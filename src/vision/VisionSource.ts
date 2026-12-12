@@ -1,5 +1,7 @@
 import type { PoseFrame } from '../pose/PoseDetector'
 import type { BodyLayers } from '../renderer/body'
+import type { ToyMask } from '../segmentation/ToySegmenter'
+import type { ViewPoint } from '../pose/objects'
 import type { Framing } from './Framing'
 
 /** What the running game needs the camera to find. */
@@ -15,6 +17,14 @@ export interface VisionNeeds {
   faces: boolean | 'expressions'
   /** Look for everyday things that a kid holds up (pose/ObjectDetector). False: the object model does not load or run. */
   objects: boolean
+  /** Toy Hero: load the toy model (segmentation/ToySegmenter) with the game, for `cutOut`. */
+  toy?: boolean
+}
+
+/** One toy cut (VisionSource.cutOut): the picture of the view (not mirrored) and the mask of the toy in it. */
+export interface ToyShot {
+  picture: HTMLCanvasElement
+  mask: ToyMask
 }
 
 /**
@@ -48,6 +58,12 @@ export interface VisionSource {
   /** Stops and restarts detection while the camera stays on, e.g. while the tab is hidden. */
   pause(): void
   resume(): void
+  /**
+   * Toy Hero: takes a picture of the view now and cuts out the thing at `point` (in mirrored
+   * view coordinates, like the pose points). Null when the model finds nothing there. It
+   * runs once per toy and takes 0.2 to 0.6 s; the picture is valid until the next call.
+   */
+  cutOut(point: ViewPoint): Promise<ToyShot | null>
   /** Turns the silhouettes on or off for the display mode, also while the camera runs. */
   applyDisplayMode(): Promise<void>
   destroy(): void

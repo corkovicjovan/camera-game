@@ -4,6 +4,7 @@ import { FlapState, type FlapEvents } from './FlapState'
 import { playBigStar, playBump, playFlap, playStar, playTick } from './sounds'
 import { t } from './text'
 import { simProgress } from '../progress'
+import { toyBox } from '../../game/toyBox'
 
 /** Stars on the game-over panel, by the score. */
 const RATING_SCORES = [10, 25, 40]
@@ -87,6 +88,8 @@ function createFlap(context: ModeContext, puff: boolean): ModeInstance {
     reset() {
       state.reset(context.level, context.seated, puff)
       renderer.clearEffects()
+      // Toy Hero: the kid's toy flies as the bird, while the switch of "My toy" is on
+      renderer.toy = toyBox.inGames
       simProgress('stars caught', 1, () => state.stars)
     },
 

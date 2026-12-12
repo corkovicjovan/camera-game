@@ -24,6 +24,7 @@ export const GAME_TRACKS: Readonly<Record<string, MusicTrack | null>> = {
   funnyfaces: 'calm',
   showfind: 'calm',
   feedmonster: 'calm',
+  toyhero: 'calm',
   'mirror-solo': 'calm',
   mirror: 'calm',
   simon: 'calm',

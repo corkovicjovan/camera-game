@@ -7,7 +7,7 @@ import { LANDMARK_COUNT, LM, PoseFrameBuilder, type Landmark, type PoseFrame, ty
 import { PART_COUNT } from '../pose/poseMatch'
 import { coverRect } from '../renderer/body'
 import { Framing } from './Framing'
-import type { VisionNeeds, VisionSource } from './VisionSource'
+import type { ToyShot, VisionNeeds, VisionSource } from './VisionSource'
 
 /**
  * Simulated players for development without a camera: open the game with `?sim` in the URL.
@@ -309,6 +309,25 @@ export class SimVision implements VisionSource {
   }
 
   async applyDisplayMode(): Promise<void> {}
+
+  /** Toy Hero without a camera: a brown plush bear head at the point, and its mask. */
+  async cutOut({ x, y }: ViewPoint): Promise<ToyShot | null> {
+    const picture = document.createElement('canvas')
+    picture.width = WIDTH
+    picture.height = HEIGHT
+    const ctx = context2d(picture)
+    const r = HEIGHT * 0.08
+    ctx.fillStyle = '#B07A4A'
+    for (const [dx, dy, size] of [[0, 0, 1], [-0.75, -0.8, 0.42], [0.75, -0.8, 0.42]]) {
+      ctx.beginPath()
+      ctx.arc((1 - x) * WIDTH + dx * r, y * HEIGHT + dy * r, size * r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    const pixels = ctx.getImageData(0, 0, WIDTH, HEIGHT).data
+    const confidence = new Float32Array(WIDTH * HEIGHT)
+    for (let i = 0; i < confidence.length; i++) confidence[i] = pixels[i * 4 + 3] / 255
+    return { picture, mask: { width: WIDTH, height: HEIGHT, confidence } }
+  }
 
   resume(): void {
     clearInterval(this.timer)
@@ -909,8 +928,16 @@ const puffFlap: Move = (_sim, person, _i, now) => {
   return false
 }
 
+/** Toy Hero: holds the right hand up high and still, as if it holds a toy. */
+function holdToyUp(sim: SimVision, person: SimPerson, i: number): boolean {
+  stand(sim, person, i)
+  person.rightArm = Math.PI * 0.95
+  return true
+}
+
 /** Games whose main move the usual `?sim=auto` moves do not do, by their id (data-mode). */
 const MOVES: Readonly<Record<string, Move>> = {
+  toyhero: holdToyUp,
   peekaboo: peek,
   funnyfaces: funnyFace,
   'spaceflap-puff': puffFlap,

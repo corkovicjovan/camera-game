@@ -39,6 +39,7 @@ export type VoiceLineId =
   | 'intro.showfind'
   | 'intro.feedmonster'
   | 'intro.spaceflap_puff'
+  | 'intro.toyhero'
   | 'start.rotate'
   | 'start.rotate_friends'
   | 'start.rotate_arms'
@@ -99,6 +100,8 @@ export type VoiceLineId =
   | 'find.beatblocks.2'
   | 'find.playroom'
   | 'find.playroom.2'
+  | 'find.toyhero'
+  | 'find.toyhero.2'
   | 'count.3'
   | 'count.2'
   | 'count.1'
@@ -472,6 +475,13 @@ export type VoiceLineId =
   | 'spaceflap.puff'
   | 'spaceflap.puff.2'
   | 'over.star_catcher'
+  | 'toyhero.raise'
+  | 'toyhero.raise.2'
+  | 'toyhero.still'
+  | 'toyhero.wow'
+  | 'toyhero.wow.2'
+  | 'toyhero.miss'
+  | 'toyhero.keep'
   | 'beat.ten'
   | 'beat.twenty'
   | 'beat.master'
@@ -655,6 +665,9 @@ export type VoiceLineId =
   | 'tutorial.mirror.tip'
   | 'tutorial.race.goal'
   | 'tutorial.bowling.goal'
+  | 'tutorial.toyhero.goal'
+  | 'tutorial.toyhero.move'
+  | 'tutorial.toyhero.tip'
   | 'seated.find_one'
   | 'seated.find_two'
   | 'seated.nobody'
@@ -735,6 +748,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "show and find. find the thing the voice asks for and hold it up": [clip("intro.showfind", "46b690c4", 2859)],
   "feed the monster. hold a real banana, apple or orange up to the monster's mouth": [clip("intro.feedmonster", "fb6738ca", 4211)],
   "space flap: puff. puff your cheeks to fly. lean to steer. pop the stars": [clip("intro.spaceflap_puff", "ec470e81", 3573)],
+  "toy hero. hold your toy up high and hold still. your toy becomes a game hero": [clip("intro.toyhero", "efe57d97", 3972)],
   "turn your phone sideways, so you both fit": [clip("start.rotate", "ebe47e07", 2087)],
   "turn your phone sideways, so your friends fit too": [clip("start.rotate_friends", "cf8c0b0b", 2462)],
   "turn your phone sideways, so your arms fit": [clip("start.rotate_arms", "4314b9ff", 2198)],
@@ -772,6 +786,7 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "step back so the camera sees you. a friend can join": [clip("find.shapewall", "723f76f7", 2709), clip("find.shapewall.2", "7e232c25", 2297)],
   "step back so the camera sees you and both your hands": [clip("find.beatblocks", "f7b0f2f3", 2709), clip("find.beatblocks.2", "3c3187d8", 2306)],
   "step back so the camera sees you. friends can play too": [clip("find.playroom", "9d5d6616", 2814), clip("find.playroom.2", "6e75643e", 2968)],
+  "stand where the camera sees you and your toy": [clip("find.toyhero", "e10a555e", 2124), clip("find.toyhero.2", "ca9c3778", 1524)],
   "three": [clip("count.3", "c7b5b676", 446)],
   "two": [clip("count.2", "f00ad01f", 407)],
   "one": [clip("count.1", "ecc67d00", 403)],
@@ -1049,6 +1064,11 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "puff your cheeks to fly up": [clip("spaceflap.puff_start", "e45cb99e", 1312), clip("spaceflap.puff_start.2", "24036e35", 1627)],
   "puff, puff, puff": [clip("spaceflap.puff", "c3f73cae", 963), clip("spaceflap.puff.2", "5ec66aab", 1457)],
   "star catcher": [clip("over.star_catcher", "3ea1be72", 1078)],
+  "hold your toy up high": [clip("toyhero.raise", "38464225", 1072), clip("toyhero.raise.2", "2c8e3520", 1605)],
+  "hold still": [clip("toyhero.still", "9c81713b", 693)],
+  "wow! what a cool toy": [clip("toyhero.wow", "354eebea", 1047), clip("toyhero.wow.2", "2c556a24", 1485)],
+  "i can't see a toy. hold it up high and try again": [clip("toyhero.miss", "6112bfca", 2470)],
+  "do you want to keep your toy? both hands up to keep it": [clip("toyhero.keep", "86454f32", 2754)],
   "ten in a row": [clip("beat.ten", "0ee45298", 1063)],
   "twenty in a row": [clip("beat.twenty", "ab63e693", 1485)],
   "beat master": [clip("beat.master", "d400015a", 1059)],
@@ -1226,6 +1246,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "a bold pose gives the leader a bonus point": [clip("tutorial.mirror.tip", "9ef13184", 2223)],
   "race your friend to the finish line": [clip("tutorial.race.goal", "4ae10a2a", 1686)],
   "take turns, and knock down all the pins": [clip("tutorial.bowling.goal", "16b361e1", 2025)],
+  "bring your favorite toy. it becomes a game hero": [clip("tutorial.toyhero.goal", "85da62b9", 2417)],
+  "hold your toy up high and keep still": [clip("tutorial.toyhero.move", "a26e6acc", 1855)],
+  "keep your toy, and it flies in space flap": [clip("tutorial.toyhero.tip", "d7a0dd12", 2078)],
   "sit where the camera can see your head, arms and hands": [clip("seated.find_one", "f6c70a13", 3282)],
   "two players: sit side by side, blue on the left, pink on the right": [clip("seated.find_two", "a4c6181b", 3194)],
   "i can't see you yet. sit in front of the camera": [clip("seated.nobody", "c93cc663", 2319)],

@@ -1,5 +1,6 @@
 import type { FaceKind } from '../pose/faces'
 import type { PoseFrame } from '../pose/PoseDetector'
+import type { ToyMask } from '../segmentation/ToySegmenter'
 import type { Delegate } from './fileset'
 import type { FrameJob, FrameTimes, ModelHost, ModelOptions } from './VisionModels'
 
@@ -11,6 +12,9 @@ export type ToWorker =
   | { type: 'hands'; id: number; count: number }
   | { type: 'faces'; id: number; kind: FaceKind }
   | { type: 'objects'; id: number }
+  | { type: 'toy'; id: number }
+  /** Toy Hero: one picture of the view to cut the toy out of; the bitmap is moved, not copied. */
+  | { type: 'cut'; id: number; bitmap: ImageBitmap; x: number; y: number }
   | { type: 'forget' }
   /** One camera frame; the bitmap is moved to the worker, not copied. */
   | { type: 'frame'; bitmap: ImageBitmap; job: FrameJob; generation: number }
@@ -84,12 +88,12 @@ export class WorkerModels implements ModelHost {
     }
   }
 
-  private call<T>(message: Spread<Call>): Promise<T> {
+  private call<T>(message: Spread<Call>, transfer: Transferable[] = []): Promise<T> {
     const id = this.nextId++
     // Not Promise.withResolvers: Chrome before 119 and Safari before 17.4 run this path too
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
-      this.worker.postMessage({ ...message, id })
+      this.worker.postMessage({ ...message, id }, transfer)
     })
   }
 
@@ -122,6 +126,16 @@ export class WorkerModels implements ModelHost {
 
   loadObjects(): Promise<Delegate | '-'> {
     return this.call({ type: 'objects' })
+  }
+
+  loadToy(): Promise<Delegate | '-'> {
+    return this.call({ type: 'toy' })
+  }
+
+  /** The picture goes to the worker as an ImageBitmap; the worker runs the model between two frames. */
+  async cutToy(picture: HTMLCanvasElement, x: number, y: number): Promise<ToyMask | null> {
+    const bitmap = await createImageBitmap(picture)
+    return this.call({ type: 'cut', bitmap, x, y }, [bitmap])
   }
 
   /** Moves the camera frame to the worker; the result comes back to `onFrame`. */

@@ -83,6 +83,10 @@ export const en = {
   'spaceflap-puff.goal': 'Fly the space bird and catch the stars.',
   'spaceflap-puff.move': 'Puff your cheeks to fly up. Keep them puffed to glide.',
   'spaceflap-puff.tip': 'Lean to the side to steer.',
+  // Toy Hero
+  'toyhero.goal': 'Bring your favorite toy. It becomes a game hero!',
+  'toyhero.move': 'Hold your toy up high and keep still.',
+  'toyhero.tip': 'Keep your toy, and it flies in Space Flap!',
   // Solo Bowling
   'bowling-solo.goal': 'Roll the ball and knock down all the pins.',
   'bowling-solo.move': 'Step left or right to aim.',
@@ -245,6 +249,10 @@ export const sr: Translation<typeof en> = {
   'spaceflap-puff.goal': 'Leti svemirskom pticom i hvataj zvezde.',
   'spaceflap-puff.move': 'Naduvaj obraze da poletiš. Drži ih naduvane da lebdiš.',
   'spaceflap-puff.tip': 'Nagni se u stranu da skreneš.',
+  // Igračka heroj
+  'toyhero.goal': 'Donesi omiljenu igračku. Ona postaje heroj igre!',
+  'toyhero.move': 'Podigni igračku visoko i ne mrdaj.',
+  'toyhero.tip': 'Zadrži igračku, i ona leti u Svemirskom letu!',
   // Solo Bowling
   'bowling-solo.goal': 'Zakotrljaj kuglu i obori sve čunjeve.',
   'bowling-solo.move': 'Zakorači levo ili desno da naciljaš.',
