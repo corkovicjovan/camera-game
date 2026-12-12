@@ -492,6 +492,8 @@ A colored half circle at the screen edge marks a head, a hand or a foot of a pla
 
 All thresholds are named constants in `src/game/edgeTuning.ts`. They come from the code and `?sim`, not from a test with a real phone. Tune them there after a test with kids and a phone. The rules are in `src/game/edgeHints.ts`, and `npm test` runs `scripts/edges.test.mjs`.
 
+[TESTING.md](TESTING.md) is a 30-minute test with a real phone and kids. It lists the numbers to collect and the constant that each number changes.
+
 ## Tracking Performance
 
 One pose model runs on every camera frame (about 30 times a second). It also makes the players' silhouettes, so no second model runs. The points are matched to the same person from frame to frame and lightly smoothed. On slow devices the loop skips camera frames so the game still draws smoothly. The models may use at most 60% of each camera frame, and the loop never skips more than 3 frames in a row. The loop is in `src/vision/VisionLoop.ts`.
