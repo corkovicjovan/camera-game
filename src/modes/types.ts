@@ -89,6 +89,12 @@ export interface ModeInfo {
    */
   toy?: boolean
   /**
+   * A game of two teams, Blue and Pink: with "Team shirts" on (Settings, Camera look) the
+   * clothes of each kid get their player color (segmentation/clothes), so the kids see their
+   * team at a glance. Only then does the clothes model load.
+   */
+  teamShirts?: boolean
+  /**
    * Calibration steps this game reads (see pose/calibration). The shell runs them before the
    * first round, once per player and session, and hands the result to `calibrated`.
    */

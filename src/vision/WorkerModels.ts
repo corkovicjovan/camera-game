@@ -1,5 +1,6 @@
 import type { FaceKind } from '../pose/faces'
 import type { PoseFrame } from '../pose/PoseDetector'
+import type { ClothesMap } from '../segmentation/clothesSplit'
 import type { ToyMask } from '../segmentation/ToySegmenter'
 import type { Delegate } from './fileset'
 import type { FrameJob, FrameTimes, ModelHost, ModelOptions } from './VisionModels'
@@ -13,6 +14,7 @@ export type ToWorker =
   | { type: 'faces'; id: number; kind: FaceKind }
   | { type: 'objects'; id: number }
   | { type: 'toy'; id: number }
+  | { type: 'clothes'; id: number }
   /** Toy Hero: one picture of the view to cut the toy out of; the bitmap is moved, not copied. */
   | { type: 'cut'; id: number; bitmap: ImageBitmap; x: number; y: number }
   | { type: 'forget' }
@@ -28,6 +30,8 @@ export interface WorkerFrame {
   frame: PoseFrame | null
   /** The silhouette picture (segmentation/maskPixels), moved, not copied; null without masks. */
   mask: ImageBitmap | null
+  /** The clothes of each person when the job ran the clothes model; its pixels are moved, not copied. */
+  clothes: ClothesMap | null
   times: FrameTimes
   /** Time in the worker to make the silhouette picture from the masks, ms. */
   maskMs: number
@@ -130,6 +134,10 @@ export class WorkerModels implements ModelHost {
 
   loadToy(): Promise<Delegate | '-'> {
     return this.call({ type: 'toy' })
+  }
+
+  loadClothes(): Promise<Delegate | '-'> {
+    return this.call({ type: 'clothes' })
   }
 
   /** The picture goes to the worker as an ImageBitmap; the worker runs the model between two frames. */

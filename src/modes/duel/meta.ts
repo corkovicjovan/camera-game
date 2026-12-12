@@ -12,6 +12,7 @@ export const meta: ModeInfo = {
   body: 'body',
   seated: 'chair',
   order: 50,
+  teamShirts: true,
   findHint: 'Two players: stand side by side, Blue on the left, Pink on the right',
   sprites: [
     'balloon-blue', 'balloon-gold', 'balloon-green', 'balloon-ice', 'balloon-orange',

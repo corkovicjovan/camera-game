@@ -9,7 +9,9 @@ import type { GameAge } from '../modes/types'
 import { artUrl } from './art'
 import { LEVEL_INFO, type Level } from './level'
 import { ageBadge, FILTER_AGES, PLAYER_BADGES, playersText } from './menuGroups'
-import { settings, stepVolume, VOLUME_STEPS, type CameraFacing } from './settings'
+import {
+  settings, SHIRT_COLORS, SHIRT_PATTERNS, stepVolume, VOLUME_STEPS, type CameraFacing, type ShirtColor, type ShirtPattern
+} from './settings'
 import { lang, LANGS, setLang, t, type Lang } from '../i18n'
 
 /**
@@ -46,6 +48,30 @@ const LANG_NAMES: Record<Lang, { icon: string; name: string }> = {
 }
 /** The costume pictures of the Avatar robot (public/art/costumes); "none" shows its emoji. */
 const COSTUMES: readonly Costume[] = ['none', 'cape', 'cat-ears', 'crown', 'helmet']
+const SHIRT_ICONS: Record<ShirtPattern, string> = { plain: '👕', stars: '⭐', stripes: '🦓', rainbow: '🌈' }
+
+/**
+ * "Paint my shirt" and "Team shirts" of the Camera look (segmentation/clothes): the switches,
+ * and while the paint is on, a big round button per color (none for the rainbow) and one per
+ * pattern.
+ */
+function shirtChoices(): string {
+  const { shirt, shirtColor, shirtPattern, teamShirts } = settings.get()
+  const colors = (Object.keys(SHIRT_COLORS) as ShirtColor[]).map((color) => {
+    const name = t(`color.${color}`)
+    return `<button class="settings-pick" data-shirt-color="${color}" data-dwell aria-pressed="${color === shirtColor}" aria-label="${name}" title="${name}">
+      <span class="profile-dot" style="--profile: ${SHIRT_COLORS[color]}; width: 34px; height: 34px" aria-hidden="true"></span></button>`
+  }).join('')
+  const patterns = SHIRT_PATTERNS.map((pattern) => `<button class="settings-pick" data-shirt-pattern="${pattern}" data-dwell aria-pressed="${pattern === shirtPattern}">
+    <span class="settings-icon" aria-hidden="true">${SHIRT_ICONS[pattern]}</span>${t(`shirt.${pattern}`)}</button>`).join('') // i18n-ignore: a text key
+  return `
+    ${toggle('shirt', shirt, '👕', t('settings.shirt'))}
+    ${shirt ? `
+      <div class="settings-choice level-choice" role="group" aria-label="${t('settings.shirtPattern')}">${patterns}</div>
+      ${shirtPattern === 'rainbow' ? '' : `<div class="settings-choice" role="group" aria-label="${t('settings.shirtColor')}">${colors}</div>`}` : ''}
+    ${toggle('team-shirts', teamShirts, '🎽', t('settings.teamShirts'))}
+    <p class="settings-note">${t('settings.shirtNote')}</p>`
+}
 
 /** What the screen asks of the game shell. */
 export interface SettingsActions {
@@ -132,6 +158,7 @@ export class SettingsScreen {
     const { music, voice: voiceVolume, camera, mirror, filter, filterAge, filterPlayers, seated, calm, bigText } = settings.get()
     const deviceCalm = deviceAsksCalm()
     const avatar = displayMode() === 'avatar'
+    const cameraLook = displayMode() === 'camera'
     const costumes = COSTUMES.map((costume) => {
       const { icon, label } = costumeInfo(costume)
       const picture = costume === 'none'
@@ -160,6 +187,7 @@ export class SettingsScreen {
             <p class="settings-note">${t('settings.lookNote')}</p>
             <div class="look-tiles">${lookTiles()}</div>
             ${avatar ? `<p class="settings-sub">${t('settings.costume')}</p><div class="costume-chips">${costumes}</div>` : ''}
+            ${cameraLook ? shirtChoices() : ''}
           `)}
           ${section('sound', t('settings.sound'), `
             ${toggle('sound', !audio.muted, audio.muted ? '🔇' : '🔊', t('settings.sound'))}
@@ -250,6 +278,12 @@ export class SettingsScreen {
       settings.set({ filterAge: Number(data.filterAge) as GameAge })
     } else if (data.filterPlayers) {
       settings.set({ filterPlayers: data.filterPlayers === '2' ? 2 : 1 })
+    } else if (data.shirtColor) {
+      settings.set({ shirtColor: data.shirtColor as ShirtColor })
+      audio.playCatch()
+    } else if (data.shirtPattern) {
+      settings.set({ shirtPattern: data.shirtPattern as ShirtPattern })
+      audio.playCatch()
     } else {
       switch (data.action) {
         case 'room':
@@ -273,6 +307,12 @@ export class SettingsScreen {
           break
         case 'big-text':
           settings.set({ bigText: !settings.get().bigText })
+          break
+        case 'shirt':
+          settings.set({ shirt: !settings.get().shirt })
+          break
+        case 'team-shirts':
+          settings.set({ teamShirts: !settings.get().teamShirts })
           break
         case 'sound':
           this.actions.toggleSound()

@@ -1,7 +1,8 @@
 /**
  * The choices of the Settings screen that have no store of their own: music and voice
- * volume, which camera to use, the mirror, the menu filter and the "Play your way" switches
- * (seated play, calm effects, bigger text; see game/access). One JSON value in
+ * volume, which camera to use, the mirror, the menu filter, the "Play your way" switches
+ * (seated play, calm effects, bigger text; see game/access), and "Paint my shirt" and "Team
+ * shirts" of the Camera look (segmentation/clothes). One JSON value in
  * localStorage. The other choices keep their own stores: display mode and costume
  * (renderer/player), difficulty (level.ts), mute (Game.ts), voice on or off (audio/Voice),
  * Lite (vision/lite).
@@ -10,9 +11,26 @@
  */
 
 import type { GameAge } from '../modes/types'
+import type { ShirtPaint } from '../segmentation/clothes'
 import type { MenuFilter } from './menuGroups'
 
 export type CameraFacing = 'front' | 'back'
+
+/** The fills of "Paint my shirt". */
+export const SHIRT_PATTERNS = ['plain', 'stars', 'stripes', 'rainbow'] as const
+export type ShirtPattern = (typeof SHIRT_PATTERNS)[number]
+
+/** The colors of "Paint my shirt", by the key of their name (`color.<key>` in the text table). */
+export const SHIRT_COLORS = {
+  red: '#FF4D5E',
+  yellow: '#FFD23F',
+  green: '#3DDC97',
+  blue: '#4FA3FF',
+  purple: '#B57BFF',
+  pink: '#FF7EB6'
+} as const
+export type ShirtColor = keyof typeof SHIRT_COLORS
+const SHIRT_COLOR_KEYS = Object.keys(SHIRT_COLORS) as ShirtColor[]
 
 export interface Settings {
   /** Music volume: 0 silent to 1 full (the music as it was before the setting). */
@@ -33,11 +51,28 @@ export interface Settings {
   readonly calm: boolean
   /** "Bigger text": the menu, the panels and the game HUD. */
   readonly bigText: boolean
+  /** "Paint my shirt" (Camera look): the clothes of the kids in `shirtColor` with `shirtPattern`. */
+  readonly shirt: boolean
+  readonly shirtColor: ShirtColor
+  readonly shirtPattern: ShirtPattern
+  /** "Team shirts" (Camera look): in the games with teams (ModeInfo.teamShirts), each kid's clothes in their player color. */
+  readonly teamShirts: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   music: 1, voice: 1, camera: 'front', mirror: true, filter: false, filterAge: 5, filterPlayers: 1,
-  seated: false, calm: false, bigText: false
+  seated: false, calm: false, bigText: false, shirt: false, shirtColor: 'purple', shirtPattern: 'stars', teamShirts: false
+}
+
+/**
+ * What a game paints on the clothes (VisionNeeds.clothes): "Paint my shirt" in every game,
+ * "Team shirts" in the games with teams. Null when neither applies: then the clothes model
+ * does not load. `team` gives the player color of a tracker id.
+ */
+export function shirtPaint(value: Settings, teamGame: boolean, team: (id: number) => string | null): ShirtPaint | null {
+  const fill = value.shirt ? { pattern: value.shirtPattern, color: SHIRT_COLORS[value.shirtColor] } : null
+  const teams = value.teamShirts && teamGame ? team : null
+  return fill || teams ? { fill, team: teams } : null
 }
 
 /** The menu filter that applies now; null while it is off. */
@@ -82,7 +117,11 @@ export function parseSettings(raw: string | null): Settings {
     filterPlayers: stored.filterPlayers === 2 ? 2 : 1,
     seated: stored.seated === true,
     calm: stored.calm === true,
-    bigText: stored.bigText === true
+    bigText: stored.bigText === true,
+    shirt: stored.shirt === true,
+    shirtColor: SHIRT_COLOR_KEYS.find((color) => color === stored.shirtColor) ?? DEFAULT_SETTINGS.shirtColor,
+    shirtPattern: SHIRT_PATTERNS.find((pattern) => pattern === stored.shirtPattern) ?? DEFAULT_SETTINGS.shirtPattern,
+    teamShirts: stored.teamShirts === true
   }
 }
 

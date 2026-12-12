@@ -1,7 +1,8 @@
 import { CameraManager } from '../camera/CameraManager'
 import { presenceParam, type PoseFrame } from '../pose/PoseDetector'
-import { displayUsesMask } from '../renderer/player'
+import { displayShowsCamera, displayUsesMask } from '../renderer/player'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
+import { CLOTHES_MODEL, wantsClothes, type ShirtPaint } from '../segmentation/clothes'
 import type { Delegate } from './fileset'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
@@ -45,6 +46,12 @@ export class CameraVision implements VisionSource {
   private onFrame: (frame: PoseFrame) => void = () => {}
   private readonly loop: VisionLoop
   private zoomBusy = false
+  /** What the game paints on the clothes (VisionNeeds.clothes); null: nothing. */
+  private paint: ShirtPaint | null = null
+  /** Counts the clothes turns on and off, so a late model load of an earlier one does nothing. */
+  private clothesTurn = 0
+  /** The download of the clothes model on this thread, once (syncClothes). */
+  private clothesDownload: Promise<void> | null = null
 
   readonly layers = this.segmenter
   readonly framing = new Framing()
@@ -159,6 +166,8 @@ export class CameraVision implements VisionSource {
     this.loop.objects = needs.objects
     this.loop.masks = masks
     this.loop.lite = lite
+    this.paint = needs.clothes ?? null
+    void this.syncClothes()
     // Too slow for the full profile: Lite from the next game start on, so the camera and the
     // model do not change under a running round
     this.loop.onSlow = liteAuto() ? (hz) => {
@@ -193,6 +202,48 @@ export class CameraVision implements VisionSource {
       .finally(() => { this.zoomBusy = false })
   }
 
+  /**
+   * Turns the clothes paint on or off, for the game and the display mode now. The clothes
+   * model (16 MB) and the painter load the first time without holding up the start; until
+   * then nothing is painted. Games without paint never load them.
+   */
+  private async syncClothes(): Promise<void> {
+    const turn = ++this.clothesTurn
+    this.loop.clothes = false
+    this.segmenter.painter?.clear()
+    const paint = this.paint
+    if (!paint || !wantsClothes(paint, this.loop.lite, displayShowsCamera())) {
+      visionStats.clothesModel = 'off'
+      return
+    }
+    try {
+      // The worker runs its messages one after the other, so a model that downloads there holds
+      // up the camera frames. The download goes first, here; the worker then reads the model
+      // from the cache (the service worker, or the browser cache: netlify.toml)
+      if (this.ready.path === 'worker') {
+        this.clothesDownload ??= fetch(import.meta.env.BASE_URL + CLOTHES_MODEL).then((response) => {
+          if (!response.ok) throw new Error(`Clothes model: HTTP ${response.status}`)
+          // Read to the end, so the cache has it all; the bytes are not kept here
+          return response.arrayBuffer().then(() => undefined)
+        }).catch((error: unknown) => {
+          this.clothesDownload = null
+          throw error
+        })
+        await this.clothesDownload
+      }
+      if (turn !== this.clothesTurn) return
+      // Dynamic on purpose: the painter is a chunk of its own, like the model (scripts/size-budget.json)
+      const [{ ClothesPainter }, delegate] = await Promise.all([import('../segmentation/ClothesPainter'), this.ready.loadClothes()])
+      if (turn !== this.clothesTurn) return
+      this.segmenter.painter ??= new ClothesPainter()
+      this.segmenter.painter.style = paint
+      this.loop.clothes = true
+      visionStats.clothesModel = `on ${delegate}`
+    } catch (error) {
+      console.warn('Clothes model load failed', error)
+    }
+  }
+
   async cutOut({ x, y }: ViewPoint): Promise<ToyShot | null> {
     this.toyCropper ??= new FrameCropper()
     // Always a copy: the video goes on while the model runs
@@ -217,6 +268,9 @@ export class CameraVision implements VisionSource {
     this.loop.stop()
     this.camera.stop()
     this.models?.forget()
+    // The clothes masks go with the camera (PRIVACY.md)
+    this.paint = null
+    void this.syncClothes()
   }
 
   pause(): void {
@@ -225,6 +279,8 @@ export class CameraVision implements VisionSource {
 
   async applyDisplayMode(): Promise<void> {
     this.loop.masks = displayUsesMask()
+    // Camera mode paints the clothes; the other modes show no camera picture to paint on
+    void this.syncClothes()
     await this.models?.setMasks(displayUsesMask() && !this.loop.lite)
   }
 

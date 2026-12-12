@@ -37,10 +37,10 @@ import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import type { RoomSetup } from './RoomSetup'
 import { rotateReason, type RotateReason } from './rotate'
 import { hintBody, needsStanding, SEATED_HINTS, seatedTour } from './seated'
-import { menuFilter, settings } from './settings'
+import { menuFilter, settings, shirtPaint } from './settings'
+import { PLAYER_COLORS } from '../renderer/playerMarks'
 import { startAccess } from './access'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
-import { parentsHtml } from './ParentsScreen'
 import { APP_TOUR } from './appTour'
 import { firstVisit, type Tour } from './tour'
 import { openTour } from './TourView'
@@ -688,12 +688,15 @@ export class Game {
 
   /** The "For parents" screen (ParentsScreen.ts), on top of Settings; Back goes to Settings. */
   private openParents(): void {
-    const show = (): void => {
+    const show = async (): Promise<void> => {
+      // A chunk of its own with its long text, so the menu does not download it (scripts/size-budget.json)
+      const { parentsHtml } = await import('./ParentsScreen')
+      if (nav.current.name !== 'parents') return
       this.setOverlay(parentsHtml(), 'settings')
       this.setBar('none')
     }
-    show()
     nav.push({ name: 'parents', show })
+    void show()
   }
 
   private showLoading(): void {
@@ -1305,7 +1308,14 @@ export class Game {
     this.game = game
     this.tutorial = steps && seatedTour(steps, settings.get().seated)
     this.sizeGame(game)
-    this.needs = { people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false, objects: this.mode.objects ?? false, toy: this.mode.toy }
+    this.needs = {
+      people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false, objects: this.mode.objects ?? false, toy: this.mode.toy,
+      // "Paint my shirt" and "Team shirts": a team shirt is the color of the player's place
+      clothes: shirtPaint(settings.get(), this.mode.teamShirts === true && people > 1, (id) => {
+        const place = this.slots.players.findIndex((person) => person?.id === id)
+        return place < 0 ? null : PLAYER_COLORS[place % PLAYER_COLORS.length]
+      })
+    }
     this.lastFrame = null
     this.lastPersonAt = performance.now()
     if (!await this.openCamera(run, this.needs, (frame) => this.handlePose(frame), again)) return
