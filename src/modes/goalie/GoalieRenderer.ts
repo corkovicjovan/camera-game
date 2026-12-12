@@ -6,7 +6,7 @@ import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/pla
 import { particles, textScale } from '../../game/access'
 import { clamp } from '../../game/math'
 import {
-  AFTER_MS, COMBO_BONUS_FROM, MAX_PLAYERS, pitchLayout, ROUND_MS, screenX, screenY, type Ball, type GoalieState, type Pitch
+  AFTER_MS, COMBO_BONUS_FROM, MAX_PLAYERS, pitchLayout, ROUND_MS, screenX, screenY, ZONES, type Ball, type GoalieState, type Pitch
 } from './GoalieState'
 import { playerName } from '../../i18n'
 import { t } from './text'
@@ -339,12 +339,16 @@ export class GoalieRenderer {
     // The last part of the aim: the kicking leg swings back. The flight: it swings through
     const back = ball.phase === 'aim' ? clamp((age / state.tuning.aimMs - 0.75) * 4, 0, 1) : 0
     const kick = ball.phase === 'fly' ? Math.min(1, age / KICK_MS) : ball.phase === 'saved' || ball.phase === 'goal' ? 1 : 0
-    // Lean toward the side the ball will go, from the run-up to the kick
-    const aiming = ball.phase === 'aim' || ball.phase === 'fly'
-    const lean = aiming ? clamp((ball.tx - pitch.cx) / (pitch.goalWidth / 2), -1, 1) * 0.16 * Math.min(1, run * 1.5) : 0
+    // The side the ball will go shows from `hintFrom` of the run-up on (later on higher levels):
+    // the kicker curves the run-up in from the other side, turns and leans that way
+    const { hintFrom } = state.tuning
+    const hint = ball.phase === 'fly' ? 1
+      : ball.phase === 'aim' ? clamp(((age / state.tuning.aimMs - hintFrom) / (1 - hintFrom)) * 2, 0, 1) : 0
+    const turn = ZONES[ball.zone][0] * hint
+    const lean = turn * 0.2
     const scale = 1 + (1 - run) * 0.2
     const size = h * scale
-    const x = plantX - (1 - run) * h * 0.55
+    const x = plantX - (1 - run) * h * (0.4 + turn * 0.5)
     const y = plantY + (1 - run) * h * 0.22
     const step = now / 85
     const bob = moving ? Math.abs(Math.sin(step)) * size * 0.03 : 0
@@ -417,7 +421,8 @@ export class GoalieRenderer {
     ctx.font = `900 20px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('7', 0, -72)
+    // Turned toward the side: the number moves that way on the back
+    ctx.fillText('7', turn * 5, -72)
     ctx.restore()
     // Neck, ears and the back of the head: all hair, no face
     ctx.fillStyle = SKIN

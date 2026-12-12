@@ -16,6 +16,10 @@ import { MAX_PLAYERS } from './meta'
  * the goal is on the ring while the ball arrives. A friend can join: the kids then take turns
  * in the goal.
  *
+ * The shots go to zones all over the goal (the sides, high and low, the corners, the kid), each
+ * as often as the others. A ball goes as far as the kid can reach (see measureReach): the arm
+ * from the pose, and the step, jump and bend of the level. A corner is at the edge of the reach.
+ *
  * The camera picture is scaled and moved so that the kid in the goal stands on the goal line in
  * the middle of the goal (`view`). It is placed between the shots and held still during a shot,
  * so during a shot the drawn kid moves only when the real kid moves, and in the same direction
@@ -44,11 +48,50 @@ const VIEW_EASE_MS = 150
 const SETTLE_MS = 1000
 /** Without seen ankles, the feet are this many torsos below the hips. */
 const LEGS = 1.7
+/** Shoulder, elbow and wrist of each arm. */
+const ARMS = [[LM.leftShoulder, LM.leftElbow, LM.leftWrist], [LM.rightShoulder, LM.rightElbow, LM.rightWrist]] as const
 
 /** What blocked the ball: for the popup and the voice. */
 export type SavePart = 'hand' | 'head' | 'body' | 'leg'
 
-export type ShotKind = 'easy' | 'high' | 'side' | 'low' | 'wide' | 'curve'
+/**
+ * Where a shot goes on the goal, seen from us: left is on our left, and so on the kid's left in
+ * the mirror picture. 'kid' is straight at the kid (the chest or the head).
+ */
+export type Zone = 'kid' | 'left' | 'right' | 'highMid' | 'lowMid' | 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight'
+
+/** The direction of each zone from the kid: sideways (-1 left, 1 right) and up or down (-1 up, 1 down). */
+export const ZONES: Readonly<Record<Zone, readonly [number, number]>> = {
+  kid: [0, 0],
+  left: [-1, 0],
+  right: [1, 0],
+  highMid: [0, -1],
+  lowMid: [0, 1],
+  topLeft: [-1, -1],
+  topRight: [1, -1],
+  bottomLeft: [-1, 1],
+  bottomRight: [1, 1]
+}
+/** The zones of a level without corners: one arm or one step from the kid. */
+export const NEAR_ZONES: readonly Zone[] = ['kid', 'left', 'right', 'highMid', 'lowMid']
+export const ALL_ZONES = Object.keys(ZONES) as readonly Zone[]
+/** Shoulder to wrist, in torsos: the default before the camera saw a straight arm, and its limits. */
+export const ARM = 1.15
+export const ARM_MIN = 0.9
+export const ARM_MAX = 1.5
+/** A seated kid bends this many torsos down, and does not step or jump. */
+export const SEATED_BEND = 0.3
+/** From this step (torsos) on, the voice says "Take a big step!" at the first ball to a side. */
+const BIG_STEP = 0.6
+
+/** Where the kid in the goal can reach, goal px: a shoulder moves inside the box, a hand reaches `arm` from it. */
+export interface Reach {
+  left: number
+  right: number
+  top: number
+  bottom: number
+  arm: number
+}
 
 /**
  * The field seen from behind the kicker, in screen px. A world point has a sideways place
@@ -76,7 +119,7 @@ export function pitchLayout(width: number, height: number): Pitch {
   const room = width * 0.94
   // A wide goal on a wide screen; on a phone held upright the goal fills the width
   const goalHeight = Math.min(height * 0.4, room / 1.3)
-  const goalWidth = Math.min(goalHeight * 2.2, room)
+  const goalWidth = Math.min(goalHeight * 1.5, room)
   // The ball lies at the kick spot with its grass 9/10 down the screen
   const near = (height * 0.9 - horizon) / (line - horizon)
   return { cx: width / 2, horizon, line, goalWidth, goalHeight, near }
@@ -98,7 +141,9 @@ export interface Ball {
   /** Game ms when the phase started. */
   at: number
   flight: number
-  kind: ShotKind
+  zone: Zone
+  /** The side the ball goes to, -1 left or 1 right (the middle zones pick one): for the kicker and the curve. */
+  side: number
   /** Player number the ball is aimed at: the kid in the goal. */
   target: number
   /** Arrival spot on the goal, px, and the ball radius there. The kick spot is in front of the middle of the goal. */
@@ -143,6 +188,8 @@ interface Anchors {
   hipY: number
   noseX: number
   noseY: number
+  /** Half the width of the shoulders, px. */
+  shoulderHalf: number
   /** Shoulders to hips, px: the size unit for aiming. 0 before the first pose. */
   torso: number
 }
@@ -152,6 +199,8 @@ interface Seen {
   x: number
   feet: number
   torso: number
+  /** Shoulder to wrist in torsos, from the straightest arm seen this round; 0 before. */
+  arm: number
 }
 
 export interface Keeper {
@@ -160,15 +209,22 @@ export interface Keeper {
   readonly seen: Seen
   seenAt: number
   saves: number
+  /** This kid's shots this round, the zones left in the bag, and the zone of the last shot. */
+  shots: number
+  readonly bag: Zone[]
+  lastZone: Zone | null
 }
 
 function newKeeper(): Keeper {
   return {
     points: newBodyPoints(),
-    anchors: { shoulderX: 0, shoulderY: 0, hipX: 0, hipY: 0, noseX: 0, noseY: 0, torso: 0 },
-    seen: { x: 0.5, feet: 1, torso: 0 },
+    anchors: { shoulderX: 0, shoulderY: 0, hipX: 0, hipY: 0, noseX: 0, noseY: 0, shoulderHalf: 0, torso: 0 },
+    seen: { x: 0.5, feet: 1, torso: 0, arm: 0 },
     seenAt: -Infinity,
-    saves: 0
+    saves: 0,
+    shots: 0,
+    bag: [],
+    lastZone: null
   }
 }
 
@@ -190,7 +246,7 @@ export class GoalieState {
   goalie = 0
   readonly keepers: Keeper[] = Array.from({ length: MAX_PLAYERS }, newKeeper)
   readonly ball: Ball = {
-    phase: 'idle', at: 0, flight: 0, kind: 'easy', target: 0, tx: 0, ty: 0, radius: 0,
+    phase: 'idle', at: 0, flight: 0, zone: 'kid', side: 1, target: 0, tx: 0, ty: 0, radius: 0,
     arc: 0, curve: 0, x: 0, y: 0, r: 0, ground: 0, spin: 0, blocked: false, savedBy: 0, part: 'hand', vx: 0, vy: 0
   }
   /** 1 while a player is in view, eases to 0 while all are gone. */
@@ -207,8 +263,7 @@ export class GoalieState {
   private settled = false
   /** Width / height of the camera picture. */
   private aspect = 4 / 3
-  /** Side (-1 left, 1 right) and random spread (0-1) of the shot in the air. */
-  private side = 1
+  /** Random spread (0-1) of the shot in the air, kept while the ring follows the kid. */
   private spreadA = 0
   private spreadB = 0
   private fasterSaid = 0
@@ -216,6 +271,8 @@ export class GoalieState {
   private wideSaid = false
   private lastSecond = 0
   private lastTick = performance.now()
+  /** The reach of the kid in the goal, measured for each placement of the ring. */
+  private readonly reach: Reach = { left: 0, right: 0, top: 0, bottom: 0, arm: 0 }
 
   constructor(private readonly events: GoalieEvents) {}
 
@@ -291,7 +348,13 @@ export class GoalieState {
     this.lastSecond = Math.ceil(ROUND_MS / 1000)
     this.ball.phase = 'idle'
     this.ball.target = 0
-    for (const k of this.keepers) k.saves = 0
+    for (const k of this.keepers) {
+      k.saves = 0
+      k.shots = 0
+      k.bag.length = 0
+      k.lastZone = null
+      k.seen.arm = 0
+    }
   }
 
   /** New body points from the camera, by player number; `aspect` is width / height of the picture. */
@@ -318,6 +381,7 @@ export class GoalieState {
       a.hipY = sy((lm[LM.leftHip].y + lm[LM.rightHip].y) / 2)
       a.noseX = sx(lm[LM.nose].x)
       a.noseY = sy(lm[LM.nose].y)
+      a.shoulderHalf = (Math.abs(lm[LM.leftShoulder].x - lm[LM.rightShoulder].x) / 2) * rect.width
       a.torso = Math.max(this.pitch.goalHeight * 0.1, Math.hypot(a.hipX - a.shoulderX, a.hipY - a.shoulderY))
       if (aimBodyPoints(k.points, person, rect, this.handRadius(k), HEAD)) {
         k.seenAt = now
@@ -340,6 +404,13 @@ export class GoalieState {
     const left = lm[LM.leftAnkle]
     const right = lm[LM.rightAnkle]
     seen.feet = left.visibility > 0.5 && right.visibility > 0.5 ? Math.max(left.y, right.y) + 0.02 : hipY + torso * LEGS
+    // The arm: the longest one seen, shoulder to elbow to wrist. A bent or pointing arm looks shorter
+    for (const [s, e, w] of ARMS) {
+      if (lm[s].visibility < 0.5 || lm[e].visibility < 0.5 || lm[w].visibility < 0.5) continue
+      const arm = (Math.hypot((lm[e].x - lm[s].x) * aspect, lm[e].y - lm[s].y) +
+        Math.hypot((lm[w].x - lm[e].x) * aspect, lm[w].y - lm[e].y)) / torso
+      if (arm > seen.arm) seen.arm += (arm - seen.arm) * (seen.arm === 0 ? 1 : 0.1)
+    }
   }
 
   /**
@@ -429,7 +500,7 @@ export class GoalieState {
       case 'fly': {
         const p = Math.min(1, age / b.flight)
         this.project(b, p)
-        b.spin += 0.12 * f * (b.kind === 'curve' ? 2 : 1)
+        b.spin += 0.12 * f * (b.curve !== 0 ? 2 : 1)
         if (p >= this.tuning.blockFrom && this.presence > 0.5 && !b.blocked) this.checkBlock(b, present)
         if (p >= 1) this.arrive(b)
         break
@@ -480,91 +551,113 @@ export class GoalieState {
     this.nextShotAt = this.clock + gapStartMs + (gapEndMs - gapStartMs) * this.progress
   }
 
-  /** Picks the kind of shot for the kid in the goal, and shows the ring. */
+  /** Picks the zone of the shot for the kid in the goal, and shows the ring. */
   private aim(): void {
     const b = this.ball
     b.target = this.goalie
-    if (this.keepers[b.target].anchors.torso === 0) return
+    const k = this.keepers[b.target]
+    if (k.anchors.torso === 0) return
     this.shots++
-    b.kind = this.pickKind()
+    b.zone = this.pickZone(k)
+    const [dx, dy] = ZONES[b.zone]
+    // The middle zones still curve and lean to a side, picked at random
+    b.side = dx || (Math.random() < 0.5 ? -1 : 1)
+    this.spreadA = Math.random()
+    this.spreadB = Math.random()
     b.phase = 'aim'
     b.at = this.clock
-    b.flight = this.flightMs() * (b.kind === 'wide' ? 1.1 : 1)
+    // A ball to a corner gives a little more time to get there
+    b.flight = this.flightMs() * (dx !== 0 && dy !== 0 ? 1.1 : 1)
     b.blocked = false
     b.spin = Math.random() * Math.PI * 2
-    const side = this.side
-    const goal = this.pitch.goalHeight
-    b.curve = b.kind === 'curve' ? -side * this.keepers[b.target].anchors.torso * (2 + Math.random()) : 0
-    b.arc = (b.kind === 'high' ? 0.5 : b.kind === 'low' ? 0.1 : 0.28) * goal
+    const curved = this.clock >= this.tuning.curveFromMs && k.shots % 3 === 0 && b.zone !== 'kid'
+    b.curve = curved ? -b.side * k.anchors.torso * (2 + Math.random()) : 0
+    b.arc = (dy < 0 ? 0.35 : dy > 0 ? 0.1 : 0.25) * this.pitch.goalHeight
     this.placeTarget(b)
     this.project(b, 0)
     this.events.aim(b, this.shots === 1)
-    if (b.kind === 'curve' && !this.curveSaid) {
+    if (curved && !this.curveSaid) {
       this.curveSaid = true
       this.events.curve()
-    } else if (b.kind === 'wide' && !this.wideSaid) {
+    } else if (dx !== 0 && !this.wideSaid && !this.seated && this.tuning.stepT >= BIG_STEP) {
       this.wideSaid = true
       this.events.wide()
     }
   }
 
-  /** Picks the kind of the next shot, and its side and spread, kept while the ring follows the kid. */
-  private pickKind(): ShotKind {
-    this.side = Math.random() < 0.5 ? -1 : 1
-    this.spreadA = Math.random()
-    this.spreadB = Math.random()
-    // The first shots go where every kid can reach: the body, then the head and the hands
-    if (this.shots <= 2) return 'easy'
-    const kinds: ShotKind[] = ['high', 'side', 'low', 'easy', 'high', 'side']
-    const { wideFromMs, curveFromMs } = this.tuning
-    // A seated kid cannot step or dive: no wide shots
-    const wide = this.clock >= wideFromMs && !this.seated
-    if (wide) kinds.push('wide')
-    if (this.clock >= curveFromMs && this.shots % 3 === 0) return 'curve'
-    if (wide && !this.wideSaid) return 'wide'
-    return kinds[Math.floor(Math.random() * kinds.length)]
+  /**
+   * The zone of the next shot of one kid. The zones of the level come in a shuffled bag: each
+   * once, then a new bag, so no zone gets more than its share. The first ball goes straight at
+   * the kid. A zone comes right after itself only when it is the last one in a bag and the next
+   * bag never starts with it, so never 3 times in a row.
+   */
+  private pickZone(k: Keeper): Zone {
+    k.shots++
+    if (k.bag.length === 0) {
+      k.bag.push(...(this.tuning.corners ? ALL_ZONES : NEAR_ZONES))
+      for (let i = k.bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        const zone = k.bag[i]
+        k.bag[i] = k.bag[j]
+        k.bag[j] = zone
+      }
+    }
+    const i = k.shots === 1 ? k.bag.indexOf('kid') : Math.max(0, k.bag.findIndex((z) => z !== k.lastZone))
+    const zone = k.bag.splice(i, 1)[0]
+    k.lastZone = zone
+    return zone
   }
 
-  /** The arrival spot of the ball on the goal, from the body of the kid in it, in torso units. */
+  /**
+   * Where the kid in the goal can reach a ball now, goal px, into `this.reach`: the shoulders
+   * move inside a box (a step to each side, a jump, a bend down) and a hand reaches `arm` from
+   * a shoulder. The arm is measured from the pose; the level sets the step, jump and bend.
+   */
+  private measureReach(k: Keeper): Reach {
+    const a = k.anchors
+    const t = a.torso
+    const { stepT, jumpT, bendT } = this.tuning
+    // Seated, the kid leans but does not step, jump or bend far
+    const step = this.seated ? 0 : stepT * t
+    const reach = this.reach
+    reach.left = a.shoulderX - a.shoulderHalf - step
+    reach.right = a.shoulderX + a.shoulderHalf + step
+    reach.top = a.shoulderY - (this.seated ? 0 : jumpT) * t
+    reach.bottom = a.shoulderY + (this.seated ? SEATED_BEND : bendT) * t
+    reach.arm = clamp(k.seen.arm || ARM, ARM_MIN, ARM_MAX) * t
+    return reach
+  }
+
+  /**
+   * The arrival spot of the ball on the goal: out from the kid's reach box along the direction of
+   * the zone, `edge` of an arm far, so a corner is at the edge of the reach and never past it.
+   */
   private placeTarget(b: Ball): void {
     const k = this.keepers[b.target]
     const a = k.anchors
     const t = a.torso
-    const side = this.side
     const u = this.spreadA
     const v = this.spreadB
+    const reach = this.measureReach(k)
+    const [dx, dy] = ZONES[b.zone]
     let x: number
     let y: number
-    switch (b.kind) {
-      case 'easy':
-        // The chest, or the head on the second shot
-        x = this.shots % 2 === 1 ? (a.shoulderX + a.hipX) / 2 + side * t * 0.15 : a.noseX + side * t * 0.15
-        y = this.shots % 2 === 1 ? a.shoulderY + t * 0.3 : a.noseY - t * 0.05
-        break
-      case 'high':
-        x = a.shoulderX + side * t * (0.6 + u * 0.35)
-        y = a.shoulderY - t * (0.45 + v * 0.35)
-        break
-      case 'side':
-      case 'curve':
-        x = a.shoulderX + side * t * (0.75 + u * 0.3)
-        y = a.shoulderY + t * (v * 0.35)
-        break
-      case 'low':
-        if (this.seated) {
-          // Seated, the legs do not block: beside the lap, where the hands reach down to
-          x = a.hipX + side * t * (0.3 + u * 0.3)
-          y = a.hipY - t * (0.15 - v * 0.2)
-        } else {
-          x = a.hipX + side * t * (0.35 + u * 0.3)
-          y = a.hipY + t * (0.45 + v * 0.35)
-        }
-        break
-      case 'wide':
-        // A step or a dive to the side
-        x = a.shoulderX + side * t * (1.35 + u * 0.35)
-        y = a.shoulderY + t * (0.05 + v * 0.3)
-        break
+    if (b.zone === 'kid') {
+      // The chest, or the head on the next shot
+      const chest = k.shots % 2 === 1
+      x = (chest ? (a.shoulderX + a.hipX) / 2 : a.noseX) + b.side * t * 0.15
+      y = chest ? a.shoulderY + t * 0.3 : a.noseY - t * 0.05
+    } else if (b.zone === 'lowMid' && !this.seated) {
+      // Low in front of the legs: a knee or a foot blocks it
+      x = a.hipX + b.side * t * (0.15 + u * 0.25)
+      y = a.hipY + t * (0.5 + v * 0.4)
+    } else {
+      const out = this.tuning.edge * (0.85 + 0.15 * u) * reach.arm / Math.hypot(dx, dy)
+      // The sides come at the chest; high and low in the middle a little to a side
+      const fromX = dx < 0 ? reach.left : dx > 0 ? reach.right : a.shoulderX + (u - 0.5) * t * 0.3
+      const fromY = dy < 0 ? reach.top : dy > 0 ? reach.bottom : clamp(a.shoulderY + t * (0.2 + v * 0.3), reach.top, reach.bottom)
+      x = fromX + dx * out
+      y = fromY + dy * out
     }
     const p = this.pitch
     const size = this.tuning.ballSize
