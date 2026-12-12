@@ -189,7 +189,8 @@ function mayReload(): boolean {
 
 /** A score as the menu and the game-over panel show it: race times as "38.4 s". */
 function showScore(mode: ModeInfo, score: number): string {
-  return mode.scoreIsTime ? t('menu.seconds', { n: formatNumber(score, 1) }) : String(score)
+  // A score in tenths (Sports Day meters) gets the decimal comma in Serbian too
+  return mode.scoreIsTime ? t('menu.seconds', { n: formatNumber(score, 1) }) : formatNumber(score, Number.isInteger(score) ? 0 : 1)
 }
 
 /** Pictures of the error, update and win screens (public/art/screens). */
