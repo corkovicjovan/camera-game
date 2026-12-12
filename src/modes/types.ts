@@ -69,10 +69,12 @@ export interface ModeInfo {
    */
   needs?: 'body' | 'hands'
   /**
-   * Look for the face of each person in view (pose/FaceDetector); pose frames then have
-   * `faces`. Only such games load and run the face model. The faces stay in memory (PRIVACY.md).
+   * Look for the face of each person in view; pose frames then have `faces`. true: where the
+   * face is (pose/FaceDetector). 'expressions': also the expression, as blendshape scores
+   * (pose/FaceLandmarker, pose/expressions). Only such games load and run a face model. The
+   * faces stay in memory (PRIVACY.md).
    */
-  faces?: boolean
+  faces?: boolean | 'expressions'
   /**
    * Calibration steps this game reads (see pose/calibration). The shell runs them before the
    * first round, once per player and session, and hands the result to `calibrated`.

@@ -113,6 +113,10 @@ export interface VisionSummary {
   hands: number
   handMs: number
   handP95: number
+  /** Face model: 'off', or its kind and delegate once a game that needs faces loads it. */
+  faceModel: string
+  faceMs: number
+  faceP95: number
   /** Mean people found per pose frame. */
   people: number
   detectMs: number
@@ -157,6 +161,9 @@ class Stats {
   numPoses = 0
   handModel = 'off'
   maxHands = 0
+  faceModel = 'off'
+  /** Time of the face model per camera frame. */
+  readonly faceDetect = new Samples()
   /** Camera size, and the zoom range when the camera can zoom itself. */
   camera = '-'
   /** Camera settings the browser accepted (CameraControls.summary). */
@@ -280,6 +287,7 @@ class Stats {
     this.handFrames = this.handsSum = this.deliveredFrames = 0
     this.detect.reset()
     this.handDetect.reset()
+    this.faceDetect.reset()
     this.segment.reset()
     this.work.reset()
     this.latency.reset()
@@ -313,6 +321,9 @@ class Stats {
       hands: round(this.handsSum / Math.max(1, this.handFrames)),
       handMs: round(this.handDetect.mean),
       handP95: round(this.handDetect.percentile(0.95)),
+      faceModel: this.faceModel,
+      faceMs: round(this.faceDetect.mean),
+      faceP95: round(this.faceDetect.percentile(0.95)),
       people: round(this.peopleSum / Math.max(1, this.poseFrames)),
       detectMs: round(this.detect.mean),
       detectP95: round(this.detect.percentile(0.95)),
@@ -352,6 +363,7 @@ class Stats {
       `interval jitter ${s.intervalJitterMs.toFixed(1)} ms · people ${s.people.toFixed(2)}\n` +
       `hands ${s.handModel === 'off' ? 'off' : `on ${s.handModel} · ${s.handsHz.toFixed(1)} Hz · ` +
         `detect ${s.handMs.toFixed(1)} ms (p95 ${s.handP95.toFixed(1)}) · found ${s.hands.toFixed(2)} of ${s.maxHands}`}\n` +
+      `faces ${s.faceModel} · ${s.faceMs.toFixed(1)} ms (p95 ${s.faceP95.toFixed(1)})\n` +
       `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`
     if (performance.now() - this.start > 10000) this.reset()
   }

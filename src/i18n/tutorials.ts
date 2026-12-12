@@ -23,6 +23,10 @@ export const en = {
   'peekaboo.goal': 'Hide your face behind your hands.',
   'peekaboo.move': 'Then open your hands and say peekaboo!',
   'peekaboo.tip': 'A friend can play too. The chick finds you one by one.',
+  // Funny Faces
+  'funnyfaces.goal': 'Listen, and make the funny face.',
+  'funnyfaces.move': 'Hold the face for a moment to get a star.',
+  'funnyfaces.tip': 'Look at the camera, so it sees your face. A friend can play too!',
   // Magic Playroom
   'playroom.goal': 'Snow, leaves and bubbles play with you.',
   'playroom.move': 'Wiggle, wave and shake your whole body!',
@@ -67,6 +71,10 @@ export const en = {
   'spaceflap.goal': 'Fly the space bird and catch the stars.',
   'spaceflap.move': 'Flap your arms down to fly up.',
   'spaceflap.tip': 'Lean to the side to steer.',
+  // Space Flap: Puff
+  'spaceflap-puff.goal': 'Fly the space bird and catch the stars.',
+  'spaceflap-puff.move': 'Puff your cheeks to fly up. Keep them puffed to glide.',
+  'spaceflap-puff.tip': 'Lean to the side to steer.',
   // Solo Bowling
   'bowling-solo.goal': 'Roll the ball and knock down all the pins.',
   'bowling-solo.move': 'Step left or right to aim.',
@@ -169,6 +177,10 @@ export const sr: Translation<typeof en> = {
   'peekaboo.goal': 'Sakrij lice iza ruku.',
   'peekaboo.move': 'Onda otvori ruke i reci: ku-ku!',
   'peekaboo.tip': 'I drugar može da se igra. Pile vas nalazi jedno po jedno.',
+  // Smešna lica
+  'funnyfaces.goal': 'Slušaj, pa napravi smešno lice.',
+  'funnyfaces.move': 'Zadrži lice malo, pa dobijaš zvezdu.',
+  'funnyfaces.tip': 'Gledaj u kameru da ti vidi lice. I drugar može da se igra!',
   // Magic Playroom
   'playroom.goal': 'Sneg, lišće i mehurići se igraju s tobom.',
   'playroom.move': 'Mrdaj se, mahaj i tresi celo telo!',
@@ -213,6 +225,10 @@ export const sr: Translation<typeof en> = {
   'spaceflap.goal': 'Leti svemirskom pticom i hvataj zvezde.',
   'spaceflap.move': 'Mahni rukama nadole da poletiš.',
   'spaceflap.tip': 'Nagni se u stranu da skreneš.',
+  // Svemirski let: duvaj
+  'spaceflap-puff.goal': 'Leti svemirskom pticom i hvataj zvezde.',
+  'spaceflap-puff.move': 'Naduvaj obraze da poletiš. Drži ih naduvane da lebdiš.',
+  'spaceflap-puff.tip': 'Nagni se u stranu da skreneš.',
   // Solo Bowling
   'bowling-solo.goal': 'Zakotrljaj kuglu i obori sve čunjeve.',
   'bowling-solo.move': 'Zakorači levo ili desno da naciljaš.',

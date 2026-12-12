@@ -8,8 +8,11 @@ export interface VisionNeeds {
   people: number
   /** Look for up to this many hands. 0: the hand model does not load or run. */
   hands: number
-  /** Look for the face of each person. False: the face model does not load or run. */
-  faces: boolean
+  /**
+   * Look for the face of each person: true where the face is (pose/FaceDetector),
+   * 'expressions' also its expression (pose/FaceLandmarker). False: no face model loads or runs.
+   */
+  faces: boolean | 'expressions'
 }
 
 /**

@@ -49,6 +49,8 @@ intro.sportsday	Sports Day. Run on the spot, then jump far or throw far. Win med
 intro.rps	Rock Paper Scissors. Rock, paper, scissors, shoot! Beat the robot.	Rock Paper Scissors! Rock, paper, scissors, shoot! Beat the robot.
 intro.rps_duo	Rock Paper Scissors Duel. Rock, paper, scissors, shoot! Beat your friend.	Rock Paper Scissors Duel! Rock, paper, scissors, shoot! Beat your friend.
 intro.peekaboo	Peekaboo. Hide behind your hands, then peek out!	Peekaboo! Hide behind your hands, then peek out!
+intro.funnyfaces	Funny Faces. Copy the funny faces: smile, puff, open wide!	Funny Faces! Copy the funny faces. Smile, puff, open wide!
+intro.spaceflap_puff	Space Flap: Puff. Puff your cheeks to fly. Lean to steer. Pop the stars!	Space Flap Puff! Puff your cheeks to fly. Lean to steer. Pop the stars!
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
 start.rotate	Turn your phone sideways, so you both fit!
@@ -92,6 +94,9 @@ find.puppets	Hold up your hands so the camera can see them	Hold up your hands, s
 find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!
 find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!
 find.peekaboo.2	Stand where the camera sees your face and your hands. A friend can play too!	Where is your face? Show me your face and your hands!
+find.funnyfaces	Stand where the camera sees your face. A friend can play too!	Stand where the camera can see your face. A friend can play too!
+find.funnyfaces.2	Stand where the camera sees your face. A friend can play too!	Where is your funny face? Look at the camera!
+find.spaceflap_puff	Stand where the camera sees your face and your shoulders	Stand where the camera can see your face and your shoulders.
 find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one hand up near the camera.
 find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.
 find.rps_duo	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Two players! Sit side by side. Blue on the left, Pink on the right. Hold up one hand each.
@@ -319,6 +324,28 @@ peek.found.3	Peekaboo! I see you!	Ha ha! Peekaboo! I see you!
 over.peekaboo	Peekaboo!
 over.peekaboo_game	What a great game of peekaboo!
 
+# Funny Faces: src/modes/funnyfaces (index.ts, the asks in moves.ts ASK). "What funny faces!" and the
+# champion line are also the game-over panel.
+face.calm	Look at me with a calm face.	Look at me with a calm face. Nice and still.
+face.mouth	Open your mouth wide!
+face.mouth.2	Open your mouth wide!	Open your mouth wide, like a crocodile!
+face.smile	Show me a big smile!
+face.smile.2	Show me a big smile!	Show me your biggest smile!
+face.puff	Puff up your cheeks!
+face.puff.2	Puff up your cheeks!	Puff up your cheeks, like a balloon!
+face.eyes	Close your eyes!
+face.eyes.2	Close your eyes!	Close your eyes tight!
+face.brows	Raise your eyebrows!
+face.brows.2	Raise your eyebrows!	Eyebrows up, up, up!
+face.surprise	Make a surprised face!
+face.surprise.2	Make a surprised face!	Oh! Make a surprised face!
+face.great	Great face!
+face.great.2	Great face!	What a funny face!
+face.great.3	Great face!	Yes! Great face!
+face.next	Let’s try another face!
+over.funny_faces	What funny faces!
+over.face_champion	You are a funny face champion!
+
 # Body Bop: src/modes/bodybop/index.ts, part names from PART_NAMES and PLURALS. A part is said for each
 # new bubble, so keep these short. "Your" makes the one-word lines clearer.
 bop.hand	Hand!	Your hand!
@@ -444,6 +471,10 @@ spaceflap.rocks.2	Oops! Watch out for the rocks!	Bonk! Fly around the rocks!
 spaceflap.level	Level {n}! More stars!	Next level! More stars!
 spaceflap.ten	Ten stars in a row!
 spaceflap.twenty	Twenty stars in a row! Wow!
+spaceflap.puff_start	Puff your cheeks to fly up!
+spaceflap.puff_start.2	Puff your cheeks to fly up!	Puff up your cheeks, and fly up!
+spaceflap.puff	Puff, puff, puff!
+spaceflap.puff.2	Puff, puff, puff!	Puff your cheeks! Up, up, up!
 over.star_catcher	Star catcher!	You’re a star catcher!
 
 # Beat Blocks: src/modes/beatblocks (index.ts, the part lines in chart.ts)
@@ -564,6 +595,9 @@ tutorial.windowwipe.tip	A grown-up or a friend can wipe too.
 tutorial.peekaboo.goal	Hide your face behind your hands.
 tutorial.peekaboo.move	Then open your hands and say peekaboo!
 tutorial.peekaboo.tip	A friend can play too. The chick finds you one by one.
+tutorial.funnyfaces.goal	Listen, and make the funny face.
+tutorial.funnyfaces.move	Hold the face for a moment to get a star.
+tutorial.funnyfaces.tip	Look at the camera, so it sees your face. A friend can play too!
 tutorial.playroom.goal	Snow, leaves and bubbles play with you.
 tutorial.playroom.move	Wiggle, wave and shake your whole body!
 tutorial.playroom.tip	Put both hands up for a new place.
@@ -595,6 +629,7 @@ tutorial.goalie.move	Put a hand, your head or your body on the ring.
 tutorial.goalie.tip	Some balls go far, so take a big step!
 tutorial.spaceflap.goal	Fly the space bird and catch the stars.
 tutorial.spaceflap.move	Flap your arms down to fly up.
+tutorial.spaceflap_puff.move	Puff your cheeks to fly up. Keep them puffed to glide.
 tutorial.bowling_solo.goal	Roll the ball and knock down all the pins.
 tutorial.bowling_solo.move	Step left or right to aim.
 tutorial.bowling_solo.tip	Swing your arm back and forward to roll.
