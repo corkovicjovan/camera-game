@@ -1,6 +1,7 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { FaceFinder, FaceKind } from '../pose/faces'
 import { HandDetector } from '../pose/GestureRecognizer'
+import type { MoveNetDetector } from '../pose/MoveNet'
 import type { ObjectDetector } from '../pose/ObjectDetector'
 import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
 import { PoseDetector } from '../pose/PoseLandmarker'
@@ -33,6 +34,8 @@ export interface FrameJob {
   timestamp: number
   /** Run the pose model; off in hands-only games. */
   pose: boolean
+  /** Party mode (vision/party): MoveNet finds the people, not the MediaPipe pose model. No masks. */
+  party: boolean
   /** Make the silhouettes of the people (layerPlan source 'mask'). */
   masks: boolean
   /** Only the silhouette of the person with this tracker id; null: everyone. */
@@ -84,6 +87,11 @@ export interface ModelHost {
   /** Loads the clothes model the first time (ClothesSegmenter); gives its delegate. */
   loadClothes(): Promise<Delegate | '-'>
   /**
+   * Party mode: loads TF.js and MoveNet the first time (pose/MoveNet) and lets `count` people
+   * out; gives the TF.js backend. Only Party mode calls it, so TF.js never loads without it.
+   */
+  loadParty(count: number): Promise<string>
+  /**
    * Toy Hero: the mask of the thing at (x, y) of this picture of the view (normalized, not
    * mirrored), or null. Loads the toy model first when it has not loaded.
    */
@@ -105,6 +113,10 @@ export class VisionModels implements ModelHost {
   private toy: Promise<ToySegmenter> | null = null
   /** The clothes model; its code loads with it, the first time a game paints clothes. */
   private clothes: ClothesSegmenter | null = null
+  /** MoveNet and TF.js, loaded the first time a Party mode game starts. */
+  private party: Promise<MoveNetDetector> | null = null
+  /** The loaded MoveNet, for `run`. */
+  private moveNet: MoveNetDetector | null = null
 
   constructor(private readonly options: ModelOptions) {
     this.pose = new PoseDetector(options.model, options.presence)
@@ -181,6 +193,22 @@ export class VisionModels implements ModelHost {
     return toy.delegate
   }
 
+  async loadParty(count: number): Promise<string> {
+    this.party ??= import('../pose/MoveNet').then(async ({ MoveNetDetector }) => {
+      const detector = new MoveNetDetector()
+      await detector.load()
+      return detector
+    })
+    // A load that failed (offline, no WebGL) tries again at the next Party game
+    const detector = await this.party.catch((error: unknown) => {
+      this.party = null
+      throw error
+    })
+    detector.setMaxPeople(count)
+    this.moveNet = detector
+    return detector.backend
+  }
+
   /** On this thread the picture is the canvas; in the worker an ImageBitmap of it. */
   async cutToy(picture: VisionImage, x: number, y: number): Promise<ToyMask | null> {
     await this.loadToy()
@@ -203,9 +231,11 @@ export class VisionModels implements ModelHost {
       }
       onMasks?.(masks)
     }
-    const frame: PoseFrame = job.pose
-      ? this.pose.detect(image, job.timestamp, job.masks ? masked : undefined, job.only)
-      : { people: [], timestamp: job.timestamp }
+    const frame: PoseFrame = !job.pose
+      ? { people: [], timestamp: job.timestamp }
+      : job.party && this.moveNet
+        ? this.moveNet.detect(image, job.timestamp)
+        : this.pose.detect(image, job.timestamp, job.masks ? masked : undefined, job.only)
     const posed = performance.now()
     if (job.hands) frame.hands = this.hands.detect(image, job.timestamp)
     const handsAt = performance.now()
@@ -223,6 +253,7 @@ export class VisionModels implements ModelHost {
   forget(): void {
     this.pose.forget()
     this.clothes?.forget()
+    this.moveNet?.forget()
   }
 
   destroy(): void {
@@ -232,5 +263,6 @@ export class VisionModels implements ModelHost {
     this.objects?.destroy()
     this.clothes?.destroy()
     void this.toy?.then((toy) => toy.destroy())
+    void this.party?.then((party) => party.destroy(), () => {})
   }
 }

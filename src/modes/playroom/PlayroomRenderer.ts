@@ -2,6 +2,7 @@ import { textScale } from '../../game/access'
 import { artReady, drawCover, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawPlayerMark } from '../../renderer/playerMarks'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
 import { SCENE_MS, type PlayroomState } from './PlayroomState'
 import type { Scene } from './scene'
@@ -59,7 +60,21 @@ export class PlayroomRenderer {
     const rect = coverRect(width, height, this.cameraAspect())
     drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, GLOWS[this.shown % GLOWS.length])
     this.scenes[this.shown].draw(ctx, state.world, now)
+    if (state.party) this.drawMarks(state, now)
     this.drawDots(state, now, width)
+  }
+
+  /**
+   * Party mode: the color and the shape of each kid over the head. MoveNet makes no
+   * silhouettes, so one glow cannot show who is who (vision/party).
+   */
+  private drawMarks(state: PlayroomState, now: number): void {
+    for (let i = 0; i < state.players.length; i++) {
+      // The head point (game/hitPoints), eased like the hands
+      const head = state.players[i].points[2]
+      if (!state.isPresent(i, now) || !head.visible) continue
+      drawPlayerMark(this.ctx, i, head.x, head.y - state.radius * 2.6, state.radius * 0.7)
+    }
   }
 
   /** The painted stage of a scene, or its stand-in until the file is there. */

@@ -38,7 +38,7 @@ export type Mark = 'none' | 'right' | 'wrong'
 export interface Player {
   /** Tracker number of the person (TrackedPerson.id) now in this player's place. */
   id: number
-  /** Player number (pose/players), also the color and name: 0 Blue, 1 Pink, 2 Green, 3 Orange. */
+  /** Player number (pose/players), also the color and name: 0 Blue, 1 Pink, 2 Green, 3 Orange, in Party mode also 4 Purple, 5 Yellow. */
   slot: number
   lives: number
   /** Right answers in this game. */

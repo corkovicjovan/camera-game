@@ -7,6 +7,7 @@ import type { Delegate } from './fileset'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
 import { liteAuto, liteOn, liteState, markSlow } from './lite'
+import { MEDIAPIPE_MAX_PEOPLE, usesMoveNet } from './party'
 import { VisionLoop } from './VisionLoop'
 import type { ModelOptions, VisionModels } from './VisionModels'
 import { browserSupport, chooseVisionPath } from './visionPath'
@@ -52,6 +53,10 @@ export class CameraVision implements VisionSource {
   private clothesTurn = 0
   /** The download of the clothes model on this thread, once (syncClothes). */
   private clothesDownload: Promise<void> | null = null
+  /** MoveNet has loaded (Party mode, vision/party): a Party game starts with it at once. */
+  private moveNetReady = false
+  /** Counts the opens and closes, so a MoveNet load that ends after its game does not switch the next one. */
+  private openCount = 0
 
   readonly layers = this.segmenter
   readonly framing = new Framing()
@@ -123,6 +128,7 @@ export class CameraVision implements VisionSource {
   }
 
   async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
+    const opened = ++this.openCount
     this.onFrame = onFrame
     this.loop.showOnly = null
     const people = Math.max(needs.people, MIN_PEOPLE)
@@ -141,12 +147,42 @@ export class CameraVision implements VisionSource {
     const faces = !needs.faces || people === 0 ? null : needs.faces === 'expressions' ? 'expressions' : 'boxes'
     const models = this.ready
     let numPoses = 0
+    // Party mode (a game for more people than MediaPipe looks for): MoveNet, see vision/party.
+    // The first time, TF.js and the model (10 MB) load while the game already runs with MediaPipe
+    // and its most people, so the camera starts at once; the loop then switches to MoveNet.
+    const party = usesMoveNet(people)
+    const moveNetNow = party && this.moveNetReady
+    const loadMoveNet = async (): Promise<boolean> => {
+      try {
+        visionStats.engine = `movenet multipose on ${await models.loadParty(people)}` // i18n-ignore: `?stats` text
+        this.moveNetReady = true
+        numPoses = people
+        return true
+      } catch (error) {
+        // No WebGL2 where the models run, or the files did not load: MediaPipe stays
+        console.warn('MoveNet did not load, the MediaPipe pose model runs', error)
+        visionStats.engine = 'mediapipe (movenet failed)' // i18n-ignore: `?stats` text
+        return false
+      }
+    }
+    if (party && !moveNetNow) {
+      visionStats.engine = 'mediapipe (movenet loading)' // i18n-ignore: `?stats` text
+      void loadMoveNet().then((loaded) => {
+        if (!loaded || opened !== this.openCount) return
+        this.loop.party = true
+        visionStats.numPoses = people
+      })
+    } else if (!party) {
+      visionStats.engine = 'mediapipe'
+    }
+    const pose = async (): Promise<void> => {
+      if (moveNetNow && await loadMoveNet()) return
+      numPoses = await models.setPeople(Math.min(people, MEDIAPIPE_MAX_PEOPLE), !lite)
+      await models.setMasks(masks && !lite)
+    }
     await Promise.all([
       this.camera.start(CAMERA_WIDTH || (lite ? LITE_CAMERA_WIDTH : sharp ? 1280 : 640)),
-      people > 0 ? models.setPeople(people, !lite).then((count) => {
-        numPoses = count
-        return models.setMasks(masks && !lite)
-      }) : null,
+      people > 0 ? pose() : null,
       // The hand model loads the first time a game needs it
       needs.hands > 0 ? models.loadHands(needs.hands).then((delegate) => { visionStats.handModel = delegate }) : null,
       // A face model and its code load the first time a game needs it
@@ -168,9 +204,11 @@ export class CameraVision implements VisionSource {
     this.loop.lite = lite
     this.paint = needs.clothes ?? null
     void this.syncClothes()
+    // Also true when the load of the first Party game ended while the camera started
+    this.loop.party = party && this.moveNetReady
     // Too slow for the full profile: Lite from the next game start on, so the camera and the
-    // model do not change under a running round
-    this.loop.onSlow = liteAuto() ? (hz) => {
+    // model do not change under a running round. Not in Party mode: its rate says nothing of MediaPipe
+    this.loop.onSlow = liteAuto() && !party ? (hz) => {
       markSlow(`pose ${hz.toFixed(1)} Hz`) // i18n-ignore
       visionStats.lite = liteState()
     } : null
@@ -265,6 +303,7 @@ export class CameraVision implements VisionSource {
   }
 
   close(): void {
+    this.openCount++
     this.loop.stop()
     this.camera.stop()
     this.models?.forget()
@@ -281,7 +320,7 @@ export class CameraVision implements VisionSource {
     this.loop.masks = displayUsesMask()
     // Camera mode paints the clothes; the other modes show no camera picture to paint on
     void this.syncClothes()
-    await this.models?.setMasks(displayUsesMask() && !this.loop.lite)
+    if (!this.loop.party) await this.models?.setMasks(displayUsesMask() && !this.loop.lite)
   }
 
   resume(): void {

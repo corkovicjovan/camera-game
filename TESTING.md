@@ -7,6 +7,7 @@ This test takes about 30 minutes. It checks what the simulator (`?sim`) cannot c
 - One iPhone and, if possible, one mid-range Android phone.
 - A laptop, to read this page and to fill in the table.
 - One or two kids. A grown-up for Part 2, step 6. Three or four kids for Part 2, steps 10 and 11, if you can.
+- For Party mode (Part 2, step 18), if you can: 5 or 6 kids, a laptop and a computer on a TV, each with a webcam.
 - 3 m of free floor, a tape measure and some tape.
 - A stopwatch (a phone timer is fine) for Part 4.
 
@@ -66,6 +67,7 @@ Use one phone. Write which phone in the table.
 15. Turn off "I play sitting down".
 16. Dim room (C11): open `https://camera-game.dropapp.net/?stats`. Turn off the big lights, so that only a small lamp stays on. Start Balloon Pop. The kid stands at 2.5 m for 30 seconds. Write the `exposure` part of the `camera settings` line at the start and after 30 seconds. Write if the picture flickers or pumps. Then turn the lights on again, wait 30 seconds and write the `exposure` part again. It must go back to `+0.00 EV`. Only Android phones show `exposure`.
 17. Blur note (C12): on an iPhone or a Mac, turn on Portrait in Video Effects (Control Center, or the camera icon in the menu bar of the Mac). Start Balloon Pop. Make sure that a note about the background blur shows at the top for a few seconds, and that the game still plays. Start a second game. The note must not show again. Turn Portrait off again.
+18. Party mode (C13): you need 5 or 6 kids, a laptop and a computer on a TV, each with a webcam. On the laptop, open `https://camera-game.dropapp.net/?stats`. Open Settings, then Games, and turn on "Party mode (5 or 6 kids, laptop or TV)". The switch does not show on a phone or a tablet. Start Freeze Dance with 5 kids in a row at 2.5 to 3 m. Wait until the `people found by` line of `?stats` shows `movenet multipose on webgl` (the first start downloads about 10 MB). Play for 1 minute and write the `pose` Hz and the `detect` ms. During the minute, two kids change places twice, and one kid walks behind another. Count the times that a kid loses their player or gets the color of another kid. Do it again with 6 kids, then with 6 kids in Simon Says and in Magic Playroom. Then do all of it again on the TV computer. Turn Party mode off at the end.
 
 ## Part 3: the games (10 minutes)
 
@@ -132,6 +134,7 @@ Also write:
 | C10 | Close group: lost players and swapped colors, smallest distance. Default, then `?presence=0.9` | | | `PRESENCE` in `src/pose/PoseDetector.ts` |
 | C11 | Dim room: exposure at the start, after 30 s, after the lights are on. Flicker (yes/no) | | | `EXPOSURE` in `src/camera/controls.ts` |
 | C12 | Blur note shows once, game plays (yes/no) | | | `BlurNotice` in `src/camera/controls.ts`, `NOTE_MS` in `src/camera/blurNote.ts` |
+| C13 | Party mode, laptop and TV computer: pose Hz and detect ms with 5 kids and with 6 kids, players kept when they cross (lost or swapped of all crossings) | | | `MIN_PERSON_SCORE`, `SEEN_SCORE` in `src/pose/moveNetPoints.ts`, `MOVENET_SIDE` in the same file, `BODY_SHAPE.matchMax`, `TIE` in `src/pose/tracking.ts` |
 | C8 | Seated lean reaches both edges? Lean too big, too small, right | | | `EDGE_LEAN` in `src/modes/stars/lean.ts` |
 | C9 | Seated bowling: rolls of 5 | | | `SEATED` in `src/modes/bowling/swing.ts` |
 | G1 | Bow Hero: shots of 5, shots by mistake | | | `MIN_DRAW`, `NOCK_DIST`, `FLICK_SPEED` in `src/modes/archery/BowInput.ts` |

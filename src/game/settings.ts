@@ -1,8 +1,8 @@
 /**
  * The choices of the Settings screen that have no store of their own: music and voice
  * volume, which camera to use, the mirror, the menu filter, the "Play your way" switches
- * (seated play, calm effects, bigger text; see game/access), and "Paint my shirt" and "Team
- * shirts" of the Camera look (segmentation/clothes). One JSON value in
+ * (seated play, calm effects, bigger text; see game/access), "Paint my shirt" and "Team
+ * shirts" of the Camera look (segmentation/clothes), and Party mode (vision/party). One JSON value in
  * localStorage. The other choices keep their own stores: display mode and costume
  * (renderer/player), difficulty (level.ts), mute (Game.ts), voice on or off (audio/Voice),
  * Lite (vision/lite).
@@ -57,11 +57,14 @@ export interface Settings {
   readonly shirtPattern: ShirtPattern
   /** "Team shirts" (Camera look): in the games with teams (ModeInfo.teamShirts), each kid's clothes in their player color. */
   readonly teamShirts: boolean
+  /** Party mode: up to 6 kids in some games, on a laptop or a TV computer (vision/party). */
+  readonly party: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   music: 1, voice: 1, camera: 'front', mirror: true, filter: false, filterAge: 5, filterPlayers: 1,
-  seated: false, calm: false, bigText: false, shirt: false, shirtColor: 'purple', shirtPattern: 'stars', teamShirts: false
+  seated: false, calm: false, bigText: false, shirt: false, shirtColor: 'purple', shirtPattern: 'stars', teamShirts: false,
+  party: false
 }
 
 /**
@@ -121,7 +124,8 @@ export function parseSettings(raw: string | null): Settings {
     shirt: stored.shirt === true,
     shirtColor: SHIRT_COLOR_KEYS.find((color) => color === stored.shirtColor) ?? DEFAULT_SETTINGS.shirtColor,
     shirtPattern: SHIRT_PATTERNS.find((pattern) => pattern === stored.shirtPattern) ?? DEFAULT_SETTINGS.shirtPattern,
-    teamShirts: stored.teamShirts === true
+    teamShirts: stored.teamShirts === true,
+    party: stored.party === true
   }
 }
 

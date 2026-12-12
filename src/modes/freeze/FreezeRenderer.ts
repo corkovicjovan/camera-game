@@ -3,15 +3,19 @@ import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
 import { BACK_BOTTOM, BACK_RIGHT, beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { calm, flashAlpha, particles, textScale } from '../../game/access'
-import { drawPlayerMark } from '../../renderer/playerMarks'
+import { drawPlayerMark, PLAYER_COLORS } from '../../renderer/playerMarks'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
 import { playerName } from '../../i18n'
 import { t } from './text'
 
-export const COLORS = ['#4FA3FF', '#FF7EB6', '#3DDC97', '#FF9F1C'] as const
+export const COLORS = PLAYER_COLORS
+/**
+ * The names the voice says. Purple and Yellow (Party mode, players 5 and 6) have no recorded
+ * lines: the voice says a line without the name for them (index.ts).
+ */
 export const NAMES = ['Blue', 'Pink', 'Green', 'Orange'] as const
-const DEEP = ['#2569C9', '#D9407F', '#1E9E68', '#D9760B'] as const
+const DEEP = ['#2569C9', '#D9407F', '#1E9E68', '#D9760B', '#4A2BB0', '#A89C10'] as const
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF', '#FF7EB6']
 const ICE = '#A8ECFF'
 const RED = '#FF4D4D'

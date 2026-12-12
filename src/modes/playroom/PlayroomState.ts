@@ -2,6 +2,7 @@ import { aimBodyPoints, newBodyPoints, POINT_PARTS, type BodyPart } from '../../
 import { easeHitPoints, newHitPoint, type HitPoint } from '../../game/hitPoints'
 import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
+import { PARTY_PEOPLE } from '../../vision/party'
 import { BodyMask } from './BodyMask'
 import { MAX_PEOPLE } from './meta'
 
@@ -42,7 +43,8 @@ export interface World {
 
 /** The players and their body points, the silhouette, and which scene plays. */
 export class PlayroomState {
-  readonly players: Player[] = Array.from({ length: MAX_PEOPLE }, () => ({
+  /** A place for each kid, also the 6 of Party mode (vision/party); the frame says how many play. */
+  readonly players: Player[] = Array.from({ length: PARTY_PEOPLE }, () => ({
     points: [...newBodyPoints(), newHitPoint(), newHitPoint()], seenAt: -Infinity, handsUpSince: NaN
   }))
   readonly world: World = { width: 0, height: 0, unit: 1, points: [], parts: [], mask: new BodyMask() }
@@ -53,6 +55,8 @@ export class PlayroomState {
   clock = 0
   /** Hand radius, px: grows with the bodies on screen. */
   radius = 24
+  /** Party mode: more places than MAX_PEOPLE, so the renderer marks each kid with a color and a shape. */
+  party = false
   private lastTick = performance.now()
 
   resize(width: number, height: number): void {
@@ -81,7 +85,8 @@ export class PlayroomState {
   setPlayers(players: readonly (TrackedPerson | null)[], layers: BodyLayers, aspect: number, now: number): void {
     const rect = this.rect(aspect)
     this.world.mask.read(layers, rect)
-    for (let i = 0; i < MAX_PEOPLE; i++) {
+    this.party = players.length > MAX_PEOPLE
+    for (let i = 0; i < Math.min(players.length, this.players.length); i++) {
       const person = players[i]
       if (!person) continue
       const lm = person.landmarks
@@ -113,7 +118,7 @@ export class PlayroomState {
     const { points, parts } = this.world
     points.length = 0
     parts.length = 0
-    for (let i = 0; i < MAX_PEOPLE; i++) {
+    for (let i = 0; i < this.players.length; i++) {
       const player = this.players[i]
       easeHitPoints(player.points, dt, this.isPresent(i, now))
       for (let k = 0; k < player.points.length; k++) {
