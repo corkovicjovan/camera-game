@@ -4,7 +4,7 @@ import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
 import { calm, particles, textScale } from '../../game/access'
 import { drawPlayerMark } from '../../renderer/playerMarks'
-import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
+import { BACK_BOTTOM, BACK_RIGHT, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawSprite } from '../../renderer/sprites'
 import {
   drawStickFigure, HEAD, HIP, JOINT_COUNT, L_AN, L_EL, L_HIP, L_KN, L_SH, L_WR, layoutFigure, NECK, R_AN, R_EL,
@@ -803,12 +803,16 @@ export class ShapeWallRenderer {
     const ctx = this.ctx
     const { width } = this
     const badgeR = Math.min(36, width * 0.07) * textScale()
-    const top = 14 + badgeR
+    // The badges sit right of the Back button while Blue's badge stays clear of the card in the
+    // middle (two players); else both go below Back
+    const beside = BACK_RIGHT + badgeR * 2 + 8 < width / 2 - this.cardSize / 2
+    const side = beside ? BACK_RIGHT : 14
+    const top = beside ? 14 + badgeR : BACK_BOTTOM + 8 + badgeR
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     for (const p of state.players) {
       if (!p.played && !inGame(p)) continue
-      const x = p.slot === 0 ? 14 + badgeR : width - 14 - badgeR
+      const x = p.slot === 0 ? side + badgeR : width - 14 - badgeR
       const pulse = state.phase === 'result' && p.inWall && p.points > 0 ? 1 + Math.max(0, Math.sin(now / 90)) * 0.06 : 1
       ctx.beginPath()
       ctx.arc(x, top, badgeR * pulse, 0, Math.PI * 2)
