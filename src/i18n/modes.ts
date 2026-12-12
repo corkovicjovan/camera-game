@@ -3,7 +3,7 @@ import { lang } from './index.ts'
 
 /**
  * The menu text of each game in Serbian. The English text is in the game's meta.ts, where the
- * voice reads it too (the voice says the English title and description when a game starts).
+ * voice finds its line by it too (the English title and description when a game starts).
  * `findHint` is needed exactly for the games whose meta.ts has one. `poster` is a shorter how-to
  * for the menu poster, for the games whose full line does not fit there (see modePoster).
  */

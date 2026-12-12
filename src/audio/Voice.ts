@@ -1,19 +1,23 @@
 /**
  * Voice coach: speaks short lines for kids who cannot read the hints yet.
  *
- * Each line is a recorded MP3 file (scripts/voice/lines.tsv, made with Kitten TTS by
+ * Each line is a recorded MP3 file (scripts/voice/lines.tsv and lines.sr.tsv, made by
  * scripts/voice/generate.py), played through the Web Audio context of the AudioManager, so the
- * voice sounds the same on every device. The coach finds the recording by the text the game
- * says. A line that has several recordings plays one of them, never the one played last time.
- * A text without a recording, or a file that does not load, falls back to the speech synthesis
- * of the browser.
+ * voice sounds the same on every device. The coach finds the recording by the English text the
+ * game says. When the screen is Serbian, it plays the Serbian recording of that line, or the
+ * English one when the line has no Serbian recording. A line that has several recordings plays
+ * one of them, never the one played last time. On an English screen, a text without a recording,
+ * or a file that does not load, falls back to the speech synthesis of the browser. A Serbian
+ * screen never uses the speech synthesis: the line is then not spoken.
  *
  * One line at a time. A new line waits for the line being spoken, and only the newest
  * waiting line is kept, so the coach never talks over itself or falls behind the game.
  * The coach is silent while the sound is muted, and the menu can turn it off.
  */
+import { lang } from '../i18n'
 import type { AudioManager } from './AudioManager'
 import { VOICE_LINES, type VoiceClip } from './voiceLines.generated'
+import type { VOICE_SR } from './voiceLines.sr.generated'
 import { findClips } from './voiceMatch'
 
 const STORAGE_KEY = 'camera-game-voice'
@@ -65,6 +69,8 @@ export class Voice {
   private readonly lastSaid = new Map<string, number>()
   /** Decoded recordings by file. */
   private readonly buffers = new Map<string, Promise<AudioBuffer>>()
+  /** The Serbian recordings (voiceLines.sr.generated.ts), loaded the first time the screen is Serbian. */
+  private serbian: Promise<typeof VOICE_SR> | null = null
   /** The variant played last, by the first clip of its group. */
   private readonly lastVariant = new Map<VoiceClip, VoiceClip>()
   private output: GainNode | null = null
@@ -115,7 +121,9 @@ export class Voice {
     // iOS speaks later lines only after a line spoken in a gesture; an empty one is silent
     if (this.synth) this.synth.speak(new SpeechSynthesisUtterance(''))
     if (this.webAudio) {
-      for (const text of PRELOAD) for (const clips of findClips(text, VOICE_LINES) ?? []) for (const clip of clips) void this.load(clip)
+      for (const text of PRELOAD) {
+        for (const clips of findClips(text, VOICE_LINES) ?? []) this.files(clips).then((files) => files.forEach((file) => this.load(file)), () => {})
+      }
     }
   }
 
@@ -177,16 +185,39 @@ export class Voice {
     const parts = this.webAudio ? findClips(line.text, VOICE_LINES) : null
     if (parts) {
       this.play(parts.map((clips) => this.pick(clips)), line.text, speaking, finish)
+    } else if (lang() === 'sr') {
+      if (import.meta.env.DEV) console.warn(`[voice] no recording, not spoken: "${line.text}"`)
+      finish()
     } else {
       if (import.meta.env.DEV) console.warn(`[voice] no recording, speech synthesis: "${line.text}"`)
       this.speak(line.text, speaking, finish)
     }
   }
 
-  /** Plays recordings one after the other; falls back to speech when one does not load. */
+  /**
+   * The files to play for clips: on a Serbian screen the Serbian recording of each clip, else the
+   * English one.
+   */
+  private files(clips: readonly VoiceClip[]): Promise<string[]> {
+    if (lang() !== 'sr') return Promise.resolve(clips.map((clip) => clip.file))
+    // A failed load (offline, say) is tried again next time
+    this.serbian ??= import('./voiceLines.sr.generated').then((module) => module.VOICE_SR, (error: unknown) => {
+      this.serbian = null
+      throw error
+    })
+    return this.serbian.then((serbian) => clips.map((clip) => {
+      const sr = serbian[clip.id]
+      return sr ? `voice/sr/${clip.id}.${sr[0]}.mp3` : clip.file
+    }))
+  }
+
+  /**
+   * Plays recordings one after the other. When one does not load, an English screen falls back
+   * to speech, and a Serbian screen skips the line.
+   */
   private play(clips: VoiceClip[], text: string, speaking: Speaking, finish: () => void): void {
     speaking.timer = window.setTimeout(finish, LOAD_MS)
-    Promise.all(clips.map((clip) => this.load(clip))).then((buffers) => {
+    this.files(clips).then((files) => Promise.all(files.map((file) => this.load(file)))).then((buffers) => {
       if (this.current !== speaking) return
       const ctx = this.audio.audioContext
       if (!this.output) {
@@ -218,6 +249,11 @@ export class Voice {
     }, () => {
       if (this.current !== speaking) return
       clearTimeout(speaking.timer)
+      if (lang() === 'sr') {
+        if (import.meta.env.DEV) console.warn(`[voice] recording did not load, not spoken: "${text}"`)
+        finish()
+        return
+      }
       if (import.meta.env.DEV) console.warn(`[voice] recording did not load, speech synthesis: "${text}"`)
       this.speak(text, speaking, finish)
     })
@@ -233,18 +269,18 @@ export class Voice {
     return clip
   }
 
-  private load(clip: VoiceClip): Promise<AudioBuffer> {
-    let buffer = this.buffers.get(clip.file)
+  private load(file: string): Promise<AudioBuffer> {
+    let buffer = this.buffers.get(file)
     if (!buffer) {
-      buffer = fetch(import.meta.env.BASE_URL + clip.file)
+      buffer = fetch(import.meta.env.BASE_URL + file)
         .then((response) => {
-          if (!response.ok) throw new Error(`${clip.file}: HTTP ${response.status}`)
+          if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
           return response.arrayBuffer()
         })
         .then((data) => this.audio.audioContext.decodeAudioData(data))
       // A failed load (offline, say) is tried again next time
-      buffer.catch(() => this.buffers.delete(clip.file))
-      this.buffers.set(clip.file, buffer)
+      buffer.catch(() => this.buffers.delete(file))
+      this.buffers.set(file, buffer)
     }
     return buffer
   }

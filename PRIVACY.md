@@ -17,7 +17,7 @@ Netlify hosts the website of the game. Like any web host, Netlify gets the reque
 - In a dim room the camera code reads the mean brightness of the picture, one number per second, from a copy of 16 x 12 pixels (`src/camera/CameraManager.ts`). It does this only when the camera lets the game set the exposure (Chrome on Android, some webcams). The number and the copy stay in memory only. The game reads and sets camera settings (white balance, exposure, frame rate, power use) and saves none of them.
 - Settings, scores, stickers and player profiles stay in `localStorage` of the browser.
 - The game asks for the camera only, never for the microphone (`audio: false` in `src/camera/CameraManager.ts`).
-- If a voice line has no recording, the game speaks it with a voice of the device. It never uses a network voice, because a network voice sends the text to a server (`src/audio/Voice.ts`).
+- If a voice line has no recording, the game speaks it with a voice of the device, on an English screen only. It never uses a network voice, because a network voice sends the text to a server (`src/audio/Voice.ts`). A Serbian screen never uses the speech synthesis.
 
 ## Every request the game makes
 
@@ -38,7 +38,7 @@ All requests go to the origin of the game (the same scheme, host and port as the
 | Toy model (Toy Hero) | `/models/interactive_segmenter/...` | When Toy Hero starts for the first time |
 | Clothes model ("Paint my shirt", "Team shirts") | `/models/image_segmenter/...` | When the first game starts with one of the two switches on, in the Camera look |
 | Art | `/art/**` | When a screen needs a picture |
-| Voice lines | `/voice/en/*.mp3` | When the coach speaks a line |
+| Voice lines | `/voice/en/*.mp3` (English screen), `/voice/sr/*.mp3` (Serbian screen) | When the coach speaks a line |
 | Music | `/music/*.mp3` | After the first tap, and when a game starts |
 | Icons and launch screens | `/favicon.*`, `/icons/*`, `/art/splash/*` | When the browser shows or installs the app |
 | Web manifest | `/manifest.webmanifest` | When the browser reads the app details |

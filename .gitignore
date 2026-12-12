@@ -8,7 +8,7 @@ _bmad/
 .claude/commands/bmad/
 __pycache__/
 
-# Python: the venv of scripts/voice/generate.py
+# Python environments
 .venv/
 *.pyc
 

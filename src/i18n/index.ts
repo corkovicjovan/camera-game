@@ -1,6 +1,7 @@
 /**
- * On-screen text in English and Serbian (Latin script). The voice always speaks English: its
- * lines are recorded (scripts/voice), so voice.say() keeps its English text in the code.
+ * On-screen text in English and Serbian (Latin script). The voice speaks the language of the
+ * screen, but voice.say() keeps its English text in the code: the voice finds the recorded line by
+ * that text and plays its Serbian recording on a Serbian screen (scripts/voice, src/audio/Voice.ts).
  *
  * Every text on the screen comes from a table: an English table and a Serbian table with the
  * same keys. The shell and the menu use `t` with the tables in src/i18n/en.ts and sr.ts. Each
