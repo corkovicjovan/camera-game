@@ -1,5 +1,5 @@
-import { PoseLandmarker, type MPMask, type NormalizedLandmark } from '@mediapipe/tasks-vision'
-import { getVisionFileset } from '../vision/fileset'
+import type { MPMask, NormalizedLandmark, PoseLandmarker } from '@mediapipe/tasks-vision'
+import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
 import type { TrackedHand } from './HandDetector'
 import { Tracker } from './tracking'
 
@@ -279,7 +279,9 @@ export class PoseDetector {
 
   /** `onProgress` gets the part of the model file downloaded so far, 0-1, when the size is known. */
   async init(onProgress?: (fraction: number) => void): Promise<void> {
-    const [fileset, model] = await Promise.all([getVisionFileset(), downloadModel(MODEL_URL[this.model], onProgress)])
+    const [{ PoseLandmarker }, fileset, model] = await Promise.all([
+      loadVisionTasks(), getVisionFileset(), downloadModel(MODEL_URL[this.model], onProgress)
+    ])
     const create = (delegate: 'GPU' | 'CPU') => PoseLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetBuffer: model, delegate },
       runningMode: 'VIDEO',

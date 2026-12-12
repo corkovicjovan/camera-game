@@ -20,7 +20,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/art/splash/` | 32 | 2.4 MB | iOS launch screens, 16 device sizes, portrait and landscape |
 | `public/art/brand/` | 3 | 68 kB | Logo emblem, splash hero, loading hero |
 | `public/art/menu/` | 2 | 122 kB | Menu background (toy theater stage), landscape and portrait |
-| `public/art/cards/` | 25 | 412 kB | One card picture for each menu entry, named by mode id. Shape Wall and Space Flap show their Blender sprite. |
+| `public/art/cards/` | 50 | 615 kB | One card picture for each menu entry, named by mode id. Shape Wall and Space Flap show their Blender sprite. The menu shows the 256 px version (`<id>-256.webp`). The start screen and the tutorial show the 384 px version. |
 | `public/art/avatars/robot/` | 11 | 68 kB | Robot reference, 9 parts, `rig.json` |
 | `public/art/scenes/` | 33 | 3.3 MB | Game backgrounds (1920x1080), 4 portrait versions, 3 playroom stages, 10 hidden-picture scenes |
 | `public/art/screens/` | 5 | 116 kB | Phone setup picture, camera blocked, offline, new version, win burst |

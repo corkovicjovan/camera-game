@@ -46,6 +46,19 @@ export function preloadArt(...paths: string[]): void {
 }
 
 /**
+ * Runs `job` once the page has loaded and the browser is idle, so it does not take the network
+ * or the CPU from the first screen. Safari has no requestIdleCallback: a short wait instead.
+ */
+export function whenIdle(job: () => void): void {
+  const idle = (): void => {
+    if ('requestIdleCallback' in window) requestIdleCallback(() => job(), { timeout: 3000 })
+    else setTimeout(job, 300)
+  }
+  if (document.readyState === 'complete') idle()
+  else window.addEventListener('load', idle, { once: true })
+}
+
+/**
  * Draws a picture so that it covers width x height with no empty edge, like CSS `object-fit:
  * cover`. `focusY` (0 top, 1 bottom) picks which part stays when the top or bottom is cut.
  */
@@ -64,10 +77,21 @@ const CARDS: Record<string, true> = {
   stars: true, 'stars-rush': true, volley: true, 'volley-solo': true, windowwipe: true
 }
 
-/** The card picture of a game, or undefined for a game without one. */
-export function cardArtUrl(modeId: string): string | undefined {
-  return CARDS[modeId] ? artUrl(`cards/${modeId}.webp`) : undefined
+/**
+ * The card picture of a game, or undefined for a game without one. `small` is the 256 px
+ * version for the menu, where a card is at most about 80 CSS px wide (240 px on a 3x phone);
+ * the start screen and the tutorial show the 384 px picture bigger.
+ */
+export function cardArtUrl(modeId: string, small = false): string | undefined {
+  return CARDS[modeId] ? artUrl(cardPath(modeId, small)) : undefined
 }
+
+function cardPath(modeId: string, small: boolean): string {
+  return `cards/${modeId}${small ? '-256' : ''}.webp`
+}
+
+/** The small card pictures of all games (paths for preloadArt), so the menu also has them offline. */
+export const SMALL_CARDS = Object.keys(CARDS).map((id) => cardPath(id, true))
 
 export interface SceneLook {
   /** Color laid over the picture, e.g. white to soften it or ink to darken it, so players and objects stand out. */

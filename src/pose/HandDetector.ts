@@ -1,5 +1,5 @@
-import { HandLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision'
-import { getVisionFileset } from '../vision/fileset'
+import type { HandLandmarker, NormalizedLandmark } from '@mediapipe/tasks-vision'
+import { getVisionFileset, loadVisionTasks } from '../vision/fileset'
 import type { Landmark } from './PoseDetector'
 import { HAND_SHAPE, Tracker } from './tracking'
 
@@ -106,7 +106,7 @@ export class HandDetector {
   }
 
   private async create(): Promise<void> {
-    const fileset = await getVisionFileset()
+    const [{ HandLandmarker }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
     const create = (delegate: 'GPU' | 'CPU') => HandLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: MODEL_URL, delegate },
       runningMode: 'VIDEO',

@@ -210,6 +210,10 @@
         {
           "out": "public/art/cards/stars.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/stars-256.webp",
+          "size": 256
         }
       ]
     },
@@ -231,6 +235,10 @@
         {
           "out": "public/art/cards/runner.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/runner-256.webp",
+          "size": 256
         }
       ]
     },
@@ -250,6 +258,10 @@
         {
           "out": "public/art/cards/boxing.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/boxing-256.webp",
+          "size": 256
         }
       ]
     },
@@ -269,6 +281,10 @@
         {
           "out": "public/art/cards/archery.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/archery-256.webp",
+          "size": 256
         }
       ]
     },
@@ -289,6 +305,10 @@
         {
           "out": "public/art/cards/puppets.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/puppets-256.webp",
+          "size": 256
         }
       ]
     },
@@ -308,6 +328,10 @@
         {
           "out": "public/art/cards/slice.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/slice-256.webp",
+          "size": 256
         }
       ]
     },
@@ -327,6 +351,10 @@
         {
           "out": "public/art/cards/bowling-solo.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/bowling-solo-256.webp",
+          "size": 256
         }
       ]
     },
@@ -346,6 +374,10 @@
         {
           "out": "public/art/cards/dance.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/dance-256.webp",
+          "size": 256
         }
       ]
     },
@@ -365,6 +397,10 @@
         {
           "out": "public/art/cards/freeze.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/freeze-256.webp",
+          "size": 256
         }
       ]
     },
@@ -384,6 +420,10 @@
         {
           "out": "public/art/cards/duel.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/duel-256.webp",
+          "size": 256
         }
       ]
     },
@@ -403,6 +443,10 @@
         {
           "out": "public/art/cards/volley.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/volley-256.webp",
+          "size": 256
         }
       ]
     },
@@ -422,6 +466,10 @@
         {
           "out": "public/art/cards/mirror.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/mirror-256.webp",
+          "size": 256
         }
       ]
     },
@@ -442,6 +490,10 @@
         {
           "out": "public/art/cards/race.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/race-256.webp",
+          "size": 256
         }
       ]
     },
@@ -461,6 +513,10 @@
         {
           "out": "public/art/cards/bowling.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/bowling-256.webp",
+          "size": 256
         }
       ]
     },
@@ -482,6 +538,10 @@
         {
           "out": "public/art/cards/windowwipe.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/windowwipe-256.webp",
+          "size": 256
         }
       ]
     },
@@ -502,6 +562,10 @@
         {
           "out": "public/art/cards/playroom.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/playroom-256.webp",
+          "size": 256
         }
       ]
     },
@@ -521,6 +585,10 @@
         {
           "out": "public/art/cards/stars-rush.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/stars-rush-256.webp",
+          "size": 256
         }
       ]
     },
@@ -541,6 +609,10 @@
         {
           "out": "public/art/cards/beatblocks.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/beatblocks-256.webp",
+          "size": 256
         }
       ]
     },
@@ -562,6 +634,10 @@
         {
           "out": "public/art/cards/bodybop.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/bodybop-256.webp",
+          "size": 256
         }
       ]
     },
@@ -582,6 +658,10 @@
         {
           "out": "public/art/cards/goalie.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/goalie-256.webp",
+          "size": 256
         }
       ]
     },
@@ -602,6 +682,10 @@
         {
           "out": "public/art/cards/sportsday.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/sportsday-256.webp",
+          "size": 256
         }
       ]
     },
@@ -621,6 +705,10 @@
         {
           "out": "public/art/cards/race-solo.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/race-solo-256.webp",
+          "size": 256
         }
       ]
     },
@@ -640,6 +728,10 @@
         {
           "out": "public/art/cards/mirror-solo.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/mirror-solo-256.webp",
+          "size": 256
         }
       ]
     },
@@ -660,6 +752,10 @@
         {
           "out": "public/art/cards/volley-solo.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/volley-solo-256.webp",
+          "size": 256
         }
       ]
     },
@@ -680,6 +776,10 @@
         {
           "out": "public/art/cards/duel-solo.webp",
           "size": 384
+        },
+        {
+          "out": "public/art/cards/duel-solo-256.webp",
+          "size": 256
         }
       ]
     },

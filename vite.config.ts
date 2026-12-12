@@ -10,13 +10,20 @@ export default defineConfig({
   define: {
     __MEDIAPIPE_VERSION__: JSON.stringify(mediapipeVersion)
   },
+  build: {
+    // Every sprite URL is in the main chunk (src/renderer/sprites.ts). Inlined as base64, a small
+    // sprite would load with the menu instead of with its game, so sprites stay files.
+    assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined)
+  },
   plugins: [
     VitePWA({
       // The new service worker waits, so it never takes over a running game.
       // src/updates.ts registers it and switches to it when the menu shows.
       registerType: 'prompt',
       injectRegister: false,
-      // The manifest icons are precached by the plugin. These are the other start icons.
+      // The browser keeps the manifest icons when it installs the app, so the precache does not
+      // need them (150 kB). These are the other start icons.
+      includeManifestIcons: false,
       includeAssets: ['favicon.svg', 'favicon.ico', 'favicon-32.png', 'icons/apple-touch-icon-*.png'],
       manifest: {
         name: 'Camera Games',
@@ -56,6 +63,10 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
         // Generated art (several MB) loads when a screen needs it, see the art cache below
         globIgnores: ['art/**'],
+        // The first install also takes control of the page that installed it. Without this, the
+        // first visit is not controlled: the models, art, voice and music of a game played in
+        // that visit miss the runtime caches below, and the game does not start offline later.
+        clientsClaim: true,
         // One-time switch from the old autoUpdate workers, see the file
         importScripts: ['sw-prompt-migrate.js'],
         // The model and WASM URLs hold their version, so the URL is the version key: a new
@@ -115,7 +126,8 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'art',
-              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
+              // Room for every file in public/art (about 180), so a played game keeps its pictures
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30, purgeOnQuotaError: true },
               cacheableResponse: { statuses: [200] }
             }
           }
