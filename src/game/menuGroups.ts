@@ -20,7 +20,7 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
   { id: 'catch', get label() { return t('row.catch') }, icon: '⭐', games: ['stars-rush', 'slice', 'duel-solo', 'bodybop', 'boxing'] },
   { id: 'dance', get label() { return t('row.dance') }, icon: '🎵', games: ['dance', 'freeze', 'simon', 'beatblocks', 'mirror-solo'] },
   { id: 'sports', get label() { return t('row.sports') }, icon: '🏅', games: ['sportsday', 'goalie', 'archery', 'volley-solo', 'race-solo', 'bowling-solo'] },
-  { id: 'adventure', get label() { return t('row.adventure') }, icon: '🚀', games: ['runner', 'spaceflap', 'spaceflap-puff', 'shapewall'] },
+  { id: 'adventure', get label() { return t('row.adventure') }, icon: '🚀', games: ['runner', 'spaceflap', 'spaceflap-puff', 'toyhero', 'shapewall'] },
   { id: 'together', get label() { return t('row.together') }, icon: '👫', games: ['duel', 'volley', 'mirror', 'race', 'bowling', 'rps-duo'] },
   { id: 'little', get label() { return t('row.little') }, icon: '🐣', games: ['stars', 'playroom', 'windowwipe', 'peekaboo', 'funnyfaces', 'showfind', 'feedmonster', 'puppets', 'rps'] }
 ]

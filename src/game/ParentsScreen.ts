@@ -9,6 +9,8 @@ import { t, type ShellKey } from '../i18n'
  *   MediaPipe WASM in /mediapipe/ and the models in /models/). netlify.toml blocks requests to
  *   other sites, and scripts/privacy-check.mjs fails the build on such a URL (PRIVACY.md).
  * - saved: localStorage only (settings, level, scores, stickers, profiles in game/profiles).
+ * - toy: the Toy Hero cut-out lives in game/toyBox (memory only); nothing writes it to storage,
+ *   and `forgetOnLeave` drops it on `pagehide`.
  */
 
 /** The code of the game, for the link. */
@@ -18,6 +20,7 @@ const LINES: readonly [icon: string, key: ShellKey][] = [
   ['🎁', 'parents.free'],
   ['📷', 'parents.camera'],
   ['🚫', 'parents.noRecording'],
+  ['🧸', 'parents.toy'],
   ['🙈', 'parents.noTracking'],
   ['💾', 'parents.saved'],
   ['⬇️', 'parents.downloads'],

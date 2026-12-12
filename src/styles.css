@@ -2269,8 +2269,10 @@ body:has(.back-button:not([hidden])) .overlay.menu {
   gap: 10px;
 }
 
-/* "Filter on: 5+ · 1 player · Show all": one press turns the filter off */
-.filter-bar {
+/* "Filter on: 5+ · 1 player · Show all": one press turns the filter off. "My toy" (Toy Hero)
+   looks the same, in green */
+.filter-bar,
+.toy-chip {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2291,6 +2293,32 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 .filter-bar b {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.toy-chip {
+  background-color: var(--mint);
+  box-shadow: 0 0 0 3px white, 0 5px 0 3px var(--mint-deep);
+}
+
+/* Toy Hero: the cut-out toy on its panel and on the "My toy" screen (game/ToyScreen.ts) */
+.toy-frame {
+  display: flex;
+  justify-content: center;
+}
+
+.toy-picture {
+  max-width: min(60vw, 260px);
+  max-height: 34vh;
+  filter: drop-shadow(0 6px 0 rgba(43, 45, 91, 0.35));
+  animation: toy-pop 0.5s ease-out;
+}
+
+@keyframes toy-pop {
+  from { transform: scale(0.6) rotate(-8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toy-picture { animation: none; }
 }
 
 .profile-dot {
@@ -2327,7 +2355,8 @@ body:has(.back-button:not([hidden])) .overlay.menu {
 }
 
 .daily-card:focus-visible,
-.filter-bar:focus-visible {
+.filter-bar:focus-visible,
+.toy-chip:focus-visible {
   outline: 4px solid white;
   outline-offset: 4px;
 }

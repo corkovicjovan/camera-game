@@ -73,6 +73,16 @@ export const MODELS = [
     sha256: '0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb',
     license: 'Apache-2.0',
     retrieved: '2026-12-12'
+  },
+  {
+    // The toy cut model of Toy Hero: the MediaPipe Interactive Segmenter (MagicTouch), the 0.10.x
+    // model (src/segmentation/ToySegmenter.ts). It cuts out the thing at one point of the picture.
+    // The game runs it once per toy, on one camera picture, not on every frame.
+    file: 'models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite',
+    source: `${MEDIAPIPE}interactive_segmenter/magic_touch/float32/1/magic_touch.tflite`,
+    sha256: 'e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25',
+    license: 'Apache-2.0',
+    retrieved: '2026-12-12'
   }
 ]
 

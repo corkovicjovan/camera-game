@@ -16,7 +16,7 @@ The menu always shows all games. The difficulty does not change the menu. Each p
 
 Each game sets these values in its `meta.ts` (`age`, `playerCount` and `body`). A parent can turn on the menu filter in Settings (see [Settings](#settings)). Then the menu shows only the games that fit, and a bar under the sign shows the filter, for example "Filter on: 5+ · 1 player · Show all". A tap on the bar, or a hand held on it, turns the filter off.
 
-1 player: Catch the Stars, Star Rush, Window Wipe, Peekaboo (a friend can join), Funny Faces (a friend can join), Show and Find (a friend can help), Feed the Monster, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Space Flap: Puff, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
+1 player: Catch the Stars, Star Rush, Window Wipe, Peekaboo (a friend can join), Funny Faces (a friend can join), Show and Find (a friend can help), Feed the Monster, Magic Playroom (friends can join), Metro Dash, Robot Boxing, Bow Hero, Puppet Show, Super Slice, Beat Blocks, Body Bop, Goalie (a friend can join), Space Flap, Space Flap: Puff, Toy Hero, Solo Bowling, Sports Day, Dance Party, Freeze Dance, Simon Says (friends can join), Shape Wall (a friend can join), Balloon Pop, Keep It Up, Copy the Coach, Race the Clock, Rock Paper Scissors.
 2 players: Balloon Battle, Beach Volley, Copy Cat, Sprint Race, Bowling Party, Rock Paper Scissors Duel.
 
 Each 2-player game has a solo version for a kid who plays alone: Balloon Pop (Balloon Battle), Keep It Up (Beach Volley), Copy the Coach (Copy Cat), Race the Clock (Sprint Race), Solo Bowling (Bowling Party) and Rock Paper Scissors (Rock Paper Scissors Duel). A solo version is a separate card in the 1-player group, so it keeps its own best score.
@@ -92,6 +92,13 @@ You are a rocket bird in space. Flap both arms down to fly up. Hold your arms ou
 
 ### Space Flap: Puff
 Space Flap, played with the face: a separate menu card next to Space Flap, with its own best score. Puff your cheeks (or blow with round lips) to fly up. Each new puff is one flap. Keep the cheeks puffed to glide. Lean to steer, as in Space Flap. The arms move only the wings of the bird. The countdown before the round is the calm face of the kid (see [Funny Faces](#funny-faces)). The code is in `src/modes/spaceflap/puff.ts`. Space Flap itself still flies with the arms.
+
+### Toy Hero
+The kid holds a favorite toy up high, and the toy becomes a game hero. The game takes the point just above the raised hand from the pose. With both hands up close together, it takes the point above the middle of the hands. A grown-up can also tap the toy on the screen. While the toy stays put, a ring fills and the voice counts "Hold still! Two, one". Then the game cuts the toy out of one camera picture with the MediaPipe Interactive Segmenter (see [Tracking Performance](#tracking-performance)). It trims the hand and the arm off below the wrist line, when enough of the toy stays. The toy pops up with light rays, confetti and a "Wow!". If the model finds no toy, the voice asks to try again.
+
+A panel then shows the toy with three buttons: "Keep it", "Try again" and "More games". Both hands up (after the hands went down once) press "Keep it". "Keep it" starts Space Flap, where the toy flies as the bird, with the wings of the bird. Space Flap: Puff flies it too. While a toy is kept, the menu shows a green "My toy" button. It opens the "My toy" screen: the toy, a switch "My toy in the games" (on after "Keep it"), "Make a new toy" and "Forget my toy". Without a toy, the games look as before. The round has no score and no sticker.
+
+The toy is a camera picture. It stays in memory only, for this visit (`src/game/toyBox.ts`). The game never saves or sends it, and it is gone when the page closes. The code is in `src/modes/toyhero/`, `src/segmentation/toyMask.ts` (the point above the hand and the hand trim) and `src/segmentation/ToySegmenter.ts` (the model).
 
 ### Solo Bowling
 One player bowls 5 frames alone, for a best score. It plays like Bowling Party (see below): step left or right to aim, then swing your arm back and forward to roll the ball.
@@ -501,6 +508,7 @@ Some games need a main move that the usual sway and wave do not make. With `?sim
 | Freeze Dance | Dances, and holds still while the music stops. |
 | Copy the Coach, Copy Cat | Takes the frozen pose of the coach or the leader on its turn to copy (`pose`). |
 | Sports Day | Runs on the spot with the knees up (`leftKnee`, `rightKnee`), then jumps or throws in the last meters before the line. |
+| Toy Hero | Holds the right hand up high and still. The simulator "cuts" a brown plush bear head at the point above the hand. A click on the screen works as the tap of a grown-up. |
 
 Games that use hands (Puppet Show) get two simulated hands. The mouse moves hand 1; hold the mouse button or Space to close its mouth. W A S D move hand 2; hold Q to close its mouth. In the console, `sim.hands[i]` holds hand i: `x` and `y` (0-1), `open` (0 closed to 1 wide open), `tilt` (radians), `palm: true` for a palm facing the camera, and `side: 'Left'` or `'Right'`. Add a hand with `sim.hands.push({ x: 0.3, y: 0.3, open: 1, tilt: 0 })`. Hold 1, 2, 3 or 4 to give hand 1 a fist, an open palm, a V (Victory) or a thumbs up, as the gesture model names them. In the console, `sim.hands[i].gesture = 'Victory'` does the same. With `?sim=auto`, the hands show a fist, an open palm and a V in turn, so Rock Paper Scissors plays by itself. In Puppet Show, `puppets` holds the game, for example `puppets.time = 69000` ends the round soon.
 
@@ -580,6 +588,8 @@ Games that read expressions (Funny Faces, Space Flap: Puff) run the MediaPipe Fa
 
 Games that find things (Show and Find, Feed the Monster) also run the MediaPipe Object Detector with EfficientDet-Lite0, int8 (`src/pose/ObjectDetector.ts`, 4.6 MB). It knows the 80 labels of the COCO data set, and the game asks it only for the 7 things of `OBJECT_LABELS` in `src/pose/objects.ts` (`categoryAllowlist`). It runs on the whole view, on every 3rd model run (`OBJECT_EVERY` in `src/vision/VisionLoop.ts`): about 10 times a second at 30 frames a second. A kid holds a thing still for a while, and one run costs about as much as the pose model, so a run on every frame would halve the pose rate. Only these games download and run it. The `?stats` line "objects" shows the delegate and the time per run. The cost was not measured on a device yet.
 
+Toy Hero runs the MediaPipe Interactive Segmenter (`src/segmentation/ToySegmenter.ts`) with the MagicTouch model (`magic_touch.tflite`, 6.2 MB, Apache-2.0). This model works with the old Interactive Segmenter API of `@mediapipe/tasks-vision` 0.10.x. Version 1.4.0 removed that API. The model gets one point on the toy and cuts out the thing at that point. It runs once per toy on one picture of the view, not on every frame, behind the "Hold still" count. It runs on the CPU, in the worker or on the main thread, like the other models. Google measured 208 ms on the CPU and 581 ms on the GPU of a Pixel 10 for one cut. The model loads when Toy Hero starts, without holding up the start, and only Toy Hero downloads it. The time on a phone was not measured yet.
+
 Games that use hands (Puppet Show, Rock Paper Scissors) also run the MediaPipe hand model on the same picture as the pose model, so hand points and body points match. The hand model is the MediaPipe Gesture Recognizer. It gives the same 21 hand points and hand side as the MediaPipe Hand Landmarker, and also a gesture for each hand, for example `Closed_Fist`, `Open_Palm`, `Victory` or `Thumb_Up` (`src/pose/gestures.ts`). Only these games download and run it; the `?stats` line "hands off" shows that it does not run in the other games. Puppet Show needs only hands, so it does not run the pose model. In Camera mode, it cuts the hands out of the camera picture with shapes drawn from the hand points, and shows them behind the puppets over the forest scene, not the room. We measured this with a two-hands video in headless Chrome on an Apple silicon Mac: the hand model alone takes about 13.5 ms per frame for up to 4 hands (10.5 ms for up to 2) and runs at 30 Hz. With the pose model next to it (`?people=1`), one frame takes about 22 ms, so the loop skips every second frame and both run at about 16 Hz. These numbers are from the Hand Landmarker, before the swap to the Gesture Recognizer. The model file of the Gesture Recognizer holds the same hand landmark model (the same SHA-256), the same hand detector (its file differs only in 2 bytes of a packed metadata file), and a small gesture classifier. Google gives 0 to 9 ms more per frame on a Pixel 6 for the gesture step. It is not measured in this game yet.
 
 To measure with a video file instead of a camera (a 640x480 or 640x360 `.y4m` file, made with ffmpeg):
@@ -614,6 +624,7 @@ src/
 │   ├── goalie/     # Goalie
 │   ├── spaceflap/  # Space Flap, and Space Flap: Puff (puff.ts)
 │   ├── spaceflap-puff/ # The menu card of Space Flap: Puff
+│   ├── toyhero/    # Toy Hero: cut out the kid's toy, then it flies in Space Flap
 │   ├── beatblocks/ # Beat Blocks
 │   ├── sportsday/  # Sports Day
 │   ├── dance/      # Dance Party
@@ -630,7 +641,7 @@ src/
 │   └── *-solo/     # Solo versions: a menu card, and the solo mode of its game
 ├── pose/           # MediaPipe pose detection (up to 2 people), hand detection, face detection and face expressions
 ├── renderer/       # Shared drawing helpers
-├── segmentation/   # Body silhouette extraction
+├── segmentation/   # Body silhouette extraction, and the toy cut of Toy Hero
 ├── vision/         # Camera + models, and the camera-free simulator
 ├── main.ts         # Entry point
 └── styles.css      # Styling

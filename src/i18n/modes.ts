@@ -184,6 +184,12 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
     poster: 'Naduvaj obraze, nagni se. Skupljaj zvezde!',
     findHint: 'Stani tako da ti kamera vidi lice i ramena'
   },
+  toyhero: {
+    title: 'Igračka heroj',
+    description: 'Podigni igračku visoko i ne mrdaj. Tvoja igračka postaje heroj igre!',
+    poster: 'Podigni igračku visoko. Ona postaje heroj!',
+    findHint: 'Stani tako da te kamera vidi, i tvoju igračku'
+  },
   windowwipe: {
     title: 'Čist prozor',
     description: 'Obriši prozor rukama. Šta se krije iza?',
@@ -214,6 +220,7 @@ const POSTER_EN: Readonly<Record<string, string>> = {
   spaceflap: 'Flap to fly, lean to steer. Pop the stars!',
   'spaceflap-puff': 'Puff to fly, lean to steer. Pop the stars!',
   sportsday: 'Run on the spot, then jump or throw far!',
+  toyhero: 'Hold your toy up high. It becomes a hero!',
   stars: 'Catch stars and hearts. Dodge clouds and Xs!',
   windowwipe: 'Wipe the window. What is hiding behind?'
 }

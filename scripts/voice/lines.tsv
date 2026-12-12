@@ -53,6 +53,7 @@ intro.funnyfaces	Funny Faces. Copy the funny faces: smile, puff, open wide!	Funn
 intro.showfind	Show and Find. Find the thing the voice asks for and hold it up!	Show and Find! Find the thing I ask for, and hold it up!
 intro.feedmonster	Feed the Monster. Hold a real banana, apple or orange up to the monster’s mouth!	Feed the Monster! Hold a real banana, apple or orange up to the monster’s mouth!
 intro.spaceflap_puff	Space Flap: Puff. Puff your cheeks to fly. Lean to steer. Pop the stars!	Space Flap Puff! Puff your cheeks to fly. Lean to steer. Pop the stars!
+intro.toyhero	Toy Hero. Hold your toy up high and hold still. Your toy becomes a game hero!	Toy Hero! Hold your toy up high, and hold still. Your toy becomes a game hero!
 
 # Before the camera starts: src/game/Game.ts SAY_ROTATE, SAY_CAMERA, SAY_BLOCKED
 start.rotate	Turn your phone sideways, so you both fit!
@@ -121,6 +122,8 @@ find.beatblocks	Step back so the camera sees you and both your hands	Step back, 
 find.beatblocks.2	Step back so the camera sees you and both your hands	Take a step back! Show me both of your hands.
 find.playroom	Step back so the camera sees you. Friends can play too!	Step back, so the camera sees you. Friends can play too!
 find.playroom.2	Step back so the camera sees you. Friends can play too!	Step back a bit! And bring your friends, they can play too!
+find.toyhero	Stand where the camera sees you and your toy	Stand where the camera sees you, and your toy.
+find.toyhero.2	Stand where the camera sees you and your toy	Show me you and your favorite toy!
 
 # Countdown: src/game/Game.ts COUNT_WORDS. A word plays every 800 ms, so keep these short.
 count.3	Three	Three!	1.05
@@ -533,6 +536,15 @@ spaceflap.puff	Puff, puff, puff!
 spaceflap.puff.2	Puff, puff, puff!	Puff your cheeks! Up, up, up!
 over.star_catcher	Star catcher!	You’re a star catcher!
 
+# Toy Hero: src/modes/toyhero/index.ts, and the keep panel in src/game/Game.ts SAY_KEEP_TOY
+toyhero.raise	Hold your toy up high!
+toyhero.raise.2	Hold your toy up high!	Show me your toy! Hold it up high!
+toyhero.still	Hold still!
+toyhero.wow	Wow! What a cool toy!
+toyhero.wow.2	Wow! What a cool toy!	Wow! Your toy looks amazing!
+toyhero.miss	I can’t see a toy. Hold it up high and try again!
+toyhero.keep	Do you want to keep your toy? Both hands up to keep it!
+
 # Beat Blocks: src/modes/beatblocks (index.ts, the part lines in chart.ts)
 beat.ten	Ten in a row!	Ten in a row! Nice!
 beat.twenty	Twenty in a row!	Twenty in a row! Amazing!
@@ -733,6 +745,9 @@ tutorial.mirror.move	The other player copies it, fast!
 tutorial.mirror.tip	A bold pose gives the leader a bonus point.
 tutorial.race.goal	Race your friend to the finish line.
 tutorial.bowling.goal	Take turns, and knock down all the pins.
+tutorial.toyhero.goal	Bring your favorite toy. It becomes a game hero!
+tutorial.toyhero.move	Hold your toy up high and keep still.
+tutorial.toyhero.tip	Keep your toy, and it flies in Space Flap!
 
 # "I play sitting down" (src/game/seated.ts): the hints and tutorial steps for a seated kid.
 # Find hints and the "nobody" line: src/game/Game.ts SEATED_FIND_HINTS, SEATED_NOBODY_HINT

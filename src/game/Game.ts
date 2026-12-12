@@ -34,7 +34,7 @@ import { fitPanel } from './fitPanel'
 import { HandsFree } from './HandsFree'
 import { PersistenceManager } from './PersistenceManager'
 import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
-import { RoomSetup } from './RoomSetup'
+import type { RoomSetup } from './RoomSetup'
 import { rotateReason, type RotateReason } from './rotate'
 import { hintBody, needsStanding, SEATED_HINTS, seatedTour } from './seated'
 import { menuFilter, settings } from './settings'
@@ -49,6 +49,7 @@ import type { GamePhase } from './types'
 import { formatNumber, lang, onLangChange, t, type ShellKey } from '../i18n'
 import { modeDescription, modeFindHint, modePoster, modeTitle } from '../i18n/modes'
 import type { TutorialKey } from '../i18n/tutorials'
+import { forgetOnLeave, toyBox } from './toyBox'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
  *  body sizes, then count down 3-2-1. `paused`: the pause panel shows. */
@@ -143,6 +144,7 @@ const SAY_DAILY = 'You did today’s challenge!'
 const SAY_STICKER = 'New sticker!'
 const SAY_BOOK = 'Your sticker book!'
 const SAY_WHO = 'Who is playing?'
+const SAY_KEEP_TOY = 'Do you want to keep your toy? Both hands up to keep it!'
 /** The "Welcome back" banner shows this long. */
 const TOAST_MS = 3000
 /** The display mode key of renderer/player; unset until the player picked a mode once. */
@@ -336,6 +338,8 @@ export class Game {
       if (this.phase === 'READY') this.startMenuMusic()
     })
     this.createDom()
+    // The toy of Toy Hero is a camera picture: it goes with the page (game/toyBox)
+    forgetOnLeave(toyBox, window)
     this.sim = new URLSearchParams(location.search).has('sim')
     // The simulator is for development and the checks only: players never download it
     this.vision = this.sim ? new (await import('../vision/SimVision')).SimVision() : new CameraVision(video)
@@ -403,7 +407,8 @@ export class Game {
       cameraAspect: () => this.vision.aspect,
       get level() { return shell.level },
       get seated() { return settings.get().seated },
-      best: () => this.persistence.getBest(this.bestKey(mode))
+      best: () => this.persistence.getBest(this.bestKey(mode)),
+      cutToy: (point) => this.vision.cutOut(point)
     }))
     this.instances.set(mode.id, game)
     game.catch(() => this.instances.delete(mode.id))
@@ -666,6 +671,21 @@ export class Game {
     })
   }
 
+  /** The "My toy" screen of Toy Hero (ToyScreen.ts), from the menu while a toy is kept. */
+  private openMyToy(): void {
+    if (this.phase !== 'READY') return
+    const show = async (): Promise<void> => {
+      // A chunk of its own, so the menu does not download it (scripts/size-budget.json)
+      const { myToyHtml, wireMyToy } = await import('./ToyScreen')
+      if (nav.current.name !== 'toy') return
+      this.setOverlay(myToyHtml(), 'settings')
+      this.setBar('none')
+      wireMyToy(this.overlay, { make: () => this.switchGame('toyhero'), forgotten: () => nav.back() })
+    }
+    nav.push({ name: 'toy', show })
+    void show()
+  }
+
   /** The "For parents" screen (ParentsScreen.ts), on top of Settings; Back goes to Settings. */
   private openParents(): void {
     const show = (): void => {
@@ -739,6 +759,7 @@ export class Game {
         ${filter ? `<button class="filter-bar" data-dwell aria-label="${filterText(filter)}. ${t('menu.showAll')}">
           <span aria-hidden="true">🔎</span>${filterText(filter)} · <b>${t('menu.showAll')}</b></button>` : ''}
         ${this.dailyCard()}
+        ${toyBox.picture ? `<button class="toy-chip" data-dwell><span aria-hidden="true">🧸</span>${t('menu.myToy')}</button>` : ''}
       </div>
       <p class="ready-pill hidden" role="status"></p>
       <div class="shelves">${shelves}</div>
@@ -751,6 +772,7 @@ export class Game {
     this.startMenuMusic()
 
     this.overlay.querySelector('.tip-button')!.addEventListener('click', () => this.openGuide())
+    this.overlay.querySelector('.toy-chip')?.addEventListener('click', () => this.openMyToy())
     // "Show all" turns the filter off; the choices of age and players stay for the next time
     this.overlay.querySelector('.filter-bar')?.addEventListener('click', () => {
       settings.set({ filter: false })
@@ -1003,7 +1025,16 @@ export class Game {
       this.phase = 'READY'
       void this.startRoomSetup()
     }
+    // Its own chunk, like the calibration code: the menu does not download it (scripts/size-budget.json)
+    const code = import('./RoomSetup')
     if (!await this.modelsReady(run)) return
+    let Setup: typeof RoomSetup
+    try {
+      Setup = (await code).RoomSetup
+    } catch (error) {
+      if (run === this.run) this.gameLoadFailed(error, again)
+      return
+    }
     const onFrame = (frame: PoseFrame): void => {
       updateAvatars(frame, this.vision.aspect)
       // Room setup does not know the players: auto fit frames everyone, for the shape of the game screen
@@ -1016,7 +1047,7 @@ export class Game {
     this.vision.framing.unlock()
     this.setOverlay('', 'setup')
     this.setBar('none')
-    this.setup = new RoomSetup(this.overlay, this.vision, () => this.view.width / this.view.height, () => nav.back())
+    this.setup = new Setup(this.overlay, this.vision, () => this.view.width / this.view.height, () => nav.back())
   }
 
   /** Room setup closed: also stops a camera that is still starting. */
@@ -1274,7 +1305,7 @@ export class Game {
     this.game = game
     this.tutorial = steps && seatedTour(steps, settings.get().seated)
     this.sizeGame(game)
-    this.needs = { people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false, objects: this.mode.objects ?? false }
+    this.needs = { people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false, objects: this.mode.objects ?? false, toy: this.mode.toy }
     this.lastFrame = null
     this.lastPersonAt = performance.now()
     if (!await this.openCamera(run, this.needs, (frame) => this.handlePose(frame), again)) return
@@ -1736,6 +1767,10 @@ export class Game {
   private endRound(result: RoundResult): void {
     this.stage = 'over'
     this.audio.stopMusic()
+    if (result.toy) {
+      void this.showToy(result.toy)
+      return
+    }
     const record = result.record ?? true
     const key = this.bestKey(this.mode)
     const isBest = this.persistence.submit(key, result.score, record, this.mode.scoreIsTime)
@@ -1804,6 +1839,33 @@ export class Game {
     this.handsFree.holdOff(this.overlay.querySelector<HTMLElement>('.ready-ring')!, performance.now())
     this.backButton.toggleAttribute('data-dwell', true)
     this.showModeTargets(true)
+  }
+
+  /**
+   * Toy Hero after the "Wow!": the toy, with "Keep it" (game/toyBox, then Space Flap flies it),
+   * "Try again" and "More games". Nothing is saved: no score, no sticker (ToyScreen.ts).
+   */
+  private async showToy(picture: HTMLCanvasElement): Promise<void> {
+    const run = this.run
+    // A chunk of its own, so the menu does not download it (scripts/size-budget.json)
+    const { toyResultHtml, wireToyResult } = await import('./ToyScreen')
+    if (run !== this.run || this.stage !== 'over') return
+    this.audio.playWin()
+    void this.voice.say(SAY_KEEP_TOY)
+    this.setOverlay(toyResultHtml(), 'scrim')
+    const keep = wireToyResult(this.overlay, picture, {
+      keep: () => {
+        toyBox.keep(picture)
+        this.switchGame('spaceflap')
+      },
+      again: () => this.restartGame(),
+      more: () => this.openPicker()
+    })
+    this.handsFree.setEnabled(true)
+    this.handsFree.handsUp = keep
+    // The kid still holds the toy up: the hands go down first (readyGate.ts)
+    this.handsFree.holdOff(this.overlay.querySelector<HTMLElement>('.ready-ring')!, performance.now())
+    this.backButton.toggleAttribute('data-dwell', true)
   }
 
   private restartGame(): void {

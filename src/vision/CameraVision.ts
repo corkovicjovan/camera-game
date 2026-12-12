@@ -9,7 +9,8 @@ import { liteAuto, liteOn, liteState, markSlow } from './lite'
 import { VisionLoop } from './VisionLoop'
 import type { ModelOptions, VisionModels } from './VisionModels'
 import { browserSupport, chooseVisionPath } from './visionPath'
-import type { VisionNeeds, VisionSource } from './VisionSource'
+import type { ToyShot, VisionNeeds, VisionSource } from './VisionSource'
+import type { ViewPoint } from '../pose/objects'
 import { visionStats } from './VisionStats'
 import type { WorkerModels } from './WorkerModels'
 
@@ -39,6 +40,8 @@ export class CameraVision implements VisionSource {
   private models: VisionModels | WorkerModels | null = null
   private readonly segmenter = new BodySegmenter()
   private readonly cropper = new FrameCropper()
+  /** The picture of the view for a toy cut (cutOut), apart from the frames of the loop. */
+  private toyCropper: FrameCropper | null = null
   private onFrame: (frame: PoseFrame) => void = () => {}
   private readonly loop: VisionLoop
   private zoomBusy = false
@@ -144,6 +147,9 @@ export class CameraVision implements VisionSource {
       // The object model and its code load the first time a game needs them
       needs.objects ? models.loadObjects().then((delegate) => { visionStats.objectModel = `on ${delegate}` }) : null
     ])
+    // The toy model (6 MB) loads while Toy Hero waits for the kid, without holding up the
+    // start; a cut waits for it. If it fails here, the cut tries again
+    if (needs.toy) models.loadToy().catch((error: unknown) => console.warn('Toy model load failed', error))
     if (!faces) visionStats.faceModel = 'off'
     if (!needs.objects) visionStats.objectModel = 'off'
     visionStats.numPoses = numPoses
@@ -185,6 +191,14 @@ export class CameraVision implements VisionSource {
       .then(() => { this.loop.cameraZoom = want })
       .catch(() => { this.camera.zoom = null })
       .finally(() => { this.zoomBusy = false })
+  }
+
+  async cutOut({ x, y }: ViewPoint): Promise<ToyShot | null> {
+    this.toyCropper ??= new FrameCropper()
+    // Always a copy: the video goes on while the model runs
+    const picture = this.toyCropper.frame(this.video, this.framing.crop, this.loop.cameraZoom, true) as HTMLCanvasElement
+    const mask = await this.ready.cutToy(picture, 1 - x, y)
+    return mask && { picture, mask }
   }
 
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void {
