@@ -11,6 +11,8 @@ export const sr: Translation<typeof en> = {
   'player.1': 'Roze',
   'player.2': 'Zeleni',
   'player.3': 'Narandžasti',
+  'player.4': 'Ljubičasti',
+  'player.5': 'Žuti',
 
   'result.gameOver': 'Kraj igre',
   'result.timesUp': 'Vreme je isteklo!',
@@ -286,6 +288,8 @@ export const sr: Translation<typeof en> = {
   'settings.mirrorOn': 'Kao ogledalo: zakoračiš desno, na ekranu ideš desno.',
   'settings.mirrorOff': 'Slika pokazuje sobu onako kako je kamera vidi.',
   'settings.liteNote': 'Lite crta igrače iz tačaka, pa je ivica mekša.',
+  'settings.party': 'Žurka (5 ili 6 dece, laptop ili TV)',
+  'settings.partyOn': 'Do 6 dece u igrama Jakov kaže, Ples i kip i Čarobna igraonica. Prva igra preuzima 10 MB.',
   'settings.room': 'Podešavanje sobe: zum kamere',
   'settings.games': 'Igre',
   'settings.difficulty': 'Težina',

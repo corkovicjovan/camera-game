@@ -52,7 +52,7 @@ export const mode: ModeDefinition = {
       out(player) {
         outNow = true
         sounds.out()
-        if (!state.solo) void voice.say(`${NAMES[player.slot]} is out!`)
+        if (!state.solo && player.slot < NAMES.length) void voice.say(`${NAMES[player.slot]} is out!`)
       },
       roundEnd(right, wrong, simon, round) {
         if (simon && wrong.length > 0) sounds.oops()
@@ -114,7 +114,7 @@ export const mode: ModeDefinition = {
           rating,
           headline: tie
             ? { say: 'It’s a tie!', text: t('result.tie') }
-            : { say: `${NAMES[top.slot]} wins!`, text: t('result.wins', { name: playerName(top.slot) }) },
+            : { say: top.slot < NAMES.length ? `${NAMES[top.slot]} wins!` : 'You win!', text: t('result.wins', { name: playerName(top.slot) }) },
           headlineColor: tie ? undefined : PLAYER_COLORS[top.slot],
           cheer: tie
             ? { say: 'Great listening, everyone!', text: t('greatListening') }

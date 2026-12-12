@@ -4,6 +4,7 @@ import { hasTwoCameras } from '../camera/CameraManager'
 import type { Costume } from '../renderer/avatar'
 import { costumeInfo, DISPLAY_MODES, displayInfo, displayMode, setCostume, setDisplayMode, type DisplayMode } from '../renderer/player'
 import { liteAutoReason, liteOn, setLite } from '../vision/lite'
+import { partyAvailable } from '../vision/party'
 import { deviceAsksCalm } from './access'
 import type { GameAge } from '../modes/types'
 import { artUrl } from './art'
@@ -16,7 +17,8 @@ import { lang, LANGS, setLang, t, type Lang } from '../i18n'
 
 /**
  * The Settings screen, opened from the one Settings button on the menu. Seven sections with a
- * picture or an icon each: Language, Look, Sound, Camera, Games (difficulty and menu filter),
+ * picture or an icon each: Language, Look, Sound, Camera, Games (difficulty, menu filter and
+ * Party mode on a device that can run it, see vision/party),
  * Play your way (seated play, calm effects, bigger text and the "For parents" screen, see
  * game/access) and Players. Every choice applies at once and is saved.
  * The buttons are big and carry `data-dwell`, so a held hand can press them too. The shell's
@@ -155,7 +157,7 @@ export class SettingsScreen {
 
   private render(): void {
     const { audio, voice } = this.actions
-    const { music, voice: voiceVolume, camera, mirror, filter, filterAge, filterPlayers, seated, calm, bigText } = settings.get()
+    const { music, voice: voiceVolume, camera, mirror, filter, filterAge, filterPlayers, seated, calm, bigText, party } = settings.get()
     const deviceCalm = deviceAsksCalm()
     const avatar = displayMode() === 'avatar'
     const cameraLook = displayMode() === 'camera'
@@ -229,6 +231,9 @@ export class SettingsScreen {
                   <span class="settings-icon" aria-hidden="true">${PLAYER_BADGES[count].icon}</span>${playersText(count)}</button>`).join('')}
               </div>` : ''}
             <p class="settings-note">${filter ? t('settings.filterOn') : t('settings.filterOff')}</p>
+            ${partyAvailable() ? `
+              ${toggle('party', party, '🎉', t('settings.party'))}
+              ${party ? `<p class="settings-note">${t('settings.partyOn')}</p>` : ''}` : ''}
           `)}
           ${section('access', t('settings.access'), `
             ${toggle('seated', seated, '🪑', t('settings.seated'))}
@@ -334,6 +339,9 @@ export class SettingsScreen {
           break
         case 'filter':
           settings.set({ filter: !settings.get().filter })
+          break
+        case 'party':
+          settings.set({ party: !settings.get().party })
           break
         case 'lite':
           setLite(!liteOn())
