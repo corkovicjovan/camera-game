@@ -1,5 +1,20 @@
 # Camera Games
 
+Free camera games for kids: move your body to play, no controllers needed. Pose tracking runs in your browser, and the camera image never leaves your device.
+
+## [Play now: https://camera-game.dropapp.net](https://camera-game.dropapp.net)
+
+[![Camera Games: a smiling star, a robot, balloons and a rainbow](public/og-image.jpg)](https://camera-game.dropapp.net)
+
+- 36 games for ages 3+
+- 1 to 6 players with Party mode
+- Works on a phone, a laptop or a TV
+- English and Serbian
+- Private: runs in the browser and sends nothing; no ads, no sign-up
+- Open source, MIT license
+
+---
+
 A collection of fun, camera-based games for kids that use body tracking and pose detection. Move your body to play - no controllers needed!
 
 **100% Free & Private** - No ads, no payments, no tracking. All processing happens locally in your browser.
