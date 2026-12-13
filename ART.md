@@ -20,7 +20,7 @@ The 3D objects in `src/assets/sprites/` are not in this group. Blender makes the
 | `public/art/splash/` | 32 | 2.4 MB | iOS launch screens, 16 device sizes, portrait and landscape |
 | `public/art/brand/` | 3 | 68 kB | Logo emblem, splash hero, loading hero |
 | `public/art/menu/` | 2 | 122 kB | Menu background (toy theater stage), landscape and portrait |
-| `public/art/cards/` | 50 | 615 kB | One card picture for each menu entry, named by mode id. Shape Wall and Space Flap show their Blender sprite. The menu shows the 256 px version (`<id>-256.webp`). The start screen and the tutorial show the 384 px version. |
+| `public/art/cards/` | 62 | 766 kB | One card picture for each menu entry that has one, named by mode id. Funny Faces, Show and Find, Feed the Monster and Shape Wall still show a sprite (see `docs/image-audit.md`). Shape Wall and Space Flap show their Blender sprite. The menu shows the 256 px version (`<id>-256.webp`). The start screen and the tutorial show the 384 px version. |
 | `public/art/avatars/robot/` | 11 | 68 kB | Robot reference, 9 parts, `rig.json` |
 | `public/art/scenes/` | 33 | 3.3 MB | Game backgrounds (1920x1080), 4 portrait versions, 3 playroom stages, 10 hidden-picture scenes |
 | `public/art/screens/` | 5 | 116 kB | Phone setup picture, camera blocked, offline, new version, win burst |
@@ -75,7 +75,31 @@ On 2026-12-12 the street of Metro Dash got pictures in place of the flat buildin
 
 Each building shows its front and a narrow right side wall. The game draws it as it is on the left side of the street and mirrored on the right side, so the side wall faces the track on both sides. `themes.ts` gives the height of each building in meters. The train front covers the front face of the train box. The colors of the train sides and roofs in `RunnerRenderer.ts` come from the pictures.
 
-The stage also lists a hurdle, a bar to duck under, a lamp post and three trees (`runner-hurdle` to `runner-pine`). The API stopped the run with HTTP 429 at `runner-hurdle`: the project got to its monthly spending cap. These 6 pictures do not exist. The game still draws the Blender hurdle and bar sprites, the lamp posts in code and the Blender palm (`volley-palm`) on the beach. To make them later, run `node scripts/art/generate.mjs --stage runner`, then `node scripts/art/postprocess.mjs`, and use them in `RunnerRenderer.ts`.
+The stage also lists a hurdle, a bar to duck under, a lamp post and three trees (`runner-hurdle` to `runner-pine`). The API stopped the run with HTTP 429 at `runner-hurdle`: the project got to its monthly spending cap. These 6 pictures do not exist. The game still draws the Blender hurdle and bar sprites, the lamp posts in code and the Blender palm (`volley-palm`) on the beach. To make them later, use `generate_image` (see "Cards made with an OpenAI image model") and use the pictures in `RunnerRenderer.ts`.
+
+## Cards made with an OpenAI image model
+
+On 2026-12-13 six menu cards got pictures: `simon`, `rps`, `rps-duo`, `peekaboo`, `toyhero` and `spaceflap-puff` (each in 384 and 256 px, WebP, same sizes and quality as the other cards). Before, these games showed a Blender sprite that another card also used (see `docs/image-audit.md`, rows 1 to 6).
+
+- Source: OpenAI image model via omp `generate_image`. Model `gpt-image-2-codex` (catalog entry `openai-codex/gpt-image-2`), 1024x1024, `quality` chosen by the tool (low, medium for Peekaboo). No Gemini and no `scripts/art` pipeline was used. No API key is in the repository.
+- Background: the tool gives no transparent PNG, so each prompt asks for a flat magenta (`#FF00FF`) background. ImageMagick removed it (flood fill from the corners, 22 % fuzz, then a 1 px alpha erode and a 0.6 px blur), then `-trim`, a fit into 384 and 256 squares, `-quality 82 -define webp:method=6 -define webp:alpha-quality=90` as `postprocess.mjs` does for cards.
+- Style references (sent with `--input`): two existing pictures per call, named below.
+- Every prompt ends with the same style sentence: "Glossy 3D candy-clay toy style matching the reference images: soft rounded vinyl shapes, gentle clear-coat shine, soft key light from the upper left. Plain flat pure magenta (#FF00FF) background filling the whole image edge to edge, no ground, no shadow on the background, nothing magenta in the subject. No text, letters, numbers, logos or watermarks. No real people, no photographic faces. One clear hero subject, about 80 percent of the frame, that reads at 100 pixels."
+
+| File | Used in | Model, size | References | Prompt (before the style sentence) |
+|---|---|---|---|---|
+| `cards/simon.webp`, `simon-256.webp` | Menu card, camera screen, start screen, sticker book of Simon Says | `gpt-image-2-codex`, 1024x1024 | `settings/look-camera.webp`, `cards/stars.webp` | Menu card art for a kids' camera game called Simon Says: one cheerful glossy clay-toy kid figure (round head, short curly hair, striped sky-blue and sunny-yellow t-shirt, mint shorts) stands with both arms raised in a happy pose, and a big gold clay star floats above them with two small sparkles. |
+| `cards/rps.webp`, `rps-256.webp` | Rock Paper Scissors card, tutorial, start and camera screens | same | `cards/boxing.webp`, `cards/stars.webp` | Menu card art for a kids' camera game, Rock Paper Scissors against a robot: three chunky clay toy hands in a row, a fist (rock) on the left, a flat open hand (paper) in the middle and a two-finger scissors hand on the right, in soft peach clay, with a small round mint toy robot head peeking in the back with a friendly smile and a tiny sparkle. |
+| `cards/rps-duo.webp`, `rps-duo-256.webp` | RPS Duel card, tutorial, start and camera screens | same | `cards/duel.webp`, `cards/boxing.webp` | Menu card art for a kids' camera game, two-player Rock Paper Scissors duel: a sky-blue clay toy fist on the left and a bubblegum-pink clay toy open flat hand on the right, facing each other in the middle with a small gold star spark between them. Blue left, pink right. |
+| `cards/peekaboo.webp`, `peekaboo-256.webp` | Peekaboo card, tutorial, start and camera screens | same (medium quality) | `cards/puppets.webp`, `cards/stars.webp` | Menu card art for a kids' camera game called Peekaboo: two soft peach clay toy hands covering a cute round yellow clay chick's face, the chick's little orange beak and two big happy eyes peeking between the fingers, a tiny pink heart floating beside it. |
+| `cards/toyhero.webp`, `toyhero-256.webp` | Toy Hero card, tutorial, start and camera screens | same | `costumes/cape.webp`, `cards/stars.webp` | Menu card art for a kids' camera game called Toy Hero: a small cuddly clay teddy bear toy held up high by a soft peach clay hand from below, wearing a little sky-blue hero cape and a gold star badge on its chest, with two small sparkles. |
+| `cards/spaceflap-puff.webp`, `spaceflap-puff-256.webp` | Space Flap: Puff card, start and camera screens | same | `objects/flap-bird.webp`, `cards/stars.webp` | Menu card art for a kids' camera game called Space Flap: Puff: a round cheerful clay toy blue space bird with puffed-up big round cheeks like a puffer fish, flying up with tiny wings, with three small gold stars and a tiny puff cloud trailing behind. |
+
+Cost: 8 images were generated (the Puff call returned 3 pictures; the one with puffed cheeks was kept), all through the omp ChatGPT subscription, so no per-image price applies. The raw files are not in the repository.
+
+License: the same as the other generated art, see "License and terms" below (CC0 1.0 as far as this project holds any right, no brand or living artist named). The model terms are OpenAI's, not Google's. This is not legal advice.
+
+The Metro Dash props (hurdle, bar, lamp, three trees) are still not made; the `runner` stage entries in `scripts/art/assets.json` stay as the record of what they should look like. Do not run that stage (it needs a Gemini key). Make them with `generate_image` in the same way as above.
 
 ## Avatar parts
 
