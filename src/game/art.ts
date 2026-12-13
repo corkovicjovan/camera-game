@@ -74,7 +74,8 @@ const CARDS: Record<string, true> = {
   archery: true, beatblocks: true, bodybop: true, bowling: true, 'bowling-solo': true, boxing: true,
   dance: true, duel: true, 'duel-solo': true, freeze: true, goalie: true, mirror: true, 'mirror-solo': true,
   playroom: true, puppets: true, race: true, 'race-solo': true, runner: true, slice: true, sportsday: true,
-  stars: true, 'stars-rush': true, volley: true, 'volley-solo': true, windowwipe: true
+  stars: true, 'stars-rush': true, volley: true, 'volley-solo': true, windowwipe: true,
+  simon: true, rps: true, 'rps-duo': true, peekaboo: true, toyhero: true, 'spaceflap-puff': true
 }
 
 /**

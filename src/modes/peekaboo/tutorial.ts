@@ -7,7 +7,7 @@ export const TUTORIAL: Tour<TutorialKey> = {
   t: tutorialText,
   auto: true,
   steps: [
-    { text: 'peekaboo.goal', say: 'Hide your face behind your hands.', demo: { icons: ['🙂', '🙈'] } },
+    { text: 'peekaboo.goal', say: 'Hide your face behind your hands.', demo: { art: 'cards/peekaboo.webp', icon: '🙈' } },
     { text: 'peekaboo.move', say: 'Then open your hands and say peekaboo!', demo: { icons: ['🙈', '😀'] } },
     { text: 'peekaboo.tip', say: 'A friend can play too. The chick finds you one by one.', demo: { icons: ['🐥', '👫'] } }
   ]

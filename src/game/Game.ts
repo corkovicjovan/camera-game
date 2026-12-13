@@ -1226,7 +1226,7 @@ export class Game {
   private askForCamera(run: number): Promise<boolean> {
     void this.voice.say(SAY_CAMERA, { interrupt: true })
     return this.showCard(run, `
-      <img class="mode-art card-art" src="${spriteUrl(this.mode.art)}" alt="">
+      ${this.modeArt(this.mode, 'mode-art start-art')}
       <h1 class="title card-title">${t('camera.title')}</h1>
       <p class="card-text">${t('camera.why')}</p>
       <button class="game-over-button play-again-button card-allow">${t('camera.allow')}</button>
@@ -1745,7 +1745,7 @@ export class Game {
             return `
               <button class="mode-card picker-card" data-game="${id}" data-dwell
                 style="--card: ${mode.card.color}; --card-deep: ${mode.card.deep}; --card-ink: ${mode.card.ink ?? 'white'}">
-                <img class="mode-art" src="${spriteUrl(mode.art)}" alt="">
+                ${this.modeArt(mode, 'mode-art', true)}
                 <span class="mode-name">${modeTitle(mode)}</span>
               </button>
             `
