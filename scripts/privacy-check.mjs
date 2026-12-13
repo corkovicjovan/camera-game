@@ -29,6 +29,9 @@ const problems = []
 const ALLOWED_URLS = [
   // The "See the code" and "Music credits" links of the Parents and Settings screens
   'https://github.com/corkovicjovan/camera-game',
+  // The game's own address, in the share tags of index.html (og:url, og:image): crawlers need absolute URLs.
+  // It is the game's own site, so no data goes to another host.
+  'https://camera-game.dropapp.net/',
   // XML namespace names of SVG, not addresses that load
   'http://www.w3.org/2000/svg',
   'http://www.w3.org/1999/xlink',
