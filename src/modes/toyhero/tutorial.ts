@@ -7,7 +7,7 @@ export const TUTORIAL: Tour<TutorialKey> = {
   t: tutorialText,
   auto: true,
   steps: [
-    { text: 'toyhero.goal', say: 'Bring your favorite toy. It becomes a game hero!', demo: { icons: ['🧸', '🦖', '🚗'] } },
+    { text: 'toyhero.goal', say: 'Bring your favorite toy. It becomes a game hero!', demo: { art: 'cards/toyhero.webp', icon: '🧸' } },
     { text: 'toyhero.move', say: 'Hold your toy up high and keep still.', demo: { poses: ['reach-r'] } },
     { text: 'toyhero.tip', say: 'Keep your toy, and it flies in Space Flap!', demo: { art: 'objects/flap-bird.webp', icon: '🚀' } }
   ]
