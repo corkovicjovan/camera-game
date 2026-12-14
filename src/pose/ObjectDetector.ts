@@ -20,7 +20,7 @@ const MAX_RESULTS = 5
 /**
  * MediaPipe ObjectDetector: which everyday things are in the picture, and where. It loads only
  * when a game that needs it starts (ModeInfo.objects), so the other games do not download or
- * run it. The vision loop runs it on every OBJECT_EVERY-th camera frame (vision/VisionLoop),
+ * run it. The vision loop runs it every 100 to 200 ms (objectInterval in vision/visionPath),
  * because a kid who holds a thing up holds it still for a while. The boxes stay in memory for
  * one frame; nothing is saved or sent (PRIVACY.md).
  */

@@ -1,5 +1,6 @@
 import { drawAvatars, loadAvatar, type Costume } from './avatar'
 import { drawBody, haloPad, tintGlow, type BodyLayers } from './body'
+import { MadeCache, splitAlpha } from './tint'
 import { t } from '../i18n'
 
 /**
@@ -168,9 +169,8 @@ const SHADOW_BOTTOM = '#3E4196'
 /** How much of the player color mixes into the shadow, so 2 players stay Blue and Pink. */
 const SHADOW_TINT = 0.35
 
-const shadow = document.createElement('canvas')
-const shadowCtx = shadow.getContext('2d')!
-let shadowFill: CanvasGradient | null = null
+/** The filled silhouettes, made once per camera frame and color (BodyLayers.revision). */
+const shadows = new MadeCache()
 
 /**
  * The players as a filled silhouette with the colored halo of Camera mode. Only the alpha
@@ -188,34 +188,42 @@ function drawShadow(
   const { bodyCanvas, glowCanvas } = layers
   if (bodyCanvas.width === 0 || glowCanvas.width === 0) return
 
-  const w = Math.min(SHADOW_WIDTH, bodyCanvas.width)
-  const h = Math.round((w * bodyCanvas.height) / bodyCanvas.width)
-  if (shadow.width !== w || shadow.height !== h || !shadowFill) {
-    shadow.width = w
-    shadow.height = h
-    shadowFill = shadowCtx.createLinearGradient(0, 0, 0, h)
-    shadowFill.addColorStop(0, SHADOW_TOP)
-    shadowFill.addColorStop(1, SHADOW_BOTTOM)
+  const shadow = shadows.take(bodyCanvas, layers.revision, color)
+  if (shadow.stale) {
+    const { canvas, ctx: g } = shadow
+    const w = Math.min(SHADOW_WIDTH, bodyCanvas.width)
+    const h = Math.round((w * bodyCanvas.height) / bodyCanvas.width)
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w
+      canvas.height = h
+    }
+    const fill = g.createLinearGradient(0, 0, 0, h)
+    fill.addColorStop(0, SHADOW_TOP)
+    fill.addColorStop(1, SHADOW_BOTTOM)
+    g.globalAlpha = 1
+    g.globalCompositeOperation = 'copy'
+    g.drawImage(bodyCanvas, 0, 0, w, h)
+    g.globalCompositeOperation = 'source-in'
+    g.fillStyle = fill
+    g.fillRect(0, 0, w, h)
+    g.globalCompositeOperation = 'source-atop'
+    g.globalAlpha = SHADOW_TINT
+    g.fillStyle = color
+    g.fillRect(0, 0, w, h)
   }
-  shadowCtx.globalAlpha = 1
-  shadowCtx.globalCompositeOperation = 'copy'
-  shadowCtx.drawImage(bodyCanvas, 0, 0, w, h)
-  shadowCtx.globalCompositeOperation = 'source-in'
-  shadowCtx.fillStyle = shadowFill
-  shadowCtx.fillRect(0, 0, w, h)
-  shadowCtx.globalCompositeOperation = 'source-atop'
-  shadowCtx.globalAlpha = SHADOW_TINT
-  shadowCtx.fillStyle = color
-  shadowCtx.fillRect(0, 0, w, h)
 
-  const halo = tintGlow(glowCanvas, color)
+  const glow = splitAlpha(color)
+  const halo = tintGlow(layers, glow.rgb)
   const width = (bodyCanvas.width / bodyCanvas.height) * height
   const pad = haloPad(glowCanvas, height)
   ctx.save()
   // Mirror so that moving right moves the player right on screen
   ctx.translate(centerX, 0)
   ctx.scale(-1, 1)
+  const alpha = ctx.globalAlpha
+  ctx.globalAlpha = alpha * glow.alpha
   ctx.drawImage(halo, -width / 2 - pad, top - pad, width + pad * 2, height + pad * 2)
-  ctx.drawImage(shadow, -width / 2, top, width, height)
+  ctx.globalAlpha = alpha
+  ctx.drawImage(shadow.canvas, -width / 2, top, width, height)
   ctx.restore()
 }

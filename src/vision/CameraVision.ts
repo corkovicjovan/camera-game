@@ -3,6 +3,8 @@ import { presenceParam, type PoseFrame } from '../pose/PoseDetector'
 import { displayShowsCamera, displayUsesMask } from '../renderer/player'
 import { BodySegmenter } from '../segmentation/BodySegmenter'
 import { CLOTHES_MODEL, wantsClothes, type ShirtPaint } from '../segmentation/clothes'
+import { TOY_MODEL } from '../segmentation/toyModel'
+import { warmFile } from './download'
 import type { Delegate } from './fileset'
 import { FrameCropper } from './FrameCropper'
 import { Framing } from './Framing'
@@ -51,12 +53,14 @@ export class CameraVision implements VisionSource {
   private paint: ShirtPaint | null = null
   /** Counts the clothes turns on and off, so a late model load of an earlier one does nothing. */
   private clothesTurn = 0
-  /** The download of the clothes model on this thread, once (syncClothes). */
-  private clothesDownload: Promise<void> | null = null
+  /** Toy Hero's model in the models (loadToy), once; null until a load starts or after a failed one. */
+  private toyLoad: Promise<void> | null = null
   /** MoveNet has loaded (Party mode, vision/party): a Party game starts with it at once. */
   private moveNetReady = false
   /** Counts the opens and closes, so a MoveNet load that ends after its game does not switch the next one. */
   private openCount = 0
+  /** A game that finds people was picked before the models were there (preload). */
+  private poseWanted = false
 
   readonly layers = this.segmenter
   readonly framing = new Framing()
@@ -83,13 +87,13 @@ export class CameraVision implements VisionSource {
   }
 
   /**
-   * Picks where the models run and loads the pose model there: in the worker when the browser
-   * can (vision/visionPath), else on the main thread. A worker that does not start or cannot
-   * load the model also falls back to the main thread.
+   * Picks where the models run and loads what all of them need there (vision/fileset
+   * loadVisionRuntime): in the worker when the browser can (vision/visionPath), else on the
+   * main thread. A worker that does not start or cannot load it also falls back to the main
+   * thread. The models of a game load when it starts (open), with what it needs.
    */
   async init(onProgress?: (fraction: number) => void): Promise<void> {
     const start = performance.now()
-    const masks = displayUsesMask() && !liteOn()
     const choice = chooseVisionPath(params.get('vision'), browserSupport())
     let path = choice.path === 'worker' ? 'worker' : `main (${choice.reason})`
     let delegate: Delegate = 'GPU'
@@ -98,7 +102,7 @@ export class CameraVision implements VisionSource {
       let worker: WorkerModels | null = null
       try {
         worker = new (await import('./WorkerModels')).WorkerModels(OPTIONS)
-        delegate = await worker.init(masks, onProgress)
+        delegate = await worker.init(onProgress)
         this.models = worker
       } catch (error) {
         console.warn('The vision worker did not start, the models run on the main thread', error)
@@ -108,18 +112,69 @@ export class CameraVision implements VisionSource {
     }
     if (!this.models) {
       const local = new (await import('./VisionModels')).VisionModels(OPTIONS)
-      delegate = await local.init(masks, onProgress)
+      delegate = await local.init(onProgress)
       this.models = local
     }
     this.loop.setModels(this.models)
-    // A phone whose GPU cannot run the model is slow: Lite from the first game on (auto)
-    // i18n-ignore: a technical reason, Settings shows it as it is in brackets
-    if (delegate === 'CPU') markSlow('pose on CPU')
+    if (this.poseWanted) this.models.preloadPose()
+    this.poseDelegate(delegate)
     visionStats.path = path
-    visionStats.delegate = delegate
     visionStats.lite = liteState()
     visionStats.model = OPTIONS.model
     visionStats.initMs = performance.now() - start
+  }
+
+  /**
+   * The delegate of the pose model, or the one it will try first. A phone whose GPU cannot run
+   * the model is slow: Lite (auto) from the next game on. A worker without WebGL2 knows it at
+   * init, so Lite is on from the first game.
+   */
+  private poseDelegate(delegate: Delegate): void {
+    // i18n-ignore: a technical reason, Settings shows it as it is in brackets
+    if (delegate === 'CPU') markSlow('pose on CPU')
+    visionStats.delegate = delegate
+  }
+
+  /**
+   * A game was picked. The hand, face and object models do not depend on the display mode:
+   * they load now. The pose model is built now with the options `open` will ask for when the
+   * display mode is `settled`; else (the display card still shows) its file only downloads.
+   * `open` then waits for the same loads.
+   */
+  preload(needs: VisionNeeds, settled: boolean): void {
+    const people = Math.max(needs.people, MIN_PEOPLE)
+    if (!this.models) {
+      // The first touch: init picks up the pose file when it has the models
+      this.poseWanted = people > 0
+      return
+    }
+    const quiet = (load: Promise<unknown> | null): void => void load?.catch(() => {})
+    for (const load of this.loadExtras(needs, people)) quiet(load)
+    if (people === 0 || (usesMoveNet(people) && this.moveNetReady)) return
+    if (!settled) {
+      this.models.preloadPose()
+      return
+    }
+    const [count, spare, masks] = this.poseOptions(people)
+    quiet(this.models.setPose(count, spare, masks).then((setup) => this.poseDelegate(setup.delegate)))
+  }
+
+  /** What the pose model looks for in a game for `people`: count, spare person, masks. */
+  private poseOptions(people: number): [number, boolean, boolean] {
+    const lite = liteOn()
+    return [Math.min(people, MEDIAPIPE_MAX_PEOPLE), !lite, displayUsesMask() && !lite]
+  }
+
+  /** Loads (the first time) the hand, face and object models a game needs. */
+  private loadExtras(needs: VisionNeeds, people: number): (Promise<void> | null)[] {
+    const models = this.ready
+    // The face model looks in the heads of the people, so it needs the pose model
+    const faces = !needs.faces || people === 0 ? null : needs.faces === 'expressions' ? 'expressions' : 'boxes'
+    return [
+      needs.hands > 0 ? models.loadHands(needs.hands).then((delegate) => { visionStats.handModel = delegate }) : null,
+      faces ? models.loadFaces(faces).then((delegate) => { visionStats.faceModel = `${faces} on ${delegate}` }) : null,
+      needs.objects ? models.loadObjects().then((delegate) => { visionStats.objectModel = `on ${delegate}` }) : null
+    ]
   }
 
   private get ready(): VisionModels | WorkerModels {
@@ -127,10 +182,11 @@ export class CameraVision implements VisionSource {
     return this.models
   }
 
-  async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
+  async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void, onProgress?: (fraction: number) => void): Promise<void> {
     const opened = ++this.openCount
     this.onFrame = onFrame
     this.loop.showOnly = null
+    this.loop.still = false
     const people = Math.max(needs.people, MIN_PEOPLE)
     visionStats.maxPeople = people
     visionStats.maxHands = needs.hands
@@ -175,24 +231,23 @@ export class CameraVision implements VisionSource {
     } else if (!party) {
       visionStats.engine = 'mediapipe'
     }
+    // The pose model loads with the first game that finds people, built once for what it needs
     const pose = async (): Promise<void> => {
       if (moveNetNow && await loadMoveNet()) return
-      numPoses = await models.setPeople(Math.min(people, MEDIAPIPE_MAX_PEOPLE), !lite)
-      await models.setMasks(masks && !lite)
+      const [count, spare, poseMasks] = this.poseOptions(people)
+      const setup = await models.setPose(count, spare, poseMasks, onProgress)
+      numPoses = setup.numPoses
+      this.poseDelegate(setup.delegate)
     }
     await Promise.all([
       this.camera.start(CAMERA_WIDTH || (lite ? LITE_CAMERA_WIDTH : sharp ? 1280 : 640)),
       people > 0 ? pose() : null,
-      // The hand model loads the first time a game needs it
-      needs.hands > 0 ? models.loadHands(needs.hands).then((delegate) => { visionStats.handModel = delegate }) : null,
-      // A face model and its code load the first time a game needs it
-      faces ? models.loadFaces(faces).then((delegate) => { visionStats.faceModel = `${faces} on ${delegate}` }) : null,
-      // The object model and its code load the first time a game needs them
-      needs.objects ? models.loadObjects().then((delegate) => { visionStats.objectModel = `on ${delegate}` }) : null
+      // The hand, face and object models (and their code) load the first time a game needs them
+      ...this.loadExtras(needs, people)
     ])
-    // The toy model (6 MB) loads while Toy Hero waits for the kid, without holding up the
-    // start; a cut waits for it. If it fails here, the cut tries again
-    if (needs.toy) models.loadToy().catch((error: unknown) => console.warn('Toy model load failed', error))
+    // The toy model (6 MB) downloads while Toy Hero waits for the kid, without holding up the
+    // start or the frames; a cut waits for it. If it fails here, the cut tries again
+    if (needs.toy) this.loadToy().catch((error: unknown) => console.warn('Toy model load failed', error))
     if (!faces) visionStats.faceModel = 'off'
     if (!needs.objects) visionStats.objectModel = 'off'
     visionStats.numPoses = numPoses
@@ -258,17 +313,7 @@ export class CameraVision implements VisionSource {
       // The worker runs its messages one after the other, so a model that downloads there holds
       // up the camera frames. The download goes first, here; the worker then reads the model
       // from the cache (the service worker, or the browser cache: netlify.toml)
-      if (this.ready.path === 'worker') {
-        this.clothesDownload ??= fetch(import.meta.env.BASE_URL + CLOTHES_MODEL).then((response) => {
-          if (!response.ok) throw new Error(`Clothes model: HTTP ${response.status}`)
-          // Read to the end, so the cache has it all; the bytes are not kept here
-          return response.arrayBuffer().then(() => undefined)
-        }).catch((error: unknown) => {
-          this.clothesDownload = null
-          throw error
-        })
-        await this.clothesDownload
-      }
+      if (this.ready.path === 'worker') await warmFile(import.meta.env.BASE_URL + CLOTHES_MODEL)
       if (turn !== this.clothesTurn) return
       // Dynamic on purpose: the painter is a chunk of its own, like the model (scripts/size-budget.json)
       const [{ ClothesPainter }, delegate] = await Promise.all([import('../segmentation/ClothesPainter'), this.ready.loadClothes()])
@@ -282,10 +327,35 @@ export class CameraVision implements VisionSource {
     }
   }
 
+  /**
+   * Loads the toy model of Toy Hero once. Like the clothes model, it downloads on this thread
+   * first, so the worker does not hold up the camera frames while it downloads (a slow network
+   * would freeze the tracking); the worker then reads it from the cache. When Toy Hero closes
+   * during the download, the model does not load, so it does not hold up the frames of the next
+   * game; the next Toy Hero loads it. A failed load is forgotten, so the next cut tries again.
+   */
+  private loadToy(): Promise<void> {
+    if (this.toyLoad) return this.toyLoad
+    const opened = this.openCount
+    const models = this.ready
+    const load = (async () => {
+      if (models.path === 'worker') await warmFile(import.meta.env.BASE_URL + TOY_MODEL)
+      if (opened !== this.openCount) throw new Error('Toy Hero closed before its model loaded')
+      await models.loadToy()
+    })()
+    this.toyLoad = load
+    load.catch(() => {
+      if (this.toyLoad === load) this.toyLoad = null
+    })
+    return load
+  }
+
   async cutOut({ x, y }: ViewPoint): Promise<ToyShot | null> {
     this.toyCropper ??= new FrameCropper()
-    // Always a copy: the video goes on while the model runs
+    // Always a copy: the video goes on while the model runs. The picture of now, also while
+    // the model is still on its way
     const picture = this.toyCropper.frame(this.video, this.framing.crop, this.loop.cameraZoom, true) as HTMLCanvasElement
+    await this.loadToy()
     const mask = await this.ready.cutToy(picture, 1 - x, y)
     return mask && { picture, mask }
   }
@@ -305,6 +375,7 @@ export class CameraVision implements VisionSource {
   close(): void {
     this.openCount++
     this.loop.stop()
+    this.loop.still = false
     this.camera.stop()
     this.models?.forget()
     // The clothes masks go with the camera (PRIVACY.md)
@@ -316,8 +387,15 @@ export class CameraVision implements VisionSource {
     this.loop.stop()
   }
 
+  hold(on: boolean): void {
+    this.loop.still = on
+    this.loop.refresh = false
+  }
+
   async applyDisplayMode(): Promise<void> {
     this.loop.masks = displayUsesMask()
+    // A round that stands still shows the new look once (VisionLoop.refresh)
+    if (this.loop.still) this.loop.refresh = true
     // Camera mode paints the clothes; the other modes show no camera picture to paint on
     void this.syncClothes()
     if (!this.loop.party) await this.models?.setMasks(displayUsesMask() && !this.loop.lite)

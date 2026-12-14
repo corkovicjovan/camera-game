@@ -3,6 +3,7 @@ import { GUESS_MIN_VISIBILITY } from '../game/edgeTuning'
 import { angleDiff, clamp } from '../game/math'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, MIN_VISIBILITY, type Landmark, type PoseFrame } from '../pose/PoseDetector'
+import { splitAlpha } from './tint'
 
 /*
  * Avatar display mode: a robot drawn from the pose points, with no camera picture. The
@@ -42,8 +43,11 @@ const FACE: readonly [number, number] = [0.5, 0.57]
 const START_RATIO = 1.35
 /** Halo width around each part, as a fraction of its larger side. */
 const HALO = 0.05
-/** Tinted halos kept per part; more colors start the cache again. */
-const MAX_TINTS = 8
+/**
+ * Tinted halos kept per part, by opaque color (splitAlpha: a glow that pulses in alpha keeps
+ * one); a new color repaints the least recently used one. Freeze Dance glows in 9 colors.
+ */
+const MAX_TINTS = 10
 /** Fingertips nearer the wrist than this many palm lengths (wrist to middle knuckle): a fist. */
 const FIST_RATIO = 1.35
 /** A hand of the hand model belongs to a body wrist this near, in view heights. */
@@ -477,23 +481,40 @@ function part(ctx: CanvasRenderingContext2D, p: Part, ox: number, oy: number, ha
     ctx.drawImage(p.img, -ox, -oy, p.w, p.h)
     return
   }
-  ctx.drawImage(tinted(p, halo), -ox - p.pad, -oy - p.pad, p.w + p.pad * 2, p.h + p.pad * 2)
+  const { rgb, alpha } = splitAlpha(halo)
+  const before = ctx.globalAlpha
+  ctx.globalAlpha = before * alpha
+  ctx.drawImage(tinted(p, rgb), -ox - p.pad, -oy - p.pad, p.w + p.pad * 2, p.h + p.pad * 2)
+  ctx.globalAlpha = before
 }
 
-/** The halo of a part in one color, made once per color. */
-function tinted(p: Part, color: string): HTMLCanvasElement {
-  let canvas = p.tints.get(color)
-  if (canvas) return canvas
-  if (p.tints.size >= MAX_TINTS) p.tints.clear()
-  canvas = document.createElement('canvas')
-  canvas.width = p.mask.width
-  canvas.height = p.mask.height
+/**
+ * The halo of a part in one opaque color, made once per color. The Map keeps the most
+ * recently used color last; a new color past MAX_TINTS repaints the canvas of the oldest.
+ */
+function tinted(p: Part, rgb: string): HTMLCanvasElement {
+  let canvas = p.tints.get(rgb)
+  if (canvas) {
+    p.tints.delete(rgb)
+    p.tints.set(rgb, canvas)
+    return canvas
+  }
+  const oldest = p.tints.size >= MAX_TINTS ? p.tints.keys().next().value : undefined
+  if (oldest !== undefined) {
+    canvas = p.tints.get(oldest)!
+    p.tints.delete(oldest)
+  } else {
+    canvas = document.createElement('canvas')
+    canvas.width = p.mask.width
+    canvas.height = p.mask.height
+  }
   const g = canvas.getContext('2d')!
+  g.globalCompositeOperation = 'copy'
   g.drawImage(p.mask, 0, 0)
   g.globalCompositeOperation = 'source-in'
-  g.fillStyle = color
+  g.fillStyle = rgb
   g.fillRect(0, 0, canvas.width, canvas.height)
-  p.tints.set(color, canvas)
+  p.tints.set(rgb, canvas)
   return canvas
 }
 

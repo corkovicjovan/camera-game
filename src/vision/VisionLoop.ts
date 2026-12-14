@@ -1,5 +1,6 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
 import type { FaceKind } from '../pose/faces'
+import type { SeenObject } from '../pose/objects'
 import type { PoseFrame } from '../pose/PoseDetector'
 import { displayShowsCamera } from '../renderer/player'
 import type { BodySegmenter } from '../segmentation/BodySegmenter'
@@ -10,9 +11,9 @@ import type { Framing } from './Framing'
 import { layerPlan, type LayerPlan } from './layerPlan'
 import { imageSize } from './image'
 import type { FrameJob, FrameTimes, VisionModels } from './VisionModels'
-import { FrameGate } from './visionPath'
+import { FrameGate, objectInterval } from './visionPath'
 import { visionStats } from './VisionStats'
-import type { WorkerFrame, WorkerModels } from './WorkerModels'
+import type { WorkerFrame, WorkerModels, WorkerObjects } from './WorkerModels'
 
 /**
  * Most of each camera frame the models may keep the main thread busy. Above this the
@@ -23,13 +24,6 @@ const MAX_BUSY = 0.6
 const MAX_SKIPS = 3
 /** One slow run (the very first one builds GPU programs) must not slow down later runs. */
 const MAX_SAMPLE_MS = 60
-/**
- * The object model runs on every 3rd model run: about 10 times a second at 30 camera frames a
- * second. A kid holds a thing up still for a while, and the model takes about as long as the
- * pose model, so running it on every frame would halve the pose rate.
- */
-export const OBJECT_EVERY = 3
-
 /**
  * The slow check of the Lite profile (vision/lite): after a warm-up, a pose rate under
  * SLOW_HZ in SLOW_WINDOWS windows in a row, while the loop skipped camera frames (the model,
@@ -46,6 +40,8 @@ interface InFlight {
   captured: number
   /** The job runs the clothes model. */
   clothes: boolean
+  /** The result fills the players' layers (not while the round stands still, see `still`). */
+  fill: boolean
   /** Time to cut the view out of the camera frame, ms (0 when the whole frame is used). */
   cropMs: number
   /** Main-thread time to send it, ms. */
@@ -89,10 +85,19 @@ export class VisionLoop {
   maxHands = 0
   /** The face model, to look for the face of each person; null does not run one. */
   faces: FaceKind | null = null
-  /** Look for things with the object model, on every OBJECT_EVERY-th run. */
+  /**
+   * Look for things with the object model, every objectInterval ms (vision/visionPath): an
+   * optional job, which the worker runs after the PoseFrame of its camera frame.
+   */
   objects = false
-  /** Model runs since the last object run. */
-  private objectWait = 0
+  /** Capture time of the last frame that ran the object model. */
+  private objectsAt = -Infinity
+  /** Time of the object model, smoothed, ms; 0 until it ran. */
+  private objectMs = 0
+  /** Worker path: the worker still runs the object model of a frame it sent back. */
+  private objectsBusy = false
+  /** Worker path: the things of the last object run, for the next PoseFrame. */
+  private pendingObjects: SeenObject[] | null = null
   /**
    * Run the clothes model ("Paint my shirt", "Team shirts"), a few times a second
    * (ClothesRate), in Camera mode with the masks of the full profile; CameraVision turns it
@@ -108,6 +113,13 @@ export class VisionLoop {
   party = false
   /** Tracker id of the one person the layers show; null shows everyone (VisionSource.showOnly). */
   showOnly: number | null = null
+  /**
+   * The round stands still (VisionSource.hold): the pause panel needs only the pose (or hand)
+   * points for the hand cursor. No silhouettes, faces, things or clothes, and the layers keep
+   * their last picture. `refresh` fills them once more (a new display mode meanwhile).
+   */
+  still = false
+  refresh = false
   /** Called once when the pose rate stays low (see SLOW_HZ); null: no check. */
   onSlow: ((poseHz: number) => void) | null = null
   /** The current window of the slow check. */
@@ -125,7 +137,10 @@ export class VisionLoop {
 
   setModels(models: VisionModels | WorkerModels): void {
     this.models = models
-    if (models.path === 'worker') models.onFrame = this.onWorkerFrame
+    if (models.path === 'worker') {
+      models.onFrame = this.onWorkerFrame
+      models.onObjects = this.onWorkerObjects
+    }
   }
 
   start(): void {
@@ -133,6 +148,9 @@ export class VisionLoop {
     this.running = true
     this.generation++
     this.clothesRate.reset()
+    this.objectsAt = -Infinity
+    this.objectsBusy = false
+    this.pendingObjects = null
     Object.assign(this.rate, { start: performance.now() + SLOW_WARM_UP_MS, runs: 0, skips: 0, slowWindows: 0 })
     this.handle = this.video.requestVideoFrameCallback(this.step)
   }
@@ -152,18 +170,33 @@ export class VisionLoop {
     return layerPlan({ runPose: this.runPose, lite: this.lite || this.party, masks: this.masks, camera: displayShowsCamera() })
   }
 
-  private job(captured: number, plan: LayerPlan): FrameJob {
-    let objects = false
-    if (this.objects && ++this.objectWait >= OBJECT_EVERY) {
-      this.objectWait = 0
-      objects = true
-    }
+  /**
+   * Whether this frame fills the layers: always, but while the round stands still only once
+   * after a `refresh`.
+   */
+  private takeFill(): boolean {
+    if (!this.still) return true
+    const fill = this.refresh
+    this.refresh = false
+    return fill
+  }
+
+  /** `fill`: see takeFill; a frame that does not fill the layers runs no optional model either. */
+  private job(captured: number, plan: LayerPlan, fill: boolean): FrameJob {
+    const objects = this.objects && fill && !this.objectsBusy && captured - this.objectsAt >= objectInterval(this.objectMs)
+    if (objects) this.objectsAt = captured
     // The clothes paint goes on the cut-out of Camera mode only, and needs the masks of the people
-    const clothes = this.clothes && plan.camera && plan.source === 'mask' && this.clothesRate.take(captured)
+    const clothes = fill && this.clothes && plan.camera && plan.source === 'mask' && this.clothesRate.take(captured)
     return {
-      timestamp: captured, pose: this.runPose, party: this.party, masks: plan.source === 'mask', only: this.showOnly, hands: this.maxHands > 0,
-      faces: this.faces, objects, clothes
+      timestamp: captured, pose: this.runPose, party: this.party, masks: fill && plan.source === 'mask', only: this.showOnly,
+      hands: this.maxHands > 0, faces: fill ? this.faces : null, objects, clothes
     }
+  }
+
+  /** The object model took `ms`: it sets how often it runs (objectInterval). */
+  private objectsRan(ms: number): void {
+    this.objectMs = this.objectMs ? this.objectMs * 0.8 + ms * 0.2 : ms
+    if (visionStats.enabled) visionStats.objectDetect.add(ms)
   }
 
   /** After a run: the clothes rate learns the time of the model, and the painter gets the new clothes. */
@@ -212,16 +245,19 @@ export class VisionLoop {
     this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom)
     const cropped = performance.now()
     const plan = this.plan()
-    const job = this.job(captured, plan)
+    const fill = this.takeFill()
+    const job = this.job(captured, plan, fill)
     const { frame, times, clothes } = models.run(this.image, job, this.onMasks)
-    this.fillLayers(frame, plan, captured)
+    if (fill) this.fillLayers(frame, plan, captured)
     // The cut-out of this frame is made: the new clothes paint from the next frame on
     this.paintClothes(frame, job.clothes, times, clothes, captured)
+    if (job.objects) this.objectsRan(times.objects)
     const end = performance.now()
     // The shell picks the players among the people and lets auto fit frame them (Framing.observe)
     this.onPose(frame)
 
-    const sample = Math.min(MAX_SAMPLE_MS, end - start)
+    // The object model is an optional job: its runs do not make the loop skip camera frames
+    const sample = Math.min(MAX_SAMPLE_MS, end - start - times.objects)
     this.rate.runs++
     this.workMs = this.workMs ? this.workMs * 0.8 + sample * 0.2 : sample
     if (visionStats.enabled) this.report(frame, times, captured, this.image === this.video ? 0 : cropped - start, end - start, end)
@@ -231,8 +267,9 @@ export class VisionLoop {
   private send(models: WorkerModels, now: number, meta: VideoFrameCallbackMetadata): void {
     // A queue would only add latency: the newest frame goes when the worker is free
     if (!this.gate.tryStart()) {
-      this.rate.skips++
-      if (visionStats.enabled) visionStats.dropped()
+      // A frame that waits for the object model (an optional job) is no sign of a slow device
+      if (!this.objectsBusy) this.rate.skips++
+      if (visionStats.enabled) visionStats.dropped(this.objectsBusy)
       return
     }
     if (this.runPose && this.onSlow) this.checkRate(now)
@@ -240,11 +277,12 @@ export class VisionLoop {
     const captured = meta.captureTime ?? now
     this.framing.step(start)
     const plan = this.plan()
+    const fill = this.takeFill()
     // Camera mode cuts the players out of this picture when the result comes back, so it must
     // stay this frame: the canvas, which nothing draws into before then
-    this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom, plan.camera)
+    this.image = this.cropper.frame(this.video, this.framing.crop, this.cameraZoom, plan.camera && fill)
     const cropped = performance.now()
-    const job = this.job(captured, plan)
+    const job = this.job(captured, plan, fill)
     const generation = this.generation
     createImageBitmap(this.image).then((bitmap) => {
       if (generation !== this.generation || !this.running) {
@@ -252,13 +290,15 @@ export class VisionLoop {
         this.gate.done()
         return
       }
+      // The worker sends the things back after the PoseFrame (onWorkerObjects)
+      if (job.objects) this.objectsBusy = true
       models.send(bitmap, job, generation)
     }, (error: unknown) => {
       console.warn('Camera frame for the vision worker failed', error)
       this.gate.done()
     })
     this.inFlight = {
-      plan, captured, clothes: job.clothes, cropMs: this.image === this.video ? 0 : cropped - start, sendMs: performance.now() - start
+      plan, captured, clothes: job.clothes, fill, cropMs: this.image === this.video ? 0 : cropped - start, sendMs: performance.now() - start
     }
   }
 
@@ -276,7 +316,13 @@ export class VisionLoop {
     const start = performance.now()
     this.lastTimestamp = sent.captured
     this.paintClothes(frame, sent.clothes, result.times, result.clothes, sent.captured)
-    this.fillLayers(frame, sent.plan, sent.captured, mask)
+    if (sent.fill) this.fillLayers(frame, sent.plan, sent.captured, mask)
+    else mask?.close()
+    // The things of the last object run, a frame or two older than these points
+    if (this.pendingObjects) {
+      frame.objects = this.pendingObjects
+      this.pendingObjects = null
+    }
     const end = performance.now()
     this.onPose(frame)
     this.rate.runs++
@@ -284,6 +330,14 @@ export class VisionLoop {
       visionStats.worker(result.times, result.maskMs, messageMs, mask !== null)
       this.report(frame, result.times, sent.captured, sent.cropMs, sent.sendMs + end - start, end)
     }
+  }
+
+  /** The things of an object run of the worker path; the next PoseFrame takes them to the game. */
+  private onWorkerObjects = (result: WorkerObjects): void => {
+    this.objectsBusy = false
+    if (result.generation !== this.generation || !this.running) return
+    this.objectsRan(result.ms)
+    this.pendingObjects = result.objects
   }
 
   /**
@@ -315,7 +369,6 @@ export class VisionLoop {
     if (this.runPose) visionStats.pose(times.pose, frame.people.length)
     if (frame.hands) visionStats.hands(times.hands, frame.hands.length)
     if (frame.faces) visionStats.faceDetect.add(times.faces)
-    if (frame.objects) visionStats.objectDetect.add(times.objects)
     visionStats.crop(cropMs, this.framing.view.zoom)
     visionStats.cameraFrame(workMs)
     const first = frame.people[0]

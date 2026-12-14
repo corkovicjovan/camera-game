@@ -8,7 +8,7 @@ import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { artUrl, cardArtUrl, preloadArt, SMALL_CARDS, whenIdle } from './art'
 import { coverRect } from '../renderer/body'
-import { fitCanvas, getGameContext, NO_INSETS, ResolutionGovernor, type Viewport } from '../renderer/canvas'
+import { fitCanvas, getGameContext, NO_INSETS, releaseLayers, ResolutionGovernor, screenDpr, type Viewport } from '../renderer/canvas'
 import { updateAvatars } from '../renderer/avatar'
 import { drawEdgeMarkers } from '../renderer/edgeMarkers'
 import { DISPLAY_MODES, displayInfo, setDisplayMode, type DisplayMode } from '../renderer/player'
@@ -233,11 +233,12 @@ export class Game {
   private readonly wake = new ScreenWake()
   private handsFree!: HandsFree
   /**
-   * The model load (about 8 MB on the first visit), null until it starts: at the first touch or
-   * key, or when a game or Room setup needs the models (loadVision). A game start waits for it.
+   * The load of the shared model code (the MediaPipe WASM, about 3 MB compressed), null until it
+   * starts: at the first touch or key, or when a game or Room setup needs it (loadVision). A
+   * game start waits for it; the models of the game load with the game (VisionSource.preload, open).
    */
   private visionReady: Promise<void> | null = null
-  /** Part of the models loaded, 0-1; 1 when they are ready. */
+  /** Part of the shared model code loaded, 0-1; 1 when it is ready. */
   private loaded = 0
   private loadFailed = false
   /** What the camera looks for in the running game, to start it again after a turn of the phone. */
@@ -276,9 +277,18 @@ export class Game {
   private showDebug = false
   private readonly resolution = new ResolutionGovernor()
   private view: Viewport = { width: 0, height: 0, dpr: 1, safe: NO_INSETS }
-  /** The view each game last sized its layers for; a game is sized only when it is played. */
-  private readonly sizedFor = new Map<ModeInstance, Viewport>()
+  /**
+   * The game on screen and the view it sized its layers for. Only that game has layers: they
+   * go when it leaves (stopGame), so its next start sizes it again.
+   */
+  private sized: { game: ModeInstance; view: Viewport } | null = null
   private isPaused = false
+  /**
+   * The round stands still (stage 'paused'): the canvas keeps its picture, drawn again only
+   * when it is lost (resize, back from the background) or changes (a new look, new layers).
+   */
+  private stillDrawn = false
+  private stillRevision = -1
   /** The stage that the round was in when it stood still: Back saves the score only from play. */
   private pausedStage: Stage = 'play'
   private setup: RoomSetup | null = null
@@ -365,9 +375,9 @@ export class Game {
 
     this.showLoading()
 
-    // The menu needs no game code and no models. The models start to load at the first touch
-    // or key (a player who taps is likely to play), so they do not slow the menu on a slow
-    // network and a visit that only looks does not download them. The menu shows their progress.
+    // The menu needs no game code and no models. The shared model code starts to load at the
+    // first touch or key (a player who taps is likely to play), so it does not slow the menu on
+    // a slow network and a visit that only looks does not download it. The menu shows its progress.
     for (const type of ['pointerdown', 'keydown']) {
       window.addEventListener(type, () => void this.loadVision(), { once: true, passive: true })
     }
@@ -446,7 +456,7 @@ export class Game {
     return this.visionReady
   }
 
-  /** Updates the model progress on the menu and on the start screen. */
+  /** Updates the progress of the shared model code on the menu and on the start screen. */
   private showProgress(part: number): void {
     this.loaded = part
     const percent = Math.round(part * 100)
@@ -455,28 +465,41 @@ export class Game {
       pill.textContent = this.loadFailed ? t('app.readyFailed') : t('app.readyProgress', { n: percent })
       pill.classList.toggle('hidden', !this.visionReady || (part >= 1 && !this.loadFailed))
     }
+    if (this.overlay.querySelector('.progress')) this.loadBar(part)
+  }
+
+  /**
+   * The progress bar of the start screen, above "Starting the camera": added when it is not
+   * there, then set to `part` (0-1); null takes it away.
+   */
+  private loadBar(part: number | null): void {
+    if (part === null) {
+      this.overlay.querySelector('.progress')?.remove()
+      this.overlay.querySelector('.progress-text')?.remove()
+      return
+    }
+    if (!this.overlay.querySelector('.progress')) {
+      this.overlay.querySelector('.loading-text')?.insertAdjacentHTML('beforebegin', `
+        <div class="progress" role="progressbar" aria-label="${t('app.progressLabel')}"><i></i></div>
+        <p class="progress-text"></p>
+      `)
+    }
+    const percent = Math.round(part * 100)
     this.overlay.querySelector<HTMLElement>('.progress i')?.style.setProperty('width', `${percent}%`)
     const text = this.overlay.querySelector('.progress-text')
     if (text) text.textContent = t('app.progress', { n: percent })
   }
 
-  /** Waits for the models, with a progress bar on the start screen. False when they failed. */
+  /** Waits for the shared model code, with a progress bar on the start screen. False when it failed. */
   private async modelsReady(run: number): Promise<boolean> {
-    if (this.loaded < 1 && !this.loadFailed) {
-      this.overlay.querySelector('.loading-text')?.insertAdjacentHTML('beforebegin', `
-        <div class="progress" role="progressbar" aria-label="${t('app.progressLabel')}"><i></i></div>
-        <p class="progress-text"></p>
-      `)
-      this.showProgress(this.loaded)
-    }
+    if (this.loaded < 1 && !this.loadFailed) this.loadBar(this.loaded)
     try {
       await this.loadVision()
     } catch {
       if (run === this.run) this.showLoadError()
       return false
     }
-    this.overlay.querySelector('.progress')?.remove()
-    this.overlay.querySelector('.progress-text')?.remove()
+    this.loadBar(null)
     return run === this.run
   }
 
@@ -1024,6 +1047,8 @@ export class Game {
     const run = ++this.run
     this.wake.hold()
     this.setOverlay(`<p class="loading-text">${t('app.startingCamera')}</p>`)
+    const needs: VisionNeeds = { people: 2, hands: 0, faces: false, objects: false }
+    this.vision.preload(needs, true)
     const again = (): void => {
       this.phase = 'READY'
       void this.startRoomSetup()
@@ -1043,7 +1068,7 @@ export class Game {
       // Room setup does not know the players: auto fit frames everyone, for the shape of the game screen
       this.vision.framing.observe(frame.people, performance.now(), screenPart(this.vision.aspect, this.view.width / this.view.height))
     }
-    if (!await this.openCamera(run, { people: 2, hands: 0, faces: false, objects: false }, onFrame, again)) return
+    if (!await this.openCamera(run, needs, onFrame, again)) return
     this.phase = 'READY'
     // Frame whoever stands there: one player or two
     this.vision.framing.need = 1
@@ -1072,8 +1097,19 @@ export class Game {
     run: number, needs: VisionNeeds, onFrame: (frame: PoseFrame) => void, again: () => void
   ): Promise<boolean> {
     let timer = 0
+    // A model that still downloads (the first start of a game) is no slow camera
+    let lastProgress = 0
+    const onProgress = (part: number): void => {
+      lastProgress = performance.now()
+      if (run === this.run) this.loadBar(part)
+    }
     const tooSlow = new Promise<'slow'>((resolve) => {
       const check = (): void => {
+        const downloading = CAMERA_WAIT_MS - (performance.now() - lastProgress)
+        if (downloading > 0) {
+          timer = window.setTimeout(check, downloading)
+          return
+        }
         // The browser still shows its permission question: give the grown-up time to answer
         void this.cameraPermission().then((state) => {
           if (state === 'prompt') timer = window.setTimeout(check, CAMERA_WAIT_MS)
@@ -1083,7 +1119,7 @@ export class Game {
       timer = window.setTimeout(check, CAMERA_WAIT_MS)
     })
     try {
-      const result = await Promise.race([this.vision.open(needs, onFrame), tooSlow])
+      const result = await Promise.race([this.vision.open(needs, onFrame, onProgress), tooSlow])
       if (run !== this.run) {
         // The player went back while the camera started
         if (this.phase !== 'PLAYING' && this.phase !== 'STARTING') this.vision.close()
@@ -1111,6 +1147,7 @@ export class Game {
       return false
     } finally {
       clearTimeout(timer)
+      if (run === this.run) this.loadBar(null)
     }
   }
 
@@ -1262,6 +1299,11 @@ export class Game {
     const tutorial = loadTutorial(id)
     // Its own chunk, like the game code: see `Wizard`
     const wizard = this.mode.calibration?.length ? import('./CalibrationWizard') : null
+    const people = this.mode.needs === 'hands' ? 0 : this.mode.maxPeople ?? this.mode.players
+    // The models of the game load while the cards show; with the display mode still to pick,
+    // only the pose model file (the masks depend on the mode)
+    const needs = { people, hands: this.mode.hands ?? 0, faces: this.mode.faces ?? false, objects: this.mode.objects ?? false }
+    this.vision.preload(needs, this.sim || loadSetting(DISPLAY_KEY) !== null)
 
     const rotate = rotateReason(this.mode)
     if (rotate && isPhone() && isPortrait() && !await this.askToRotate(run, rotate)) return
@@ -1283,7 +1325,6 @@ export class Game {
     this.speakFirst(run, () => this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }))
     this.rememberGame(id)
 
-    const people = this.mode.needs === 'hands' ? 0 : this.mode.maxPeople ?? this.mode.players
     this.slots.reset(people)
     // A game for one body: the camera may know the player and pick the profile
     this.look = people > 0 && this.mode.players === 1 ? new ShapeLook() : null
@@ -1388,6 +1429,7 @@ export class Game {
     setDisplayMode(mode)
     // Avatar mode needs no silhouettes; the other modes need them at once
     void this.vision.applyDisplayMode()
+    this.stillDrawn = false
     this.showModeTargets(!this.modeTargets.classList.contains('hidden'))
     this.audio.playCatch()
     void this.voice.say(SAY_MODE[mode], { interrupt: true })
@@ -1507,6 +1549,8 @@ export class Game {
 
   private startCountdown(now: number): void {
     this.stage = 'countdown'
+    // Also the end of a pause: the camera looks for everything again
+    this.vision.hold(false)
     this.hintTimer.reset()
     this.edge = this.spokenEdge = null
     this.setBar('play')
@@ -1610,7 +1654,8 @@ export class Game {
     }
   }
 
-  private gameLoop = (): void => {
+  /** `frameTime`: the frame start that requestAnimationFrame gives; none when called directly. */
+  private gameLoop = (frameTime?: number): void => {
     if (this.phase !== 'PLAYING' || !this.game) return
 
     const now = performance.now()
@@ -1623,12 +1668,24 @@ export class Game {
       const result = this.game.update(deltaTime, now)
       if (result) this.endRound(result)
     }
-    // Slow frames during play: draw fewer pixels from now on. Before render, since a resize clears the canvas
-    if (this.stage === 'play' && this.resolution.tick(now, this.view.dpr)) this.handleResize()
-    this.game.render(now, this.showDebug)
-    if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
-    if ((this.stage === 'countdown' || this.stage === 'play') && this.mode.needs !== 'hands' && !this.mode.customView) {
-      drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, hintBody(this.mode.body, settings.get().seated))
+    // Slow frames during play: draw fewer pixels (smooth again for a while: more). The frame
+    // starts, not the run times, show the missed screen refreshes. Before render, since a resize
+    // clears the canvas
+    if (this.stage === 'play' && this.resolution.tick(frameTime ?? now, this.view.dpr, screenDpr())) this.handleResize()
+    if (this.stage === 'paused') {
+      // Behind the pause panel nothing moves: the picture stays (see stillDrawn)
+      const revision = this.vision.layers.revision
+      if (!this.stillDrawn || revision !== this.stillRevision) {
+        this.game.render(now, this.showDebug)
+        this.stillDrawn = true
+        this.stillRevision = revision
+      }
+    } else {
+      this.game.render(now, this.showDebug)
+      if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
+      if ((this.stage === 'countdown' || this.stage === 'play') && this.mode.needs !== 'hands' && !this.mode.customView) {
+        drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, hintBody(this.mode.body, settings.get().seated))
+      }
     }
     this.updateHint(now)
 
@@ -1673,6 +1730,9 @@ export class Game {
     if (this.phase !== 'PLAYING' || (this.stage !== 'play' && this.stage !== 'countdown')) return false
     this.pausedStage = this.stage
     this.stage = 'paused'
+    // The pause panel needs only the hand cursor: no silhouettes, faces or things meanwhile
+    this.vision.hold(true)
+    this.stillDrawn = false
     this.audio.stopMusic(true)
     void this.voice.say(SAY_PAUSED, { interrupt: true })
     this.backButton.toggleAttribute('data-dwell', true)
@@ -1924,6 +1984,9 @@ export class Game {
     // This also turns off a camera that is still starting.
     this.vision.close()
     this.vision.framing.unlock()
+    // The scenery layers of the game go with it; its next start makes them again (sizeGame)
+    releaseLayers()
+    this.sized = null
     this.hintText = ''
     this.hint.classList.remove('visible')
     this.look = null
@@ -1933,6 +1996,7 @@ export class Game {
 
   private handleResize(): void {
     this.view = fitCanvas(this.canvas, getGameContext(this.canvas), this.resolution.maxDpr)
+    this.stillDrawn = false
     if (this.game) this.sizeGame(this.game)
     // The phone turned while the game looks for the players: the camera picks its shape when
     // it starts, so start it again for the new shape. Never during play.
@@ -1959,9 +2023,9 @@ export class Game {
   }
 
   private sizeGame(game: ModeInstance): void {
-    if (this.sizedFor.get(game) === this.view) return
+    if (this.sized?.game === game && this.sized.view === this.view) return
     game.resize(this.view)
-    this.sizedFor.set(game, this.view)
+    this.sized = { game, view: this.view }
   }
 
   private pause(): void {
@@ -1989,6 +2053,7 @@ export class Game {
     }
     // Fresh timestamp so the first frame after the pause has a normal step
     this.lastFrameTime = performance.now()
+    this.stillDrawn = false
     this.gameLoop()
   }
 

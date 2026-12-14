@@ -55,15 +55,32 @@ export interface VisionSource {
   showOnly: number | null
   /** Draws the camera's widest picture, mirrored, into this rectangle (setup screen). */
   drawWide(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number): void
-  /** Loads the models; `onProgress` gets the part downloaded so far, 0-1, when it is known. */
+  /**
+   * Loads what every camera game needs (no model yet); `onProgress` gets the part downloaded
+   * so far, 0-1, when it is known.
+   */
   init(onProgress?: (fraction: number) => void): Promise<void>
-  /** Starts the camera and looks for what the game needs; frames go to `onFrame`. */
-  open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void>
+  /**
+   * A game was picked: its models start to load while its cards show, the pose model with its
+   * final options when the display mode is `settled` (no display card to come), else only its file.
+   */
+  preload(needs: VisionNeeds, settled: boolean): void
+  /**
+   * Starts the camera and loads (the first time) and sets the models of what the game needs;
+   * frames go to `onFrame`. `onProgress` gets the part of a model download so far, 0-1.
+   */
+  open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void, onProgress?: (fraction: number) => void): Promise<void>
   /** Stops the camera. */
   close(): void
   /** Stops and restarts detection while the camera stays on, e.g. while the tab is hidden. */
   pause(): void
   resume(): void
+  /**
+   * The round stands still (the quick settings, "Leave the game?"): the frames go on with the
+   * points for the hand cursor only, and the layers keep their last picture; `applyDisplayMode`
+   * fills them once. `open` and `close` end it.
+   */
+  hold(on: boolean): void
   /**
    * Toy Hero: takes a picture of the view now and cuts out the thing at `point` (in mirrored
    * view coordinates, like the pose points). Null when the model finds nothing there. It

@@ -103,8 +103,13 @@ export interface VisionSummary {
   /** Worker path: time of all models of one frame in the worker, mean and slowest 5 %. */
   workerMs: number
   workerP95: number
-  /** Worker path: share of camera frames dropped because the worker was busy, 0-1. */
+  /** Worker path: share of camera frames dropped because the worker was busy with the frame models, 0-1. */
   dropShare: number
+  /**
+   * Worker path: share of camera frames skipped while the worker ran the object model, an
+   * optional job (vision/VisionLoop objectInterval), 0-1. Not in `dropShare`.
+   */
+  objectWaitShare: number
   /** Worker path: time in the worker to make the silhouette picture from the masks. */
   maskMakeMs: number
   /** Worker path: time of the frame message and the result message together, with the silhouette picture and without. */
@@ -136,9 +141,11 @@ export interface VisionSummary {
   faceP95: number
   /** Object model: 'off', or its delegate once a game that finds things loads it. */
   objectModel: string
-  /** Time of one object model run (it runs on every 3rd frame, see vision/VisionLoop). */
+  /** Time of one object model run (a few times a second, see objectInterval in vision/VisionLoop). */
   objectMs: number
   objectP95: number
+  /** Object model runs per second. */
+  objectHz: number
   /** Clothes model ("Paint my shirt", "Team shirts"): 'off', or its delegate once a game paints clothes. */
   clothesModel: string
   /** Time of one clothes model run (a few times a second, see segmentation/clothes). */
@@ -236,6 +243,7 @@ class Stats {
   private zoom = 1
   private drawFrames = 0
   private droppedFrames = 0
+  private objectWaitFrames = 0
   private readonly workerModels = new Samples()
   private readonly maskMake = new Samples()
   private readonly message = new Samples()
@@ -263,9 +271,13 @@ class Stats {
     this.work.add(workMs)
   }
 
-  /** Worker path: a camera frame dropped because the worker was still busy. */
-  dropped(): void {
-    this.droppedFrames++
+  /**
+   * Worker path: a camera frame dropped because the worker was still busy; `optional` while it
+   * ran the object model.
+   */
+  dropped(optional = false): void {
+    if (optional) this.objectWaitFrames++
+    else this.droppedFrames++
     this.cameraFrame(0)
   }
 
@@ -343,7 +355,7 @@ class Stats {
     this.start = performance.now()
     this.cameraFrames = this.poseFrames = this.silhouetteFrames = this.peopleSum = 0
     this.handFrames = this.handsSum = this.deliveredFrames = 0
-    this.drawFrames = this.droppedFrames = 0
+    this.drawFrames = this.droppedFrames = this.objectWaitFrames = 0
     this.workerModels.reset()
     this.maskMake.reset()
     this.message.reset()
@@ -377,6 +389,7 @@ class Stats {
       workerMs: round(this.workerModels.mean),
       workerP95: round(this.workerModels.percentile(0.95)),
       dropShare: round(this.droppedFrames / Math.max(1, this.cameraFrames)),
+      objectWaitShare: round(this.objectWaitFrames / Math.max(1, this.cameraFrames)),
       maskMakeMs: round(this.maskMake.mean),
       maskMessageMs: round(this.maskMessage.mean),
       messageMs: round(this.message.mean),
@@ -401,6 +414,7 @@ class Stats {
       objectModel: this.objectModel,
       objectMs: round(this.objectDetect.mean),
       objectP95: round(this.objectDetect.percentile(0.95)),
+      objectHz: round(this.objectDetect.n / seconds),
       clothesModel: this.clothesModel,
       clothesMs: round(this.clothesDetect.mean),
       people: round(this.peopleSum / Math.max(1, this.poseFrames)),
@@ -449,7 +463,8 @@ class Stats {
       `hands ${s.handModel === 'off' ? 'off' : `on ${s.handModel} · ${s.handsHz.toFixed(1)} Hz · ` +
         `detect ${s.handMs.toFixed(1)} ms (p95 ${s.handP95.toFixed(1)}) · found ${s.hands.toFixed(2)} of ${s.maxHands}`}\n` +
       `faces ${s.faceModel} · ${s.faceMs.toFixed(1)} ms (p95 ${s.faceP95.toFixed(1)})\n` +
-      `objects ${s.objectModel} · ${s.objectMs.toFixed(1)} ms (p95 ${s.objectP95.toFixed(1)})\n` +
+      `objects ${s.objectModel} · ${s.objectMs.toFixed(1)} ms (p95 ${s.objectP95.toFixed(1)}) · ${s.objectHz.toFixed(1)} Hz · ` +
+        `frames waited ${(s.objectWaitShare * 100).toFixed(0)}%\n` +
       `clothes ${s.clothesModel} · ${s.clothesMs.toFixed(1)} ms\n` +
       `step raw ${s.rawStepPx.toFixed(1)} px → out ${s.outStepPx.toFixed(1)} px · lag ${s.smoothingLagMs.toFixed(0)} ms`
     if (performance.now() - this.start > 10000) this.reset()

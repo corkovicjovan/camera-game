@@ -3,12 +3,13 @@ import type { FaceFinder, FaceKind } from '../pose/faces'
 import { HandDetector } from '../pose/GestureRecognizer'
 import type { MoveNetDetector } from '../pose/MoveNet'
 import type { ObjectDetector } from '../pose/ObjectDetector'
+import type { SeenObject } from '../pose/objects'
 import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
 import { PoseDetector } from '../pose/PoseLandmarker'
 import type { ClothesSegmenter } from '../segmentation/ClothesSegmenter'
 import { splitClothes, type ClothesMap } from '../segmentation/clothesSplit'
 import type { ToyMask, ToySegmenter } from '../segmentation/ToySegmenter'
-import type { Delegate } from './fileset'
+import { loadVisionRuntime, visionRuntime, type Delegate } from './fileset'
 import type { VisionImage } from './image'
 
 /**
@@ -70,10 +71,18 @@ export interface FrameRun {
 /** Setup calls that both paths offer; vision/WorkerModels sends them to the worker. */
 export interface ModelHost {
   readonly path: 'main' | 'worker'
-  /** Loads the pose model, with or without masks; gives its delegate. */
-  init(masks: boolean, onProgress?: (fraction: number) => void): Promise<Delegate>
-  /** How many people to look for (PoseDetector.setMaxPeople); gives the number the model looks for. */
-  setPeople(count: number, spare: boolean): Promise<number>
+  /**
+   * Loads what every model of this thread needs (vision/fileset loadVisionRuntime), no model
+   * yet; gives the delegate the models will try first.
+   */
+  init(onProgress?: (fraction: number) => void): Promise<Delegate>
+  /** Starts the download of the pose model file, for a game that finds people (PoseDetector.preload). */
+  preloadPose(): void
+  /**
+   * What the pose model looks for (PoseDetector.configure): its first call loads it with these
+   * options. Gives the number of people it looks for and its delegate.
+   */
+  setPose(count: number, spare: boolean, masks: boolean, onProgress?: (fraction: number) => void): Promise<PoseSetup>
   /** Masks on or off (PoseDetector.setMasks). */
   setMasks(on: boolean): Promise<void>
   /** Loads the hand model the first time and sets the number of hands; gives its delegate. */
@@ -101,6 +110,12 @@ export interface ModelHost {
   destroy(): void
 }
 
+/** The pose model after setPose. */
+export interface PoseSetup {
+  numPoses: number
+  delegate: Delegate
+}
+
 export class VisionModels implements ModelHost {
   readonly path = 'main'
   private readonly pose: PoseDetector
@@ -122,15 +137,18 @@ export class VisionModels implements ModelHost {
     this.pose = new PoseDetector(options.model, options.presence)
   }
 
-  async init(masks: boolean, onProgress?: (fraction: number) => void): Promise<Delegate> {
-    await this.pose.setMasks(masks)
-    await this.pose.init(onProgress)
-    return this.pose.delegate
+  async init(onProgress?: (fraction: number) => void): Promise<Delegate> {
+    await loadVisionRuntime(onProgress)
+    return visionRuntime.gpu ? 'GPU' : 'CPU'
   }
 
-  async setPeople(count: number, spare: boolean): Promise<number> {
-    await this.pose.setMaxPeople(count, spare)
-    return this.pose.numPoses
+  preloadPose(): void {
+    this.pose.preload()
+  }
+
+  async setPose(count: number, spare: boolean, masks: boolean, onProgress?: (fraction: number) => void): Promise<PoseSetup> {
+    await this.pose.configure(count, spare, masks, onProgress)
+    return { numPoses: this.pose.numPoses, delegate: this.pose.delegate }
   }
 
   setMasks(on: boolean): Promise<void> {
@@ -213,6 +231,14 @@ export class VisionModels implements ModelHost {
   async cutToy(picture: VisionImage, x: number, y: number): Promise<ToyMask | null> {
     await this.loadToy()
     return (await this.toy!).cut(picture, x, y)
+  }
+
+  /**
+   * The object model alone. The worker runs it after it sent the PoseFrame of the same camera
+   * frame (a job with `objects` there), so the points do not wait for it.
+   */
+  detectObjects(image: VisionImage): SeenObject[] {
+    return this.objects?.detect(image) ?? []
   }
 
   /**

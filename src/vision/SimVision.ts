@@ -185,7 +185,9 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 export class SimVision implements VisionSource {
   readonly layers = {
     bodyCanvas: document.createElement('canvas'),
-    glowCanvas: document.createElement('canvas')
+    glowCanvas: document.createElement('canvas'),
+    /** BodyLayers.revision: one more per drawn frame. */
+    revision: 0
   }
   readonly aspect = ASPECT
   readonly framing = new Framing()
@@ -272,6 +274,8 @@ export class SimVision implements VisionSource {
 
   async init(): Promise<void> {}
 
+  preload(): void {}
+
   async open(needs: VisionNeeds, onFrame: (frame: PoseFrame) => void): Promise<void> {
     this.onFrame = onFrame
     this.needs = needs
@@ -309,6 +313,9 @@ export class SimVision implements VisionSource {
   }
 
   async applyDisplayMode(): Promise<void> {}
+
+  /** The stick figures cost nothing to draw: the layers go on. */
+  hold(): void {}
 
   /** Toy Hero without a camera: a brown plush bear head at the point, and its mask. */
   async cutOut({ x, y }: ViewPoint): Promise<ToyShot | null> {
@@ -382,6 +389,7 @@ export class SimVision implements VisionSource {
     glow.globalCompositeOperation = 'source-in'
     glow.fillStyle = 'white'
     glow.fillRect(0, 0, width, height)
+    this.layers.revision++
 
     for (const lm of [...skeletons, ...hands.map(h => h.points)]) {
       for (const p of lm) {

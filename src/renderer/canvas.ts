@@ -123,11 +123,38 @@ const SLOW_FRAME_MS = 40
 const WINDOW_MS = 1500
 /** Gaps longer than this are pauses (tab hidden, a dialog), not slow drawing. */
 const PAUSE_MS = 250
+/**
+ * A frame missed a screen refresh when it took this much longer than the fastest frame of its
+ * window (the screen's own pace: 16.7 ms at 60 Hz, 33 ms on a screen held at 30 Hz)...
+ */
+const MISSED = 1.5
+/** ...and longer than this (under 40 frames a second), so a 120 Hz screen at 60 fps does not count. */
+const MISSED_MS = 25
+/**
+ * Judder: this share of the frames of a window missed a refresh (24 fps on a 60 Hz screen, 33 ms
+ * and 50 ms in turn, misses half; the slow rule above sees no frame over 40 ms in most of it)...
+ */
+const JUDDER_SHARE = 1 / 3
+/** ...in this many windows in a row (3 s), so a game start or one busy moment does not count. */
+const JUDDER_WINDOWS = 2
+/** After this many smooth windows in a row (15 s), the resolution goes one step up again... */
+const SMOOTH_WINDOWS = 10
+/** ...a window is smooth when at most this share of its frames missed a refresh... */
+const SMOOTH_SHARE = 0.05
+/** ...but never to a step that it had to leave this many times: no back and forth. */
+const MAX_LOWERS = 2
+
+/** The sharpest canvas resolution for this screen: its own pixel ratio, at most MAX_DPR. */
+export function screenDpr(): number {
+  return Math.min(window.devicePixelRatio || 1, MAX_DPR)
+}
 
 /**
- * Lowers the canvas resolution, one step at a time, while most frames are slow. On a cheap
- * tablet the canvas fill is the cost: 1.5x draws about half the pixels of 2x, 1x a quarter.
- * It never goes back up, so the picture does not flip between sharp and soft.
+ * Lowers the canvas resolution one step (0.5) at a time while the frames are slow: most of a
+ * window over 40 ms, or judder (many missed screen refreshes) for 3 s. On a cheap tablet the
+ * canvas fill is the cost: 1.5x draws about half the pixels of 2x, 1x a quarter. A steady 30 fps
+ * screen is not slow. After 15 s of smooth frames it tries one step up again; a step that it
+ * had to leave twice stays off, so the picture does not flip between sharp and soft.
  */
 export class ResolutionGovernor {
   maxDpr = MAX_DPR
@@ -135,22 +162,57 @@ export class ResolutionGovernor {
   private elapsed = 0
   private frames = 0
   private slow = 0
+  /** The frame times of the window, for the missed refreshes; a window of 60 fps fits. */
+  private readonly deltas = new Float32Array(256)
+  private judderWindows = 0
+  private smoothWindows = 0
+  /** How often each step (dpr) was left because it was slow. */
+  private readonly lowered = new Map<number, number>()
 
-  /** Call once per frame. True when the canvas should be fitted again with the lower `maxDpr`. */
-  tick(now: number, dpr: number): boolean {
+  /**
+   * Call once per frame during play. `dpr` is the canvas resolution now, `top` the sharpest one
+   * (screenDpr). True when the canvas should be fitted again with the new `maxDpr`.
+   */
+  tick(now: number, dpr: number, top: number = MAX_DPR): boolean {
     const delta = now - this.last
     this.last = now
-    if (delta > PAUSE_MS || dpr <= 1) return false
+    if (delta > PAUSE_MS) return false
+    if (this.frames < this.deltas.length) this.deltas[this.frames] = delta
     this.elapsed += delta
     this.frames++
     if (delta > SLOW_FRAME_MS) this.slow++
     if (this.elapsed < WINDOW_MS) return false
-    const lower = this.slow * 3 >= this.frames * 2
+    const slow = this.slow * 3 >= this.frames * 2
+    const missed = this.missedShare()
     this.elapsed = 0
     this.frames = 0
     this.slow = 0
-    if (!lower) return false
-    this.maxDpr = Math.max(1, dpr - 0.5)
+    this.judderWindows = missed >= JUDDER_SHARE ? this.judderWindows + 1 : 0
+    this.smoothWindows = !slow && missed <= SMOOTH_SHARE ? this.smoothWindows + 1 : 0
+    if ((slow || this.judderWindows >= JUDDER_WINDOWS) && dpr > 1) {
+      this.lowered.set(dpr, (this.lowered.get(dpr) ?? 0) + 1)
+      return this.set(Math.max(1, dpr - 0.5))
+    }
+    const up = Math.min(top, dpr + 0.5)
+    if (this.smoothWindows >= SMOOTH_WINDOWS && up > dpr && (this.lowered.get(up) ?? 0) < MAX_LOWERS) return this.set(up)
+    return false
+  }
+
+  /** Share of the frames of the window that missed a screen refresh. */
+  private missedShare(): number {
+    const n = Math.min(this.frames, this.deltas.length)
+    let fastest = Infinity
+    for (let i = 0; i < n; i++) fastest = Math.min(fastest, this.deltas[i])
+    const limit = Math.max(MISSED_MS, fastest * MISSED)
+    let missed = 0
+    for (let i = 0; i < n; i++) if (this.deltas[i] > limit) missed++
+    return n > 0 ? missed / n : 0
+  }
+
+  private set(maxDpr: number): boolean {
+    this.maxDpr = maxDpr
+    this.judderWindows = 0
+    this.smoothWindows = 0
     return true
   }
 }
@@ -163,8 +225,19 @@ export interface LayerOptions {
 }
 
 /**
+ * The layers made since the last `releaseLayers`. Weak: a layer that its game replaced (a
+ * resize) goes as soon as nothing draws it. Browsers without WeakRef (Safari before 14.1)
+ * keep the layers with their game, as before.
+ */
+const liveLayers: Set<WeakRef<HTMLCanvasElement>> | null = typeof WeakRef === 'function' ? new Set() : null
+
+/**
  * Paints static scenery once into an offscreen layer that `drawLayer` copies every frame.
  * The paint fills the view size; with a margin it is stretched to cover the margin too.
+ *
+ * A layer belongs to the game on screen and lives until its next `resize`: the shell empties
+ * every layer when the game leaves (`releaseLayers`) and resizes the game at its next start.
+ * So make layers in `resize` (or from what it resets), never once for good in a constructor.
  */
 export function createLayer(
   view: Pick<Viewport, 'width' | 'height' | 'dpr'>,
@@ -182,7 +255,27 @@ export function createLayer(
   const sy = view.height > 0 ? (height / view.height) * view.dpr : view.dpr
   ctx.setTransform(sx, 0, 0, sy, 0, 0)
   paint(ctx, view.width, view.height)
+  liveLayers?.add(new WeakRef(layer))
   return layer
+}
+
+/**
+ * Frees the pixels of every layer (a full-screen layer is about 4 MP at 2x): the game left
+ * the screen, and its layers would stay in memory with its instance until it comes back. Its
+ * next start resizes it, which makes them again. Gives the number of layers emptied.
+ */
+export function releaseLayers(): number {
+  if (!liveLayers) return 0
+  let emptied = 0
+  for (const ref of liveLayers) {
+    const layer = ref.deref()
+    if (layer && layer.width > 0) {
+      layer.width = layer.height = 0
+      emptied++
+    }
+  }
+  liveLayers.clear()
+  return emptied
 }
 
 /**

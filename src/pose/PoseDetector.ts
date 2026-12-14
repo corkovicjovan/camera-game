@@ -98,9 +98,9 @@ export interface PoseFrame {
   /** The faces seen in this frame, one at most per person, only for games that ask for faces (ModeInfo.faces). */
   faces?: TrackedFace[]
   /**
-   * The things the object model found in this frame, only for games that ask for them
-   * (ModeInfo.objects), and only in the frames that ran the model (see OBJECT_EVERY in
-   * vision/VisionLoop): no field means no news, an empty list means nothing found.
+   * The things the object model found in a recent frame, only for games that ask for them
+   * (ModeInfo.objects), and only in the frames after a model run (see objectInterval in
+   * vision/visionPath): no field means no news, an empty list means nothing found.
    */
   objects?: SeenObject[]
 }

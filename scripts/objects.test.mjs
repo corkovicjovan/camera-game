@@ -47,8 +47,10 @@ const {
 rmSync(dir, { recursive: true, force: true })
 
 const ASPECT = 4 / 3
-/** The object model runs on every 3rd frame at 30 fps (OBJECT_EVERY in src/vision/VisionLoop.ts). */
+/** The object model runs every 100 ms on a fast device (MIN_OBJECT_MS in src/vision/visionPath.ts). */
 const OBJECT_MS = 100
+/** ...and every 200 ms at the slowest (MAX_OBJECT_MS). */
+const SLOWEST_OBJECT_MS = 200
 const NORMAL = LEVELS.minScore[1]
 
 /** The 80 labels of the COCO data set that EfficientDet-Lite0 knows. */
@@ -96,8 +98,8 @@ function thing(label, score, x = 0.62, y = 0.4, size = 0.1) {
   return { label, score, box: { x: x - width / 2, y: y - size / 2, width, height: size } }
 }
 
-/** A Show and Find game with its events in a log, at Normal, the first ask set to `label`. */
-function showFind(label) {
+/** A Show and Find game with its events in a log, at `level` (default Normal), the first ask set to `label`. */
+function showFind(label, level = 1) {
   const log = []
   const state = new ShowFindState({
     ask: (t) => log.push(['ask', t.label]),
@@ -106,18 +108,18 @@ function showFind(label) {
     found: (t) => log.push(['found', t.label]),
     next: (t, why) => log.push(['next', t.label, why])
   }, () => 0.5)
-  state.reset(1, 0)
+  state.reset(level, 0)
   if (label) state.thing = THINGS.find((t) => t.label === label)
   return { state, log }
 }
 
 /**
  * Runs a Show and Find game from `from` to `to` ms: a camera frame every 33 ms, and the objects of
- * `objectsAt(time)` on every 3rd frame (OBJECT_MS), as the vision loop sends them.
+ * `objectsAt(time)` every `every` ms (OBJECT_MS by default), as the vision loop sends them.
  */
-function play(state, from, to, objectsAt, { hand, skip = false } = {}) {
+function play(state, from, to, objectsAt, { hand, skip = false, every = OBJECT_MS } = {}) {
   for (let now = from; now <= to; now += 33) {
-    const ran = Math.floor(now / OBJECT_MS) !== Math.floor((now - 33) / OBJECT_MS)
+    const ran = Math.floor(now / every) !== Math.floor((now - 33) / every)
     state.observe({ objects: ran ? objectsAt(now) : undefined, hands: hands(hand), aspect: ASPECT, skip }, now)
     state.update(now)
   }
@@ -167,6 +169,20 @@ test('the asked thing, held up with a good score for the hold time, is found', (
   assert.equal(state.phase, 'found')
   assert.deepEqual(log.at(-1), ['found', 'cup'])
   assert.deepEqual(state.found.map((t) => t.label), ['cup'])
+})
+
+test('at the slowest object cadence, with a run that misses the thing, the hold still finds it at every level', () => {
+  for (const level of [0, 1, 2]) {
+    const { state, log } = showFind('cup', level)
+    play(state, 0, 1000, () => [], { every: SLOWEST_OBJECT_MS })
+    // Every 3rd run misses the cup (a hand turns it): the hold goes on through the gap, so the
+    // find comes at the first run that sees the cup after the hold time
+    let run = 0
+    const cup = () => (run++ % 3 === 2 ? [] : [thing('cup', LEVELS.minScore[level] + 0.05)])
+    play(state, 1033, 1033 + LEVELS.holdMs[level] + 3 * SLOWEST_OBJECT_MS + 66, cup, { every: SLOWEST_OBJECT_MS })
+    assert.equal(state.phase, 'found', `level ${level}`)
+    assert.deepEqual(log.at(-1), ['found', 'cup'])
+  }
 })
 
 test('a wrong label is not found; the voice names it once and asks again', () => {
