@@ -1,13 +1,7 @@
 import type { InteractiveSegmenter } from '@mediapipe/tasks-vision'
 import { createTask, getVisionFileset, loadVisionTasks, type Delegate } from '../vision/fileset'
 import type { VisionImage } from '../vision/image'
-
-/**
- * MagicTouch, version 1: the model of the MediaPipe Interactive Segmenter that works with the
- * 0.10.x API (1.x removed that API, so the pinned version stays). The game serves the model
- * itself (public/models, scripts/models.mjs, PRIVACY.md).
- */
-const MODEL_FILE = 'models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite'
+import { TOY_MODEL } from './toyModel'
 
 /** The cut of one toy: per pixel of the picture, row by row, how sure the model is that it is the toy, 0-1. */
 export interface ToyMask {
@@ -40,9 +34,10 @@ export class ToySegmenter {
   private async create(): Promise<void> {
     const [{ InteractiveSegmenter: Model }, fileset] = await Promise.all([loadVisionTasks(), getVisionFileset()])
     // The CPU: Google measures 208 ms on the CPU and 581 ms on the GPU of a Pixel 10 for one
-    // cut, and the mask comes back without a GPU read
+    // cut, and the mask comes back without a GPU read. The file by its address: given as bytes
+    // (modelAssetBuffer), this model does not start (tasks-vision 0.10.35)
     const { task, delegate } = await createTask((delegate) => Model.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: import.meta.env.BASE_URL + MODEL_FILE, delegate },
+      baseOptions: { modelAssetPath: import.meta.env.BASE_URL + TOY_MODEL, delegate },
       outputConfidenceMasks: true,
       outputCategoryMask: false
     }), 'Toy', true)

@@ -1,5 +1,6 @@
 import type * as VisionTasks from '@mediapipe/tasks-vision'
 import type { FilesetResolver } from '@mediapipe/tasks-vision'
+import { warmFile } from './download'
 
 declare const __MEDIAPIPE_VERSION__: string
 
@@ -53,6 +54,20 @@ export function getVisionFileset(): Promise<VisionFileset> {
     return files
   })
   return fileset
+}
+
+/**
+ * The part every camera game needs, whatever it looks for: the MediaPipe code and its WASM
+ * (about 3 MB compressed). The first touch starts it (game/Game loadVision); the models of a
+ * game load only when that game starts (CameraVision.open).
+ */
+export async function loadVisionRuntime(onProgress?: (fraction: number) => void): Promise<void> {
+  const files = await getVisionFileset()
+  await Promise.all([
+    warmFile(files.wasmBinaryPath, onProgress),
+    // The module loader has loaded already (getVisionFileset); the classic one loads per task
+    visionRuntime.module ? null : warmFile(files.wasmLoaderPath)
+  ])
 }
 
 /**

@@ -11,8 +11,8 @@ export const FOUND_MS = 2600
 /** Ms of the kind "Let's find something else!" after a time-out or a skip. */
 export const NEXT_MS = 2400
 /**
- * A hold survives a gap this long without the thing: the object model runs on every 3rd frame
- * (vision/VisionLoop), and it can miss a thing for a run while the hand turns it.
+ * A hold survives a gap this long without the thing: the object model runs every 100 to 200 ms
+ * (objectInterval in vision/visionPath), and it can miss a thing for a run while the hand turns it.
  */
 export const OBJECT_GAP_MS = 450
 /** Ms a hand stays on the skip arrow before the game skips the thing. */

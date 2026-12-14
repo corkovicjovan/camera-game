@@ -1,14 +1,15 @@
 import type { FaceKind } from '../pose/faces'
+import type { SeenObject } from '../pose/objects'
 import type { PoseFrame } from '../pose/PoseDetector'
 import type { ClothesMap } from '../segmentation/clothesSplit'
 import type { ToyMask } from '../segmentation/ToySegmenter'
 import type { Delegate } from './fileset'
-import type { FrameJob, FrameTimes, ModelHost, ModelOptions } from './VisionModels'
+import type { FrameJob, FrameTimes, ModelHost, ModelOptions, PoseSetup } from './VisionModels'
 
 /** Messages from the main thread to the worker (vision/vision.worker). */
 export type ToWorker =
-  | { type: 'init'; id: number; options: ModelOptions; masks: boolean }
-  | { type: 'people'; id: number; count: number; spare: boolean }
+  | { type: 'init'; id: number; options: ModelOptions }
+  | { type: 'pose'; id: number; count: number; spare: boolean; masks: boolean }
   | { type: 'masks'; id: number; on: boolean }
   | { type: 'hands'; id: number; count: number }
   | { type: 'faces'; id: number; kind: FaceKind }
@@ -18,9 +19,23 @@ export type ToWorker =
   | { type: 'party'; id: number; count: number }
   /** Toy Hero: one picture of the view to cut the toy out of; the bitmap is moved, not copied. */
   | { type: 'cut'; id: number; bitmap: ImageBitmap; x: number; y: number }
+  /** Starts the download of the pose model file; no answer. */
+  | { type: 'preload' }
   | { type: 'forget' }
   /** One camera frame; the bitmap is moved to the worker, not copied. */
   | { type: 'frame'; bitmap: ImageBitmap; job: FrameJob; generation: number }
+
+/**
+ * The things the object model found in a frame whose job asked for them. The worker sends the
+ * PoseFrame first and runs the object model after it, so the points never wait for it.
+ */
+export interface WorkerObjects {
+  type: 'objects'
+  generation: number
+  objects: SeenObject[]
+  /** Time of the object model, ms. */
+  ms: number
+}
 
 /** The result of one camera frame, from the worker. */
 export interface WorkerFrame {
@@ -46,8 +61,9 @@ export type FromWorker =
   | { type: 'progress'; fraction: number }
   | { type: 'done'; id: number; value?: unknown; error?: string }
   | WorkerFrame
+  | WorkerObjects
 
-/** Setup calls that the worker answers with a 'done' message (all but 'forget' and 'frame'). */
+/** Setup calls that the worker answers with a 'done' message (all but 'preload', 'forget' and 'frame'). */
 type Call = Extract<ToWorker, { id: number }>
 type Spread<T> = T extends unknown ? Omit<T, 'id'> : never
 
@@ -63,11 +79,14 @@ export class WorkerModels implements ModelHost {
    * the result back): the round trip on this thread's clock minus the time in the worker, ms.
    */
   onFrame: (result: WorkerFrame, messageMs: number) => void = (result) => result.mask?.close()
+  /** Gets the things of a frame whose job ran the object model, after its `onFrame`. */
+  onObjects: (result: WorkerObjects) => void = () => {}
   private readonly worker: Worker
   /** When the frame in the worker was sent (one at a time, see visionPath.FrameGate). */
   private sentAt = 0
   private nextId = 1
   private readonly pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
+  /** Gets the download progress of the call that downloads now (init, setPose). */
   private onProgress?: (fraction: number) => void
 
   constructor(private readonly options: ModelOptions) {
@@ -76,6 +95,8 @@ export class WorkerModels implements ModelHost {
     this.worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === 'frame') {
         this.onFrame(data, performance.now() - this.sentAt - data.workerMs)
+      } else if (data.type === 'objects') {
+        this.onObjects(data)
       } else if (data.type === 'progress') {
         this.onProgress?.(data.fraction)
       } else {
@@ -107,14 +128,20 @@ export class WorkerModels implements ModelHost {
     this.pending.clear()
   }
 
-  /** The worker picks its delegate (visionPath.workerDelegate) and loads the pose model. */
-  init(masks: boolean, onProgress?: (fraction: number) => void): Promise<Delegate> {
+  /** The worker picks its delegate (visionPath.workerDelegate) and loads what every model needs. */
+  init(onProgress?: (fraction: number) => void): Promise<Delegate> {
     this.onProgress = onProgress
-    return this.call({ type: 'init', options: this.options, masks })
+    return this.call({ type: 'init', options: this.options })
   }
 
-  setPeople(count: number, spare: boolean): Promise<number> {
-    return this.call({ type: 'people', count, spare })
+  preloadPose(): void {
+    const message: ToWorker = { type: 'preload' }
+    this.worker.postMessage(message)
+  }
+
+  setPose(count: number, spare: boolean, masks: boolean, onProgress?: (fraction: number) => void): Promise<PoseSetup> {
+    this.onProgress = onProgress
+    return this.call({ type: 'pose', count, spare, masks })
   }
 
   setMasks(on: boolean): Promise<void> {

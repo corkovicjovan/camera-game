@@ -79,8 +79,9 @@ export interface ModeInfo {
   faces?: boolean | 'expressions'
   /**
    * Look for everyday things that the kid holds up (a cup, a banana; OBJECT_LABELS in
-   * pose/objects); pose frames then have `objects` on every 3rd model run. Only such games load
-   * and run the object model (pose/ObjectDetector). The boxes stay in memory (PRIVACY.md).
+   * pose/objects); pose frames then have `objects` a few times a second (objectInterval in
+   * vision/visionPath). Only such games load and run the object model (pose/ObjectDetector).
+   * The boxes stay in memory (PRIVACY.md).
    */
   objects?: boolean
   /**

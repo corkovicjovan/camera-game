@@ -3,7 +3,7 @@ import { maskSize, writeMaskPixels } from '../segmentation/maskPixels'
 import { visionRuntime } from './fileset'
 import { hasWebGL2, workerDelegate } from './visionPath'
 import { VisionModels } from './VisionModels'
-import type { FromWorker, ToWorker, WorkerFrame } from './WorkerModels'
+import type { FromWorker, ToWorker, WorkerFrame, WorkerObjects } from './WorkerModels'
 
 /**
  * The camera models on a second thread (vision/visionPath), like Google's samples
@@ -27,12 +27,14 @@ let queue: Promise<void> = Promise.resolve()
 scope.onmessage = ({ data }) => {
   const received = performance.now()
   // MoveNet (Party mode) downloads 10 MB the first time: the frames of MediaPipe go on meanwhile.
-  // It rebuilds no model that a frame uses; the frames use it only once it has loaded.
+  // It rebuilds no model that a frame uses; the frames use it only once it has loaded. The
+  // pose model file only downloads here; its build (setPose) waits in the queue.
   if (data.type === 'party') void handle(data, received)
+  else if (data.type === 'preload') models?.preloadPose()
   else queue = queue.then(() => handle(data, received))
 }
 
-async function handle(message: ToWorker, received: number): Promise<void> {
+async function handle(message: Exclude<ToWorker, { type: 'preload' }>, received: number): Promise<void> {
   if (message.type === 'frame') return runFrame(message, received)
   if (message.type === 'forget') return models?.forget()
   try {
@@ -42,17 +44,17 @@ async function handle(message: ToWorker, received: number): Promise<void> {
   }
 }
 
-function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promise<unknown> {
+function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' | 'preload' }>): Promise<unknown> {
   if (message.type === 'init') {
     // A module worker cannot importScripts the classic WASM loader; the package has an ES module one
     visionRuntime.module = true
     visionRuntime.gpu = workerDelegate(hasWebGL2()) === 'GPU'
     models = new VisionModels(message.options)
-    return models.init(message.masks, (fraction) => scope.postMessage({ type: 'progress', fraction }))
+    return models.init(progress)
   }
   if (!models) throw new Error('Vision worker: init first')
   switch (message.type) {
-    case 'people': return models.setPeople(message.count, message.spare)
+    case 'pose': return models.setPose(message.count, message.spare, message.masks, progress)
     case 'masks': return models.setMasks(message.on)
     case 'hands': return models.loadHands(message.count)
     case 'faces': return models.loadFaces(message.kind)
@@ -64,6 +66,17 @@ function setup(message: Exclude<ToWorker, { type: 'frame' | 'forget' }>): Promis
   }
 }
 
+/** Download progress to the main thread (WorkerModels.onProgress). */
+function progress(fraction: number): void {
+  scope.postMessage({ type: 'progress', fraction })
+}
+
+/**
+ * Runs the models of one camera frame and sends the PoseFrame back. A job with `objects` runs
+ * the object model after that, on the same picture, and sends its things in a message of
+ * their own: the points of this frame do not wait for the object model, and the next frame
+ * waits for it here (a queue of one) instead of being dropped.
+ */
 function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame' }>, received: number): void {
   const result: WorkerFrame = {
     type: 'frame', generation, frame: null, mask: null, clothes: null,
@@ -71,7 +84,7 @@ function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame'
   }
   try {
     if (!models) throw new Error('Vision worker: init first')
-    const { frame, times, clothes } = models.run(bitmap, job, (masks) => {
+    const { frame, times, clothes } = models.run(bitmap, { ...job, objects: false }, (masks) => {
       const start = performance.now()
       result.mask = maskPicture(masks)
       result.maskMs = performance.now() - start
@@ -81,14 +94,23 @@ function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame'
     result.clothes = clothes
   } catch (error) {
     result.error = String(error)
-  } finally {
-    // The color reader and the face crops are done with the frame
-    bitmap.close()
   }
   result.workerMs = performance.now() - received
   const transfer: Transferable[] = result.mask ? [result.mask] : []
   if (result.clothes) transfer.push(result.clothes.owner.buffer)
   scope.postMessage(result, transfer)
+  if (job.objects) {
+    const start = performance.now()
+    let objects: WorkerObjects['objects'] = []
+    try {
+      objects = models?.detectObjects(bitmap) ?? []
+    } catch (error) {
+      console.warn('Object model failed', error)
+    }
+    scope.postMessage({ type: 'objects', generation, objects, ms: performance.now() - start })
+  }
+  // The color reader, the face crops and the object model are done with the frame
+  bitmap.close()
 }
 
 /** The silhouette picture; one canvas and one pixel buffer for all frames. */

@@ -69,6 +69,8 @@ export class BodySegmenter {
   private lastMaskAt = 0
   /** "Paint my shirt" and "Team shirts" (segmentation/clothes); set while a game paints clothes. */
   painter: ClothesPainter | null = null
+  /** BodyLayers.revision: counts the writes and clears of bodyCanvas and glowCanvas. */
+  revision = 0
 
   constructor() {
     // Empty until the first mask arrives, so nothing is drawn before then
@@ -103,7 +105,10 @@ export class BodySegmenter {
       this.lastMaskAt = timestamp
       return false
     }
-    if (timestamp - this.lastMaskAt > HOLD_MS) this.bodyCanvas.width = this.glowCanvas.width = 0
+    if (timestamp - this.lastMaskAt > HOLD_MS && this.bodyCanvas.width > 0) {
+      this.bodyCanvas.width = this.glowCanvas.width = 0
+      this.revision++
+    }
     return true
   }
 
@@ -167,6 +172,7 @@ export class BodySegmenter {
     }
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(this.maskCanvas, 0, 0, GLOW_WIDTH, glowHeight)
+    this.revision++
   }
 
   /** Sizes the layers to the picture the model saw. */
@@ -208,6 +214,7 @@ export class BodySegmenter {
 
     this.glowCtx.globalCompositeOperation = 'copy'
     this.glowCtx.drawImage(mask, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
+    this.revision++
   }
 }
 

@@ -64,6 +64,25 @@ export function hasWebGL2(): boolean {
 }
 
 /**
+ * The object model (Show and Find, Feed the Monster) is an optional job: a kid holds a thing up
+ * still for a while, so it need not run on every frame, and the moves of the body must not
+ * wait for it. It takes at most this share of the model time...
+ */
+export const OBJECT_SHARE = 0.25
+/** ...but runs no more often than this (ms between runs; about every 3rd frame at 30 fps)... */
+export const MIN_OBJECT_MS = 100
+/**
+ * ...and never less often, however slow it is: a hold of a thing survives one missed run
+ * (OBJECT_GAP_MS, 450 ms, in modes/showfind/ShowFindState), so two runs must fit in it.
+ */
+export const MAX_OBJECT_MS = 200
+
+/** Ms from one object model run to the next, for an object model that takes `objectMs` (0: not measured yet). */
+export function objectInterval(objectMs: number): number {
+  return Math.min(MAX_OBJECT_MS, Math.max(MIN_OBJECT_MS, objectMs / OBJECT_SHARE))
+}
+
+/**
  * One camera frame at a time goes to the worker. A new camera frame that comes while the worker
  * still runs the models on the last one is dropped, not queued: a queue only adds latency.
  */
