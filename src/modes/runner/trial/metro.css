@@ -1,0 +1,7 @@
+body { margin: 0; background: #151a33; color: white; font: 1rem system-ui, sans-serif; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem; }
+a { color: #8edfff; }
+a[aria-current] { color: #ffd23f; text-decoration-thickness: 3px; }
+button { font: inherit; min-width: 5em; }
+main { position: relative; margin: auto; width: min(100%, 1280px); aspect-ratio: 8 / 5; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

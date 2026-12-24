@@ -166,6 +166,44 @@ interface DrawItem {
   ramp: boolean
 }
 
+/** Projected street in the renderer trial. The player and anything nearer stay on the HUD canvas. */
+export interface RunnerTrack {
+  sky(layer: HTMLCanvasElement, alpha: number): void
+  roll(x: number, y: number, dx: number, dy: number, angle: number): void
+  quad(color: string, alpha: number, ax: number, ay: number, bx: number, by: number,
+    cx: number, cy: number, dx: number, dy: number): void
+  haze(width: number, top: number, fog: number, clear: number, from: string, to: string): void
+  image(source: HTMLCanvasElement | HTMLImageElement, alpha: number, x: number, y: number,
+    w: number, h: number, flip?: boolean, strip?: number, strips?: number): void
+  lamp(alpha: number, bx: number, by: number, x: number, y: number, scale: number): void
+  oval(color: string, alpha: number, x: number, y: number, rx: number, ry: number): void
+  arrow(alpha: number, x: number, y: number, size: number): void
+  submit(): void
+}
+
+export const runnerArt = [
+  ...THEMES.flatMap((theme) => [`scenes/${theme.scene}.webp`, ...theme.buildings.map((b) => b.art)]),
+  ...TRAINS.map((train) => train.art)
+]
+
+export function paintArrow(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  ctx.beginPath()
+  ctx.moveTo(x, y - size)
+  ctx.lineTo(x + size, y)
+  ctx.lineTo(x + size * 0.42, y)
+  ctx.lineTo(x + size * 0.42, y + size * 0.8)
+  ctx.lineTo(x - size * 0.42, y + size * 0.8)
+  ctx.lineTo(x - size * 0.42, y)
+  ctx.lineTo(x - size, y)
+  ctx.closePath()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(2, size * 0.22)
+  ctx.strokeStyle = INK
+  ctx.stroke()
+  ctx.fillStyle = '#FFD23F'
+  ctx.fill()
+}
+
 /** Draws the runner world with a perspective camera, plus the HUD. */
 export class RunnerRenderer {
   private width = 0
@@ -229,6 +267,8 @@ export class RunnerRenderer {
   private px = 0
   private py = 0
   private ps = 0
+  private track?: RunnerTrack
+  private quadColor = ''
 
   constructor(
     private readonly ctx: CanvasRenderingContext2D,
@@ -247,10 +287,7 @@ export class RunnerRenderer {
 
   /** Starts to load the land pictures, the buildings and the train fronts. */
   preload(): void {
-    preloadArt(
-      ...THEMES.flatMap((theme) => [`scenes/${theme.scene}.webp`, ...theme.buildings.map((b) => b.art)]),
-      ...TRAINS.map((train) => train.art)
-    )
+    preloadArt(...runnerArt)
   }
 
   resize(view: Viewport): void {
@@ -362,7 +399,8 @@ export class RunnerRenderer {
     const old = this.oldSky
     const fade = old ? clamp((now - this.skyAt) / SKY_FADE_MS, 0, 1) : 1
     if (old && fade < 1) {
-      drawLayer(ctx, old.layer, -40, -40)
+      if (this.track) this.track.sky(old.layer, 1)
+      else drawLayer(ctx, old.layer, -40, -40)
       ctx.globalAlpha = fade
       this.groundRgb = mix(THEMES[old.theme].ground, THEMES[theme].ground, fade)
       this.haze = mix(old.haze, this.sky.haze, fade)
@@ -372,7 +410,8 @@ export class RunnerRenderer {
       this.haze = this.sky.haze
     }
     this.ground = rgb(this.groundRgb)
-    drawLayer(ctx, this.sky.layer, -40, -40)
+    if (this.track) this.track.sky(this.sky.layer, fade)
+    else drawLayer(ctx, this.sky.layer, -40, -40)
     ctx.globalAlpha = 1
   }
 
@@ -417,6 +456,18 @@ export class RunnerRenderer {
     return true
   }
 
+  private beginQuads(color: string): void {
+    if (this.track) this.quadColor = color
+    else {
+      this.ctx.fillStyle = color
+      this.ctx.beginPath()
+    }
+  }
+
+  private endQuads(): void {
+    if (!this.track) this.ctx.fill()
+  }
+
   /** Adds a world quad to the current path (all four corners must be in front of the camera). */
   private quad(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number,
                x2: number, y2: number, z2: number, x3: number, y3: number, z3: number): void {
@@ -428,6 +479,10 @@ export class RunnerRenderer {
     if (!this.project(x2, y2, z2)) return
     const cx = this.px, cy = this.py
     if (!this.project(x3, y3, z3)) return
+    if (this.track) {
+      this.track.quad(this.quadColor, ctx.globalAlpha, ax, ay, bx, by, cx, cy, this.px, this.py)
+      return
+    }
     ctx.moveTo(ax, ay)
     ctx.lineTo(bx, by)
     ctx.lineTo(cx, cy)
@@ -444,8 +499,10 @@ export class RunnerRenderer {
     return clamp((DRAW_DISTANCE - z) / FADE_DISTANCE, 0, 1)
   }
 
-  render(world: RunnerWorld, input: PoseInput, now: number, best: number, debug: boolean): void {
+  render(world: RunnerWorld, input: PoseInput, now: number, best: number, debug: boolean, track?: RunnerTrack): void {
     const ctx = this.ctx
+    this.track = track
+    if (track) ctx.clearRect(0, 0, this.width, this.height)
     const dt = Math.min(now - this.lastNow, 50)
     this.lastNow = now
     const f = dt / FRAME_MS
@@ -460,6 +517,7 @@ export class RunnerRenderer {
     ctx.translate(this.cx + this.shake.x, pivotY + this.shake.y)
     ctx.rotate(this.roll)
     ctx.translate(-this.cx, -pivotY)
+    track?.roll(this.cx, pivotY, this.shake.x, this.shake.y, this.roll)
 
     this.drawGround(world.distance)
     this.drawScenery(world.distance)
@@ -499,37 +557,38 @@ export class RunnerRenderer {
     const far = DRAW_DISTANCE
 
     // The ground reaches the horizon; the track ends at DRAW_DISTANCE under the haze
-    ctx.fillStyle = this.ground
-    ctx.fillRect(-this.width, this.horizonY, this.width * 3, this.height * 2)
+    if (this.track) {
+      const l = -this.width, r = 2 * this.width, t = this.horizonY, b = t + this.height * 2
+      this.track.quad(this.ground, 1, l, t, r, t, r, b, l, b)
+    } else {
+      ctx.fillStyle = this.ground
+      ctx.fillRect(-this.width, this.horizonY, this.width * 3, this.height * 2)
+    }
 
-    ctx.fillStyle = BED
-    ctx.beginPath()
+    this.beginQuads(BED)
     this.groundRect(-4.4, 4.4, near, far)
-    ctx.fill()
+    this.endQuads()
 
-    ctx.fillStyle = LANE_BED
-    ctx.beginPath()
+    this.beginQuads(LANE_BED)
     for (const x of LANE_X) this.groundRect(x - 1.05, x + 1.05, near, far)
-    ctx.fill()
+    this.endQuads()
 
     // Sleepers scroll with the distance run
-    ctx.fillStyle = SLEEPER
-    ctx.beginPath()
+    this.beginQuads(SLEEPER)
     const first = Math.ceil((distance + near) / SLEEPER_STEP) * SLEEPER_STEP - distance
     for (let z = first; z < far; z += SLEEPER_STEP) {
       for (const x of LANE_X) this.groundRect(x - 1.15, x + 1.15, z, z + 0.34)
     }
-    ctx.fill()
+    this.endQuads()
 
     // Rails: a shadow line and a bright top
     for (const [color, lift, half] of RAILS) {
-      ctx.fillStyle = color
-      ctx.beginPath()
+      this.beginQuads(color)
       for (const x of LANE_X) {
         this.groundRect(x - 0.75 - half, x - 0.75 + half, near, far, lift)
         this.groundRect(x + 0.75 - half, x + 0.75 + half, near, far, lift)
       }
-      ctx.fill()
+      this.endQuads()
     }
 
     // The far ground and the end of the track fade into the haze of the land picture
@@ -539,6 +598,7 @@ export class RunnerRenderer {
       const fogY = this.py
       const top = this.horizonY
       const end = mix(this.haze, this.groundRgb, 0.35)
+      if (this.track) return this.track.haze(this.width, top, fogY, clearY, rgb(this.haze), rgb(end))
       const haze = ctx.createLinearGradient(0, top, 0, clearY)
       haze.addColorStop(0, rgb(this.haze))
       haze.addColorStop(clamp((fogY - top) / (clearY - top), 0, 1), rgb(end))
@@ -604,21 +664,23 @@ export class RunnerRenderer {
       const w = h * item.art.aspect
       const left = this.px - w / 2
       if (left > this.width + margin || left + w < -margin || this.py - h > this.height) continue
-      item.art.draw(ctx, left, this.py - h, w, h, this.pixel, item.flip)
+      if (this.track) {
+        const image = item.art.copy(w * this.pixel)
+        if (image) this.track.image(image, ctx.globalAlpha, left, this.py - h, w, h, item.flip)
+      } else item.art.draw(ctx, left, this.py - h, w, h, this.pixel, item.flip)
     }
     ctx.globalAlpha = 1
 
     for (const side of SIDES) {
       // Fence along the track: posts and a top rail
       const fx = side * FENCE_X
-      ctx.fillStyle = FENCE
-      ctx.beginPath()
+      this.beginQuads(FENCE)
       this.quad(fx, 0.75, GROUND_NEAR_Z, fx, 0.95, GROUND_NEAR_Z, fx, 0.95, DRAW_DISTANCE, fx, 0.75, DRAW_DISTANCE)
       const firstPost = Math.ceil((distance + GROUND_NEAR_Z) / POST_STEP) * POST_STEP - distance
       for (let z = firstPost; z < DRAW_DISTANCE; z += POST_STEP) {
         this.quad(fx, 0, z, fx, 1.05, z, fx, 1.05, z + 0.18, fx, 0, z + 0.18)
       }
-      ctx.fill()
+      this.endQuads()
     }
   }
 
@@ -640,6 +702,7 @@ export class RunnerRenderer {
     const ctx = this.ctx
     const bx = this.px, by = this.py, s = this.ps
     if (!this.project(x + toward * 0.8, height, z)) return
+    if (this.track) return this.track.lamp(ctx.globalAlpha, bx, by, this.px, this.py, s)
     ctx.strokeStyle = '#6C6A9C'
     ctx.lineCap = 'round'
     ctx.lineWidth = Math.max(1, 0.14 * s)
@@ -739,6 +802,13 @@ export class RunnerRenderer {
     }
   }
 
+  private trackSprite(name: string, size: number, spin = 1): void {
+    if (this.track) {
+      const w = size * spin
+      this.track.image(getSprite(name), this.ctx.globalAlpha, this.px - w / 2, this.py - size / 2, w, size)
+    } else drawSprite(this.ctx, name, this.px, this.py, size, 0, spin)
+  }
+
   private drawItem(item: DrawItem, distance: number, now: number): void {
     const obj = item.obj
     const ctx = this.ctx
@@ -751,26 +821,25 @@ export class RunnerRenderer {
         if (!this.project(laneX, obj.pulled ? obj.py : obj.y, z)) break
         const size = 0.8 * this.ps
         const spin = Math.max(0.2, Math.abs(Math.cos(now / 200 + obj.s)))
-        drawSprite(ctx, 'coin', this.px, this.py, size, 0, spin)
+        this.trackSprite('coin', size, spin)
         break
       }
       case 'power': {
         if (!this.project(laneX, obj.y + Math.sin(now / 250) * 0.12, z)) break
         const size = 1.25 * this.ps
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
-        ctx.beginPath()
-        ctx.arc(this.px, this.py, size * (0.62 + Math.sin(now / 150) * 0.05), 0, Math.PI * 2)
-        ctx.fill()
-        drawSprite(ctx, POWER_SPRITES[obj.power], this.px, this.py, size)
+        const radius = size * (0.62 + Math.sin(now / 150) * 0.05)
+        this.oval('rgba(255, 255, 255, 0.35)', radius, radius)
+        this.trackSprite(POWER_SPRITES[obj.power], size)
         break
       }
       case 'hurdle': {
         this.shadow(laneX, z, 1.2)
         if (!this.project(laneX, 0.58, z)) break
-        drawSprite(ctx, 'barrier', this.px, this.py, 2.75 * this.ps)
+        this.trackSprite('barrier', 2.75 * this.ps)
         // A bouncing up arrow says "jump", like the down arrow on the duck bar
         if (z > 2 && z < 40 && this.project(laneX, 1.75 + Math.abs(Math.sin(now / 180 + obj.s)) * 0.3, z)) {
-          this.upArrow(this.px, this.py, 0.42 * this.ps)
+          if (this.track) this.track.arrow(ctx.globalAlpha, this.px, this.py, 0.42 * this.ps)
+          else paintArrow(ctx, this.px, this.py, 0.42 * this.ps)
         }
         break
       }
@@ -779,7 +848,8 @@ export class RunnerRenderer {
         if (!this.project(laneX - 1.2, BAR_HEIGHT, z)) break
         const left = this.px, top = this.py
         this.project(laneX + 1.2, 0, z)
-        ctx.drawImage(getSprite('rr-bar'), left, top, this.px - left, this.py - top)
+        if (this.track) this.track.image(getSprite('rr-bar'), ctx.globalAlpha, left, top, this.px - left, this.py - top)
+        else ctx.drawImage(getSprite('rr-bar'), left, top, this.px - left, this.py - top)
         break
       }
       case 'train':
@@ -790,37 +860,22 @@ export class RunnerRenderer {
     ctx.globalAlpha = 1
   }
 
-  private upArrow(x: number, y: number, size: number): void {
-    const ctx = this.ctx
-    ctx.beginPath()
-    ctx.moveTo(x, y - size)
-    ctx.lineTo(x + size, y)
-    ctx.lineTo(x + size * 0.42, y)
-    ctx.lineTo(x + size * 0.42, y + size * 0.8)
-    ctx.lineTo(x - size * 0.42, y + size * 0.8)
-    ctx.lineTo(x - size * 0.42, y)
-    ctx.lineTo(x - size, y)
-    ctx.closePath()
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = Math.max(2, size * 0.22)
-    ctx.strokeStyle = INK
-    ctx.stroke()
-    ctx.fillStyle = '#FFD23F'
-    ctx.fill()
-  }
-
   private shadow(x: number, z: number, halfWidth: number): void {
     if (!this.project(x, 0, z)) return
+    this.oval('rgba(70, 40, 100, 0.22)', halfWidth * this.ps, 0.25 * this.ps)
+  }
+
+  private oval(color: string, rx: number, ry: number): void {
     const ctx = this.ctx
-    ctx.fillStyle = 'rgba(70, 40, 100, 0.22)'
+    if (this.track) return this.track.oval(color, ctx.globalAlpha, this.px, this.py, rx, ry)
+    ctx.fillStyle = color
     ctx.beginPath()
-    ctx.ellipse(this.px, this.py, halfWidth * this.ps, 0.25 * this.ps, 0, 0, Math.PI * 2)
+    ctx.ellipse(this.px, this.py, rx, ry, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 
   /** One piece of a train from z0 to z1; `front` is where the whole train starts. */
   private drawTrainPiece(obj: WorldObject, z0: number, z1: number, front: number): void {
-    const ctx = this.ctx
     const look = TRAINS[obj.skin]
     const laneX = LANE_X[obj.lane]
     const x0 = laneX - TRAIN_WIDTH / 2
@@ -834,40 +889,34 @@ export class RunnerRenderer {
     for (let i = 0; i < 2; i++) {
       const sx = i === 0 ? x0 : x1
       if (i === 0 ? this.camX >= x0 : this.camX <= x1) continue
-      ctx.fillStyle = look.side
-      ctx.beginPath()
+      this.beginQuads(look.side)
       this.quad(sx, 0, z0, sx, h, z0, sx, h, zf, sx, 0, zf)
-      ctx.fill()
-      ctx.fillStyle = look.stripe
-      ctx.beginPath()
+      this.endQuads()
+      this.beginQuads(look.stripe)
       this.quad(sx, 1.2, z0, sx, 1.45, z0, sx, 1.45, zf, sx, 1.2, zf)
-      ctx.fill()
-      ctx.fillStyle = look.window
-      ctx.beginPath()
+      this.endQuads()
+      this.beginQuads(look.window)
       for (let wz = front + 1.4 + Math.max(0, Math.ceil((z0 - front - 1.4) / 3.3)) * 3.3; wz < z1 && wz < back - 1.6; wz += 3.3) {
         this.quad(sx, 1.75, wz, sx, 2.6, wz, sx, 2.6, wz + 1.9, sx, 1.75, wz + 1.9)
       }
-      ctx.fill()
-      ctx.fillStyle = 'rgba(30, 30, 60, 0.45)'
-      ctx.beginPath()
+      this.endQuads()
+      this.beginQuads('rgba(30, 30, 60, 0.45)')
       for (let gz = front + Math.max(1, Math.ceil((z0 - front) / 11)) * 11; gz < z1 && gz < back - 1; gz += 11) {
         this.quad(sx, 0.1, gz, sx, h, gz, sx, h, gz + 0.35, sx, 0.1, gz + 0.35)
       }
-      ctx.fill()
+      this.endQuads()
     }
 
     // Roof, seen when the camera is above it
     if (this.camY > h) {
-      ctx.fillStyle = look.roof
-      ctx.beginPath()
+      this.beginQuads(look.roof)
       this.quad(x0, h, z0, x1, h, z0, x1, h, zf, x0, h, zf)
-      ctx.fill()
-      ctx.fillStyle = 'rgba(30, 30, 60, 0.18)'
-      ctx.beginPath()
+      this.endQuads()
+      this.beginQuads('rgba(30, 30, 60, 0.18)')
       for (let gz = front + Math.max(1, Math.ceil((z0 - front) / 11)) * 11; gz < z1 && gz < back - 1; gz += 11) {
         this.quad(x0, h, gz, x1, h, gz, x1, h, gz + 0.35, x0, h, gz + 0.35)
       }
-      ctx.fill()
+      this.endQuads()
     }
 
     if (z0 === front) this.drawTrainFront(obj.skin, x0, x1, front)
@@ -900,7 +949,9 @@ export class RunnerRenderer {
         // Strip from the previous row to this one, a hair taller so no gaps show
         const x = (left + prevLeft) / 2
         const width = (right + prevRight) / 2 - x
-        this.ctx.drawImage(image, 0, (i - 1) * stripH, image.width, stripH, x, prevY, width, rowY - prevY + 0.5)
+        const height = rowY - prevY + 0.5
+        if (this.track) this.track.image(image, this.ctx.globalAlpha, x, prevY, width, height, false, i - 1, strips)
+        else this.ctx.drawImage(image, 0, (i - 1) * stripH, image.width, stripH, x, prevY, width, height)
       }
       prevLeft = left
       prevRight = right
@@ -910,7 +961,6 @@ export class RunnerRenderer {
 
   /** One piece of the ramp in front of a train; `front` is the front of the train. */
   private drawRampPiece(obj: WorldObject, z0: number, z1: number, front: number): void {
-    const ctx = this.ctx
     const laneX = LANE_X[obj.lane]
     const x0 = laneX - TRAIN_WIDTH / 2
     const x1 = laneX + TRAIN_WIDTH / 2
@@ -921,19 +971,16 @@ export class RunnerRenderer {
     const yf = h * (zf - start) / RAMP_LENGTH
 
     // Side triangles
-    ctx.fillStyle = '#C9CCE0'
-    ctx.beginPath()
+    this.beginQuads('#C9CCE0')
     if (this.camX < x0) this.quad(x0, 0, z0, x0, y0, z0, x0, yf, zf, x0, 0, zf)
     if (this.camX > x1) this.quad(x1, 0, z0, x1, y0, z0, x1, yf, zf, x1, 0, zf)
-    ctx.fill()
+    this.endQuads()
 
     // Sloped top with yellow treads
-    ctx.fillStyle = '#E4E6F2'
-    ctx.beginPath()
+    this.beginQuads('#E4E6F2')
     this.quad(x0, y0, z0, x1, y0, z0, x1, yf, zf, x0, yf, zf)
-    ctx.fill()
-    ctx.fillStyle = '#FFD23F'
-    ctx.beginPath()
+    this.endQuads()
+    this.beginQuads('#FFD23F')
     for (let i = 1; i < 8; i++) {
       const t0 = i / 8
       const t1 = t0 + 0.04
@@ -941,12 +988,15 @@ export class RunnerRenderer {
       if (za < z0 || za >= z1) continue
       this.quad(x0, h * t0, za, x1, h * t0, za, x1, h * t1, start + t1 * RAMP_LENGTH, x0, h * t1, start + t1 * RAMP_LENGTH)
     }
-    ctx.fill()
+    this.endQuads()
   }
 
   // ------------------------------------------------------------------ runner
 
   private drawRunner(world: RunnerWorld, input: PoseInput, now: number): void {
+    // This is the existing depth cut: nearer objects must still cover the player.
+    this.track?.submit()
+    this.track = undefined
     const ctx = this.ctx
 
     // Shadow on whatever is below, smaller when high up

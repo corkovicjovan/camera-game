@@ -158,6 +158,8 @@ export default defineConfig({
         // The precache holds the app code and changes with each deploy. The big WASM and
         // model files stay out of it, so a code update does not download them again.
         globPatterns: ['**/*.{js,css,html,wasm,webp,svg}'],
+        // The independent Metro renderer trial is not the app shell or an offline route.
+        navigateFallbackDenylist: [/^\/metro(?:\.html)?\/?(?:\?|$)/],
         // Generated art (several MB) loads when a screen needs it, see the art cache below.
         // The MediaPipe WASM, the models and the code that runs them (the MediaPipe bundle and
         // the vision worker) have caches of their own, see below.

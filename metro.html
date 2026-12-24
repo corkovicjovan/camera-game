@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Metro Dash · Renderer comparison</title>
+    <link rel="icon" href="/favicon.svg">
+    <link rel="stylesheet" href="/src/modes/runner/trial/metro.css">
+  </head>
+  <body>
+    <nav aria-label="Replay with">
+      <strong>Metro Dash</strong>
+      <a href="?renderer=canvas">Canvas 2D</a>
+      <a href="?renderer=pixi">PixiJS WebGL</a>
+      <button disabled>Play</button>
+      <output>Loading…</output>
+    </nav>
+    <main role="img" aria-label="Synthetic robot running between trains, collecting coins and jumping over a hurdle"></main>
+    <script type="module" src="/src/modes/runner/trial/metro.ts"></script>
+  </body>
+</html>
