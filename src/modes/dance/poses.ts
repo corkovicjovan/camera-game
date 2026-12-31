@@ -54,16 +54,11 @@ function pose(id: string, label: PoseKey, color: string, arms: Arms, legs?: Legs
   return { id, label, color, angles, weights, legs: legs !== undefined }
 }
 
-/**
- * The weights for a kid who plays sitting down: the arms only. The legs are free, and so is the
- * lean of the torso, since it is measured from the hips, which a chair or a table may hide.
- */
-export const SEATED_WEIGHTS = new Float32Array(PART_COUNT)
-SEATED_WEIGHTS[L_UPPER] = SEATED_WEIGHTS[R_UPPER] = ARM_WEIGHTS[0]
-SEATED_WEIGHTS[L_FORE] = SEATED_WEIGHTS[R_FORE] = ARM_WEIGHTS[1]
-
 /** The dancer between moves. Not scored. */
 export const REST = pose('rest', 'pose.rest', '#8E7CFF', [18, 22, 18, 22])
+
+/** Like REST, seated play scores arms only: no legs or lean measured from hidden hips. */
+export const SEATED_WEIGHTS = REST.weights
 
 export const POSES: Record<string, DancePose> = {}
 for (const p of [
