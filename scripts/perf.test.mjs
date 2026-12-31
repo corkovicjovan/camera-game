@@ -320,6 +320,7 @@ for (const [width, height] of [[1280, 800], [844, 390], [390, 844]]) {
           boxes.length = 0
           if (game === 'ShapeWall') {
             render.cardSize = Math.min(width * 0.28, height * 0.24)
+            render.cardX = n === 1 ? width - 14 - render.cardSize / 2 : width / 2
             render.drawCard({ phase: 'preview', phaseTime: now, previewMs: 1300,
               shape: { spec: { name: 'shape.rocket' }, angles: new Float32Array(9) },
               players: players.map(p => ({ ...p, torso: torso * height })) }, () => true)
