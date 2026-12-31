@@ -87,6 +87,8 @@ Play each game for about 1 minute at Normal, in Camera look, with Auto fit on. O
 After every game:
 
 1. From 2 m, can the kid read the score and the timer? Write the games where the kid cannot (G9).
+   - From 3 m, check Freeze Dance and Simon Says with one to four players, also seated. The call should be big for the first beat (about 0.8 s), then smaller at the top unless a head is already there. Check long moves in English and Serbian with Bigger text on. Can a child copy the coach without reading? Try Camera, Shadow and Avatar, and Calm effects.
+   - In Shape Wall check the preview and countdown with one and two players, including off-center. In Balloon Battle on a phone, lean toward the middle. No card, clock or call should hide a face. A play hint should appear at the bottom. In Funny Faces, look for the theater curtains and check that a second child can still join from either side.
 2. When the game-over panel opens, the kid keeps both hands up for 5 seconds, then puts them down. Write if a round started while the hands were up. Count the seconds from "hands down" until the ring next to "Hands up to play again" turns green (G10).
 
 ### Optional checks for fair turns and catches

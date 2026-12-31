@@ -730,7 +730,7 @@ export class DuelRenderer {
 
   private drawHud(state: DuelState, now: number): void {
     const ctx = this.ctx
-    const { width, scale } = beginHud(ctx, this.view)
+    const { width, height, scale } = beginHud(ctx, this.view)
     const badgeR = 34
     const tr = 42
     // The score badges sit right of the Back button (the right badge as far in from its edge)
@@ -773,8 +773,15 @@ export class DuelRenderer {
       if (!this.solo) drawPlayerMark(ctx, i, x + (i === 0 ? -1 : 1) * badgeR * 0.8, top + badgeR * 0.8, 12, COLORS[i], 'white')
     }
 
-    // Timer bubble under the bar; at the top in solo
-    const ty = this.solo ? 16 + tr : top + barH / 2 + 12 + tr
+    // A landscape phone has no second HUD row above the kids. Keep the clock down
+    // by the feet there, or when a head moves into its usual spot on a bigger screen.
+    const usual = this.solo ? 16 + tr : top + barH / 2 + 12 + tr
+    const crowded = height < 420 || state.players.some(({ points }) => {
+      const head = points[2]
+      return head.visible && Math.hypot(head.x - this.view.safe.left - width * scale / 2,
+        head.y - this.view.safe.top - usual * scale) < head.radius * 1.5 + tr * 1.2 * scale
+    })
+    const ty = crowded ? height - tr - 12 : usual
 
     // "Pop blue!" labels while the kids learn the game. On a narrow screen they go below the
     // timer, and one below the other when they do not fit side by side.
@@ -788,7 +795,8 @@ export class DuelRenderer {
         const x = i === 0 ? 16 : width - 16 - w
         const besideTimer = 16 + w < width / 2 - tr - 8
         const sideBySide = 16 + w < width - 16 - w - 8
-        const y = besideTimer ? top + badgeR + 14 : ty + tr + 14 + (sideBySide ? 0 : i * 48)
+        const y = crowded && besideTimer ? height - 58
+          : besideTimer ? top + badgeR + 14 : usual + tr + 14 + (sideBySide ? 0 : i * 48)
         roundRect(ctx, x, y, w, 40, 20)
         ctx.fillStyle = COLORS[i]
         ctx.fill()

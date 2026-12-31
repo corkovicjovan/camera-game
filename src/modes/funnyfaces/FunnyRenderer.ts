@@ -1,6 +1,7 @@
 import { particles } from '../../game/access'
+import { Scene } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, type Viewport } from '../../renderer/canvas'
+import { beginHud, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { PLAYER_COLORS } from '../../renderer/playerMarks'
 import { drawSprite } from '../../renderer/sprites'
@@ -41,7 +42,7 @@ export class FunnyRenderer {
   private width = 0
   private height = 0
   private view: Viewport | null = null
-  private background: HTMLCanvasElement | null = null
+  private readonly scene = new Scene('puppets-backdrop')
   private readonly particles: Particle[] = []
   private readonly clock = new FrameClock()
   /** The head of each kid on the screen, or null while out of view. */
@@ -61,7 +62,9 @@ export class FunnyRenderer {
     this.view = view
     this.width = view.width
     this.height = view.height
-    this.background = createLayer(view, paintStage, { opaque: true })
+    this.scene.setLayer(view, (ctx, w, h) => {
+      if (!this.scene.paint(ctx, 0, 0, w, h)) paintStage(ctx, w, h)
+    }, { opaque: true })
   }
 
   clear(): void {
@@ -94,7 +97,8 @@ export class FunnyRenderer {
   render(state: FunnyState, now: number): void {
     const f = this.clock.tick(now)
     const ctx = this.ctx
-    if (this.background) drawLayer(ctx, this.background, 0, 0)
+    const stage = this.scene.layer
+    if (stage) drawLayer(ctx, stage, 0, 0)
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)', { light: '#FFD9A8' })
     const two = this.heads.every((head) => head !== null)
@@ -162,24 +166,31 @@ export class FunnyRenderer {
         : state.phase === 'cheer' ? 'happy' : null
     if (face) {
       const size = Math.min(150, hud.height * 0.24)
+      // Leave the middle clear when a solo kid is copying the example there.
+      const heads = this.heads.filter(head => head !== null)
+      const fx = heads.length === 1 && hud.width > 500
+        ? hud.width * (heads[0].x < this.width * 0.6 ? 0.75 : 0.25) : hud.width / 2
       const fy = y + r + 18 + size / 2
       const pop = state.phase === 'ask' ? Math.min(1, (now - state.phaseAt) / 250) : 1
-      drawToonFace(ctx, hud.width / 2, fy, (size / 2) * (0.7 + 0.3 * pop), face, now)
+      drawToonFace(ctx, fx, fy, (size / 2) * (0.7 + 0.3 * pop), face, now)
       const text = state.phase === 'calm' ? t('calm')
         : state.phase === 'ask' ? t(state.move)
           : state.results[state.results.length - 1] ? t('great') : t('next')
       ctx.font = `800 36px ${FONT_FAMILY}`
+      const room = 2 * Math.min(fx, hud.width - fx) - 16
+      const label = ctx.measureText(text).width
+      if (label > room) ctx.font = `800 ${Math.floor(36 * room / label)}px ${FONT_FAMILY}`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      drawOutlinedText(ctx, text, hud.width / 2, fy + size / 2 + 30, 'white', 7)
+      drawOutlinedText(ctx, text, fx, fy + size / 2 + 30, 'white', 7)
       if (state.phase === 'calm') {
         // How long the calm face still lasts
         const k = Math.min(1, (now - state.phaseAt) / CALM_MS)
         const w = 160
         ctx.fillStyle = 'rgba(43, 45, 91, 0.45)'
-        ctx.fillRect(hud.width / 2 - w / 2, fy + size / 2 + 56, w, 10)
+        ctx.fillRect(fx - w / 2, fy + size / 2 + 56, w, 10)
         ctx.fillStyle = '#FFE066'
-        ctx.fillRect(hud.width / 2 - w / 2, fy + size / 2 + 56, w * (Number.isNaN(k) ? 0 : k), 10)
+        ctx.fillRect(fx - w / 2, fy + size / 2 + 56, w * (Number.isNaN(k) ? 0 : k), 10)
       }
     }
     ctx.restore()

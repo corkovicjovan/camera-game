@@ -13,6 +13,8 @@ import {
 import type { Shape } from './shapes'
 import { CLOSE, FIT, RESULT_MS, type Grade, type Player, type ShapeWallState, type Tip } from './ShapeWallState'
 import { t } from './text'
+import { LM } from '../../pose/PoseDetector'
+import { stageGap } from '../freeze/CallRenderer'
 
 export const COLORS = ['#4FA3FF', '#FF7EB6'] as const
 /** The player names as the voice says them; the screen shows playerName(). */
@@ -121,9 +123,10 @@ export class ShapeWallRenderer {
   /** The face is built from the painted foam panels, not the blocks drawn in code. */
   private facePainted = false
   private res = 1
-  /** Size of the shape card at the top during the approach, and its middle: between two players, else in the corner. */
+  /** Card size during the approach, and its position in the gap between or beside kids. */
   private cardSize = 0
   private cardX = 0
+  private cardTop = 12
   private readonly shake = new Shake()
   private readonly clock = new FrameClock()
   private readonly particles: Particle[] = []
@@ -228,12 +231,6 @@ export class ShapeWallRenderer {
       if (p.anchored) this.layoutHole(i, state.shape, p)
     }
 
-    // The card stays off the players' heads: in the corner for one player, in the middle for two
-    // (the corner then has Pink's score)
-    const pink = state.players[1]
-    const cardX = inGame(pink) || pink.played ? this.width / 2 : this.width - 14 - this.cardSize / 2
-    this.cardX = this.cardX === 0 ? cardX : this.cardX + (cardX - this.cardX) * Math.min(1, 0.15 * f)
-
     this.shake.update(now)
     ctx.save()
     ctx.translate(this.shake.x, this.shake.y)
@@ -258,7 +255,7 @@ export class ShapeWallRenderer {
     this.drawPopups(now)
     this.drawHud(state, now, inGame)
     if (playing) {
-      this.drawCard(state)
+      this.drawCard(state, inGame)
       if (state.count > 0) this.drawCount(state)
     }
   }
@@ -661,16 +658,28 @@ export class ShapeWallRenderer {
     ctx.restore()
   }
 
-  /** The shape on a card: big in the middle while the wall shows up, then small at the top. */
-  private drawCard(state: ShapeWallState): void {
+  /** Grow in a gap, not over a face. Use the same gap right through the countdown. */
+  private drawCard(state: ShapeWallState, inGame: (p: Player) => boolean): void {
     const ctx = this.ctx
     const { width, height } = this
     const shape = state.shape
-    const big = Math.min(width * 0.5, height * 0.42)
+    const heads = state.players.filter(inGame).map(p => ({
+      x: p.joints[LM.nose * 2], radius: p.torso * 0.45 + 8,
+      bottom: p.joints[LM.nose * 2 + 1] + p.torso * 0.55
+    }))
+    const two = heads.length > 1
+    const gap = stageGap(heads, 12, width - 12)
     const small = this.cardSize
+    const tight = gap.width < small + 8
+    const big = Math.min(width * (two ? 0.34 : 0.46), height * (two ? 0.32 : 0.42), tight ? width : gap.width - 8)
     let size = small
-    let x = this.cardX
-    let y = 12 + small / 2
+    this.cardX = tight ? width / 2 : gap.x
+    // Below Back and the badges in a side gap; below the faces if there's no gap at all.
+    const underBadge = gap.x - small / 2 < BACK_RIGHT + 100 || (two && gap.x + small / 2 > width - 120)
+    this.cardTop = underBadge ? Math.min(height * 0.35, 144) : 12
+    if (tight) this.cardTop = Math.max(this.cardTop, ...heads.map(head => head.bottom + 8))
+    const x = this.cardX
+    let y = this.cardTop + small / 2
     if (state.phase === 'preview') {
       const t = state.phaseTime
       const end = state.previewMs
@@ -678,9 +687,9 @@ export class ShapeWallRenderer {
       // Moves up to its small place in the last part of the preview
       const k = Math.max(0, (t - (end - 400)) / 400)
       const e = k * k * (3 - 2 * k)
-      size = (big + (small - big) * e) * pop
-      x = width / 2 + (x - width / 2) * e
-      y = height * 0.36 + (y - height * 0.36) * e
+      size = (big + (small - big) * e) * Math.min(1, pop)
+      const previewY = Math.max(height * 0.4, this.cardTop + big / 2)
+      y = previewY + (y - previewY) * e
     }
     if (size < 4) return
     ctx.save()
@@ -722,27 +731,26 @@ export class ShapeWallRenderer {
     }
     drawStickFigure(ctx, j, figure)
 
-    ctx.font = `800 ${Math.round(size * 0.13)}px ${FONT_FAMILY}`
+    const nameSize = Math.round(size * 0.14 * textScale())
+    ctx.font = `800 ${nameSize}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const name = t(shape.spec.name)
-    const nameSize = Math.round(size * 0.13)
     const nameWidth = ctx.measureText(name).width
     if (nameWidth > size * 0.9) ctx.font = `800 ${Math.floor(nameSize * size * 0.9 / nameWidth)}px ${FONT_FAMILY}`
     drawOutlinedText(ctx, name, size / 2, size * 0.86, 'white', Math.max(4, size * 0.035))
     ctx.restore()
   }
 
-  /** 3-2-1 next to the card, on the side toward the middle of the screen. */
+  /** 3-2-1 in the same gap as the card. */
   private drawCount(state: ShapeWallState): void {
     const ctx = this.ctx
     const small = this.cardSize
     const k = 1 - (((state.approachMs - state.phaseTime) / state.countStepMs) % 1)
     const grow = k < 0.25 ? 0.5 + easeOutBack(k / 0.25) * 0.5 : 1
     const fontSize = Math.round(Math.min(110, small * 0.75))
-    const side = this.cardX > this.width * 0.6 ? -1 : 1
     ctx.save()
-    ctx.translate(this.cardX + side * (small / 2 + fontSize * 0.55), 12 + small / 2)
+    ctx.translate(this.cardX, this.cardTop + small + fontSize * 0.65)
     ctx.scale(grow, grow)
     ctx.font = `900 ${fontSize}px ${FONT_FAMILY}`
     ctx.textAlign = 'center'
