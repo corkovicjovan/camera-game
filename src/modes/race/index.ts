@@ -62,7 +62,7 @@ export const soloMode: ModeDefinition = {
   create: (context) => createRace(context, true)
 }
 
-function createRace(context: ModeContext, solo: boolean): ModeInstance {
+function createRace(context: ModeContext, solo: boolean): ModeInstance & { readonly waits: boolean } {
   const { ctx, audio, body, cameraAspect } = context
   const renderer = new RaceRenderer(ctx, body, cameraAspect, solo)
   const racers = solo ? 1 : 2
@@ -142,6 +142,11 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
 
     activePlayers() {
       return state.activePlayers
+    },
+
+    // Don't let an empty picture stop the shell while the result is due.
+    get waits() {
+      return !solo && state.hasFinisher
     },
 
     onPose({ players, timestamp }) {

@@ -24,8 +24,9 @@ export type Phase = 'wait' | 'count' | 'throw' | 'reveal' | 'over'
 export const BEATS_PER_COUNT = 4
 /** The wait shows the hands at least this long before a new count. */
 export const WAIT_MIN_MS = 700
-/** A brief dropout delays Shoot; a longer one requires both hands to get ready again. */
-const PAIR_GRACE_MS = 180
+/** At 5 hand frames/s a missed frame puts 400 ms between pairs. Pause the beat on a miss,
+ *  but allow the same two hands to return on the next frame, with a little scheduling slack. */
+const PAIR_GRACE_MS = 450
 /** Without the hands this long in the wait, the game asks for them. */
 export const NO_HAND_MS = 1500
 /** The throws and who won show this long. */

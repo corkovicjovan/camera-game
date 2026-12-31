@@ -66,8 +66,8 @@ test('Bowling: the waiting kid cannot run the aim clock, nor can a silent camera
   assert.equal(releases[0][2], true)
 })
 
-test('Bowling: the returning bowler has a new neutral spot, standing or seated', () => {
-  for (const seated of [false, true]) {
+test('Bowling: aim straight through the walk back, then aim from the settled spot', () => {
+  for (const seated of [false, true]) for (const home of [0.5, 0.3]) {
     const { game } = bowling()
     game.reset(1, seated)
     const bowler = kid()
@@ -85,13 +85,39 @@ test('Bowling: the returning bowler has a new neutral spot, standing or seated',
     pose(0.2, 2066)
     assert.equal(game.aimX, 0)
     assert.equal(game.phaseTime, 66)
-    pose(0.25, 2099)
-    assert.ok(game.aimX > 0)
-    game.setPeople([null, kid()], 1, 2132, 33)
-    game.update(33)
-    pose(0.65, 2165)
+    let now = 2066
+    for (const edge of [0.2, 0.8]) {
+      if (edge === 0.8) {
+        game.setPeople([null, kid()], 1, now += 33, 33)
+        game.update(33)
+      }
+      for (let i = 0; i <= 20; i++) {
+        pose(edge + (home - edge) * i / 20, now += 33)
+        assert.equal(game.aimX, 0)
+      }
+      for (let i = 0; i < 18; i++) pose(home, now += 33)
+      assert.ok(Math.abs(game.players[0].homeX - home) < 0.01)
+      assert.ok(Math.abs(game.aimX) < 0.01)
+      pose(home + 0.05, now += 33)
+      assert.ok(game.aimX > 0)
+    }
+  }
+})
+
+test('Bowling: a restless returning kid can still roll straight', () => {
+  const { game, releases } = bowling()
+  const bowler = kid()
+  game.setPeople([bowler, null], 1, 100, 100)
+  game.update(100)
+  game.update(2000)
+  for (let i = 0; i < 210 && !releases.length; i++) {
+    bowler.bounds.rawCenterX = i % 2 ? 0.4 : 0.5
+    game.setPeople([bowler, null], 1, 2200 + i * 100, 100)
+    game.update(100)
     assert.equal(game.aimX, 0)
   }
+  assert.equal(releases.length, 1)
+  assert.equal(releases[0][2], true)
 })
 
 test('Bowling: only an explicit skip advances an absent turn and keeps pins already earned', () => {
@@ -301,7 +327,7 @@ test('Sprint: across frames the tie boundary is strict and a winner is announced
   }
 })
 
-test('Sprint: the finisher may leave and a pause does not use up the second runner’s time', () => {
+test('Sprint: the finisher may leave and the other runner can finish', () => {
   const { state, finishes } = race()
   state.runners[0].distance = 99.99
   state.update(100, 100)
@@ -312,12 +338,53 @@ test('Sprint: the finisher may leave and a pause does not use up the second runn
     state.update(100, now)
   }
   assert.equal(state.clock - before, 3100)
-  assert.equal(state.isDone(40000), false)
-  state.runners[1].seenAt = 40000
+  assert.equal(state.isDone(3200), false)
   state.runners[1].distance = 99.99
   state.runners[1].speed = 4
-  state.update(50, 40000)
+  state.update(50, 3250)
   assert.deepEqual(finishes, [[0, 1], [1, 2]])
+})
+
+test('Sprint: twelve seconds after the first crossing even if the race clock stops', () => {
+  for (const lateFinish of [false, true]) {
+    const { state } = race()
+    state.runners[0].distance = 99.99
+    state.update(20, 20)
+    const deadline = 12020
+    // No poses for either lane. The deadline includes the tie window, not just time after the call.
+    for (let now = 40; now < deadline; now += 20) {
+      if (lateFinish && now >= 11500) {
+        const pink = state.runners[1]
+        pink.seenAt = now
+        if (now === 11520) {
+          pink.distance = 99.999
+          pink.speed = 4
+        }
+      }
+      state.update(20, now)
+      assert.equal(state.isDone(now), false)
+    }
+    assert.equal(state.activePlayers.length, lateFinish ? 0 : 1)
+    assert.ok(state.clock < 2000)
+    assert.equal(state.isDone(deadline), true)
+    state.reset(1)
+    assert.equal(state.isDone(deadline), false)
+  }
+})
+
+test('Sprint: a finished runner stays centred in the lane without making more moves', () => {
+  const { state, finishes } = race()
+  const blue = state.runners[0]
+  blue.distance = 99.99
+  state.update(100, 100)
+  const person = kid()
+  for (const lm of person.landmarks) lm.x = 0.18
+  state.setPeople([person, null], 200)
+  state.track(500)
+  assert.ok(Math.abs(blue.drawX - 0.18) < 0.001)
+  assert.equal(blue.calibrated, false)
+  assert.deepEqual(state.activePlayers, [1])
+  assert.deepEqual(finishes, [[0, 1]])
 })
 
 test('Dance: the knee prompt needs sustained loss and a leg move and then stays quiet', async () => {
@@ -337,7 +404,7 @@ test('Dance: the knee prompt needs sustained loss and a leg move and then stays 
 
 // Punch the four zone centres in order, without dodging. The robot still moves its guard.
 // Count active fight seconds, excluding entrances and knockout animations. No device timings.
-function fight(level, hz, seed) {
+function fight(level, hz, seed, missEvery = 0) {
   Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const input = { shownLean: 0, punches: [], step() {}, take() { return this.punches.length } }
   const game = new BoxingState(input, { shake() {}, sounds: new Proxy({}, { get: () => () => {} }) })
@@ -349,24 +416,24 @@ function fight(level, hz, seed) {
     input.punches.length = 0
     if (t * hz >= (n + 1) * 1000) {
       const z = n++ % 4
-      input.punches.push({ x: game.ox + game.size * ZONE_X[z], y: game.oy + game.size * ZONE_Y[z] })
+      if (!missEvery || n % missEvery) input.punches.push({ x: game.ox + game.size * ZONE_X[z], y: game.oy + game.size * ZONE_Y[z] })
     }
-    if (game.update(10, t)) return game.elapsed / 1000
+    if (game.update(10, t)) return { seconds: game.elapsed / 1000, won: game.kos === 3 }
   }
   assert.fail('fight did not finish')
 }
 
-test('Boxing: a regular puncher gets a fight, and a slow Easy player still has time', (t) => {
+test('Boxing: slow punches can earn all three stars, even with some misses on Easy', (t) => {
   const random = Math.random
   t.after(() => { Math.random = random })
-  const times = [0, 1, 2].map((level) => [1, 2, 4].map((hz) => {
-    const rounds = Array.from({ length: 11 }, (_, i) => fight(level, hz, i + 1))
-    return rounds.sort((a, b) => a - b)[5]
-  }))
-  t.diagnostic(`median active seconds (1, 2, 4 punches/s): ${JSON.stringify(times)}`)
-  assert.ok(times[0][0] < 75 && times[0][1] >= 20)
-  assert.ok(times[1][1] >= 40 && times[1][1] < 75)
-  assert.ok(times[2][2] >= 30)
+  const results = [[0, 0.75, 0], [0, 0.75, 8], [1, 1, 0]].map(([level, hz, miss]) => {
+    const rounds = Array.from({ length: 100 }, (_, i) => fight(level, hz, i + 1, miss))
+    const wins = rounds.filter((r) => r.won).length
+    const median = rounds.sort((a, b) => a.seconds - b.seconds)[49].seconds
+    t.diagnostic(`level ${level}, ${hz} punches/s, ${miss ? 'miss every ' + miss : 'no misses'}: ${wins}/100 champions, ${median} active seconds`)
+    return wins
+  })
+  assert.ok(results[0] >= 95 && results[1] >= 90 && results[2] >= 80)
 })
 
 test('Stars: pause time does not eat a timed power-up', () => {

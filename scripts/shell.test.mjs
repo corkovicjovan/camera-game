@@ -166,6 +166,17 @@ async function start(id, { game = {}, width = 1280, height = 800, aspect = 4 / 3
   return run
 }
 
+test('Sprint asks a missing racer to come back, not to take a turn', async () => {
+  const blue = kid({ x: 0.3, size: 0.6 })
+  const pink = kid({ id: 2, x: 0.7, size: 0.6 })
+  const run = await start('race', { game: { activePlayers: () => [1] } })
+  run.play([blue, pink])
+  run.said.length = 0
+  run.watch([blue], 5000)
+  assert.ok(!run.said.some(({ text }) => text.includes('your turn')))
+  assert.ok(run.said.some(({ text }) => text.startsWith('Come back!')))
+})
+
 // ---- The start
 
 test('a kid alone starts soon', async () => {

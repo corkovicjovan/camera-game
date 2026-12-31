@@ -197,7 +197,7 @@ test('Duel: no count on a single id, a held track, the centre line or two left h
   state.update(20)
   assert.equal(state.phase, 'count')
   // Not even a new hand on the correct half can replace Pink during the count.
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 25; i++) {
     state.onDuelHands([blue, hand(3, 0.8)])
     state.update(20)
   }
@@ -208,6 +208,45 @@ test('Duel: no count on a single id, a held track, the centre line or two left h
 function hand(id, x, score = 0.9, gesture = 'None') {
   return { id, score, gesture, landmarks: Array.from({ length: 21 }, () => ({ x })) }
 }
+
+test('Duel: slow hands and occasional misses still allow a full minute of throws', (t) => {
+  const hands = [hand(1, 0.25, 1, GESTURE.rock), hand(2, 0.75, 1, GESTURE.rock)]
+  const rates = [[5, 0], [10, 0], [10, 0.08]].map(([hz, miss]) => {
+    let throws = 0
+    for (let seed = 1; seed <= 50; seed++) {
+      let n = seed
+      const seen = () => (n = n * 16807 % 2147483647) / 2147483647 >= miss
+      const { state } = match({ solo: false })
+      for (let ms = 0; ms < 60000; ms += 20) {
+        if (ms % (1000 / hz) === 0) state.onDuelHands(hands.filter(seen))
+        state.update(20)
+      }
+      throws += state.ties // same throw on both sides keeps the match going
+    }
+    return throws / 50
+  })
+  t.diagnostic(`throws/min (5 Hz, 10 Hz, 10 Hz with 8% misses per hand): ${rates.join(', ')}`)
+  assert.ok(rates[0] >= 9 && rates[1] >= 9 && rates[2] >= 7)
+})
+
+test('Duel: a hand leaving or a stopped stream cancels the count before Shoot', () => {
+  const blue = hand(1, 0.25)
+  const pink = hand(2, 0.75)
+  for (const rest of [null, [blue], [blue, hand(3, 0.35)]]) {
+    const { state, log } = match({ solo: false })
+    for (let i = 0; i < 10; i++) {
+      state.onDuelHands([blue, pink])
+      state.update(100)
+    }
+    assert.equal(state.phase, 'count')
+    for (let i = 0; i < 30; i++) {
+      if (rest) state.onDuelHands(rest)
+      state.update(100)
+    }
+    assert.equal(state.phase, 'wait')
+    assert.ok(!log.includes('beat 3'))
+  }
+})
 
 test('Duel: second hands cannot steal a throw; a reset or a new wait clears picks', () => {
   const { state } = match({ solo: false })
