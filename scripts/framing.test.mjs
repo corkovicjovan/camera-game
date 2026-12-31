@@ -117,12 +117,12 @@ function fresh() {
   return framing
 }
 
-test('the lock leaves room: a kid who takes a third of the way to the camera keeps the head in the view', () => {
+test('the lock leaves room: a kid who then looks 1.6 times as big keeps the head in the view', () => {
   const framing = fresh()
   watch(framing, [kid({ size: 0.5 })], 3000)
   assert.ok(framing.settled && framing.view.zoom > 1, `zoom ${framing.view.zoom}`)
   framing.lock()
-  const [nose] = through(kid({ size: 0.72 }), framing.crop)
+  const [nose] = through(kid({ size: 0.8 }), framing.crop)
   assert.ok(nose.y > 0.03, `nose at ${nose.y}`)
 })
 
