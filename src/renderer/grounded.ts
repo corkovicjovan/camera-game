@@ -1,5 +1,5 @@
 import { LM, MIN_VISIBILITY, type Landmark } from '../pose/PoseDetector'
-import { avatarAspect } from './avatar'
+import { avatarAspect, avatarSole } from './avatar'
 import type { BodyLayers } from './body'
 import { displayMode, drawPlayer } from './player'
 
@@ -36,29 +36,32 @@ export function contactShadow(ctx: CanvasRenderingContext2D, x: number, y: numbe
   ctx.restore()
 }
 
-interface Footing { y: number; seen: number; contact: number }
+interface Footing { y: number; span: number; seen: number; contact: number }
 const floors = new WeakMap<HTMLCanvasElement, Map<number, Footing>>()
 
-/** Remember the standing sole in camera coordinates, independently of draw order and zoom.
- * Ignore a lift for the duration of a jump. A sustained step away resets the contact height. */
-function standingFloor(canvas: HTMLCanvasElement, id: number, sole: number, now: number): number {
+/** Walking away shrinks the ankle-to-nose span; jumping mostly translates it. About 60%
+ * of a change in that span falls below the picture centre. Project the ground, not the
+ * raised feet, until landing. This also follows a jump that lands farther back. */
+function standingFloor(canvas: HTMLCanvasElement, id: number, sole: number, span: number, now: number): number {
   let kids = floors.get(canvas)
   if (!kids) floors.set(canvas, kids = new Map())
   for (const [key, foot] of kids) if (now - foot.seen > 1000 || now < foot.seen) kids.delete(key)
   let foot = kids.get(id)
   if (!foot) {
-    foot = { y: sole, seen: now, contact: now }
+    foot = { y: sole, span, seen: now, contact: now }
     kids.set(id, foot)
   } else if (now > foot.seen) {
     const delta = sole - foot.y
-    if (delta >= -0.025 || now - foot.contact > 900) {
-      // Track small changes smoothly. Catch a lower landing without a floating shadow.
-      foot.y += delta * (delta > 0.025 ? 1 : Math.min(1, (now - foot.seen) / 150))
-      if (delta >= -0.025) foot.contact = now
+    const receding = Math.max(0, foot.span - span) * 0.6
+    if (delta + receding >= -0.025 || now - foot.contact > 900) {
+      const k = Math.min(1, (now - foot.seen) / (receding > 0.005 || delta > 0.025 ? 65 : 150))
+      foot.y += delta * k
+      foot.span += (span - foot.span) * k
+      foot.contact = now
     }
     foot.seen = now
   }
-  return foot.y
+  return Math.min(foot.y, Math.max(sole, foot.y - Math.max(0, foot.span - span) * 0.6))
 }
 
 export function floorShadows(
@@ -71,7 +74,7 @@ export function floorShadows(
   // Cover-fit can crop feet even when they are inside the camera picture.
   const m = ctx.getTransform()
   const visible = (p: Landmark): boolean => {
-    if (!(p.visibility >= MIN_VISIBILITY && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) return false
+    if (!(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) return false
     const x = centerX + (p.x - 0.5) * width, y = top + p.y * height
     const u = m.a * x + m.c * y + m.e, v = m.b * x + m.d * y + m.f
     return u >= 0 && u <= ctx.canvas.width && v >= 0 && v <= ctx.canvas.height
@@ -80,16 +83,25 @@ export function floorShadows(
   for (let i = 0; i < players.length; i++) {
     if (scene.slot !== undefined && scene.slot !== i) continue
     const p = players[i]
-    if (!p || (frame.maskIds && !frame.maskIds.includes(p.id ?? -1))) continue
+    if (!p) continue
     const lm = p.rawLandmarks ?? p.landmarks
     const a = lm[LM.leftAnkle], b = lm[LM.rightAnkle]
     if (!visible(a) || !visible(b)) continue
+    const id = p.id ?? i
     const x = centerX + ((a.x + b.x) / 2 - 0.5) * width
-    const feet = Math.max(a.y, b.y) + 0.02
+    const ankle = Math.max(a.y, b.y)
+    const feet = (displayMode() === 'avatar' ? avatarSole(p.id ?? -1 - i) : undefined) ?? ankle + 0.02
     const sole = top + feet * height
-    const floor = scene.floor === 'standing'
-      ? top + standingFloor(layers.bodyCanvas, p.id ?? i, feet, frame.timestamp) * height
-      : Math.max(sole, scene.floor)
+    const missed = frame.maskIds && !frame.maskIds.includes(id)
+    let floor: number
+    if (missed || Math.min(a.visibility, b.visibility) < MIN_VISIBILITY) {
+      // Bridge one weak frame of an otherwise visible, held player, not cropped feet.
+      const last = floors.get(layers.bodyCanvas)?.get(id)
+      if (!last || !(frame.timestamp - last.seen <= 120)) continue
+      floor = top + last.y * height
+    } else if (scene.floor === 'standing') {
+      floor = top + standingFloor(layers.bodyCanvas, id, feet, ankle - lm[LM.nose].y, frame.timestamp) * height
+    } else floor = Math.max(sole, scene.floor)
     const air = Math.min(1, Math.max(0, (floor - sole) / (height * 0.26)))
     const radius = Math.min(height * 0.27, Math.abs(a.x - b.x) * width * 0.5 + height * 0.11)
     contactShadow(ctx, x, floor, radius * (1 - 0.45 * air), 1 - 0.8 * air)
