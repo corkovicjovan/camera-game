@@ -1,3 +1,6 @@
+import type { Landmark } from '../pose/PoseDetector'
+import { torso } from './edgeHints.ts'
+
 /*
  * Before a round: when it may start (StartWait), and which outline of the find guide belongs to
  * which kid (matchSpots). The module reads no browser API, so `node --test` can test it.
@@ -11,9 +14,12 @@ export const FRIEND_WAIT_MS = 2000
  */
 export const START_MAX_MS = 6000
 
+/** A torso under this share of the biggest one is somebody in the background; a 3-year-old beside a tall adult has about 0.53. */
+const BACKGROUND = 0.45
+
 /** One pose frame while the game looks for the players. */
 export interface StartFrame {
-  /** Kids in the picture, the fewest that the round needs, and the most that it takes. */
+  /** Kids in the picture (kidsFound), the fewest that the round needs, and the most that it takes. */
   readonly found: number
   readonly players: number
   readonly places: number
@@ -45,6 +51,16 @@ export class StartWait {
     if (now - this.since >= START_MAX_MS) return true
     return settled && (found >= places || now - this.newAt >= FRIEND_WAIT_MS)
   }
+}
+
+/**
+ * The kids in the picture for the wait: a small figure in the background does not make it longer,
+ * unless the round needs that player.
+ */
+export function kidsFound(people: readonly ({ readonly landmarks: readonly Landmark[] } | null)[], players: number): number {
+  const sizes = people.flatMap((person) => (person ? [torso(person.landmarks)] : []))
+  const biggest = Math.max(0, ...sizes)
+  return Math.max(sizes.filter((size) => size >= biggest * BACKGROUND).length, Math.min(sizes.length, players))
 }
 
 /** How many outlines the find guide draws: every place of the round, or one per kid and an empty one for a friend. */

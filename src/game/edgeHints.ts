@@ -65,7 +65,7 @@ function center(lm: readonly Landmark[]): number {
 }
 
 /** Shoulder middle to hip middle, in view heights. */
-function torso(lm: readonly Landmark[]): number {
+export function torso(lm: readonly Landmark[]): number {
   return Math.abs(lm[L_HIP].y + lm[R_HIP].y - lm[L_SHOULDER].y - lm[R_SHOULDER].y) / 2
 }
 

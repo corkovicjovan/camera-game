@@ -206,66 +206,17 @@ test('a friend who comes during the wait is in the round, and gets in during the
   assert.deepEqual(run.poses.at(-1), [1, 2, 3, null])
 })
 
-// ---- Who gets a place
-
-test('a small figure in the background is no friend: no wait, no place, and a nearer kid gets in', async () => {
-  const run = await start('goalie')
+test('a small figure in the background does not make the wait longer', async () => {
   const near = kid({ x: 0.4 })
-  const far = kid({ id: 9, x: 0.8, size: 0.3, up: 0.3 })
-  // The figure shows up late and would start the wait again
-  assert.ok(run.watch((t) => (t > 1500 ? [near, far] : [near]), 10_000, () => run.stage === 'countdown') <= 2600)
-  run.watch([near, far], 4000)
-  assert.deepEqual(run.poses.at(-1), [1, null])
-  run.watch([near, far, kid({ id: 2, x: 0.7, size: 0.9 })], 1000)
-  assert.deepEqual(run.poses.at(-1), [1, 2])
-})
-
-test('a figure in the background gets no place while the kid in front is lost for a short time', async () => {
-  const run = await start('goalie')
-  const front = kid({ x: 0.35 })
-  const figure = kid({ id: 9, x: 0.8, size: 0.32, up: 0.3 })
-  run.play([front, figure])
-  for (const lost of [500, 3500]) {
-    run.watch([figure], lost)
-    // The tracker may give the kid a new number
-    const back = kid({ id: 10 + lost, x: 0.35 })
-    run.watch([back, figure], 500)
-    assert.deepEqual(run.poses.at(-1), [back.id, null], `lost for ${lost} ms`)
+  for (const id of ['goalie', 'freeze']) {
+    const run = await start(id)
+    const far = kid({ id: 9, x: 0.8, size: 0.3, up: 0.3 })
+    assert.ok(run.watch((t) => (t > 1500 ? [near, far] : [near]), 10_000, () => run.stage === 'countdown') <= 2600, id)
   }
-  run.watch([kid({ id: 3510, x: 0.35 }), figure, kid({ id: 2, x: 0.7, size: 0.9 })], 500)
-  assert.deepEqual(run.poses.at(-1), [3510, 2])
-})
-
-test('a figure that got a place while the kid was long away gives it to a nearer kid', async () => {
-  const run = await start('goalie')
-  const figure = kid({ id: 9, x: 0.8, size: 0.32, up: 0.3 })
-  run.play([kid({ x: 0.35 }), figure])
-  run.watch([figure], 14_000)
-  assert.ok(run.poses.at(-1).includes(9), 'nobody else is there')
-  run.watch([kid({ id: 2, x: 0.35 }), figure, kid({ id: 3, x: 0.7, size: 0.9 })], 500)
-  assert.deepEqual([...run.poses.at(-1)].sort(), [2, 3])
-  // A kid who only walked back keeps the place
-  const walked = await start('goalie')
-  walked.play([kid({ x: 0.3 }), kid({ id: 2, x: 0.7 })])
-  walked.watch([kid({ x: 0.3 }), kid({ id: 2, x: 0.7, size: 0.35 }), kid({ id: 3, x: 0.5 })], 1000)
-  assert.deepEqual(walked.poses.at(-1), [1, 2])
-})
-
-test('a 3-year-old beside an adult at the same distance is a player', async () => {
-  // 0.96 m beside 1.80 m; the torso of a small child is a bit longer for the height
-  const adult = kid({ x: 0.3 })
-  const child = kid({ id: 2, x: 0.6, size: 0.53 })
-  const run = await start('goalie')
-  run.play([adult, child])
-  assert.deepEqual(run.poses.at(-1), [1, 2])
-  // Also when the child comes in the round, and in a game for exactly two
-  const later = await start('goalie')
-  later.play([adult])
-  later.watch([adult, child], 1000)
-  assert.deepEqual(later.poses.at(-1), [1, 2])
-  const duel = await start('duel')
-  duel.play([adult, child])
-  assert.deepEqual(duel.poses.at(-1), [1, 2])
+  // A 3-year-old who comes to an adult at the same distance is a friend
+  const run = await start('freeze')
+  const child = kid({ id: 2, x: 0.7, size: 0.53 })
+  assert.ok(run.watch((t) => (t > 1500 ? [near, child] : [near]), 10_000, () => run.stage === 'countdown') >= 3500)
 })
 
 test('a game for exactly two starts with a second kid who stands far back', async () => {

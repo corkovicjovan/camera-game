@@ -26,14 +26,6 @@ const PREDICT_MS = 700
  * (camera widths) to where a missing player stood takes that place; anyone else joins anew.
  */
 const REJOIN_DISTANCE = 0.25
-/**
- * Where friends can join, a figure with a torso under this share of the biggest one does not take a
- * free place: somebody in the background. At the same distance the torso of a 3-year-old is about
- * 0.53 of the torso of a tall adult.
- */
-const BACKGROUND = 0.45
-/** The size of a player who is away counts for that comparison this long. */
-const AWAY_MS = 10_000
 
 interface Place {
   /** Tracker id of the person in this place, -1 for none. */
@@ -44,10 +36,6 @@ interface Place {
   x: number
   velocity: number
   at: number
-  /** Torso when last in the frame; kept while the player is away. */
-  size: number
-  /** A figure in the background has this place, while a kid of the round is away; a nearer kid gets it. */
-  guest: boolean
 }
 
 /** Middle of the shoulders and hips, in camera widths. */
@@ -66,20 +54,17 @@ export class PlayerSlots {
   /** The person in each place, null while that player is out of view. Rewritten by every update. */
   readonly players: (TrackedPerson | null)[] = []
   private places: Place[] = []
-  /** Players that the round needs; the other places are for friends. */
-  private needed = 0
   private locked = false
   /** When each tracker id was first seen. */
   private readonly firstSeen = new Map<number, number>()
   private readonly candidates: TrackedPerson[] = []
 
-  /** Forgets everybody: `count` places, numbered again from where people stand; the round needs `needed` of them. */
-  reset(count: number, needed = count): void {
+  /** Forgets everybody: `count` places, numbered again from where people stand. */
+  reset(count: number): void {
     this.locked = false
-    this.needed = needed
     this.players.length = count
     this.players.fill(null)
-    this.places = Array.from({ length: count }, () => ({ id: -1, used: false, x: NaN, velocity: 0, at: -Infinity, size: 0, guest: false }))
+    this.places = Array.from({ length: count }, () => ({ id: -1, used: false, x: NaN, velocity: 0, at: -Infinity }))
     this.firstSeen.clear()
   }
 
@@ -105,35 +90,9 @@ export class PlayerSlots {
     for (const person of people) {
       if (person.id !== undefined && !this.firstSeen.has(person.id)) this.firstSeen.set(person.id, now)
     }
-    const near = this.withoutBackground(people, now)
-    if (this.locked) this.follow(near, now)
-    else this.number(near, now)
+    if (this.locked) this.follow(people, now)
+    else this.number(people, now)
     return this.players
-  }
-
-  /** Friends can join: the game has more places than the round needs. */
-  private get open(): boolean {
-    return this.needed < this.places.length
-  }
-
-  /** The biggest torso of the players of this round, also of those who are away at most `ms`. */
-  private front(now: number, ms = Infinity): number {
-    let size = 0
-    for (const p of this.places) if (p.used && !p.guest && now - p.at < ms) size = Math.max(size, p.size)
-    return size
-  }
-
-  /**
-   * The people without small figures in the background: small beside the biggest person, or beside a
-   * player of this round who is away for a short time. Always with who has a place in the round;
-   * before the round, and in a game without places for friends, never fewer than the round needs.
-   */
-  private withoutBackground(people: readonly TrackedPerson[], now: number): readonly TrackedPerson[] {
-    const sizes = people.map(torsoSize).sort((a, b) => b - a)
-    const joining = this.locked && this.open
-    const biggest = Math.max(sizes[0] ?? 0, joining ? this.front(now, AWAY_MS) : 0)
-    const smallest = Math.min(biggest * BACKGROUND, joining ? Infinity : sizes[this.needed - 1] ?? 0)
-    return people.filter((person) => torsoSize(person) >= smallest || (this.locked && this.places.some((p) => p.id === person.id)))
   }
 
   /** Before the round: the people nearest the camera, left to right. */
@@ -171,12 +130,6 @@ export class PlayerSlots {
       } else {
         candidates.push(person)
       }
-    }
-    // A nearer kid gets the place of a figure in the background
-    for (let i = 0; i < this.places.length; i++) {
-      if (!this.places[i].guest) continue
-      const k = candidates.findIndex((c) => torsoSize(c) * BACKGROUND > this.places[i].size)
-      if (k >= 0) this.take(i, candidates.splice(k, 1)[0], now)
     }
     if (candidates.length === 0) return
 
@@ -245,7 +198,6 @@ export class PlayerSlots {
 
   private take(i: number, person: TrackedPerson, now: number): void {
     const place = this.places[i]
-    place.guest = this.open && torsoSize(person) < this.front(now) * BACKGROUND
     place.id = person.id ?? -1
     place.used = true
     // A new body: its speed starts from rest
@@ -260,7 +212,5 @@ export class PlayerSlots {
     place.velocity = Number.isNaN(place.x) || dt <= 0 || dt > PREDICT_MS ? 0 : place.velocity * 0.5 + ((center - place.x) / dt) * 0.5
     place.x = center
     place.at = now
-    place.size = torsoSize(person)
-    if (place.guest && place.size >= this.front(now) * BACKGROUND) place.guest = false
   }
 }

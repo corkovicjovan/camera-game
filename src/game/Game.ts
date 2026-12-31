@@ -32,7 +32,7 @@ import {
 import { edgeHint, HintTimer, type EdgeHint, type ShownHint } from './edgeHints'
 import { drawFindGuide } from './FindGuide'
 import { fitPanel } from './fitPanel'
-import { outlineCount, StartWait } from './friends'
+import { kidsFound, outlineCount, StartWait } from './friends'
 import { HandsFree } from './HandsFree'
 import { drawHintArrow } from './hintArrow'
 import { PersistenceManager } from './PersistenceManager'
@@ -1327,7 +1327,7 @@ export class Game {
     this.speakFirst(run, () => this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }))
     this.rememberGame(id)
 
-    this.slots.reset(people, this.mode.players)
+    this.slots.reset(people)
     // A game for one body: the camera may know the player and pick the profile
     this.look = people > 0 && this.mode.players === 1 ? new ShapeLook() : null
     const again = (): void => {
@@ -1504,7 +1504,7 @@ export class Game {
       const free = !this.introPending && !this.tutorialOpen
       const frames = framing.settled && !this.look?.waiting(now)
       if (handsOnly ? !seen || !free
-        : !this.startWait.update({ found: this.slots.filled, players: this.mode.players, places: this.places, free, settled: frames }, now)) return
+        : !this.startWait.update({ found: kidsFound(players, this.mode.players), players: this.mode.players, places: this.places, free, settled: frames }, now)) return
       if (this.needCalibration) this.startCalibration()
       else this.startCountdown(now)
     }
