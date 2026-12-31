@@ -2,7 +2,7 @@ import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { drawGroundedPlayer } from '../../renderer/grounded'
 import { Scene } from '../../game/art'
-import { BACK_BOTTOM, BACK_RIGHT, beginHud, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, type Viewport } from '../../renderer/canvas'
+import { beginHud, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, type Viewport } from '../../renderer/canvas'
 import { calm, particles, textScale } from '../../game/access'
 import { drawPlayerMark, PLAYER_COLORS } from '../../renderer/playerMarks'
 import { drawSprite } from '../../renderer/sprites'
@@ -12,6 +12,7 @@ import { playerName } from '../../i18n'
 import { FIGURES, MOVE_IDS, MOVES, type MoveId } from './moves'
 import { LIVES, ROUNDS, SPEED_EVERY, type Player, type SimonState } from './SimonState'
 import { t } from './text'
+import { callRow, headBox, stageGap, type Head } from '../freeze/CallRenderer'
 
 /**
  * English player names for the voice, in the order of the player numbers. Purple and Yellow
@@ -140,6 +141,8 @@ export class SimonRenderer {
     const r = this.rect
     const background = this.scene.layer
     if (background) drawLayer(ctx, background, -MARGIN, -MARGIN)
+    const heads = state.players.filter(p => state.present(p, now)).map(p => headBox(p, r))
+    this.drawCoach(state, now, heads)
     drawGroundedPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GLOW, { light: '#DE9EFF', floor: 'standing' })
     // A player with a tick glows green: their part of the picture again, with a green glow
     for (const p of state.players) {
@@ -155,11 +158,11 @@ export class SimonRenderer {
       ctx.restore()
     }
     this.drawParticles(f)
-    const top = this.drawCards(state, now)
+    this.drawCards(state, now)
+    const top = this.drawCall(state, now, heads)
     for (const p of state.players) {
       if (state.present(p, now)) this.drawMarks(state, p, now, f, top)
     }
-    this.drawCall(state, now, top)
     this.drawRound(state)
     if (debug) this.drawDebug(state, now)
   }
@@ -189,13 +192,12 @@ export class SimonRenderer {
   }
 
   /**
-   * One card per player in a row at the top: shape and name (with friends), hearts and the
-   * right moves. The row shrinks to fit, right of the Back button, or below it on a narrow
-   * screen. Returns the bottom of the cards on screen.
+   * One card per player just above the round number: shape and name (with friends), hearts
+   * and the right moves. Leave the top row for the move.
    */
-  private drawCards(state: SimonState, now: number): number {
+  private drawCards(state: SimonState, now: number): void {
     const players = state.players
-    if (players.length === 0) return this.view.safe.top + BACK_BOTTOM
+    if (players.length === 0) return
     const ctx = this.ctx
     const hearts = state.tuning.loseHearts ? LIVES : 0
     const heart = CARD_HEART
@@ -212,12 +214,9 @@ export class SimonRenderer {
     })
     const total = widths.reduce((sum, w) => sum + w + gap, -gap)
     const hud = beginHud(ctx, this.view)
-    const backRight = BACK_RIGHT / hud.scale
-    const below = hud.compact || hud.width - backRight - 12 < total * 0.7
-    const room = below ? hud.width - 24 : hud.width - backRight - 12
-    const scale = Math.min(1, room / total)
-    const left = below ? (hud.width - total * scale) / 2 : backRight + (room - total * scale) / 2
-    const y = below ? BACK_BOTTOM / hud.scale + 6 : 10
+    const scale = Math.min(1, (hud.width - 24) / total)
+    const left = (hud.width - total * scale) / 2
+    const y = hud.height - 64 / hud.scale - h * scale
     ctx.translate(left, y)
     ctx.scale(scale, scale)
     let x = 0
@@ -257,7 +256,6 @@ export class SimonRenderer {
     ctx.globalAlpha = 1
     ctx.restore()
     ctx.textBaseline = 'alphabetic'
-    return this.view.safe.top + (y + (h + 12) * scale) * hud.scale
   }
 
   /**
@@ -277,12 +275,19 @@ export class SimonRenderer {
     mark.y += (head.y - mark.y) * k
     const ts = textScale()
     const size = Math.max(34, Math.min(70, p.torso * this.rect.height * 0.5)) * ts
-    let y = Math.max(minY + size * 0.6, mark.y - size * 0.6)
+    const above = Math.min(head.y, mark.y) - size - (state.solo ? 0 : 30 * ts + 10)
+    const start = above >= minY ? above : Math.max(minY, head.y + p.torso * this.rect.height)
+    const y = start + size * 0.5
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const out = p.lives === 0
 
-    if (!state.solo) {
+    // On a short screen the name is already on the score card immediately below.
+    // Keep the shape inside the hold ring instead of drawing a second pill on the card.
+    const compact = start + size + 4 + 30 * ts > this.height - this.view.safe.bottom - 64 - 60 * ts
+    if (!state.solo && compact && !out && p.mark === 'none') {
+      drawPlayerMark(ctx, p.slot, mark.x, y, size * 0.2, PLAYER_COLORS[p.slot], INK)
+    } else if (!state.solo && !compact) {
       // A pill with the shape and the name, so the markers do not rely on color
       ctx.font = `800 ${Math.round(MARK_SIZE * ts)}px ${FONT_FAMILY}`
       const name = playerName(p.slot)
@@ -290,14 +295,13 @@ export class SimonRenderer {
       const markW = h * 0.7
       const w = ctx.measureText(name).width + 24 + markW
       const x = Math.max(8, Math.min(this.width - w - 8, mark.x - w / 2))
-      const top = Math.max(minY + size + 8, mark.y - h - 6)
+      const top = start + size + 4
       ctx.fillStyle = out ? OUT_GREY : PLAYER_COLORS[p.slot]
       ctx.beginPath()
       ctx.roundRect(x, top, w, h, h / 2)
       ctx.fill()
       drawPlayerMark(ctx, p.slot, x + 12 + markW * 0.4, top + h / 2, h * 0.3, 'white', INK)
       drawOutlinedText(ctx, name, x + (w + markW) / 2, top + h / 2 + 1, 'white', 5)
-      y = top - size * 0.6
     }
 
     const grow = Math.min(1, (now - p.markAt) / 300)
@@ -347,44 +351,41 @@ export class SimonRenderer {
     ctx.textBaseline = 'alphabetic'
   }
 
-  /**
-   * Under the cards: "Simon says:" and the move, with the coach figure that shows it and a bar
-   * of the time left. After the move: how it went.
-   */
-  private drawCall(state: SimonState, now: number, top: number): void {
-    if (state.phase === 'wait') return
+  /** Stand in the space between players, behind their arms even if they reach across. */
+  private drawCoach(state: SimonState, now: number, heads: Head[]): void {
+    if (state.phase !== 'move' && state.phase !== 'result') return
+    const gap = stageGap(heads, 8, this.width - 8)
+    const group = heads.length > 2
+    const figure = Math.min(this.height * (group ? 0.33 : 0.46), Math.max(gap.width, this.height * 0.24))
+    const x = Math.max(figure / 2, Math.min(this.width - figure / 2, gap.x))
+    const hop = FIGURES[state.move].hop && !calm() ? Math.abs(Math.sin(now / 200)) * figure * 0.15 : 0
+    const floor = Math.min(this.height * (group ? 0.67 : 0.8), this.height - 118 - this.view.safe.bottom)
+    layoutFigure(this.joints, FIGURE_ANGLES.get(state.move)!, figure, x, floor - hop)
+    drawDancer(this.ctx, this.joints, figure, state.simon ? SIMON_SHIRT : TRICK_SHIRT)
+  }
+
+  /** The move, the time left and then how it went. Keep the coach bigger than the words. */
+  private drawCall(state: SimonState, now: number, heads: Head[]): number {
+    if (state.phase === 'wait') return 0
     const ctx = this.ctx
-    const { width } = this
     const ts = textScale()
-    const size = Math.round(Math.min(width * 0.065, 60) * ts)
-    const figure = Math.min(this.height * 0.2, 150)
+    const prefix = state.phase === 'move' && state.simon ? t('simonSays').toUpperCase() + ' ' : ''
+    const faster = state.phase === 'result' && state.round % SPEED_EVERY === 0 && state.round < ROUNDS
+    const stacked = prefix !== '' && this.width < 600
+    const { x: cx, width: textWidth, top, size } = callRow(this.view, heads, now - state.phaseStart,
+      Math.min(this.height * 0.1, 54) * ts, Math.min(this.height * 0.065, 36) * ts, stacked ? 2.3 : faster ? 2 : 1.3)
+    const y = top + size * (stacked ? 1.62 : 0.62)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-
-    // The coach figure in the top right, under the cards
-    const fx = width - figure * 0.5 - 16 - this.view.safe.right
-    const hop = FIGURES[state.move].hop && !calm() ? Math.abs(Math.sin(now / 200)) * figure * 0.15 : 0
-    const shown = state.phase === 'move' || state.phase === 'result'
-    if (shown) {
-      layoutFigure(this.joints, FIGURE_ANGLES.get(state.move)!, figure / 1.25, fx, top + figure + 8 - hop)
-      drawDancer(ctx, this.joints, figure / 1.25, state.simon ? SIMON_SHIRT : TRICK_SHIRT)
-    }
-
-    const textWidth = width - figure - 48
-    const cx = textWidth / 2 + 16
-    let y = top + size * 0.6
     if (state.phase === 'move') {
       const grow = calm() ? 1 : Math.max(0, easeOutBack(Math.min(1, (now - state.phaseStart) / 300)))
-      if (state.simon) {
-        ctx.font = `900 ${Math.round(size * 0.7)}px ${FONT_FAMILY}`
-        drawOutlinedText(ctx, t('simonSays').toUpperCase(), cx, y, YELLOW, 8)
-        y += size * 0.85
-      }
+      const move = t(`move.${state.move}`)
       ctx.save()
       ctx.translate(cx, y)
       ctx.scale(grow, grow)
-      fitFont(ctx, t(`move.${state.move}`), size, textWidth)
-      drawOutlinedText(ctx, t(`move.${state.move}`), 0, 0, 'white', 10)
+      fitFont(ctx, stacked ? move : prefix + move, size, textWidth / 1.1)
+      if (prefix) drawOutlinedText(ctx, prefix, stacked ? 0 : -ctx.measureText(move).width / 2, stacked ? -size : 0, YELLOW, 7)
+      drawOutlinedText(ctx, move, stacked ? 0 : ctx.measureText(prefix).width / 2, 0, 'white', 7)
       ctx.restore()
       // The bar of the time left
       const left = Math.max(0, Math.min(1, (state.phaseEnd - now) / (state.phaseEnd - state.phaseStart)))
@@ -393,11 +394,11 @@ export class SimonRenderer {
       const by = y + size * 0.65
       ctx.fillStyle = 'rgba(43, 45, 91, 0.6)'
       ctx.beginPath()
-      ctx.roundRect(bx - 4, by - 4, barW + 8, 22, 11)
+      ctx.roundRect(bx - 3, by - 3, barW + 6, 15, 8)
       ctx.fill()
       ctx.fillStyle = state.simon ? YELLOW : '#B8C2D8'
       ctx.beginPath()
-      ctx.roundRect(bx, by, Math.max(14, barW * left), 14, 7)
+      ctx.roundRect(bx, by, Math.max(9, barW * left), 9, 5)
       ctx.fill()
     } else {
       const line = resultLine(state)
@@ -410,12 +411,13 @@ export class SimonRenderer {
         drawOutlinedText(ctx, line, 0, 0, state.lastWrong.length > 0 ? OOPS : GREEN, 10)
         ctx.restore()
       }
-      if (state.phase === 'result' && state.round % SPEED_EVERY === 0 && state.round < ROUNDS) {
+      if (faster) {
         ctx.font = `900 ${Math.round(size * 0.7)}px ${FONT_FAMILY}`
         drawOutlinedText(ctx, t('faster').toUpperCase(), cx, y + size, YELLOW, 8)
       }
     }
     ctx.textBaseline = 'alphabetic'
+    return y + size * (faster ? 1.5 : 0.65) + 15
   }
 
   /** "Move 3 of 20" at the bottom, between the Back and the sound buttons. */

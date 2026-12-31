@@ -261,6 +261,11 @@ const playerSpy = {
   }
 }
 const games = await bundle('draw-games', `
+  export { FreezeRenderer } from './src/modes/freeze/FreezeRenderer.ts'
+  export { SimonRenderer } from './src/modes/simon/SimonRenderer.ts'
+  export { ShapeWallRenderer } from './src/modes/shapewall/ShapeWallRenderer.ts'
+  export { settings } from './src/game/settings.ts'
+  export { setLang } from './src/i18n/index.ts'
   export { DuelState } from './src/modes/duel/DuelState.ts'
   export { DuelRenderer } from './src/modes/duel/DuelRenderer.ts'
   export { VolleyState } from './src/modes/volley/VolleyState.ts'
@@ -269,6 +274,90 @@ const games = await bundle('draw-games', `
   export { GoalieRenderer } from './src/modes/goalie/GoalieRenderer.ts'
   export { BowlingRenderer } from './src/modes/bowling/BowlingRenderer.ts'
   export { RunnerRenderer } from './src/modes/runner/RunnerRenderer.ts'`, [playerSpy])
+
+// Record the actual boxes of words, cards and the coach's head, hands and feet in CSS pixels.
+function layoutCanvas(width, height) {
+  const boxes = [], stack = []
+  let x = 0, y = 0, scale = 1
+  const ctx = Object.assign(fakeCanvas().getContext(), {
+    boxes, player() {}, beginPath() {}, fill() {}, stroke() {}, strokeText() {}, moveTo() {}, lineTo() {}, ellipse() {},
+    save() { stack.push([x, y, scale]) }, restore() { [x, y, scale] = stack.pop() },
+    translate(a, b) { x += a * scale; y += b * scale }, scale(s) { scale *= s },
+    measureText(text) { return { width: text.length * parseFloat(this.font.split(' ')[1]) * 0.55 } },
+    fillText(text, a, b) {
+      const w = this.measureText(text).width, h = parseFloat(this.font.split(' ')[1])
+      this.roundRect(a - (this.textAlign === 'left' ? 0 : w / 2), b - h / 2, w, h, 0, 'text')
+    },
+    arc(a, b, r) { this.roundRect(a - r, b - r, r * 2, r * 2, 0, 'circle') },
+    roundRect(a, b, w, h, _, kind = 'card') {
+      boxes.push({ kind, left: x + a * scale, right: x + (a + w) * scale, top: y + b * scale, bottom: y + (b + h) * scale })
+    }
+  })
+  const view = { width, height, safe: { left: 0, right: 0, top: 0, bottom: 0 } }
+  return Class => Object.assign(Object.create(Class.prototype), {
+    ctx, width, height, view, cameraAspect: () => width / height, body: { bodyCanvas: ctx.canvas }, scene: {},
+    clock: { tick: () => 1 }, shake: { x: 0, y: 0, update() {} }, joints: new Float32Array(32), cardJoints: new Float32Array(32),
+    drawLights() {}, drawParticles() {}, drawFlash() {}, drawMarks() {}, drawPopups() {}, drawRound() {}, drawCards: () => 70
+  })
+}
+
+for (const [width, height] of [[1280, 800], [844, 390], [390, 844]]) {
+  for (const game of ['Freeze', 'Simon', 'ShapeWall']) test(`${game}: faces clear at ${width}×${height}`, () => {
+    const render = layoutCanvas(width, height)(games[game + 'Renderer'])
+    const boxes = render.ctx.boxes
+    for (const lang of ['en', 'sr']) {
+      games.setLang(lang)
+      games.settings.set({ bigText: lang === 'sr' })
+      for (let n = 1; n <= (game === 'ShapeWall' ? 2 : 4); n++) {
+        const torso = Math.min(0.25, width / (n * height))
+        const players = Array.from({ length: n }, (_, i) => {
+          const x = (i + 0.5) / n
+          return { head: { x, y: 0.24 - torso * 0.45 }, torso, joints: [x * width, height * 0.24] }
+        })
+        const state = { players, present: () => true, phaseStart: 0, phaseEnd: 4000, judgeFrom: 300, simon: true, move: 'victory' }
+        let firstSize
+        for (const now of [500, 1100]) {
+          boxes.length = 0
+          if (game === 'ShapeWall') {
+            render.cardSize = Math.min(width * 0.28, height * 0.24)
+            render.cardX = n === 1 ? width - 14 - render.cardSize / 2 : width / 2
+            render.drawCard({ phase: 'preview', phaseTime: now, previewMs: 1300,
+              shape: { spec: { name: 'shape.rocket' }, angles: new Float32Array(9) },
+              players: players.map(p => ({ ...p, torso: torso * height })) }, () => true)
+          } else {
+            state.phase = game === 'Simon' ? 'move' : 'freeze'
+            render.render(state, now, game === 'Simon' ? false : -1, false)
+          }
+          const word = boxes.find(b => b.kind === 'text')
+          assert.ok(word)
+          if (now === 500) firstSize = word.bottom - word.top
+          else if (width === 1280 && game !== 'ShapeWall') assert.ok(word.bottom - word.top < firstSize, 'smaller after the first beat')
+          if (game === 'Simon' && width > height && n <= 2) {
+            const figure = boxes.filter(b => b.kind === 'circle')
+            assert.ok(Math.max(...figure.map(b => b.bottom)) - Math.min(...figure.map(b => b.top)) >= height * 0.4)
+          }
+          const r = torso * height * 0.32
+          for (const p of players) for (const b of boxes) {
+            const [x, y] = p.joints
+            assert.ok(b.right <= x - r || b.left >= x + r || b.bottom <= y - r || b.top >= y + r,
+              `${lang}, ${n} kids, ${now}ms: ${JSON.stringify(b)} at ${x},${y}`)
+          }
+        }
+      }
+    }
+    games.setLang('en')
+    games.settings.set({ bigText: false })
+  })
+}
+
+test('Balloon Battle: the phone clock clears a head near the middle', () => {
+  const r = layoutCanvas(844, 390)(games.DuelRenderer)
+  r.drawTug = () => {}
+  r.count = 0 // only the clock
+  const head = { visible: true, x: 422, y: 142, radius: 38 }
+  r.drawHud({ players: [{ points: [null, null, head] }], clock: 9000, roundMs: 45000 }, 0)
+  assert.ok(r.ctx.boxes[0].top > head.y + head.radius)
+})
 
 for (const game of ['Duel', 'Volley']) {
   for (const replay of [false, true]) test(`${game}: masks match the rings after ${replay ? 'swapping before Play again' : 'a sustained side change'}`, () => {

@@ -2,13 +2,14 @@ import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { drawGroundedPlayer } from '../../renderer/grounded'
 import { Scene } from '../../game/art'
-import { BACK_BOTTOM, BACK_RIGHT, beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
+import { beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { calm, flashAlpha, particles, textScale } from '../../game/access'
 import { drawPlayerMark, PLAYER_COLORS } from '../../renderer/playerMarks'
 import { drawSprite } from '../../renderer/sprites'
 import { LAZY_MS, LIVES, ROUNDS, type FreezeState, type Player } from './FreezeState'
 import { playerName } from '../../i18n'
 import { t } from './text'
+import { callRow, headBox } from './CallRenderer'
 
 export const COLORS = PLAYER_COLORS
 /**
@@ -30,8 +31,6 @@ const MARK_FOLLOW = 0.35
 /** Size of the hearts on the player cards, and the card and marker text. */
 const CARD_HEART = 30
 const CARD_FONT = `800 24px ${FONT_FAMILY}`
-/** The player cards go right of the Back button while they keep this share of their size; smaller, they go below it. */
-const MIN_RIGHT_OF_BACK = 0.7
 /** Size of the name markers over the heads, before "Bigger text". */
 const MARK_SIZE = 20
 
@@ -232,12 +231,12 @@ export class FreezeRenderer {
       ctx.globalAlpha = 1
     }
     this.drawFlash(now)
-    const rowBottom = this.drawCards(state, now)
+    this.drawCards(state, now)
+    const rowBottom = this.drawBanner(state, now, beatIndex, beatPulse)
     for (const p of state.players) {
       if (state.present(p, now)) this.drawMarks(state, p, now, f, rowBottom)
     }
     if (debug) this.drawDebug(state, now)
-    this.drawBanner(state, now, beatIndex, beatPulse, rowBottom)
     this.drawRound(state)
     this.drawPopups(now)
   }
@@ -319,15 +318,13 @@ export class FreezeRenderer {
   }
 
   /**
-   * One card per player in a row at the top: name, hearts and points in the player's color,
+   * One card per player just above the round number: name, hearts and points in the player's color,
    * and during a freeze a shake meter that fills while the player moves. A narrow screen (a
-   * phone held upright) has no room for big cards in one row: the cards go in more rows below
-   * Back, as many as keep them biggest. Returns the bottom of the cards.
+   * phone held upright) has no room for big cards in one row: use more rows there.
    */
-  private drawCards(state: FreezeState, now: number): number {
-    let top = 10
+  private drawCards(state: FreezeState, now: number): void {
     const players = state.players
-    if (players.length === 0) return top
+    if (players.length === 0) return
     const ctx = this.ctx
     const heart = CARD_HEART
     const pad = heart * 0.35
@@ -351,11 +348,8 @@ export class FreezeRenderer {
     let perRow = players.length
     let scale = Math.min(1, (hud.width - 24) / total)
     let left = hud.width / 2 - (total * scale) / 2
-    // Clear of the Back button: right of it while the cards stay big enough, else below it
-    const backRight = BACK_RIGHT / hud.scale
-    if (hud.compact) {
+    if (hud.width < hud.height) {
       // Fewer cards per row while that makes them bigger; the widest row sets the size
-      top = BACK_BOTTOM / hud.scale + 6
       for (let n = players.length - 1; n >= 1; n--) {
         let widest = 0
         for (let from = 0; from < players.length; from += n) widest = Math.max(widest, rowWidth(widths, from, from + n, gap))
@@ -365,19 +359,12 @@ export class FreezeRenderer {
           perRow = n
         }
       }
-    } else if (left < backRight) {
-      const room = hud.width - backRight - 12
-      if (room / total >= MIN_RIGHT_OF_BACK) {
-        scale = Math.min(1, room / total)
-        left = backRight + (room - total * scale) / 2
-      } else {
-        top = BACK_BOTTOM / hud.scale + 6
-      }
     }
     const judging = state.phase === 'freeze' && now >= state.judgeFrom
     // One row: the shake meter under the cards; more rows: the next row below it
     const rowH = h + 20
     const rows = Math.ceil(players.length / perRow)
+    const top = hud.height - 64 / hud.scale - rows * rowH * scale
     let x = 0
     players.forEach((p, i) => {
       if (i % perRow === 0) {
@@ -434,7 +421,6 @@ export class FreezeRenderer {
     ctx.restore()
     ctx.restore()
     ctx.textBaseline = 'alphabetic'
-    return this.view.safe.top + (top + ((rows - 1) * rowH + h + 16) * scale) * hud.scale
   }
 
   /**
@@ -458,8 +444,13 @@ export class FreezeRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
 
-    if (!state.solo) {
-      // A pill with the name and a little point down to the head, kept under the cards
+    const reminder = (state.phase === 'freeze' || state.phase === 'result') && p.caught ||
+      state.phase === 'dance' && p.lazyMs >= LAZY_MS && !out
+    if (!state.solo && (reminder || this.height < 500)) {
+      // Keep the shape but not a second copy of the name on the reminder or score.
+      drawPlayerMark(ctx, p.slot, mark.x, head.y + torsoPx * 0.93, Math.min(16, torsoPx * 0.1), COLORS[p.slot], INK)
+    } else if (!state.solo) {
+      // A pill over the hair if there is room, otherwise on the shirt,
       // with the player's shape before the name, so the markers do not rely on color
       const ts = textScale()
       ctx.font = `800 ${Math.round(MARK_SIZE * ts)}px ${FONT_FAMILY}`
@@ -468,7 +459,8 @@ export class FreezeRenderer {
       const markW = h * 0.7
       const w = ctx.measureText(name).width + 24 + markW
       const x = Math.max(8, Math.min(this.width - w - 8, mark.x - w / 2))
-      const y = Math.max(minY, mark.y - h - 10)
+      const above = Math.min(mark.y, head.y) - h - 10
+      const y = above >= minY ? above : Math.max(minY, head.y + torsoPx)
       ctx.fillStyle = out ? OUT_GREY : COLORS[p.slot]
       ctx.beginPath()
       ctx.roundRect(x, y, w, h, h / 2)
@@ -505,19 +497,23 @@ export class FreezeRenderer {
     ctx.textBaseline = 'alphabetic'
   }
 
-  /** Under the cards: "DANCE!" on the beat, "FREEZE!" with the time left, or who moved. */
-  private drawBanner(state: FreezeState, now: number, beatIndex: number, pulse: number, top: number): void {
+  /** "DANCE!" on the beat, "FREEZE!" with the time left, or who moved. */
+  private drawBanner(state: FreezeState, now: number, beatIndex: number, pulse: number): number {
+    if (state.phase === 'wait') return 0
     const ctx = this.ctx
-    const { width } = this
+    const heads = state.players.filter(p => state.present(p, now)).map(p => headBox(p, this.rect))
+    const ts = textScale()
+    const { x: cx, width, top, size: target } = callRow(this.view, heads, now - state.phaseStart,
+      Math.min(this.height * 0.11, 84) * ts, Math.min(this.height * 0.065, 42) * ts, 1.3)
+    const size = Math.floor(Math.min(target, width / 5.4))
+    const y = top + size * 0.68
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     if (state.phase === 'dance') {
-      const size = Math.round(Math.min(width * 0.09, 84))
-      const y = top + size * 0.55
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
       const text = t('dance').toUpperCase()
       const total = ctx.measureText(text).width
-      let x = width / 2 - total / 2
+      let x = cx - total / 2
       ctx.textAlign = 'left'
       for (let i = 0; i < text.length; i++) {
         const letter = text[i]
@@ -530,10 +526,8 @@ export class FreezeRenderer {
     } else if (state.phase === 'freeze') {
       const grow = Math.min(1, (now - state.phaseStart) / 300)
       const scale = Math.max(0, easeOutBack(grow))
-      const size = Math.round(Math.min(width * 0.12, 110))
-      const y = top + size * 0.55
       ctx.save()
-      ctx.translate(width / 2, y)
+      ctx.translate(cx, y)
       ctx.scale(scale, scale)
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
       drawOutlinedText(ctx, t('freeze').toUpperCase(), 0, 0, '#E3F9FF', 12)
@@ -541,35 +535,33 @@ export class FreezeRenderer {
       // The ice bar melts away as the freeze runs out
       const left = Math.max(0, Math.min(1, (state.phaseEnd - now) / (state.phaseEnd - state.judgeFrom)))
       const barW = Math.min(width * 0.4, 420)
-      const bx = width / 2 - barW / 2
+      const bx = cx - barW / 2
       const by = y + size * 0.6
       ctx.fillStyle = 'rgba(43, 45, 91, 0.6)'
       ctx.beginPath()
-      ctx.roundRect(bx - 4, by - 4, barW + 8, 26, 13)
+      ctx.roundRect(bx - 3, by - 3, barW + 6, 15, 8)
       ctx.fill()
       ctx.fillStyle = ICE
       ctx.beginPath()
-      ctx.roundRect(bx, by, Math.max(18, barW * left), 18, 9)
+      ctx.roundRect(bx, by, Math.max(9, barW * left), 9, 5)
       ctx.fill()
     } else if (state.phase === 'result' || state.phase === 'over') {
-      let size = Math.round(Math.min(width * 0.075, 70) * textScale())
-      const y = top + size * 0.6
       ctx.font = `900 ${size}px ${FONT_FAMILY}`
       // A long line ("Blue and Pink moved!") shrinks to fit the screen
       const lineWidth = ctx.measureText(resultLine(state)).width
       if (lineWidth > width - 32) {
-        size = Math.floor(size * (width - 32) / lineWidth)
-        ctx.font = `900 ${size}px ${FONT_FAMILY}`
+        ctx.font = `900 ${Math.floor(size * (width - 32) / lineWidth)}px ${FONT_FAMILY}`
       }
       const t = Math.min(1, (now - state.phaseStart) / 300)
       ctx.save()
-      ctx.translate(width / 2, y)
+      ctx.translate(cx, y)
       const scale = Math.max(0, easeOutBack(t))
       ctx.scale(scale, scale)
       drawOutlinedText(ctx, resultLine(state), 0, 0, state.lastCaught.length > 0 ? '#FF9A9A' : ICE, 10)
       ctx.restore()
     }
     ctx.textBaseline = 'alphabetic'
+    return y + size * 0.6 + (state.phase === 'freeze' ? 15 : 4)
   }
 
   /** "Round 3 of 10" at the bottom, between the Back and the sound buttons. */
