@@ -54,7 +54,7 @@ export interface PlayerState {
 
 export interface GameConfig {
   spawnInterval: number      // ms between spawns
-  fallSpeed: number          // base pixels per frame
+  fallSpeed: number          // base pixels per 60 Hz frame at 720p
   objectSize: number         // base size in pixels
   goodObjectChance: number   // 0-1 probability of good objects
   canvasWidth: number

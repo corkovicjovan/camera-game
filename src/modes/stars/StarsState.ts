@@ -2,6 +2,9 @@ import type { FallingObject, GameConfig, ObjectType, Particle, PlayerState, Powe
 import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import { particles } from '../../game/access'
+import { aimHitPoints, easeHitPoints, newHitPoints } from '../../game/hitPoints'
+import { segmentDistanceSq } from '../../game/math'
+import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { LEVELS, type Tuning } from './levels'
 
 /** Length of a Star Rush round. */
@@ -17,13 +20,29 @@ export const CATCH_ZONE_BOTTOM = 1.5
 const DEFAULT_TORSO = 0.25
 const MIN_TORSO = 0.08
 const MAX_TORSO = 0.5
+/** Keep the old 720p pace on every screen, including the random extra speed. */
+const REFERENCE_HEIGHT = 720
+/** No invisible catches or sweeping hits across a gap in the camera stream. */
+const LOST_MS = 350
+
+/** A star takes about 11% of the screen height; keep six lanes on narrow phones. */
+function objectSize(width: number, height: number): number {
+  return Math.min(height * 0.11, width / 6)
+}
+
+export const POWER_UP_DURATIONS: Record<PowerUpType, number> = {
+  magnet: 8000,
+  shield: Infinity, // Single use
+  slowmo: 5000,
+  double: 10000
+}
 
 export interface UpdateResult {
   caught: FallingObject[]
   missed: FallingObject[]
   /** The multiple of 10 the score just reached or passed (a milestone and a level up); 0 when none. */
   milestone: number
-  powerUpCollected: PowerUpType | null
+  powerUpCollected: PowerUpObject | null
   shieldBlocked: boolean
   /** True when a timed round has run out. */
   ended: boolean
@@ -44,6 +63,8 @@ export class GameState {
     headY: 0.4,
     torso: DEFAULT_TORSO
   }
+  readonly points = newHitPoints()
+  private seenAt = -Infinity
   objects: FallingObject[] = []
   powerUpObjects: PowerUpObject[] = []
   particles: Particle[] = []
@@ -69,14 +90,6 @@ export class GameState {
   private readonly POWERUP_CHANCE = 0.05 // 5% chance per spawn
   private readonly POWERUP_GUARANTEE_INTERVAL = 30000 // Guaranteed every 30 seconds
 
-  // Power-up durations (ms)
-  private readonly POWERUP_DURATIONS: Record<PowerUpType, number> = {
-    magnet: 8000,
-    shield: Infinity, // Single use
-    slowmo: 5000,
-    double: 10000
-  }
-
   /**
    * `roundMs`: length of a timed round; null for the endless game, which the player leaves
    * with the back button.
@@ -85,7 +98,7 @@ export class GameState {
     this.config = {
       spawnInterval: this.tuning.spawnMs,
       fallSpeed: this.tuning.fallSpeed,
-      objectSize: 70,
+      objectSize: objectSize(canvasWidth, canvasHeight),
       goodObjectChance: this.tuning.goodChance,
       canvasWidth,
       canvasHeight
@@ -98,13 +111,40 @@ export class GameState {
   }
 
   updateDimensions(width: number, height: number): void {
-    this.config.canvasWidth = width
-    this.config.canvasHeight = height
-    this.config.objectSize = Math.min(70, width / 6)
+    const size = objectSize(width, height)
+    const old = this.config
+    if (old.canvasWidth && old.canvasHeight) {
+      for (const obj of [...this.objects, ...this.powerUpObjects]) {
+        obj.x *= width / old.canvasWidth
+        obj.y *= height / old.canvasHeight
+        obj.size *= size / old.objectSize
+      }
+    }
+    Object.assign(this.config, { canvasWidth: width, canvasHeight: height, objectSize: size })
+    for (const pt of this.points) pt.visible = pt.targetVisible = false
   }
 
-  /** All values 0-1 of the view; `torso` is the shoulder to hip height, the body size. */
-  setPlayerPosition(x: number, leftEdge: number, rightEdge: number, headY: number, torso: number): void {
+  /** The layer is drawn at screen height, shifted so the body centre lands at x (also seated). */
+  setPose(person: TrackedPerson, x: number, aspect: number, now: number): void {
+    const { bounds, landmarks: lm } = person
+    const { canvasWidth, canvasHeight } = this.config
+    const width = aspect * canvasHeight
+    const left = x * canvasWidth - bounds.centerX * width
+    const torso = (lm[LM.leftHip].y + lm[LM.rightHip].y - lm[LM.leftShoulder].y - lm[LM.rightShoulder].y) / 2
+    if (now - this.seenAt >= LOST_MS) {
+      for (const pt of this.points) pt.visible = false
+    }
+    this.setPlayerPosition(x, (left + bounds.leftEdge * width) / canvasWidth,
+      (left + bounds.rightEdge * width) / canvasWidth, bounds.headY, torso, now)
+    // Extra hand reach on Easy must not enlarge the head hit by a cloud.
+    const radius = this.tuning.handRadius * canvasHeight
+    aimHitPoints(this.points, person, { x: left, y: 0, width, height: canvasHeight }, radius,
+      { lift: 0, size: 0.045 / this.tuning.handRadius })
+  }
+
+  /** Values are 0-1 of the view. Omit the timestamp for a stationary simulator target. */
+  setPlayerPosition(x: number, leftEdge: number, rightEdge: number, headY: number, torso: number, now = Infinity): void {
+    this.seenAt = now
     this.player.x = x
     this.player.leftEdge = leftEdge
     this.player.rightEdge = rightEdge
@@ -113,31 +153,54 @@ export class GameState {
     this.player.torso = Number.isFinite(torso) ? Math.max(MIN_TORSO, Math.min(MAX_TORSO, torso)) : DEFAULT_TORSO
   }
 
-  update(deltaTime: number, currentTime: number): UpdateResult {
+  /** Good things can touch either hand. Hazards never hit a hand or spend its shield. */
+  private touches(obj: FallingObject): boolean {
+    const { canvasWidth, canvasHeight } = this.config
+    const { headY, torso, leftEdge, rightEdge } = this.player
+    for (let i = obj.isGood ? 0 : 2; i < this.points.length; i++) {
+      const pt = this.points[i]
+      if (!pt.visible) continue
+      const reach = pt.radius + obj.size / 2
+      if (segmentDistanceSq(obj.x, obj.y, pt.lastX, pt.lastY, pt.x, pt.y) > reach * reach) continue
+      // The flash, particles and points appear at the catching hand, not the edge of the star.
+      if (obj.isGood) {
+        obj.x = pt.x
+        obj.y = pt.y
+      }
+      return true
+    }
+    const extra = obj.isGood ? this.tuning.catchReach : 0
+    return obj.y >= (headY + torso * CATCH_ZONE_TOP) * canvasHeight &&
+      obj.y < (headY + torso * CATCH_ZONE_BOTTOM) * canvasHeight &&
+      obj.x + obj.size / 2 > (leftEdge - extra) * canvasWidth && obj.x - obj.size / 2 < (rightEdge + extra) * canvasWidth
+  }
+
+  update(deltaTime: number, now: number): UpdateResult {
     // Tuning values below are "per 60 Hz frame"; f scales them to the real frame time
     const f = deltaTime / FRAME_MS
     const caught: FallingObject[] = []
     const missed: FallingObject[] = []
-    let powerUpCollected: PowerUpType | null = null
     let shieldBlocked = false
     this.elapsed += deltaTime
+    const present = now - this.seenAt < LOST_MS
+    easeHitPoints(this.points, deltaTime, present)
 
     // Spawn new objects
-    if (currentTime - this.lastSpawnTime > this.config.spawnInterval) {
+    if (this.elapsed - this.lastSpawnTime >= this.config.spawnInterval) {
       this.spawnObject()
-      this.lastSpawnTime = currentTime
+      this.lastSpawnTime = this.elapsed
 
-      // Check for power-up spawn (5% chance per spawn, or guaranteed every 30s)
-      const timeSinceLastPowerUp = currentTime - this.lastPowerUpSpawnTime
-      if (Math.random() < this.POWERUP_CHANCE || timeSinceLastPowerUp > this.POWERUP_GUARANTEE_INTERVAL) {
+      // Only play time counts toward the guarantee, never the menu or a pause.
+      const timeSinceLastPowerUp = this.elapsed - this.lastPowerUpSpawnTime
+      if (Math.random() < this.POWERUP_CHANCE || timeSinceLastPowerUp >= this.POWERUP_GUARANTEE_INTERVAL) {
         this.spawnPowerUp()
-        this.lastPowerUpSpawnTime = currentTime
+        this.lastPowerUpSpawnTime = this.elapsed
       }
     }
 
     // Check power-up expiry
     if (this.activePowerUp.active && this.activePowerUp.type !== 'shield') {
-      if (currentTime > this.activePowerUp.endTime) {
+      if (this.elapsed >= this.activePowerUp.endTime) {
         this.activePowerUp = { type: null, endTime: 0, active: false }
       }
     }
@@ -145,17 +208,11 @@ export class GameState {
     // Update falling objects - use active flag for pooling
     const canvasWidth = this.config.canvasWidth
     const canvasHeight = this.config.canvasHeight
-    const screenBottom = canvasHeight + 50
-    const playerLeft = this.player.leftEdge - this.tuning.catchReach
-    const playerRight = this.player.rightEdge + this.tuning.catchReach
-
-    // Body collision: from the forehead down to the hips (headY is the top of the head)
-    const { headY, torso } = this.player
-    const collisionZoneTop = (headY + torso * CATCH_ZONE_TOP) * canvasHeight
-    const collisionZoneBottom = (headY + torso * CATCH_ZONE_BOTTOM) * canvasHeight
+    const screenBottom = canvasHeight + this.config.objectSize
 
     // Apply slow-mo effect
     const speedMultiplier = this.activePowerUp.type === 'slowmo' ? 0.5 : 1
+    const fallStep = speedMultiplier * f * canvasHeight / REFERENCE_HEIGHT
     const magnetPull = 1 - Math.pow(0.95, f)
 
     for (let i = 0; i < this.objects.length; i++) {
@@ -169,7 +226,7 @@ export class GameState {
         obj.x += dx * magnetPull
       }
 
-      obj.y += obj.speed * speedMultiplier * f
+      obj.y += obj.speed * fallStep
       obj.rotation += 0.02 * f
 
       // Deactivate if off screen
@@ -182,53 +239,30 @@ export class GameState {
         continue
       }
 
-      // Deactivate caught objects after they pass off screen
-      if (obj.caught && obj.y > canvasHeight + 50) {
-        obj.active = false
-        continue
-      }
-
-      // Check collision at head level (not after passing)
-      if (!obj.caught && obj.y >= collisionZoneTop && obj.y < collisionZoneBottom) {
-        // Convert object X to normalized (0-1) position
-        const objNormX = obj.x / canvasWidth
-        const objHalfWidth = (obj.size / 2) / canvasWidth
-
-        // Check collision with player body (overlap check)
-        const objLeft = objNormX - objHalfWidth
-        const objRight = objNormX + objHalfWidth
-
-        if (objRight > playerLeft && objLeft < playerRight) {
-          obj.caught = true
-          if (obj.isGood) {
-            // Apply double points if active
-            const points = this.activePowerUp.type === 'double' ? 2 : 1
-            this.score += points
-            this.combo++
-            if (this.combo > this.maxCombo) {
-              this.maxCombo = this.combo
-            }
-            caught.push(obj)
-            this.spawnCatchParticles(obj)
-            this.spawnScorePopup(obj, points)
-          } else {
-            // Hit a bad object
-            if (this.activePowerUp.type === 'shield') {
-              // Shield blocks the hit
-              this.activePowerUp = { type: null, endTime: 0, active: false }
-              shieldBlocked = true
-            } else {
-              // Break combo
-              this.combo = 0
-              missed.push(obj)
-            }
-          }
-        }
+      if (!present || obj.caught || !this.touches(obj)) continue
+      obj.caught = true
+      if (obj.isGood) {
+        const points = this.activePowerUp.type === 'double' ? 2 : 1
+        this.score += points
+        this.combo++
+        this.maxCombo = Math.max(this.combo, this.maxCombo)
+        caught.push(obj)
+        this.spawnCatchParticles(obj)
+        this.spawnScorePopup(obj, points)
+      } else if (this.activePowerUp.type === 'shield') {
+        this.activePowerUp = { type: null, endTime: 0, active: false }
+        shieldBlocked = true
+      } else {
+        this.combo = 0
+        missed.push(obj)
       }
     }
 
-    // Update power-up objects
-    powerUpCollected = this.updatePowerUps(currentTime, collisionZoneTop, collisionZoneBottom, playerLeft, playerRight, canvasWidth, speedMultiplier * f)
+    const powerUpCollected = this.updatePowerUps(fallStep, present)
+    for (const pt of this.points) {
+      pt.lastX = pt.x
+      pt.lastY = pt.y
+    }
 
     // Update particles and popups
     this.updateParticles(speedMultiplier * f)
@@ -424,17 +458,9 @@ export class GameState {
     }
   }
 
-  private updatePowerUps(
-    currentTime: number,
-    collisionZoneTop: number,
-    collisionZoneBottom: number,
-    playerLeft: number,
-    playerRight: number,
-    canvasWidth: number,
-    step: number
-  ): PowerUpType | null {
-    let collected: PowerUpType | null = null
-    const screenBottom = this.config.canvasHeight + 50
+  private updatePowerUps(step: number, present: boolean): PowerUpObject | null {
+    let collected: PowerUpObject | null = null
+    const screenBottom = this.config.canvasHeight + this.config.objectSize
 
     for (let i = 0; i < this.powerUpObjects.length; i++) {
       const obj = this.powerUpObjects[i]
@@ -449,35 +475,21 @@ export class GameState {
         continue
       }
 
-      // Check collision
-      if (!obj.caught && obj.y >= collisionZoneTop && obj.y < collisionZoneBottom) {
-        const objNormX = obj.x / canvasWidth
-        const objHalfWidth = (obj.size / 2) / canvasWidth
-        const objLeft = objNormX - objHalfWidth
-        const objRight = objNormX + objHalfWidth
-
-        if (objRight > playerLeft && objLeft < playerRight) {
-          obj.caught = true
-          obj.active = false
-          collected = obj.powerUpType
-
-          // Activate the power-up
-          this.activatePowerUp(obj.powerUpType, currentTime)
-
-          // Spawn special particles for power-up collection
-          this.spawnPowerUpParticles(obj)
-        }
-      }
+      if (!present || !this.touches(obj)) continue
+      obj.caught = true
+      obj.active = false
+      collected = obj
+      this.activatePowerUp(obj.powerUpType)
+      this.spawnPowerUpParticles(obj)
     }
 
     return collected
   }
 
-  private activatePowerUp(type: PowerUpType, currentTime: number): void {
-    const duration = this.POWERUP_DURATIONS[type]
+  private activatePowerUp(type: PowerUpType): void {
     this.activePowerUp = {
       type,
-      endTime: currentTime + duration,
+      endTime: this.elapsed + POWER_UP_DURATIONS[type],
       active: true
     }
   }
@@ -531,6 +543,8 @@ export class GameState {
     this.level = 1
     this.elapsed = 0
     this.tensReached = 0
+    this.seenAt = -Infinity
+    for (const pt of this.points) pt.visible = pt.targetVisible = false
     this.objects = []
     this.powerUpObjects = []
     this.particles = []

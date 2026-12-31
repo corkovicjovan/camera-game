@@ -5,8 +5,6 @@ import { playAim, playCombo, playGoal, playKick, playSave, playTick } from './so
 import { t } from './text'
 import { simProgress } from '../progress'
 
-/** Stars on the game-over panel, by the score. */
-const RATING_SCORES = [6, 12, 20]
 /** Runs of saves that get a cheer. */
 const COMBO_CHEERS = new Map([[3, 'Three saves in a row!'], [5, 'Five in a row! Super keeper!'], [10, 'Ten saves in a row!']])
 /** The voice says "Save!" no more often than this, so it does not talk all the time. */
@@ -92,11 +90,11 @@ export const mode: ModeDefinition = {
           detail: team
             ? t('detail.team', { blue: blue.saves, pink: pink.saves })
             : t('detail.solo', { saves: state.saves, shots: state.shots, combo: state.bestCombo }),
-          rating: RATING_SCORES.filter((s) => score >= s).length as 0 | 1 | 2 | 3,
+          rating: state.rating,
           headline: { say: 'Full time!', text: t('fullTime') },
           cheer: {
-            say: score > best() ? 'New high score!' : team ? 'Great team!' : score >= RATING_SCORES[1] ? 'Super keeper!' : 'Great try!',
-            text: t(score > best() ? 'result.newHighScore' : team ? 'greatTeam' : score >= RATING_SCORES[1] ? 'superKeeper' : 'result.greatTry')
+            say: score > best() ? 'New high score!' : team ? 'Great team!' : state.rating >= 2 ? 'Super keeper!' : 'Great try!',
+            text: t(score > best() ? 'result.newHighScore' : team ? 'greatTeam' : state.rating >= 2 ? 'superKeeper' : 'result.greatTry')
           }
         }
       },
