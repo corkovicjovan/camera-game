@@ -13,7 +13,6 @@ export const meta: ModeInfo = {
   seated: 'adapted',
   customView: true,
   order: 20,
-  findHint: 'Step back so the camera sees all of you',
   sprites: [
     'barrier', 'coin', 'heart', 'pu-double', 'pu-magnet', 'pu-shield', 'pu-sneakers', 'rr-bar',
     'rr-pup', 'rr-train-a', 'rr-train-b', 'star', 'volley-palm'

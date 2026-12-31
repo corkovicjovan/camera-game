@@ -15,7 +15,8 @@ export const meta: ModeInfo = {
   body: 'body',
   seated: 'adapted',
   maxPeople: MAX_PLAYERS,
+  // The kid stands in the goal, in a view of its own
+  customView: true,
   order: 33,
-  findHint: 'Step back so the camera sees you. A friend can play too!',
   sprites: []
 }

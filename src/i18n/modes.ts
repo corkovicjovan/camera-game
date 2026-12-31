@@ -10,19 +10,16 @@ import { lang } from './index.ts'
 export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description: string; poster?: string; findHint?: string }>> = {
   archery: {
     title: 'Streličar',
-    description: 'Ispruži ruku, povuci i pusti strelu!',
-    findHint: 'Odmakni se da ti kamera vidi obe ruke'
+    description: 'Ispruži ruku, povuci i pusti strelu!'
   },
   beatblocks: {
     title: 'Beat Blocks',
     description: 'Preseci svaki blok kako strelica pokazuje. Leva ruka plava, desna roze!',
-    poster: 'Seci uz strelice. Leva plava, desna roze!',
-    findHint: 'Odmakni se da te kamera vidi, i obe ruke'
+    poster: 'Seci uz strelice. Leva plava, desna roze!'
   },
   bodybop: {
     title: 'Body Bop',
-    description: 'Probuši mehurić delom tela koji je na njemu!',
-    findHint: 'Odmakni se da te kamera vidi od glave do pete'
+    description: 'Probuši mehurić delom tela koji je na njemu!'
   },
   'bowling-solo': {
     title: 'Kuglanje',
@@ -47,13 +44,11 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   },
   boxing: {
     title: 'Robot boks',
-    description: 'Udari svetle tačke. Blokiraj ili izmakni se!',
-    findHint: 'Odmakni se da ti kamera vidi ruke i glavu'
+    description: 'Udari svetle tačke. Blokiraj ili izmakni se!'
   },
   dance: {
     title: 'Plesna žurka',
-    description: 'Ponavljaj pokrete plesača u ritmu.',
-    findHint: 'Odmakni se dok te kamera ne vidi od glave do kolena'
+    description: 'Ponavljaj pokrete plesača u ritmu.'
   },
   'duel-solo': {
     title: 'Baloni',
@@ -66,18 +61,15 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   },
   freeze: {
     title: 'Ples i kip',
-    description: 'Pleši uz muziku. Kad stane, budi kip!',
-    findHint: 'Odmakni se da te kamera vidi. I drugari mogu da plešu!'
+    description: 'Pleši uz muziku. Kad stane, budi kip!'
   },
   simon: {
     title: 'Jakov kaže',
-    description: 'Uradi pokret, ali samo kad Jakov kaže!',
-    findHint: 'Odmakni se da te kamera vidi od glave do pete. I drugari mogu da igraju!'
+    description: 'Uradi pokret, ali samo kad Jakov kaže!'
   },
   goalie: {
     title: 'Golman',
-    description: 'Brani lopte rukama, glavom ili telom!',
-    findHint: 'Odmakni se da te kamera vidi. I drug može da igra!'
+    description: 'Brani lopte rukama, glavom ili telom!'
   },
   'mirror-solo': {
     title: 'Ponovi za trenerom',
@@ -91,8 +83,7 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   playroom: {
     title: 'Čarobna igraonica',
     description: 'Sneg, lišće i mehurići se igraju s tobom. Mrdaj se i tresi!',
-    poster: 'Sneg, lišće i mehurići se igraju s tobom!',
-    findHint: 'Odmakni se da te kamera vidi. I drugari mogu da se igraju!'
+    poster: 'Sneg, lišće i mehurići se igraju s tobom!'
   },
   puppets: {
     title: 'Lutke',
@@ -111,31 +102,26 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   runner: {
     title: 'Metro jurnjava',
     description: 'Menjaj staze, skači i čučni da izbegneš prepreke.',
-    poster: 'Skači, čučni i menjaj staze oko prepreka!',
-    findHint: 'Odmakni se da te kamera vidi od glave do pete'
+    poster: 'Skači, čučni i menjaj staze oko prepreka!'
   },
   shapewall: {
     title: 'Zid oblika',
     description: 'Stiže zid sa rupom! Napravi isti oblik da prođeš.',
-    poster: 'Napravi oblik rupe u zidu da prođeš!',
-    findHint: 'Odmakni se da te kamera vidi. I drug može da se pridruži!'
+    poster: 'Napravi oblik rupe u zidu da prođeš!'
   },
   slice: {
     title: 'Seci voće',
-    description: 'Zamahni i iseci voće. Pazi na bombe!',
-    findHint: 'Odmakni se da ti kamera vidi ruke'
+    description: 'Zamahni i iseci voće. Pazi na bombe!'
   },
   spaceflap: {
     title: 'Svemirski let',
     description: 'Mahni rukama da letiš. Nagni se da skreneš. Skupljaj zvezde!',
-    poster: 'Mahni da letiš, nagni se. Skupljaj zvezde!',
-    findHint: 'Odmakni se da ti kamera vidi obe ruke'
+    poster: 'Mahni da letiš, nagni se. Skupljaj zvezde!'
   },
   sportsday: {
     title: 'Sportski dan',
     description: 'Trči u mestu, pa skoči daleko ili baci daleko. Osvoji medalje!',
-    poster: 'Trči u mestu, pa skoči ili baci daleko!',
-    findHint: 'Odmakni se da te kamera vidi od glave do pete'
+    poster: 'Trči u mestu, pa skoči ili baci daleko!'
   },
   'stars-rush': {
     title: 'Zvezdana trka',
@@ -192,8 +178,7 @@ export const MODE_TEXT_SR: Readonly<Record<string, { title: string; description:
   },
   windowwipe: {
     title: 'Čist prozor',
-    description: 'Obriši prozor rukama. Šta se krije iza?',
-    findHint: 'Odmakni se da te kamera vidi. Odrasli mogu da pomognu u brisanju!'
+    description: 'Obriši prozor rukama. Šta se krije iza?'
   }
 }
 

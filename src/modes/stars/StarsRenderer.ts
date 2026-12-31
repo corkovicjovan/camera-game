@@ -1,7 +1,7 @@
 import { POWER_UP_DURATIONS, type GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import type { BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import type { Scene } from '../../game/art'
 import { t } from './text'
 import { calm, flashAlpha, textScale } from '../../game/access'
@@ -158,7 +158,7 @@ export class StarsRenderer {
       ctx.fillRect(0, 0, this.width, this.height)
     }
 
-    this.drawPlayer(view, power)
+    this.drawPlayer(view, power, state.roundMs === null ? '#FFECAC' : '#98ACFF')
     for (let i = 0; i < 2; i++) {
       const hand = state.points[i]
       if (!hand.visible) continue
@@ -246,11 +246,11 @@ export class StarsRenderer {
    * screen height). The catch zone puts the body middle at x times the screen width, so the
    * layer moves sideways until the drawn body middle is there too, at any x and on any screen.
    */
-  private drawPlayer(view: PlayerView, power: PowerUpState): void {
+  private drawPlayer(view: PlayerView, power: PowerUpState, light: string): void {
     if (!this.body) return
     const glow = power.type ? POWER_UP_COLORS[power.type] : 'rgba(255, 255, 255, 0.85)'
     const centerX = view.x * this.width - (view.body - 0.5) * this.aspect() * this.height
-    drawPlayer(this.ctx, this.body, centerX, 0, this.height, glow)
+    drawGroundedPlayer(this.ctx, this.body, centerX, 0, this.height, glow, { light, floor: 'standing' })
   }
 
   private drawObjects(objects: FallingObject[], now: number): void {

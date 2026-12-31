@@ -11,6 +11,7 @@ import { drawCostumeOnBody, GLOWS } from './wardrobe'
 import { t, type TextKey } from './text'
 import { drawAvatars } from '../../renderer/avatar'
 import type { BodyLayers } from '../../renderer/body'
+import { contactShadow } from '../../renderer/grounded'
 import { displayMode, drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
 import { Billboard } from './billboards'
@@ -949,13 +950,10 @@ export class RunnerRenderer {
   private drawRunner(world: RunnerWorld, input: PoseInput, now: number): void {
     const ctx = this.ctx
 
-    // Shadow on whatever is below, smaller when high up
+    // The track shows jump height even in Arms mode, where the feet are off camera.
     if (this.project(world.x, world.groundY + 0.02, 0)) {
       const air = clamp(1 - (world.y - world.groundY) / 4, 0, 1)
-      ctx.fillStyle = 'rgba(60, 30, 90, 0.28)'
-      ctx.beginPath()
-      ctx.ellipse(this.px, this.py, 0.55 * this.ps * air, 0.16 * this.ps * air, 0, 0, Math.PI * 2)
-      ctx.fill()
+      contactShadow(ctx, this.px, this.py, 0.65 * this.ps * air, air)
     }
 
     this.drawChaser(world, now, true)
@@ -996,8 +994,9 @@ export class RunnerRenderer {
       const centerX = -(input.bodyX - 0.5) * frameW
       const top = -feetInFrame * frameH
       const hat = this.save.data.hat
+      const light = ['#ACDEFF', '#FFDC8F', '#BCEAFF'][this.sky?.theme ?? 0]
       if (!hat) {
-        drawPlayer(ctx, this.body, centerX, top, frameH, glow)
+        drawPlayer(ctx, this.body, centerX, top, frameH, glow, { light })
       } else if (displayMode() === 'avatar') {
         // The robot wears the runner costume, drawn as the Avatar mode draws its own costumes
         drawAvatars(ctx, centerX, top, frameH, glow, hat)
@@ -1005,7 +1004,7 @@ export class RunnerRenderer {
         // Camera and Shadow mode: the costume sits on the player's own head or shoulders
         const left = centerX - frameW / 2
         drawCostumeOnBody(ctx, hat, input.points, true, left, top, frameW, frameH)
-        drawPlayer(ctx, this.body, centerX, top, frameH, glow)
+        drawPlayer(ctx, this.body, centerX, top, frameH, glow, { light })
         drawCostumeOnBody(ctx, hat, input.points, false, left, top, frameW, frameH)
       }
     }

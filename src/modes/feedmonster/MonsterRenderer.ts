@@ -1,7 +1,7 @@
 import type { ViewPoint } from '../../pose/objects'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { beginHud, createLayer, drawLayer, drawOutlinedText, FrameClock, INK, type Viewport } from '../../renderer/canvas'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawSprite } from '../../renderer/sprites'
 import { boxOnScreen, Confetti, drawSticker, drawThingFrame, toScreen } from '../showfind/draw'
 import { thingOf } from '../showfind/things'
@@ -59,7 +59,8 @@ export class MonsterRenderer {
     const ctx = this.ctx
     if (this.background) drawLayer(ctx, this.background, 0, 0)
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawGroundedPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
+      { light: '#FFC6E0', floor: 'standing' })
 
     const fruit = state.fruit
     const fruitBox = fruit ? boxOnScreen(fruit, rect) : null

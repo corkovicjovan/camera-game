@@ -1,5 +1,5 @@
 import { drawAvatars, loadAvatar, type Costume } from './avatar'
-import { drawBody, haloPad, tintGlow, type BodyLayers } from './body'
+import { drawBody, drawSilhouette, haloPad, tintGlow, type BodyLayers } from './body'
 import { MadeCache, splitAlpha } from './tint'
 import { t } from '../i18n'
 
@@ -16,7 +16,8 @@ type PlayerDrawer = (
   centerX: number,
   top: number,
   height: number,
-  color: string
+  color: string,
+  light?: string
 ) => void
 
 interface DisplayInfo {
@@ -156,9 +157,10 @@ export function drawPlayer(
   centerX: number,
   top: number,
   height: number,
-  color: string
+  color: string,
+  scene?: { light: string }
 ): void {
-  MODES[current].draw(ctx, layers, centerX, top, height, color)
+  MODES[current].draw(ctx, layers, centerX, top, height, color, scene?.light)
 }
 
 /** The silhouette is drawn at this width at most; the screen draw smooths it again. */
@@ -183,12 +185,13 @@ function drawShadow(
   centerX: number,
   top: number,
   height: number,
-  color: string
+  color: string,
+  light?: string
 ): void {
   const { bodyCanvas, glowCanvas } = layers
   if (bodyCanvas.width === 0 || glowCanvas.width === 0) return
 
-  const shadow = shadows.take(bodyCanvas, layers.revision, color)
+  const shadow = shadows.take(glowCanvas, layers.revision, color)
   if (shadow.stale) {
     const { canvas, ctx: g } = shadow
     const w = Math.min(SHADOW_WIDTH, bodyCanvas.width)
@@ -200,9 +203,7 @@ function drawShadow(
     const fill = g.createLinearGradient(0, 0, 0, h)
     fill.addColorStop(0, SHADOW_TOP)
     fill.addColorStop(1, SHADOW_BOTTOM)
-    g.globalAlpha = 1
-    g.globalCompositeOperation = 'copy'
-    g.drawImage(bodyCanvas, 0, 0, w, h)
+    drawSilhouette(g, layers)
     g.globalCompositeOperation = 'source-in'
     g.fillStyle = fill
     g.fillRect(0, 0, w, h)
@@ -213,7 +214,7 @@ function drawShadow(
   }
 
   const glow = splitAlpha(color)
-  const halo = tintGlow(layers, glow.rgb)
+  const halo = tintGlow(layers, glow.rgb, light)
   const width = (bodyCanvas.width / bodyCanvas.height) * height
   const pad = haloPad(glowCanvas, height)
   ctx.save()

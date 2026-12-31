@@ -8,9 +8,10 @@ import type { PoseFrame, PoseModel } from '../pose/PoseDetector'
 import { PoseDetector } from '../pose/PoseLandmarker'
 import type { ClothesSegmenter } from '../segmentation/ClothesSegmenter'
 import { splitClothes, type ClothesMap } from '../segmentation/clothesSplit'
+import { MaskPicture } from '../segmentation/MaskPicture'
 import type { ToyMask, ToySegmenter } from '../segmentation/ToySegmenter'
 import { loadVisionRuntime, visionRuntime, type Delegate } from './fileset'
-import type { VisionImage } from './image'
+import type { AnyCanvas, VisionImage } from './image'
 
 /**
  * The camera models of one thread: the pose model, the hand model, the face models, the
@@ -119,6 +120,7 @@ export interface PoseSetup {
 export class VisionModels implements ModelHost {
   readonly path = 'main'
   private readonly pose: PoseDetector
+  private picture: MaskPicture | null = null
   private readonly hands = new HandDetector()
   /** The face models by kind; each one's code loads with it, the first time a game needs it. */
   private readonly faces = new Map<FaceKind, FaceFinder>()
@@ -243,9 +245,9 @@ export class VisionModels implements ModelHost {
 
   /**
    * Runs the models of `job` on one camera frame (or the view cut out of it). `onMasks` gets
-   * the silhouettes of the people; they are valid only during the call.
+   * the small silhouette picture, mask count and start time for the silhouette stats.
    */
-  run(image: VisionImage, job: FrameJob, onMasks?: (masks: MPMask[]) => void): FrameRun {
+  run(image: VisionImage, job: FrameJob, onMasks?: (mask: AnyCanvas | null, count: number, start: number) => void): FrameRun {
     const start = performance.now()
     // Before the pose model: its masks are valid only during its call, where the split runs
     const category = job.clothes && job.masks ? this.clothes?.segment(image) ?? null : null
@@ -255,7 +257,8 @@ export class VisionModels implements ModelHost {
       if (category && masks.length > 0) {
         clothes = splitClothes(category, masks.map((mask) => mask.getAsFloat32Array()), masks[0].width, masks[0].height)
       }
-      onMasks?.(masks)
+      const start = performance.now()
+      onMasks?.((this.picture ??= new MaskPicture()).draw(masks), masks.length, start)
     }
     const frame: PoseFrame = !job.pose
       ? { people: [], timestamp: job.timestamp }

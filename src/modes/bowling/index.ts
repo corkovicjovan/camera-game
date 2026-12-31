@@ -138,6 +138,9 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
       game.setPeople(frame.players, cameraAspect(), now, dt)
     },
 
+    // The step to the side aims, and the arm swings
+    quiet: () => game.phase === 'aim',
+
     // Only the bowler must stay in view; the other kid may step away until their turn
     activePlayers() {
       return bowler[game.active]

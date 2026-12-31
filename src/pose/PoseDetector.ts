@@ -92,6 +92,8 @@ export interface TrackedPerson {
  */
 export interface PoseFrame {
   people: TrackedPerson[]
+  /** Tracker ids in mask order, not screen order. A held track has no mask. */
+  maskIds?: number[]
   timestamp: number
   /** The hands seen in this frame, only for games that ask for hands (ModeInfo.hands). */
   hands?: TrackedHand[]

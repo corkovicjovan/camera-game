@@ -1,6 +1,6 @@
 import { PART_COUNT, TORSO } from '../../pose/poseMatch'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { artImage, preloadArt } from '../../game/art'
 import { calm, particles, textScale } from '../../game/access'
 import { drawPlayerMark } from '../../renderer/playerMarks'
@@ -535,7 +535,8 @@ export class ShapeWallRenderer {
         ctx.scale(1 - push, 1 - push)
         ctx.translate(-p.anchorX, -p.anchorY)
       }
-      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[p.slot])
+      drawGroundedPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[p.slot],
+        { light: '#FFE1A9', floor: 'standing', slot: p.slot })
       ctx.restore()
     }
   }

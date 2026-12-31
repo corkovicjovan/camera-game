@@ -1,9 +1,8 @@
-import type { MPMask } from '@mediapipe/tasks-vision'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
-import { LM, MIN_HAND_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
-import { imageSize } from '../vision/image'
+import { LM, MIN_HAND_VISIBILITY, type Landmark, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
+import type { BodyLayers } from '../renderer/body'
+import { imageSize, type AnyCanvas } from '../vision/image'
 import type { ClothesPainter } from './ClothesPainter'
-import { maskSize, writeMaskPixels } from './maskPixels'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
 const GLOW_WIDTH = 64
@@ -60,12 +59,28 @@ export class BodySegmenter {
   /** Small white silhouette of the players, for glow effects. */
   readonly glowCanvas = document.createElement('canvas')
 
+  /** Two small masks stacked vertically, in frame.maskIds order. */
+  maskAtlas: AnyCanvas | null = null
+  heldMasks?: BodyLayers['heldMasks']
+  private pose?: BodyLayers['frame']
+
+  get frame(): BodyLayers['frame'] { return this.pose }
+
+  set frame(next: PoseFrame) {
+    // The shell rewrites the same player array on the next pose. Remember the ids on
+    // the first miss, even if no screen frame drew the last good picture yet.
+    const old = this.pose
+    if (next.maskIds?.length || !this.maskAtlas) this.heldMasks = undefined
+    else if (old?.maskIds?.length === 2) {
+      this.heldMasks = { masks: old.maskIds, players: (old.players ?? old.people).map(p => p?.id) }
+    }
+    this.pose = next
+  }
+
   private readonly bodyCtx = context2d(this.bodyCanvas)
   private readonly glowCtx = context2d(this.glowCanvas)
   private readonly maskCanvas = document.createElement('canvas')
   private readonly maskCtx = context2d(this.maskCanvas)
-  private maskImage: ImageData | null = null
-  private maskPixels: Uint32Array | null = null
   private lastMaskAt = 0
   /** "Paint my shirt" and "Team shirts" (segmentation/clothes); set while a game paints clothes. */
   painter: ClothesPainter | null = null
@@ -82,10 +97,10 @@ export class BodySegmenter {
    * Updates bodyCanvas and glowCanvas from this frame's masks (one per person). `image`
    * is the picture the model saw: the video, or the view cut out of it.
    */
-  update(masks: readonly MPMask[], image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): void {
-    if (this.noMask(masks.length > 0, timestamp)) return
-    this.writeMask(masks)
-    this.compose(image, this.maskCanvas)
+  update(mask: AnyCanvas | null, image: HTMLVideoElement | HTMLCanvasElement, timestamp: number, pair = false): void {
+    if (this.noMask(mask !== null, timestamp) || !mask) return
+    this.maskAtlas = pair ? mask : null
+    this.compose(image, mask)
   }
 
   /**
@@ -95,8 +110,22 @@ export class BodySegmenter {
    */
   updateFromWorker(mask: ImageBitmap | null, image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): void {
     if (this.noMask(mask !== null, timestamp) || !mask) return
-    this.compose(image, mask)
-    mask.close()
+    try {
+      if (this.frame?.maskIds?.length === 2) {
+        // Keep just the small atlas for games that request separate players, not the bitmap.
+        if (this.maskCanvas.width !== mask.width || this.maskCanvas.height !== mask.height) {
+          this.maskCanvas.width = mask.width
+          this.maskCanvas.height = mask.height
+        }
+        this.maskCtx.globalCompositeOperation = 'copy'
+        this.maskCtx.drawImage(mask, 0, 0)
+        this.maskCtx.globalCompositeOperation = 'source-over'
+        this.maskAtlas = this.maskCanvas
+      } else this.maskAtlas = null
+      this.compose(image, this.maskAtlas ?? mask)
+    } finally {
+      mask.close()
+    }
   }
 
   /** No mask in this frame: keeps the last cut-out for HOLD_MS, then empties the layers. True when there is no mask. */
@@ -107,6 +136,8 @@ export class BodySegmenter {
     }
     if (timestamp - this.lastMaskAt > HOLD_MS && this.bodyCanvas.width > 0) {
       this.bodyCanvas.width = this.glowCanvas.width = 0
+      this.maskAtlas = null
+      this.heldMasks = undefined
       this.revision++
     }
     return true
@@ -136,13 +167,14 @@ export class BodySegmenter {
 
   /** Clears the small mask canvas for a figure drawn from points, at the aspect of `image`. */
   private figureMask(image: HTMLVideoElement | HTMLCanvasElement): CanvasRenderingContext2D {
+    this.maskAtlas = null
+    this.heldMasks = undefined
     const { width, height } = imageSize(image)
     const w = FIGURE_WIDTH
     const h = Math.round((w * height) / width)
     if (this.maskCanvas.width !== w || this.maskCanvas.height !== h) {
       this.maskCanvas.width = w
       this.maskCanvas.height = h
-      this.maskImage = null
     }
     const ctx = this.maskCtx
     ctx.clearRect(0, 0, w, h)
@@ -187,33 +219,24 @@ export class BodySegmenter {
     return { width, height }
   }
 
-  /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
-  private writeMask(masks: readonly MPMask[]): void {
-    const { width, height } = masks[0]
-    const { step, width: maskWidth, height: maskHeight } = maskSize(width, height)
-    if (!this.maskImage || this.maskImage.width !== maskWidth || this.maskImage.height !== maskHeight) {
-      this.maskCanvas.width = maskWidth
-      this.maskCanvas.height = maskHeight
-      this.maskImage = this.maskCtx.createImageData(maskWidth, maskHeight)
-      this.maskPixels = new Uint32Array(this.maskImage.data.buffer)
-    }
-    for (let m = 0; m < masks.length; m++) writeMaskPixels(this.maskPixels!, m, masks[m].getAsFloat32Array(), width, height, step)
-    this.maskCtx.putImageData(this.maskImage!, 0, 0)
-  }
-
   /** Cuts the players out of the video with the mask picture, all on the GPU via compositing. */
-  private compose(image: HTMLVideoElement | HTMLCanvasElement, mask: HTMLCanvasElement | ImageBitmap): void {
+  private compose(image: HTMLVideoElement | HTMLCanvasElement, mask: AnyCanvas | ImageBitmap): void {
     const { width, height } = this.fit(image)
-
+    const pair = this.maskAtlas !== null
     const body = this.bodyCtx
     body.globalCompositeOperation = 'copy'
-    body.drawImage(mask, 0, 0, width, height)
+    if (pair) {
+      const h = mask.height / 2
+      body.drawImage(mask, 0, 0, mask.width, h, 0, 0, width, height)
+      body.globalCompositeOperation = 'lighter'
+      body.drawImage(mask, 0, h, mask.width, h, 0, 0, width, height)
+    } else body.drawImage(mask, 0, 0, width, height)
+    this.glowCtx.globalCompositeOperation = 'copy'
+    this.glowCtx.drawImage(pair ? this.bodyCanvas : mask, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
+
     body.globalCompositeOperation = 'source-in'
     body.drawImage(image, 0, 0, width, height)
     this.painter?.draw(body, width, height, this.lastMaskAt)
-
-    this.glowCtx.globalCompositeOperation = 'copy'
-    this.glowCtx.drawImage(mask, 0, 0, this.glowCanvas.width, this.glowCanvas.height)
     this.revision++
   }
 }
