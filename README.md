@@ -6,6 +6,8 @@ Free camera games for kids: move your body to play, no controllers needed. Pose 
 
 [![Camera Games: a smiling star, a robot, balloons and a rainbow](public/og-image.jpg)](https://camera-game.dropapp.net)
 
+[![Catch the Stars gameplay with a robot avatar catching stars and hearts](docs/media/avatar-gameplay.webp)](https://camera-game.dropapp.net)
+
 - 36 games for ages 3+
 - 1 to 6 players with Party mode
 - Works on a phone, a laptop or a TV
