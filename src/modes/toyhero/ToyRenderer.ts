@@ -72,7 +72,7 @@ export class ToyRenderer {
 
     // The kid, faint behind the toy once it is cut
     ctx.globalAlpha = wow ? 0.3 : 1
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(61, 220, 151, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(61, 220, 151, 0.9)', { light: '#FFC7DA' })
     ctx.globalAlpha = 1
 
     const aim = state.aim

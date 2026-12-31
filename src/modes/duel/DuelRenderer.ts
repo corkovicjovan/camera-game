@@ -1,6 +1,7 @@
 import { playClock } from '../../game/playClock'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { clipReach, playerLayers, sideSlot } from '../../renderer/playerLayers'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { calm, particles, textScale } from '../../game/access'
 import { Scene } from '../../game/art'
@@ -352,20 +353,27 @@ export class DuelRenderer {
 
     if (this.winner !== undefined) this.drawRays(now)
 
-    // Each kid glows in their own color. The color line sits between the two kids, so a
-    // kid who steps or leans past the middle keeps their color.
+    // The line between the kids is only a fallback when there are no separate masks.
     const rect = coverRect(width, height, this.cameraAspect())
     const [blue, pink] = state.players
     const tracked = !Number.isNaN(blue.centerX) && !Number.isNaN(pink.centerX)
     const split = this.solo ? width : tracked ? (blue.centerX + pink.centerX) / 2 : half
     const leftPlayer = tracked && blue.centerX > pink.centerX ? 1 : 0
     for (let i = 0; i < this.count; i++) {
+      const side = i === 0 ? leftPlayer : 1 - leftPlayer
+      const person = state.bySide[side]
+      const slot = sideSlot(this.body, side, person)
+      const own = this.solo ? null : playerLayers(this.body, slot)
       ctx.save()
-      ctx.beginPath()
-      if (i === 0) ctx.rect(-40, -40, split + 40, height + 80)
-      else ctx.rect(split, -40, width - split + 40, height + 80)
-      ctx.clip()
-      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i === 0 ? leftPlayer : 1 - leftPlayer])
+      if (own) clipReach(ctx, rect, person)
+      else {
+        ctx.beginPath()
+        if (i === 0) ctx.rect(-40, -40, split + 40, height + 80)
+        else ctx.rect(split, -40, width - split + 40, height + 80)
+        ctx.clip()
+      }
+      drawGroundedPlayer(ctx, own ?? this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[side],
+        { light: '#FFE0A1', floor: 'standing', slot })
       ctx.restore()
     }
 

@@ -147,7 +147,7 @@ export class VolleyState {
   private lastTick = playClock.now()
   /** Which kid plays which side. */
   private readonly sides = new Sides()
-  private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
+  readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
   /** Players in this game: 2, or 1 for keep-up, with no net and the whole screen for Blue. */
   private readonly count: number
   /** The numbers of the age preset, see levels.ts; set in reset(). */

@@ -1,6 +1,7 @@
 import { playClock } from '../../game/playClock'
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { Scene } from '../../game/art'
 import { BACK_BOTTOM, BACK_RIGHT, beginHud, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { calm, flashAlpha, particles, textScale } from '../../game/access'
@@ -207,7 +208,7 @@ export class FreezeRenderer {
     // The players: a rainbow glow on the beat while dancing, icy while frozen
     const r = this.rect
     const glow = frozen ? ICE : RAINBOW[beatIndex % RAINBOW.length]
-    drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, glow)
+    drawGroundedPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, glow, { light: '#95DEFF', floor: 'standing' })
     // Who moved glows red: their part of the picture again, with a red glow
     if (frozen) {
       for (const p of state.players) {
@@ -219,7 +220,7 @@ export class FreezeRenderer {
         ctx.beginPath()
         ctx.rect(a.x - pad, a.y - pad, b.x - a.x + pad * 2, b.y - a.y + pad * 2)
         ctx.clip()
-        drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, RED)
+        drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, RED, { light: '#95DEFF' })
         ctx.restore()
       }
     }

@@ -164,6 +164,11 @@ const avatars = new Map<number, Avatar>()
 let aspect = 4 / 3
 let lastStep = 0
 
+/** Floor shadows need the pose aspect even when there is no camera layer. */
+export function avatarAspect(): number {
+  return robot ? aspect : 0
+}
+
 /** Starts loading the robot pictures; the robot shows once they are in. */
 export function loadAvatar(): void {
   // A failed load stays failed until the page reloads, so it does not retry every frame

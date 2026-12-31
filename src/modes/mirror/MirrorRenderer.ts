@@ -1,7 +1,7 @@
 import { playClock } from '../../game/playClock'
 import { LM } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { Scene } from '../../game/art'
 import { flashAlpha, particles, textScale } from '../../game/access'
 import { drawPlayerMark } from '../../renderer/playerMarks'
@@ -289,7 +289,8 @@ export class MirrorRenderer {
       ctx.beginPath()
       ctx.rect(i * half - (i === 0 ? 40 : 0), -40, this.solo ? width + 80 : half + 40, height + 80)
       ctx.clip()
-      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i])
+      drawGroundedPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i],
+        { light: '#E5C8FF', floor: 'standing', slot: i })
       ctx.restore()
     }
 

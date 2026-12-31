@@ -902,7 +902,7 @@ export class ArcheryRenderer {
     ctx.fillStyle = 'rgba(43, 45, 91, 0.35)'
     ctx.fill()
     ctx.clip()
-    drawPlayer(ctx, this.body, px + pw / 2, py, ph, 'rgba(255, 255, 255, 0.8)')
+    drawPlayer(ctx, this.body, px + pw / 2, py, ph, 'rgba(255, 255, 255, 0.8)', { light: '#FFE8A9' })
     const input = state.input
     if (input.seen && input.phase !== 'idle') {
       const bx = px + input.bowX * pw

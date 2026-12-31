@@ -1,4 +1,3 @@
-import type { MPMask } from '@mediapipe/tasks-vision'
 import type { FaceKind } from '../pose/faces'
 import type { SeenObject } from '../pose/objects'
 import type { PoseFrame } from '../pose/PoseDetector'
@@ -9,7 +8,7 @@ import type { ClothesMap } from '../segmentation/clothesSplit'
 import type { FrameCropper } from './FrameCropper'
 import type { Framing } from './Framing'
 import { layerPlan, type LayerPlan } from './layerPlan'
-import { imageSize } from './image'
+import { imageSize, type AnyCanvas } from './image'
 import type { FrameJob, FrameTimes, VisionModels } from './VisionModels'
 import { FrameGate, objectInterval } from './visionPath'
 import { visionStats } from './VisionStats'
@@ -160,9 +159,8 @@ export class VisionLoop {
     this.video.cancelVideoFrameCallback(this.handle)
   }
 
-  private onMasks = (masks: MPMask[]): void => {
-    const start = performance.now()
-    this.segmenter.update(masks, this.image, this.lastTimestamp)
+  private onMasks = (mask: AnyCanvas | null, count: number, start: number): void => {
+    this.segmenter.update(mask, this.image, this.lastTimestamp, count === 2)
     if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - start)
   }
 
@@ -346,6 +344,7 @@ export class VisionLoop {
    */
   private fillLayers(frame: PoseFrame, plan: LayerPlan, captured: number, workerMask?: ImageBitmap | null): void {
     const start = performance.now()
+    this.segmenter.frame = frame
     if (plan.source === 'mask') {
       if (workerMask === undefined) return
       this.segmenter.updateFromWorker(workerMask, this.image, captured)
@@ -356,7 +355,7 @@ export class VisionLoop {
       this.segmenter.hands(frame.hands ?? [], this.image, plan.camera)
     } else {
       // No silhouettes: the layers empty themselves, so no old camera picture stays in them
-      this.segmenter.update([], this.image, captured)
+      this.segmenter.update(null, this.image, captured)
       return
     }
     if (visionStats.enabled) visionStats.silhouetteFrame(performance.now() - start)

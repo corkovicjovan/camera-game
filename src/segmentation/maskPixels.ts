@@ -12,9 +12,39 @@ const LOW = 0.25
 const RAMP = 2
 
 /** Every `step`-th pixel of a mask `width` x `height` gives a picture `width` x `height` of these. */
-export function maskSize(width: number, height: number): { step: number; width: number; height: number } {
+export function maskSize(width: number, height: number, count = 1): { step: number; width: number; height: number } {
   const step = Math.max(1, Math.floor(width / MASK_WIDTH))
-  return { step, width: Math.ceil(width / step), height: Math.ceil(height / step) }
+  return { step, width: Math.ceil(width / step), height: Math.ceil(height / step) * (count === 2 ? 2 : 1) }
+}
+
+/** Keep two masks in separate rows of one small picture (one transfer from the worker).
+ * Larger groups keep the original single silhouette, not one canvas per person. */
+export function writeMasks(
+  pixels: Uint32Array, masks: readonly { getAsFloat32Array(): Float32Array }[], width: number, height: number, step: number
+): void {
+  if (masks.length !== 2) {
+    for (let m = 0; m < masks.length; m++) writeMaskPixels(pixels, m, masks[m].getAsFloat32Array(), width, height, step)
+    return
+  }
+  // A pixel of one camera picture can only belong to one player. Compare before saturating alpha.
+  const a = masks[0].getAsFloat32Array()
+  const b = masks[1].getAsFloat32Array()
+  const offset = pixels.length / 2
+  let i = 0
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step, i++) {
+      const j = y * width + x
+      const first = a[j] >= b[j]
+      const alpha = maskAlpha(first ? a[j] : b[j])
+      pixels[i] = first ? (alpha << 24) | 0xffffff : 0
+      pixels[i + offset] = first ? 0 : (alpha << 24) | 0xffffff
+    }
+  }
+}
+
+function maskAlpha(confidence: number): number {
+  const a = (confidence - LOW) * (255 * RAMP)
+  return a <= 0 ? 0 : a >= 255 ? 255 : a | 0
 }
 
 /**
@@ -25,13 +55,11 @@ export function maskSize(width: number, height: number): { step: number; width: 
 export function writeMaskPixels(
   pixels: Uint32Array, m: number, confidence: Float32Array, width: number, height: number, step: number
 ): void {
-  const scale = 255 * RAMP
   let i = 0
   for (let y = 0; y < height; y += step) {
     const row = y * width
     for (let x = 0; x < width; x += step, i++) {
-      const a = (confidence[row + x] - LOW) * scale
-      const alpha = a <= 0 ? 0 : a >= 255 ? 255 : a | 0
+      const alpha = maskAlpha(confidence[row + x])
       if (m === 0 || alpha > pixels[i] >>> 24) pixels[i] = (alpha << 24) | 0xffffff
     }
   }
