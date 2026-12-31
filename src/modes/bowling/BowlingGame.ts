@@ -284,7 +284,7 @@ export class BowlingGame {
     this.swing.configure(me.body)
     this.swing.reset()
     this.bowlerSeen = false
-    this.interrupted = false
+    this.interrupted = !first && !me.landmarks
     this.sincePose = 0
     // The aim starts where the player stands now
     me.homeX = me.centerX

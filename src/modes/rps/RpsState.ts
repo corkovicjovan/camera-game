@@ -1,5 +1,5 @@
 import { atLevel, type Level } from '../../game/level'
-import { GAP_MS, GestureHold, type Gesture } from '../../pose/gestures'
+import { GestureHold, type Gesture } from '../../pose/gestures'
 import type { TrackedHand } from '../../pose/HandDetector'
 import { LEVELS, type Tuning } from './levels'
 import { outcome, splitHands, THROWS, throwOf, WINS_NEEDED, type Throw } from './rules'
@@ -24,6 +24,8 @@ export type Phase = 'wait' | 'count' | 'throw' | 'reveal' | 'over'
 export const BEATS_PER_COUNT = 4
 /** The wait shows the hands at least this long before a new count. */
 export const WAIT_MIN_MS = 700
+/** A brief dropout delays Shoot; a longer one requires both hands to get ready again. */
+const PAIR_GRACE_MS = 180
 /** Without the hands this long in the wait, the game asks for them. */
 export const NO_HAND_MS = 1500
 /** The throws and who won show this long. */
@@ -134,11 +136,11 @@ export class RpsState {
   update(dt: number): void {
     this.clock += dt
     if (!this.solo) {
-      if (this.clock - this.lastFrameAt > GAP_MS) {
+      if (this.clock - this.lastFrameAt > PAIR_GRACE_MS) {
         this.seen.fill(false)
         for (const hold of this.holds) hold.reset()
       }
-      if (this.phase === 'count' && this.clock - this.lastPairAt > GAP_MS) this.enter('wait')
+      if (this.phase === 'count' && this.clock - this.lastPairAt > PAIR_GRACE_MS) this.enter('wait')
     }
     const t = this.clock - this.phaseAt
     switch (this.phase) {
