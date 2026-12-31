@@ -153,6 +153,7 @@ export class RaceState {
   private finished = 0
   private firstFinishAt = 0 // race clock, for the photo finish
   private lateAt = Infinity // unscaled play time, even with an empty lane
+  private lastUpdate = 0
   private doneAt = 0
   /** Racers in this race: 2, or 1 in the time trial. */
   private readonly count: number
@@ -195,6 +196,7 @@ export class RaceState {
     this.finished = 0
     this.firstFinishAt = 0
     this.lateAt = Infinity
+    this.lastUpdate = 0
     this.doneAt = 0
     this.hurdles.length = 0
     this.trace.length = 0
@@ -397,7 +399,15 @@ export class RaceState {
     return Math.min(rate, MAX_CADENCE)
   }
 
-  update(deltaTime: number, now: number): void {
+  update(deltaTime: number, now: number, lastRender = this.lastUpdate): void {
+    // A pause and its countdown render without playing. Exclude only that gap if the shell's
+    // clock advanced; slow frames (capped deltaTime) and missing poses still use real time.
+    if (this.hasFinisher && lastRender > this.lastUpdate) {
+      const paused = lastRender - this.lastUpdate
+      this.lateAt += paused
+      if (this.doneAt) this.doneAt += paused
+    }
+    this.lastUpdate = now
     const f = deltaTime / FRAME_MS
     this.started = true
 

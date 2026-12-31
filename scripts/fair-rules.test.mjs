@@ -372,6 +372,18 @@ test('Sprint: twelve seconds after the first crossing even if the race clock sto
   }
 })
 
+test('Sprint: a real pause stops the deadline, a stalled frame does not', () => {
+  const { state } = race()
+  state.runners[0].distance = 99.99
+  state.update(100, 100)
+  // The pause and countdown drew until 30100 with no play updates. Then very slow frames.
+  state.update(50, 30150, 30100)
+  assert.equal(state.isDone(30150), false)
+  state.update(50, 42099, 30150)
+  assert.equal(state.isDone(42099), false)
+  assert.equal(state.isDone(42100), true)
+})
+
 test('Sprint: a finished runner stays centred in the lane without making more moves', () => {
   const { state, finishes } = race()
   const blue = state.runners[0]

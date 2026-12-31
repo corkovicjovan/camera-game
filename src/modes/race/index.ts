@@ -161,7 +161,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance & { reado
     },
 
     update(deltaTime, now) {
-      state.update(deltaTime, now)
+      state.update(deltaTime, now, lastRender)
       if (window.raceSim) simJumps()
       if (!state.isDone(now)) return null
 
