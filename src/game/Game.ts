@@ -29,8 +29,7 @@ import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
 } from './device'
-import { edgeHint, headOut, HintTimer, type EdgeHint, type ShownHint } from './edgeHints'
-import { NEW_VIEW_MS } from './edgeTuning'
+import { edgeHint, HintTimer, type EdgeHint, type ShownHint } from './edgeHints'
 import { drawFindGuide } from './FindGuide'
 import { fitPanel } from './fitPanel'
 import { outlineCount, StartWait } from './friends'
@@ -311,8 +310,6 @@ export class Game {
   private spoken: ShownHint | null = null
   /** When the round may start: a game that friends can join waits a moment for them. */
   private readonly startWait = new StartWait()
-  /** The last time in play that every player was in the zoomed view, with the head. */
-  private inViewAt = 0
 
   private app!: HTMLElement
   private overlay!: HTMLDivElement
@@ -1486,17 +1483,14 @@ export class Game {
     const round = this.stage === 'calibrate' || this.stage === 'countdown' || this.stage === 'play'
     this.vision.showOnly = round && !handsOnly && (this.mode.maxPeople ?? this.mode.players) === 1 ? players[0]?.id ?? -1 : null
     // Never during the countdown or "Go!"; "come back" (nobody seen) goes first
-    const bodies = players.map((p) => p?.landmarks ?? null)
     const hint = this.stage === 'play' && seen && !handsOnly && now - this.playStart >= GO_MS
       ? edgeHint({
-        players: bodies, part: this.part, crop: framing.settings.auto ? framing.crop : undefined,
+        players: players.map((p) => p?.landmarks ?? null), part: this.part,
+        crop: framing.settings.auto ? framing.crop : undefined, zoomed: framing.view.zoom > 1.02,
         body: hintBody(this.mode.body, settings.get().seated), mirror: settings.get().mirror
       })
       : null
-    const quiet = this.game.quiet?.() ?? false
-    this.edge = this.hintTimer.update(hint, now, quiet)
-    if (this.stage !== 'play' || !framing.zoomed || (seen && !bodies.some((lm) => lm && headOut(lm, this.part, true)))) this.inViewAt = now
-    else if (now - this.inViewAt >= NEW_VIEW_MS && !(seen && quiet)) this.fitAgain(seen, now)
+    this.edge = this.hintTimer.update(hint, now, this.game.quiet?.())
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
       const look = this.look
@@ -1557,18 +1551,6 @@ export class Game {
    */
   private get zoomLimit(): number {
     return this.friendsWelcome || this.mode.body === 'jump' ? 1 : MAX_ZOOM
-  }
-
-  /**
-   * A player left the zoomed view, but may still be in the camera picture: the view becomes the
-   * whole picture. While the game sees the players, it stops for 3-2-1 as after a pause, so it
-   * does not take the jump of the view for a move; a game that misses a player gets no poses.
-   */
-  private fitAgain(seen: boolean, now: number): void {
-    this.vision.framing.widen()
-    if (!seen) return
-    this.audio.stopMusic(true)
-    this.startCountdown(now)
   }
 
   private startCalibration(): void {

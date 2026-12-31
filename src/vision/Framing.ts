@@ -13,8 +13,7 @@ import { WHOLE_VIEW, type ViewPart } from './screenRect'
  * shell waits for them: only the players, not a bystander, and so that they fit in the part
  * of the view that the screen shows (vision/screenRect). The shell locks the view for a
  * round, so game coordinates do not move during play: a view that moves would make a hand that
- * holds still look fast. Between the rounds the view follows the players again, and a kid whose
- * head left the zoomed view gets the whole picture, with a new countdown (`widen`).
+ * holds still look fast. Between the rounds the view follows the players again.
  */
 
 export const MAX_ZOOM = 2.5
@@ -125,7 +124,8 @@ export class Framing {
     this.locked = true
     // The whole picture is not a room setting to remember
     if (this.need === 0) return
-    this.jump(this.view)
+    // Without zoom, exactly the whole picture, also when the view of the last game did not open all the way yet
+    this.jump(this.settings.auto && this.limit === 1 ? WHOLE : this.view)
     this.settings.zoom = this.view.zoom
     this.settings.x = this.view.x
     this.settings.y = this.view.y
@@ -138,16 +138,6 @@ export class Framing {
     this.limit = limit
     this.lastSeen = this.seenSince = -Infinity
     this.aimed = false
-  }
-
-  /** True when auto fit zoomed in, so the camera sees more than the view shows. */
-  get zoomed(): boolean {
-    return this.settings.auto && this.need > 0 && this.view.zoom > 1.02
-  }
-
-  /** The whole camera picture at once, also in a round: only for a moment when no game measures a move. */
-  widen(): void {
-    this.jump(WHOLE)
   }
 
   /** Sets the view by hand (setup screen); this turns auto fit off. */

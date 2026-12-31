@@ -122,28 +122,14 @@ test('the lock leaves room: a kid who then looks 1.6 times as big keeps the head
   assert.ok(nose.y > 0.03, `nose at ${nose.y}`)
 })
 
-test('in a round the view stands still, until the shell gives the whole picture', () => {
+test('in a round the view stands still', () => {
   const framing = fresh()
   watch(framing, [kid({ size: 0.4 })], 3000)
   framing.lock()
-  const { zoom } = framing.view
-  assert.ok(zoom > 1.2 && framing.zoomed)
+  const at = { ...framing.crop }
+  assert.ok(framing.view.zoom > 1.2)
   watch(framing, [kid({ size: 1 })], 5000)
-  assert.equal(framing.view.zoom, zoom)
-  framing.widen()
-  assert.deepEqual({ ...framing.crop }, { x: 0, y: 0, w: 1, h: 1 })
-  assert.equal(framing.zoomed, false)
-  watch(framing, [kid({ size: 0.4 })], 2000)
-  assert.equal(framing.view.zoom, 1, 'it does not zoom in again in the round')
-})
-
-test('a zoom set by hand is no zoom of auto fit', () => {
-  const framing = fresh()
-  framing.setManual(2, 0.5, 0.5)
-  for (let i = 0; i < 100; i++) framing.step(clock += FRAME)
-  framing.lock()
-  assert.ok(framing.view.zoom > 1.99)
-  assert.equal(framing.zoomed, false)
+  assert.deepEqual({ ...framing.crop }, at)
 })
 
 test('between the rounds the view follows a kid who came closer', () => {

@@ -89,6 +89,13 @@ After every game:
 1. From 2 m, can the kid read the score and the timer? Write the games where the kid cannot (G9).
 2. When the game-over panel opens, the kid keeps both hands up for 5 seconds, then puts them down. Write if a round started while the hands were up. Count the seconds from "hands down" until the ring next to "Hands up to play again" turns green (G10).
 
+### Optional checks for fair turns and catches
+
+- In Catch the Stars and Star Rush, reach away from your body with each hand. Count touches without a flash or point. A cloud brushed with a hand alone should not break a combo. Compare fall time on a landscape phone and TV. Pause with a timed power-up; its ring should resume where it stopped.
+- In Bowling Party, have the bowler step out for 25 seconds while the other kid stays. No ball should roll. Return and bowl, then try Skip turn on a later absence. Only the unused rolls of that frame should score zero.
+- In Show and Find, hold up a thing through the countdown. No find or skip should count before the request. In Beach Volley, let a serve fall untouched. Check that the other kid serves and nobody scores.
+- In Balloon Battle, check that a second ice pop during a freeze does not extend the 3 seconds. On Easy, look for no ice or spikes, no heart warning in Freeze Dance, no trick in Simon Says and no sock in Puppet Show. In Easy Goalie, saving at least four in five shots (at least five attempts) should earn three stars.
+
 ## Part 4: ears (during Parts 1 and 3)
 
 A grown-up listens while the kids play. Each music loop goes back to its start after a fixed time. Start the stopwatch when the music starts, and listen at that time for a click, a jump or a gap (E1).
@@ -156,7 +163,7 @@ Also write:
 
 The person who changes the code reads this part.
 
-- Step back (C2): the hint shows only when the head leaves the top of the camera picture and the model is sure of it, or of both shoulders within `SHOULDERS_TOP` of the top. If the game loses the head before the hint shows, raise `HEAD_TOP` (0) a little, for example to 0.03, or lower `HEAD_SURE` (0.5). If the hint shows while play is still good, lower `HEAD_TOP`.
+- Step back (C2): the hint shows only when the head leaves the top of the camera picture (in a zoomed view: the top of the screen) and the model is sure of it, or of both shoulders within `SHOULDERS_TOP` of the top. If the game loses the head before the hint shows, raise `HEAD_TOP` (0) a little, for example to 0.03, or lower `HEAD_SURE` (0.5). If the hint shows while play is still good, lower `HEAD_TOP`.
 - Come closer (C3): the torso looks smaller on the screen when the kid stands farther away, in proportion to the distance. If the hint starts at distance A but must start at distance B, multiply `TOO_FAR` by A / B. If C3 is "none", "Come closer" starts past 3 m at 2x, so the test gives no number for it.
 - Move apart (C5): the measured value is the mix-up distance divided by the shoulder width. Set `MOVE_APART` a little above that value, so that the hint shows before the mix-up.
 - Close group (C10): if `?presence=0.9` gives fewer lost players or a smaller distance, and a kid who plays alone is not lost more often with it, set `PRESENCE` to 0.9. If it gives no gain, keep 0.5. If kids in different shirt colors still swap colors after they stand close (C6, C10), raise `COLOR_WEIGHT` in `src/pose/tracking.ts`.

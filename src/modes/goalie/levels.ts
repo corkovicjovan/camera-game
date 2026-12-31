@@ -5,6 +5,8 @@ import type { Tuned } from '../../game/level'
  * Big kid is the game as it was before the presets.
  */
 export const LEVELS = {
+  /** Award gold for saving at least four in five, even below the usual score threshold. */
+  easyGold:      [true,     false, false],
   /** The aim ring shows this long before the kick, ms. */
   aimMs:         [1100,     750,   550],
   /** Flight time of a ball, at the start and at the end of the round, ms. */

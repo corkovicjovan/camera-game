@@ -9,10 +9,12 @@ import { defineText, type Table, type Translation } from './index.ts'
 export const en = {
   // Catch the Stars
   'stars.goal': 'Catch the falling stars and hearts with your body.',
+  'stars.reach': 'Reach out with your hands, or use your head.',
   'stars.move': 'Step left and right to get under them.',
   'stars.tip': 'Dodge the storm clouds and the red Xs.',
   // Star Rush
   'stars-rush.goal': 'Catch as many stars as you can in 90 seconds.',
+  'stars-rush.reach': 'Reach out with your hands, or use your head.',
   'stars-rush.move': 'Step left and right to get under them.',
   'stars-rush.tip': 'When the clock turns red, hurry up!',
   // Window Wipe
@@ -175,10 +177,12 @@ export const en = {
 export const sr: Translation<typeof en> = {
   // Catch the Stars
   'stars.goal': 'Hvataj zvezde i srca koja padaju svojim telom.',
+  'stars.reach': 'Pruži ruke ili udari glavom.',
   'stars.move': 'Koračaj levo i desno da staneš ispod njih.',
   'stars.tip': 'Izbegavaj olujne oblake i crvene iksove.',
   // Star Rush
   'stars-rush.goal': 'Uhvati što više zvezda za 90 sekundi.',
+  'stars-rush.reach': 'Pruži ruke ili udari glavom.',
   'stars-rush.move': 'Koračaj levo i desno da staneš ispod njih.',
   'stars-rush.tip': 'Kad sat pocrveni, požuri!',
   // Window Wipe

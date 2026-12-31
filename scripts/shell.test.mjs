@@ -21,7 +21,9 @@ buildSync({
   stdin: {
     contents: `export { Game } from './src/game/Game.ts'
       export { Framing } from './src/vision/Framing.ts'
-      export { settings } from './src/game/settings.ts'`,
+      export { settings } from './src/game/settings.ts'
+      export { BowInput } from './src/modes/archery/BowInput.ts'
+      export { BeatState } from './src/modes/beatblocks/BeatState.ts'`,
     resolveDir: root,
     loader: 'ts'
   },
@@ -63,7 +65,7 @@ Object.assign(globalThis, {
 })
 globalThis.window = globalThis
 
-const { Framing, Game, settings } = await import(outfile)
+const { BeatState, BowInput, Framing, Game, settings } = await import(outfile)
 rmSync(dir, { recursive: true, force: true })
 
 // ---- Kids in the camera picture
@@ -218,6 +220,37 @@ test('a small figure in the background is no friend: no wait, no place, and a ne
   assert.deepEqual(run.poses.at(-1), [1, 2])
 })
 
+test('a figure in the background gets no place while the kid in front is lost for a short time', async () => {
+  const run = await start('goalie')
+  const front = kid({ x: 0.35 })
+  const figure = kid({ id: 9, x: 0.8, size: 0.32, up: 0.3 })
+  run.play([front, figure])
+  for (const lost of [500, 3500]) {
+    run.watch([figure], lost)
+    // The tracker may give the kid a new number
+    const back = kid({ id: 10 + lost, x: 0.35 })
+    run.watch([back, figure], 500)
+    assert.deepEqual(run.poses.at(-1), [back.id, null], `lost for ${lost} ms`)
+  }
+  run.watch([kid({ id: 3510, x: 0.35 }), figure, kid({ id: 2, x: 0.7, size: 0.9 })], 500)
+  assert.deepEqual(run.poses.at(-1), [3510, 2])
+})
+
+test('a figure that got a place while the kid was long away gives it to a nearer kid', async () => {
+  const run = await start('goalie')
+  const figure = kid({ id: 9, x: 0.8, size: 0.32, up: 0.3 })
+  run.play([kid({ x: 0.35 }), figure])
+  run.watch([figure], 14_000)
+  assert.ok(run.poses.at(-1).includes(9), 'nobody else is there')
+  run.watch([kid({ id: 2, x: 0.35 }), figure, kid({ id: 3, x: 0.7, size: 0.9 })], 500)
+  assert.deepEqual([...run.poses.at(-1)].sort(), [2, 3])
+  // A kid who only walked back keeps the place
+  const walked = await start('goalie')
+  walked.play([kid({ x: 0.3 }), kid({ id: 2, x: 0.7 })])
+  walked.watch([kid({ x: 0.3 }), kid({ id: 2, x: 0.7, size: 0.35 }), kid({ id: 3, x: 0.5 })], 1000)
+  assert.deepEqual(walked.poses.at(-1), [1, 2])
+})
+
 test('a 3-year-old beside an adult at the same distance is a player', async () => {
   // 0.96 m beside 1.80 m; the torso of a small child is a bit longer for the height
   const adult = kid({ x: 0.3 })
@@ -243,63 +276,107 @@ test('a game for exactly two starts with a second kid who stands far back', asyn
 
 // ---- The view
 
-test('the view never moves during play, so hands that hold still stay still', async () => {
-  let fastest = 0
-  let atStart = null
-  const run = await start('slice', { game: { update: () => { atStart ??= { ...run.framing.crop }; return null } } })
-  const far = kid({ size: 0.4, hands: [[0.4, 0.75], [0.6, 0.75]] })
-  run.play([far])
-  assert.ok(run.framing.view.zoom > 1.2, `zoom ${run.framing.view.zoom}`)
-  // Closer, with the head past the top of the view: the hands do not move in the picture
-  const near = kid({ size: 0.95, hands: [[0.4, 0.75], [0.6, 0.75]] })
-  let before = { ...run.framing.crop }
-  for (let i = 0; i < 600; i++) {
-    const { stage } = run
-    run.watch([near], FRAME)
-    if (stage === 'play' && run.stage === 'play') fastest = Math.max(fastest, Math.abs(run.framing.crop.w - before.w), Math.abs(run.framing.crop.y - before.y))
-    before = { ...run.framing.crop }
-  }
-  assert.equal(fastest, 0)
-  assert.ok(run.framing.crop.w > atStart.w, 'it moved at the break')
-})
+const CAMERA_GAMES = Object.values(INFOS).filter((info) => info.needs !== 'hands')
 
-test('a kid whose head left the zoomed view for a while gets a new view and 3-2-1, not a hint', async () => {
-  for (const id of ['slice', 'archery', 'duel-solo']) {
-    const run = await start(id)
-    run.play([kid({ size: 0.35 })])
-    const { zoom } = run.framing.view
-    assert.ok(zoom > 1.3, `${id}: zoom ${zoom}`)
-    const near = kid({ size: 0.95 })
-    // A moment, such as a jump, is no reason
-    run.watch([near], 700)
-    run.watch([kid({ size: 0.35 })], 1000)
-    assert.equal(run.stage, 'play', id)
-    assert.ok(run.watch([near], 5000, () => run.stage === 'countdown') <= 2000, `${id}: help comes`)
-    run.watch([near], 200)
-    assert.equal(run.framing.view.zoom, 1, id)
-    // Once: the whole picture shows from now on
-    run.watch([near], 20_000, () => run.stage === 'play')
-    assert.equal(run.watch([near], 15_000, () => run.stage !== 'play'), Infinity, id)
-    assert.ok(!run.said.some(({ text }) => /step|closer|picture/i.test(text)), id)
+test('from the countdown to the end of the round the view stands still, in every game', async () => {
+  for (const info of CAMERA_GAMES) {
+    let result = null
+    const run = await start(info.id, { game: { update: () => result } })
+    // Everybody whom the round needs, side by side
+    const kids = (size) => Array.from({ length: info.players }, (_, i) => kid({ id: i + 1, x: info.players === 1 ? 0.5 : 0.4 + 0.2 * i, size }))
+    assert.ok(run.watch(kids(0.35), 10_000, () => run.stage === 'countdown') < 10_000, info.id)
+    const at = { ...run.framing.crop }
+    let countdowns = 0
+    let before = 'countdown'
+    const still = () => {
+      assert.deepEqual({ ...run.framing.crop }, at, info.id)
+      if (run.stage === 'countdown' && before !== 'countdown') countdowns++
+      before = run.stage
+      return false
+    }
+    run.watch(kids(0.35), 4000, still)
+    // Closer with the head past the top of the view, out of the camera picture, away, and back
+    run.watch(kids(0.95), 6000, still)
+    run.watch([], 4000, still)
+    run.watch(kids(0.95), 4000, still)
+    assert.equal(countdowns, 0, `${info.id}: no new 3-2-1`)
+    // The countdown after a pause by a person
+    run.shell.startCountdown(clock)
+    run.watch(kids(0.95), 4000, still)
+    result = { score: 1, detail: '', rating: 1 }
+    run.watch(kids(0.95), FRAME * 2)
+    assert.equal(run.stage, 'over', info.id)
   }
 })
 
-test('the new view waits for the end of a quiet moment', async () => {
-  let quiet = true
-  const run = await start('mirror-solo', { game: { quiet: () => quiet } })
-  run.play([kid({ size: 0.35 })])
-  run.watch([kid({ size: 0.95 })], 4000)
-  assert.equal(run.stage, 'play')
-  quiet = false
-  run.watch([kid({ size: 0.95 })], 100)
-  assert.equal(run.stage, 'countdown')
+/** The size at which the head just left the top of the view, with the shoulders still in it. */
+const headJustOut = ({ framing: { crop } }) => (0.95 - crop.y) / 0.67
+
+test('Bow Hero: a kid who holds a full draw and comes closer shoots only at the release', async () => {
+  const bow = new BowInput()
+  const run = await start('archery', { game: { onPose: ({ players: [person] }, now) => { if (person) bow.update(person.landmarks, 4 / 3, now) } } })
+  /** The left arm holds the bow; the right hand is `pull` (0-1) of the way from the bow to the cheek. */
+  const archer = (size, pull, drop = 0) => {
+    const at = (dx, y) => [0.5 + (dx * size) / (4 / 3), 0.95 - (0.95 - y) * size]
+    return kid({ size, hands: [at(-0.32, 0.35), at(-0.29 + 0.31 * pull, 0.35 - 0.03 * pull + drop)] })
+  }
+  run.play([archer(0.35, 0)])
+  assert.ok(run.framing.view.zoom > 1.2)
+  run.watch((t) => [archer(0.35, Math.min(1, t / 900))], 2000)
+  assert.equal(bow.phase, 'drawing')
+  assert.ok(bow.letGo, 'the draw is full')
+  let shots = 0
+  const count = () => {
+    if (bow.shot > 0) shots++
+    bow.shot = 0
+    return false
+  }
+  const near = headJustOut(run)
+  run.watch((t) => [archer(0.35 + (near - 0.35) * Math.min(1, t / 1500), 1)], 9000, count)
+  assert.equal(shots, 0)
+  assert.equal(bow.phase, 'drawing')
+  // Back in the view, the kid draws again, and a real release shoots
+  run.watch((t) => [archer(near + (0.35 - near) * Math.min(1, t / 1500), 1)], 3000, count)
+  run.watch([archer(0.35, 0)], 1000, count)
+  run.watch((t) => [archer(0.35, Math.min(1, t / 900))], 2000, count)
+  assert.equal(shots, 0)
+  run.watch((t) => [archer(0.35, 1, Math.min(0.3, t / 400))], 600, count)
+  assert.equal(shots, 1)
 })
 
-test('running and jumping games learn how the kid stands, so their view is the whole picture', async () => {
-  for (const id of ['race-solo', 'sportsday', 'runner']) {
-    const run = await start(id)
-    run.play([kid({ size: 0.4 })])
-    assert.equal(run.framing.view.zoom, 1, id)
+test('Beat Blocks: hands that hold still cut nothing while the kid comes closer', async () => {
+  // The moment on the beat and the place of the hands differ from round to round
+  for (const wait of [0, 700, 1400, 2100]) {
+    for (const [x, y] of [[0.1, 0.7], [0.1, 0.8], [0.15, 0.75], [0.05, 0.85]]) {
+      let cuts = 0
+      const beat = new BeatState({ cut() { cuts++ }, miss() {}, wrongHand() { cuts++ }, wrongWay() { cuts++ }, part() {}, beat() {} }, 500, 0)
+      beat.resize(1280, 800)
+      beat.reset(1)
+      const run = await start('beatblocks', {
+        game: {
+          onPose: ({ players: [person] }, now) => beat.setPlayer(person, 4 / 3, now),
+          update: (dt, now) => { beat.update(dt, now); return null },
+          render: (now) => beat.track(now)
+        }
+      })
+      const hands = [[0.5 - x, y], [0.5 + x, y]]
+      run.play([kid({ size: 0.35, hands })])
+      assert.ok(run.framing.view.zoom > 1.2)
+      run.watch([kid({ size: 0.35, hands })], 6000 + wait)
+      run.watch([kid({ size: headJustOut(run), hands })], 12_000)
+      assert.equal(cuts, 0, `hands at ${x}, ${y} after ${wait} ms`)
+    }
+  }
+})
+
+test('games without zoom play at exactly 1x, also after a game with zoom', async () => {
+  const flat = CAMERA_GAMES.filter((info) => (info.maxPeople ?? info.players) > info.players || info.body === 'jump')
+  assert.ok(flat.length > 10)
+  for (const { id, players } of flat) {
+    const run = await start(id, { zoom: { zoom: 1.7, x: 0.45, y: 0.6, auto: true } })
+    run.watch(Array.from({ length: players }, (_, i) => kid({ id: i + 1, x: players === 1 ? 0.5 : 0.35 + 0.3 * i, size: 0.5 })), 10_000, () => run.stage === 'countdown')
+    assert.equal(run.stage, 'countdown', id)
+    assert.deepEqual({ ...run.framing.crop }, { x: 0, y: 0, w: 1, h: 1 }, id)
   }
 })
 
@@ -348,6 +425,25 @@ test('no hint for a kid who shows on the screen or is in the camera picture', as
     const run = await start(id, screen)
     run.play([first])
     assert.deepEqual(shown(run, [then]), { words: [], arrows: 0 }, `${id} ${JSON.stringify(screen)}`)
+  }
+})
+
+test('a head that left the screen of a zoomed view gets one hint with words, then the arrow', async () => {
+  for (const [id, screen] of [['slice', {}], ['archery', {}], ['duel-solo', { width: 844, height: 390, aspect: 16 / 9 }]]) {
+    const run = await start(id, screen)
+    const far = kid({ size: 0.35 }, screen.aspect)
+    const near = kid({ size: 0.95 }, screen.aspect)
+    run.play([far])
+    assert.ok(run.framing.view.zoom > 1.2, id)
+    // A jump, or a moment too close, is no reason
+    assert.deepEqual(shown(run, [near], 1300), { words: [], arrows: 0 }, id)
+    assert.deepEqual(shown(run, [far], 5000), { words: [], arrows: 0 }, id)
+    const { words, arrows } = shown(run, [near])
+    assert.deepEqual(words, ['Step back'], id)
+    assert.ok(arrows > 0, id)
+    // The head is back on the screen: nothing more
+    run.watch([far], 100)
+    assert.deepEqual(shown(run, [far]), { words: [], arrows: 0 }, id)
   }
 })
 

@@ -8,7 +8,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { edgeHint as fullHint, forEachOutside, headOut, HintTimer } from '../src/game/edgeHints.ts'
+import { edgeHint as fullHint, forEachOutside, HintTimer } from '../src/game/edgeHints.ts'
 import { HINT_GAP_MS, HINT_HOLD_MS, HINT_SHOW_MS } from '../src/game/edgeTuning.ts'
 import { FRIEND_WAIT_MS, START_MAX_MS, StartWait, matchSpots, outlineCount } from '../src/game/friends.ts'
 import { rotateReason } from '../src/game/rotate.ts'
@@ -109,8 +109,9 @@ test('a kid out of the zoomed view but in the camera picture gets no hint', () =
   for (const [name, lm] of [['came closer', kid({ top: 0.24, torso: 0.25 })], ['went left', kid({ x: 0.2, top: 0.4 })], ['went right', kid({ x: 0.8, top: 0.4 })]]) {
     for (const body of ['arms', 'body', 'jump']) assert.equal(edgeHint(scene([zoomed(lm, crop)], { crop, body })), null, `${name}, ${body}`)
   }
-  assert.equal(headOut(zoomed(kid({ top: 0.24, torso: 0.25 }), crop), WHOLE_VIEW), true)
-  assert.equal(headOut(zoomed(kid({ top: 0.35, torso: 0.2 }), crop), WHOLE_VIEW), false)
+  // Only a head that the screen of the zoomed view does not show counts
+  assert.equal(edgeHint(scene([zoomed(kid({ top: 0.24, torso: 0.25 }), crop)], { crop, zoomed: true })), 'stepBack')
+  assert.equal(edgeHint(scene([zoomed(kid({ top: 0.33, torso: 0.2, armX: 0.05 }), crop)], { crop, zoomed: true })), null)
   // The head is out of the camera picture as well: that kid is really too close
   assert.equal(edgeHint(scene([zoomed(kid({ top: -0.03, torso: 0.5 }), crop)], { crop })), 'stepBack')
   // Come closer goes by the zoomed view: the zoom makes a far kid big enough

@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { t } from '../i18n/index.ts'
 
 /**
  * Difficulty: 0 Easy, 1 Normal, 2 Hard (before: the age presets Little, Big kid and
@@ -24,8 +24,16 @@ function parse(value: string | null): Level | null {
   return value === '0' || value === '1' || value === '2' ? Number(value) as Level : null
 }
 
+/** Live choice for tutorials, which load without ModeContext and stay cached between games. */
+export let currentLevel: Level = 1
+
 /** `?level=0|1|2` in the URL (for tests), else the saved choice, else Normal. */
 export function loadLevel(): Level {
+  currentLevel = initialLevel()
+  return currentLevel
+}
+
+function initialLevel(): Level {
   const fromUrl = parse(new URLSearchParams(location.search).get('level'))
   if (fromUrl !== null) return fromUrl
   try {
@@ -36,6 +44,7 @@ export function loadLevel(): Level {
 }
 
 export function saveLevel(level: Level): void {
+  currentLevel = level
   try {
     localStorage.setItem(STORAGE_KEY, String(level))
   } catch {

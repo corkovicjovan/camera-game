@@ -33,15 +33,12 @@ export const HAND_OUT = 0.02
  */
 export const GUESS_MIN_VISIBILITY = 0.05
 
-/** A condition must hold this long (ms) before its hint shows, so a quick reach does not set it off. */
-export const HINT_HOLD_MS = 1200
+/** A condition must hold this long (ms) before its hint shows, so a quick reach or a jump does not set it off. */
+export const HINT_HOLD_MS = 1400
 /** A hint shows this long (ms) at most; it goes away sooner when the kid fixed it. */
 export const HINT_SHOW_MS = 3000
 /** At most one new hint in this time (ms), counted from the start of the hint before. */
 export const HINT_GAP_MS = 6000
-
-/** A head out of the zoomed view for this long, or a player lost that long: the round stops for a new view. */
-export const NEW_VIEW_MS = 1400
 
 /** Radius of an edge marker, as a part of the shorter screen side. */
 export const MARKER_RADIUS = 0.045

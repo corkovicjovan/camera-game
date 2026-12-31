@@ -96,7 +96,7 @@ export class ShowFindState {
 
   /** The thing the game wants now, or null between asks (for the simulator). */
   get wanted(): ObjectLabel | null {
-    return this.phase === 'ask' ? this.thing.label : null
+    return this.phase === 'ask' && this.asked ? this.thing.label : null
   }
 
   reset(level: Level, now: number): void {
@@ -109,7 +109,7 @@ export class ShowFindState {
 
   /** What the camera sees in one frame. */
   observe(view: ShowFindView, now: number): void {
-    if (this.phase !== 'ask') return
+    if (!this.wanted) return
     // The skip arrow: one hand held on it
     if (view.skip) {
       this.skipSince ??= now

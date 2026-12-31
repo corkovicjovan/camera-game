@@ -208,8 +208,8 @@ export interface ModeInstance {
   activePlayers?(): readonly number[]
   /**
    * True in a moment when a hint of the shell would spoil the game: a freeze, a move that Simon
-   * calls, a pose to hold or to copy. The shell then shows and says no edge hint, and does not
-   * stop the round for a new view. Default: never.
+   * calls, a pose to hold or to copy. The shell then shows and says no edge hint. Default:
+   * never.
    */
   quiet?(): boolean
 }

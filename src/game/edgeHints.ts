@@ -10,9 +10,9 @@ import {
  * Edge and distance hints during play: "Step left", "Step right", "Step back", "Come
  * closer", "Hands in the picture" and "Move apart". Auto fit zooms in on the kids and keeps that
  * view for the round, and a screen of another shape cuts off a part of it. So the rules look at the
- * whole camera picture: a kid who is in it, or shows on the screen, does nothing wrong. A kid whose
- * head left the zoomed view gets a new view (headOut, Game.fitAgain). The thresholds are in
- * game/edgeTuning. The module reads no browser API, so `node --test` can test it.
+ * whole camera picture: a kid who is in it, or shows on the screen, does nothing wrong. Only a head
+ * that left the screen of a zoomed view gets a hint sooner, since the view stays for the round. The
+ * thresholds are in game/edgeTuning. The module reads no browser API, so `node --test` can test it.
  */
 
 export type EdgeHint = 'stepLeft' | 'stepRight' | 'stepBack' | 'comeCloser' | 'handsIn' | 'moveApart'
@@ -49,6 +49,8 @@ export interface HintScene {
    * a zoom set by hand, since that view cannot open.
    */
   readonly crop?: ViewPart
+  /** The view is zoomed in: a head that the screen does not show is out. */
+  readonly zoomed?: boolean
   /** How much body the game asks for (ModeInfo.body). */
   readonly body: BodyNeed
   /**
@@ -77,13 +79,12 @@ function out(p: Landmark, part: ViewPart, margin: number): boolean {
 
 /**
  * The head is past the top of `part` (in view coordinates): the model is sure of the nose, or it
- * guesses the nose there and is sure of the shoulders just below the edge. With `guess`, any guess
- * of the nose there is enough.
+ * guesses the nose there and the shoulders are out as well, or surely just below the edge.
  */
-export function headOut(lm: readonly Landmark[], part: ViewPart, guess = false): boolean {
+function headOut(lm: readonly Landmark[], part: ViewPart): boolean {
   const sure = (i: number): boolean => lm[i].visibility >= HEAD_SURE
-  const low = (i: number): boolean => sure(i) && screenY(part, lm[i].y) < SHOULDERS_TOP
-  return screenY(part, lm[NOSE].y) < HEAD_TOP && (guess || sure(NOSE) || (low(L_SHOULDER) && low(R_SHOULDER)))
+  const high = (i: number): boolean => screenY(part, lm[i].y) < (sure(i) ? SHOULDERS_TOP : HEAD_TOP)
+  return screenY(part, lm[NOSE].y) < HEAD_TOP && (sure(NOSE) || (high(L_SHOULDER) && high(R_SHOULDER)))
 }
 
 /**
@@ -91,7 +92,7 @@ export function headOut(lm: readonly Landmark[], part: ViewPart, guess = false):
  * top), "Move apart", "Step left" or "Step right" (the body is partly out at a side), "Come
  * closer", "Hands in the picture". Of the players with the same need, the lowest number gets it.
  */
-export function edgeHint({ players, part, crop = WHOLE_VIEW, body, mirror }: HintScene): Hint | null {
+export function edgeHint({ players, part, crop = WHOLE_VIEW, zoomed = false, body, mirror }: HintScene): Hint | null {
   if (body === 'hands') return null
   // The camera picture in view coordinates
   const picture: ViewPart = { x: -crop.x / crop.w, y: -crop.y / crop.h, w: 1 / crop.w, h: 1 / crop.h }
@@ -100,7 +101,7 @@ export function edgeHint({ players, part, crop = WHOLE_VIEW, body, mirror }: Hin
   let hands: Hint | null = null
   for (const [i, lm] of players.entries()) {
     if (!lm) continue
-    if (headOut(lm, picture)) return { what: 'stepBack', players: [i] }
+    if (headOut(lm, zoomed ? part : picture)) return { what: 'stepBack', players: [i] }
     const x = screenX(picture, center(lm))
     const upper = [NOSE, L_SHOULDER, R_SHOULDER].map((k) => screenX(picture, lm[k].x))
     // To the middle: toward the right edge when the kid stands at the left one

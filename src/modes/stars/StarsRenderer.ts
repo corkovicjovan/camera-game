@@ -1,4 +1,4 @@
-import type { GameState } from './StarsState'
+import { POWER_UP_DURATIONS, type GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
@@ -8,7 +8,7 @@ import { calm, flashAlpha, textScale } from '../../game/access'
 import { BACK_RIGHT, createGlow, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, Shake, type Viewport } from '../../renderer/canvas'
 import { drawHills, drawSprite, type SpriteName } from '../../renderer/sprites'
 
-/** Where the player is drawn; smoothed every display frame by the game loop. */
+/** Where the player is drawn, matching the catch zones. */
 export interface PlayerView {
   x: number // body middle, 0-1 of the view; drawn at this part of the screen width, like the catch zone
   /** Where the body middle is in the camera view, 0-1; `x` too, except in seated play (a lean moves `x` farther). */
@@ -34,13 +34,6 @@ const POWER_UP_COLORS: Record<PowerUpType, string> = {
   shield: '#4FA3FF',
   slowmo: '#B57BFF',
   double: '#FFB020'
-}
-
-const POWER_UP_DURATIONS: Record<PowerUpType, number> = {
-  magnet: 8000,
-  shield: Infinity,
-  slowmo: 5000,
-  double: 10000
 }
 
 const RAINBOW = ['#FF5D5D', '#FF9F1C', '#FFD23F', '#3DDC97', '#4FA3FF', '#B57BFF']
@@ -166,6 +159,18 @@ export class StarsRenderer {
     }
 
     this.drawPlayer(view, power)
+    for (let i = 0; i < 2; i++) {
+      const hand = state.points[i]
+      if (!hand.visible) continue
+      ctx.beginPath()
+      ctx.arc(hand.x, hand.y, hand.radius, 0, Math.PI * 2)
+      ctx.strokeStyle = 'rgba(43, 45, 91, 0.65)'
+      ctx.lineWidth = 5
+      ctx.stroke()
+      ctx.strokeStyle = 'white'
+      ctx.lineWidth = 2.5
+      ctx.stroke()
+    }
     this.drawObjects(state.objects, now)
     this.drawPowerUpObjects(state.powerUpObjects, now)
     this.drawCatchFlashes(now)
@@ -178,7 +183,7 @@ export class StarsRenderer {
     const drop = this.width < NARROW ? 68 * textScale() : 0
     this.drawLevel(state.level, drop)
     this.drawCombo(state.combo, now, drop)
-    this.drawActivePowerUp(power, now, drop)
+    this.drawActivePowerUp(power, state.elapsed, drop)
     if (state.roundMs !== null) this.drawClock(state.timeLeft, state.roundMs, now)
     this.drawMilestone(now)
 
@@ -307,11 +312,11 @@ export class StarsRenderer {
         this.catchFlashes.splice(i, 1)
         continue
       }
-      ctx.globalAlpha = flashAlpha((1 - progress) * 0.7)
+      ctx.globalAlpha = flashAlpha(1 - progress)
       ctx.strokeStyle = flash.color
-      ctx.lineWidth = 6 * (1 - progress)
+      ctx.lineWidth = Math.max(4, this.height * 0.01) * (1 - progress)
       ctx.beginPath()
-      ctx.arc(flash.x, flash.y, 30 + progress * 30, 0, Math.PI * 2)
+      ctx.arc(flash.x, flash.y, this.height * 0.045 * (1 + progress), 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.globalAlpha = 1
