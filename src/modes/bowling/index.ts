@@ -90,6 +90,26 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
   const sim = new URLSearchParams(location.search).has('sim')
   /** activePlayers() answers, by whose turn it is. */
   const bowler = [[0], [1]]
+  const skip = document.createElement('button')
+  skip.className = 'corner-button calib-skip'
+  skip.addEventListener('click', () => {
+    game.skipTurn()
+    skip.remove()
+  })
+  // Like the runner menu, disappear when play updates stop (pause, Back or another game).
+  let hideSkip = 0
+  function updateSkip(): void {
+    if (!game.canSkip) {
+      if (skip.isConnected) skip.remove()
+      return
+    }
+    if (!skip.isConnected) {
+      skip.textContent = t('skipTurn')
+      ctx.canvas.after(skip)
+    }
+    clearTimeout(hideSkip)
+    hideSkip = window.setTimeout(() => skip.remove(), 200)
+  }
 
   return {
     resize(viewport) {
@@ -97,6 +117,8 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
     },
 
     reset() {
+      skip.remove()
+      lastPoseAt = 0
       game.reset(context.level, context.seated)
       renderer.clearEffects()
       // Both bowling modes exist from the start; the handle points at the one that runs
@@ -123,6 +145,7 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
 
     update(deltaTime, now) {
       game.update(deltaTime)
+      if (players === 2) updateSkip()
       const ball = game.lane.ball
       if (game.phase === 'roll' && ball.active && !ball.gutter && now - lastRumble > 220) {
         lastRumble = now

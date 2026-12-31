@@ -16,6 +16,8 @@ export const LEVELS = {
   finalSpawnMs: [750,    520,    420],
   /** Rise speed of the balloons, times the Big kid speed. */
   riseSpeed:    [0.7,    1,      1.25],
+  /** Ice balloons freeze the other player only on Normal and Hard. */
+  freeze:       [false,  true,   true],
   /** Spiky balloons that stun the hands; without them those turn into own balloons. */
   spiky:        [false,  true,   true]
 } as const

@@ -162,6 +162,31 @@ test('a hand on the ring when the ball arrives saves it', () => {
   assert.equal(state.keepers[0].saves, 1)
 })
 
+test('a perfect Easy minute earns three stars even with fewer than 20 points', () => {
+  const game = round(0)
+  const { state } = game
+  const b = state.ball
+  playUntil(game, () => [kid(0.5, { hand: b.phase === 'fly' ? cameraSpot(state, b.tx, b.ty) : null })],
+    () => state.finished, 65_000)
+  assert.equal(state.saves, state.shots)
+  assert.ok(state.shots >= 5 && state.score < 20)
+  assert.equal(state.rating, 3)
+})
+
+test('the four-in-five gold rule needs five attempts and applies only on Easy', () => {
+  for (const level of [0, 1, 2]) {
+    const { state } = round(level)
+    state.shots = state.keepers[0].saves = state.score = 4
+    assert.equal(state.rating, 0)
+    state.shots = 5
+    assert.equal(state.rating, level === 0 ? 3 : 0)
+    state.shots = 6
+    assert.equal(state.rating, 0)
+    state.score = 20
+    assert.equal(state.rating, 3)
+  }
+})
+
 test('a hand far from the ring lets the ball in', () => {
   const game = round()
   const { state } = game

@@ -56,6 +56,8 @@ export const mode: ModeDefinition = {
     if (window.sim) window.showfind = state
     /** The skip arrow in view coordinates, smoothed; null while no kid is in view. */
     let skip: ViewPoint | null = null
+    // Only update runs during play. Finding players, countdowns and pauses cost no ask time.
+    let playMs = 0
 
     return {
       resize(view) {
@@ -63,14 +65,15 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset(context.level, performance.now())
+        playMs = performance.now()
+        state.reset(context.level, playMs)
         renderer.clear()
         skip = null
         simProgress('things found', 1, () => state.found.length)
         if (window.sim) window.simWanted = () => state.wanted && { label: state.wanted, at: null }
       },
 
-      onPose(frame, now) {
+      onPose(frame) {
         const aspect = cameraAspect()
         const kid = frame.players.find((player) => player !== null) ?? null
         if (kid) {
@@ -80,11 +83,12 @@ export const mode: ModeDefinition = {
           skip = null
         }
         const hands = handPoints(frame.players)
-        state.observe({ objects: frame.objects, hands, aspect, skip: skip !== null && onSpot(hands, skip, SKIP_RADIUS, aspect) }, now)
+        state.observe({ objects: frame.objects, hands, aspect, skip: skip !== null && onSpot(hands, skip, SKIP_RADIUS, aspect) }, playMs)
       },
 
-      update(_deltaTime, now) {
-        state.update(now)
+      update(deltaTime) {
+        playMs += deltaTime
+        state.update(playMs)
         if (state.phase !== 'done') return null
         const found = state.found.length
         return {
@@ -99,8 +103,8 @@ export const mode: ModeDefinition = {
         }
       },
 
-      render(now) {
-        renderer.render(state, state.phase === 'ask' ? skip : null, now)
+      render() {
+        renderer.render(state, state.wanted ? skip : null, playMs)
       }
     }
   }

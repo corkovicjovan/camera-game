@@ -585,7 +585,8 @@ export class VolleyState {
     for (const o of this.balls) if (o !== b) o.active = false
 
     if (!b.touched) {
-      // Nobody touched the serve: no point, the same player serves again
+      // No point for an untouched serve, but both kids get a chance to play.
+      if (!this.solo) this.server = (1 - this.server) as 0 | 1
       this.events.missedServe(this.server, b)
       return true
     }
