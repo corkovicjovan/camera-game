@@ -67,6 +67,7 @@ function create(context: ModeContext, solo: boolean): ModeInstance {
   }
 
   const state = new RpsState(solo, events)
+  const autoDuel = !solo && window.sim && new URLSearchParams(location.search).get('sim') === 'auto'
 
   return {
     resize(view) {
@@ -75,7 +76,8 @@ function create(context: ModeContext, solo: boolean): ModeInstance {
 
     reset() {
       state.reset(context.level)
-      simProgress('throws won', 1, () => state.wins[0])
+      // A valid reveal is the main move, even when Pink or the random robot wins.
+      simProgress('throws revealed', 1, () => state.wins[0] + state.wins[1] + state.ties)
     },
 
     onPose(frame) {
@@ -86,6 +88,9 @@ function create(context: ModeContext, solo: boolean): ModeInstance {
         return
       }
       state.onDuelHands(hands)
+      // SimVision drives both hands from one swaying figure. Seat that figure in the
+      // middle for its next frame so the two waving hands can stay on opposite sides.
+      if (autoDuel && window.sim?.people[0]) window.sim.people[0].x = 0.5
     },
 
     update(deltaTime) {
