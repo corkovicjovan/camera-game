@@ -17,31 +17,6 @@ export interface BodyLayers {
   readonly maskRow?: number
 }
 
-const silhouettes = new MadeCache()
-
-/** Only the five games that separate the kids make these pictures. Match by tracker id, not
- * detection order or left/right position. Null keeps the game's old clip without both masks. */
-export function playerLayers(layers: BodyLayers, slot: number): BodyLayers | null {
-  const { frame, maskAtlas, bodyCanvas, glowCanvas, revision } = layers
-  if (!maskAtlas || frame?.maskIds?.length !== 2) return null
-  const players = frame.players ?? frame.people
-  const id = players[slot]?.id
-  const other = players[1 - slot]?.id
-  if (id === undefined || other === undefined || id === other || !frame.maskIds.includes(other)) return null
-  const index = frame.maskIds.indexOf(id)
-  if (index < 0) return null
-  const glow = silhouettes.take(glowCanvas, revision, '', index)
-  const own = { bodyCanvas, glowCanvas: glow.canvas, revision, frame, maskAtlas, maskRow: index }
-  if (glow.stale) {
-    if (glow.canvas.width !== glowCanvas.width || glow.canvas.height !== glowCanvas.height) {
-      glow.canvas.width = glowCanvas.width
-      glow.canvas.height = glowCanvas.height
-    }
-    drawSilhouette(glow.ctx, own)
-  }
-  return own
-}
-
 /** Write the selected alpha into the existing composite (or the small Shadow picture). */
 export function drawSilhouette(ctx: CanvasRenderingContext2D, layers: BodyLayers, pad = 0): void {
   const { maskAtlas, maskRow, bodyCanvas } = layers

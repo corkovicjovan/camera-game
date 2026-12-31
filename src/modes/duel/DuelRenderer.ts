@@ -1,4 +1,5 @@
-import { coverRect, playerLayers, type BodyLayers } from '../../renderer/body'
+import { coverRect, type BodyLayers } from '../../renderer/body'
+import { playerLayers } from '../../renderer/playerLayers'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { calm, particles, textScale } from '../../game/access'

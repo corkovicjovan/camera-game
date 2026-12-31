@@ -1,5 +1,6 @@
 import { artReady, loadArt } from '../../game/art'
-import { playerLayers, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { playerLayers } from '../../renderer/playerLayers'
 import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/playerMarks'

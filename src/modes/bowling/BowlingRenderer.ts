@@ -1,5 +1,6 @@
 import { LM } from '../../pose/PoseDetector'
-import { playerLayers, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { playerLayers } from '../../renderer/playerLayers'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { calm, flashAlpha, particles, textScale } from '../../game/access'

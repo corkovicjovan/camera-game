@@ -1,4 +1,5 @@
-import { playerLayers, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { playerLayers } from '../../renderer/playerLayers'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
 import { BACK_RIGHT, beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'

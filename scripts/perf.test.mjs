@@ -84,7 +84,8 @@ const {
 } = await bundle('perf', `
   export { ResolutionGovernor, createLayer, releaseLayers } from './src/renderer/canvas.ts'
   export { splitAlpha, MadeCache } from './src/renderer/tint.ts'
-  export { drawBody, floorShadows, lightFromAbove, playerLayers } from './src/renderer/body.ts'
+  export { drawBody, floorShadows, lightFromAbove } from './src/renderer/body.ts'
+  export { playerLayers } from './src/renderer/playerLayers.ts'
   export { BodySegmenter } from './src/segmentation/BodySegmenter.ts'
   export { MaskPicture } from './src/segmentation/MaskPicture.ts'
   export { LM } from './src/pose/PoseDetector.ts'
