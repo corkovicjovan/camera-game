@@ -102,6 +102,9 @@ function createMirror(context: ModeContext, solo: boolean): ModeInstance {
       return turn[state.active]
     },
 
+    // The leader poses, or the copier copies the frozen pose
+    quiet: () => state.phase === 'pose' || state.phase === 'freeze' || state.phase === 'copy',
+
     update(deltaTime, now) {
       state.update(deltaTime, now)
       if (!state.finished) return null

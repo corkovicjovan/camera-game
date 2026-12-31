@@ -13,7 +13,6 @@ export const meta: ModeInfo = {
   seated: 'chair',
   wideArms: true,
   order: 30,
-  findHint: 'Step back so the camera can see your hands',
   sprites: [
     'heart', 'pu-slowmo', 'slice-apple', 'slice-banana', 'slice-bomb', 'slice-orange',
     'slice-pineapple', 'slice-strawberry', 'slice-watermelon', 'star', 'x'

@@ -14,6 +14,5 @@ export const meta: ModeInfo = {
   customView: true,
   wideArms: true,
   order: 40,
-  findHint: 'Step back until the camera sees you from head to knees',
   sprites: ['star']
 }

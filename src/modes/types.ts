@@ -33,6 +33,11 @@ export interface ModeInfo {
   /** How much body and room the game asks for, for the menu badge. */
   body: BodyNeed
   /**
+   * The game judges the legs or the feet (a squat, a leg pose), so the shell marks a foot that is
+   * out of the screen (game/edgeHints). Only for games without `customView`: the others get no marks.
+   */
+  feet?: boolean
+  /**
    * Play from a chair ("I play sitting down" in Settings, see game/seated). 'chair': the game
    * needs the upper body only and plays the same from a chair. 'adapted': the game is made for
    * standing, so the menu shows a "needs standing" badge, and with the switch on the game
@@ -52,8 +57,8 @@ export interface ModeInfo {
   /**
    * The game draws the view in a place and size of its own (a small window, a lane, a frame
    * that follows the body), not over the whole screen with a cover fit (`coverRect`). Then the
-   * screen cuts nothing off the view: auto fit and the edge hints use the whole view, and the
-   * shell draws no edge markers (game/edgeHints).
+   * screen cuts nothing off the view: auto fit and the edge hints use the whole view, the shell
+   * draws no edge markers (game/edgeHints), and the view does not open during a round.
    */
   customView?: boolean
   order: number         // menu position, low first
@@ -201,6 +206,12 @@ export interface ModeInstance {
    * missing active player to come back. Default: all players.
    */
   activePlayers?(): readonly number[]
+  /**
+   * True in a moment when a hint of the shell would spoil the game: a freeze, a move that Simon
+   * calls, a pose to hold or to copy. The shell then shows and says no edge hint, and the view
+   * does not open. Default: never.
+   */
+  quiet?(): boolean
 }
 
 /**

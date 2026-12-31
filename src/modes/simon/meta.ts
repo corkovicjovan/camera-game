@@ -17,11 +17,11 @@ export const meta: ModeInfo = {
   age: 3,
   playerCount: '1-2',
   body: 'jump',
+  feet: true,
   seated: 'adapted',
   // Party mode (Settings): up to 6 kids, with MoveNet (vision/party)
   get maxPeople() { return partyActive() ? PARTY_PEOPLE : MAX_PLAYERS },
   wideArms: true,
   order: 43,
-  findHint: 'Step back so the camera sees you from head to feet. Friends can play too!',
   sprites: ['heart', 'star']
 }

@@ -56,21 +56,10 @@ export type VoiceLineId =
   | 'display.avatar'
   | 'find.one'
   | 'find.one.2'
-  | 'find.one.3'
   | 'find.two'
   | 'find.two.2'
   | 'find.two_colors'
   | 'find.two_colors.2'
-  | 'find.archery'
-  | 'find.archery.2'
-  | 'find.boxing'
-  | 'find.boxing.2'
-  | 'find.dance'
-  | 'find.dance.2'
-  | 'find.freeze'
-  | 'find.freeze.2'
-  | 'find.simon'
-  | 'find.simon.2'
   | 'find.puppets'
   | 'find.puppets.2'
   | 'find.peekaboo'
@@ -86,20 +75,6 @@ export type VoiceLineId =
   | 'find.rps.2'
   | 'find.rps_duo'
   | 'find.rps_duo.2'
-  | 'find.runner'
-  | 'find.runner.2'
-  | 'find.slice'
-  | 'find.slice.2'
-  | 'find.bodybop'
-  | 'find.bodybop.2'
-  | 'find.windowwipe'
-  | 'find.windowwipe.2'
-  | 'find.shapewall'
-  | 'find.shapewall.2'
-  | 'find.beatblocks'
-  | 'find.beatblocks.2'
-  | 'find.playroom'
-  | 'find.playroom.2'
   | 'find.toyhero'
   | 'find.toyhero.2'
   | 'count.3'
@@ -437,8 +412,6 @@ export type VoiceLineId =
   | 'shapewall.pink_fits'
   | 'shapewall.bonk_next'
   | 'intro.goalie'
-  | 'find.goalie'
-  | 'find.goalie.2'
   | 'goalie.here_it_comes'
   | 'goalie.here_it_comes.2'
   | 'goalie.save'
@@ -764,14 +737,9 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "camera mode": [clip("display.camera", "9b222f72", 973)],
   "shadow mode": [clip("display.shadow", "3eefc770", 919)],
   "avatar mode": [clip("display.avatar", "544afb38", 938)],
-  "step back until the camera can see you": [clip("find.one", "d3adba83", 2491), clip("find.one.2", "10368f22", 3111), clip("find.one.3", "79832a2c", 3263)],
+  "stand where i can see you": [clip("find.one", "6a95d6df", 2779), clip("find.one.2", "ad053124", 3781)],
   "two players: stand side by side so the camera sees you both": [clip("find.two", "4db23275", 4211), clip("find.two.2", "04b5baa5", 4433)],
   "two players: stand side by side, blue on the left, pink on the right": [clip("find.two_colors", "3944bb9e", 5284), clip("find.two_colors.2", "6756d11d", 3858)],
-  "step back so the camera can see both your arms": [clip("find.archery", "5d9e6b24", 3551), clip("find.archery.2", "64691d06", 3422)],
-  "step back so the camera sees your hands and head": [clip("find.boxing", "5ca4905d", 3449), clip("find.boxing.2", "8e90cebd", 3858)],
-  "step back until the camera sees you from head to knees": [clip("find.dance", "ba899ba2", 3244), clip("find.dance.2", "8e9bbc54", 3381)],
-  "step back so the camera sees you. friends can dance too": [clip("find.freeze", "323d1cf5", 4337), clip("find.freeze.2", "764088d1", 3668)],
-  "step back so the camera sees you from head to feet. friends can play too": [clip("find.simon", "f58b7404", 6264), clip("find.simon.2", "f911834e", 4413)],
   "hold up your hands so the camera can see them": [clip("find.puppets", "c74d9c36", 2460), clip("find.puppets.2", "9c453238", 2651)],
   "stand where the camera sees your face and your hands. a friend can play too": [clip("find.peekaboo", "9923042b", 5210), clip("find.peekaboo.2", "eab358d8", 3590)],
   "stand where the camera sees your face. a friend can play too": [clip("find.funnyfaces", "b1137f7b", 4171), clip("find.funnyfaces.2", "9d8922da", 3132)],
@@ -780,13 +748,6 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "stand where the camera sees your face and your shoulders": [clip("find.spaceflap_puff", "fafc12c2", 3293)],
   "sit close and hold one hand up near the camera": [clip("find.rps", "6a3c8550", 3201), clip("find.rps.2", "fb883451", 3626)],
   "two players: sit side by side, blue on the left, pink on the right. hold one hand up each": [clip("find.rps_duo", "c0286d75", 7349), clip("find.rps_duo.2", "c9059627", 5279)],
-  "step back so the camera sees all of you": [clip("find.runner", "d1142ad4", 2870), clip("find.runner.2", "a170d394", 3229)],
-  "step back so the camera can see your hands": [clip("find.slice", "cdef9210", 3050), clip("find.slice.2", "e5e99da5", 2062)],
-  "step back so the camera sees all of you, from head to feet": [clip("find.bodybop", "d44fffc4", 5465), clip("find.bodybop.2", "9d07081c", 4371)],
-  "step back so the camera sees you. a grown-up can help wipe": [clip("find.windowwipe", "d368876f", 4918), clip("find.windowwipe.2", "5c3ecb6b", 3131)],
-  "step back so the camera sees you. a friend can join": [clip("find.shapewall", "8daebc40", 4239), clip("find.shapewall.2", "b8857627", 2906)],
-  "step back so the camera sees you and both your hands": [clip("find.beatblocks", "aae25933", 3551), clip("find.beatblocks.2", "fd707037", 3152)],
-  "step back so the camera sees you. friends can play too": [clip("find.playroom", "be02ef9e", 4475), clip("find.playroom.2", "7c51e383", 4327)],
   "stand where the camera sees you and your toy": [clip("find.toyhero", "6019d708", 2795), clip("find.toyhero.2", "a3600d0f", 1830)],
   "three": [clip("count.3", "f8959295", 583)],
   "two": [clip("count.2", "5189d455", 504)],
@@ -1039,7 +1000,6 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "pink fits": [clip("shapewall.pink_fits", "77238578", 851)],
   "bonk! next wall": [clip("shapewall.bonk_next", "ca2449eb", 1541)],
   "goalie. stop the balls with your hands, head or body": [clip("intro.goalie", "3b1d30e0", 3356)],
-  "step back so the camera sees you. a friend can play too": [clip("find.goalie", "abaab586", 4696), clip("find.goalie.2", "d4add2b4", 2858)],
   "here it comes! watch the ring": [clip("goalie.here_it_comes", "d184e0cf", 1963), clip("goalie.here_it_comes.2", "d078e709", 2719)],
   "save": [clip("goalie.save", "a607304a", 609), clip("goalie.save.2", "038a0f85", 835), clip("goalie.save.3", "84106533", 691)],
   "what a header": [clip("goalie.header", "dfae59f5", 652)],

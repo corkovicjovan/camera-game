@@ -13,6 +13,5 @@ export const meta: ModeInfo = {
   seated: 'adapted',
   customView: true,
   order: 36,
-  findHint: 'Step back so the camera sees all of you, from head to feet',
   sprites: []
 }

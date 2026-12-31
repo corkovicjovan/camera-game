@@ -4,7 +4,7 @@ import { Voice } from '../audio/Voice'
 import { CameraError } from '../camera/CameraManager'
 import { loadMode, MODES } from '../modes'
 import type { GameFrame, ModeInfo, ModeInstance, RoundResult } from '../modes/types'
-import type { PoseFrame, TrackedPerson } from '../pose/PoseDetector'
+import { LM, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { artUrl, cardArtUrl, preloadArt, SMALL_CARDS, whenIdle } from './art'
 import { coverRect } from '../renderer/body'
@@ -16,7 +16,8 @@ import { loadSprites, spriteUrl } from '../renderer/sprites'
 import { cacheLoadedFiles, checkForUpdate, startUpdates, swapIfIdle } from '../updates'
 import { CameraVision } from '../vision/CameraVision'
 import type { VisionNeeds, VisionSource } from '../vision/VisionSource'
-import { screenPart, WHOLE_VIEW, type ViewPart } from '../vision/screenRect'
+import { MAX_ZOOM } from '../vision/Framing'
+import { screenPart, screenX, screenY, WHOLE_VIEW, type ViewPart } from '../vision/screenRect'
 import type { CalibrationWizard } from './CalibrationWizard'
 import { challengeFor, challengeMet, challengeText, dayKey } from './daily'
 import { ProfilePanel } from './ProfilePanel'
@@ -28,17 +29,19 @@ import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
 } from './device'
-import { edgeHint, HintTimer, type EdgeHint } from './edgeHints'
+import { edgeHint, HintTimer, needsWiderView, type EdgeHint, type ShownHint } from './edgeHints'
 import { drawFindGuide } from './FindGuide'
 import { fitPanel } from './fitPanel'
+import { FriendWait, outlineCount } from './friends'
 import { HandsFree } from './HandsFree'
+import { drawHintArrow } from './hintArrow'
 import { PersistenceManager } from './PersistenceManager'
 import { quickPanelHtml, wireQuickPanel } from './QuickPanel'
 import type { RoomSetup } from './RoomSetup'
 import { rotateReason, type RotateReason } from './rotate'
 import { hintBody, needsStanding, SEATED_HINTS, seatedTour } from './seated'
 import { menuFilter, settings, shirtPaint } from './settings'
-import { PLAYER_COLORS } from '../renderer/playerMarks'
+import { PLAYER_COLORS, PLAYER_SYMBOLS } from '../renderer/playerMarks'
 import { startAccess } from './access'
 import { SAY_MODE, SettingsScreen } from './SettingsScreen'
 import { APP_TOUR } from './appTour'
@@ -46,7 +49,7 @@ import { firstVisit, type Tour } from './tour'
 import { openTour } from './TourView'
 import { loadTutorial } from './tutorials'
 import type { GamePhase } from './types'
-import { formatNumber, lang, onLangChange, t, type ShellKey } from '../i18n'
+import { formatNumber, lang, onLangChange, playerName, t, type ShellKey } from '../i18n'
 import { modeDescription, modeFindHint, modePoster, modeTitle } from '../i18n/modes'
 import type { TutorialKey } from '../i18n/tutorials'
 import { forgetOnLeave, toyBox } from './toyBox'
@@ -95,7 +98,7 @@ const NOBODY_MS = 2500
 /** The default find hints: the voice says FIND_HINTS, the screen shows FIND_TEXT. */
 const FIND_TEXT: Record<1 | 2, ShellKey> = { 1: 'find.one', 2: 'find.two' }
 const FIND_HINTS: Record<1 | 2, string> = {
-  1: 'Step back until the camera can see you',
+  1: 'Stand where I can see you!',
   2: 'Two players: stand side by side so the camera sees you both'
 }
 /** The find hints of every game (except hands-only ones) with "I play sitting down" on (game/seated). */
@@ -246,7 +249,6 @@ export class Game {
   /** The camera started in a landscape shape. */
   private cameraWide = true
   private reopening = false
-  private lastFrame: PoseFrame | null = null
   private lastPersonAt = -Infinity
   /** The voice reads the how-to line before the first countdown; the countdown waits for it. */
   private introPending = false
@@ -305,9 +307,12 @@ export class Game {
   /** The part of the view that the screen shows (vision/screenRect), as of the last pose frame. */
   private part: ViewPart = WHOLE_VIEW
   private readonly hintTimer = new HintTimer()
-  /** The edge or distance hint that shows now, and the one the voice said last (once per showing). */
-  private edge: EdgeHint | null = null
-  private spokenEdge: EdgeHint | null = null
+  /** The edge or distance hint that shows now. */
+  private edge: ShownHint | null = null
+  /** The hint that the voice said last, so it says each one once. */
+  private spoken: ShownHint | null = null
+  /** A game that friends can join waits a moment for them before the round. */
+  private readonly friends = new FriendWait()
 
   private app!: HTMLElement
   private overlay!: HTMLDivElement
@@ -1357,7 +1362,6 @@ export class Game {
         return place < 0 ? null : PLAYER_COLORS[place % PLAYER_COLORS.length]
       })
     }
-    this.lastFrame = null
     this.lastPersonAt = performance.now()
     if (!await this.openCamera(run, this.needs, (frame) => this.handlePose(frame), again)) return
     // Look for everyone who joins, but auto fit and the start wait only for the players needed
@@ -1367,6 +1371,8 @@ export class Game {
     this.setBar('find')
 
     game.reset()
+    this.hintTimer.newRound()
+    this.friends.reset()
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
     this.vision.framing.unlock()
     this.stage = 'find'
@@ -1465,7 +1471,6 @@ export class Game {
     if (!this.game) return
     const handsOnly = this.mode.needs === 'hands'
     const now = performance.now()
-    this.lastFrame = frame
     if (frame.people.length > 0 || (frame.hands?.length ?? 0) > 0) this.lastPersonAt = now
     this.handsFree.update(frame, coverRect(this.view.width, this.view.height, this.vision.aspect), now)
     // The pause panel: the hands point at its buttons, the game gets no poses
@@ -1474,16 +1479,26 @@ export class Game {
     const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : this.playersInView(players)
     if (seen) this.lastPoseAt = now
     this.part = this.mode.customView ? WHOLE_VIEW : screenPart(this.vision.aspect, this.view.width / this.view.height)
+    const { framing } = this.vision
+    // While a friend can still join, the view stays the whole picture, so the camera sees them come
+    framing.setLimit(this.friendsWelcome && this.slots.filled < this.places ? 1 : MAX_ZOOM)
     // Auto fit frames the players only, not a bystander, for the part the screen shows
-    this.vision.framing.observe(players, now, this.part)
+    framing.observe(players, now, this.part)
     // A 1-player game draws only its player during a round; before it, everyone shows
     const round = this.stage === 'calibrate' || this.stage === 'countdown' || this.stage === 'play'
     this.vision.showOnly = round && !handsOnly && (this.mode.maxPeople ?? this.mode.players) === 1 ? players[0]?.id ?? -1 : null
     // Never during the countdown or "Go!"; "come back" (nobody seen) goes first
+    const bodies = players.map((p) => p?.landmarks ?? null)
     const hint = this.stage === 'play' && seen && !handsOnly && now - this.playStart >= GO_MS
-      ? edgeHint({ players: players.map((p) => p?.landmarks ?? null), part: this.part, body: hintBody(this.mode.body, settings.get().seated), mirror: settings.get().mirror })
+      ? edgeHint({
+        players: bodies, part: this.part, crop: framing.settings.auto ? framing.crop : undefined,
+        body: hintBody(this.mode.body, settings.get().seated), mirror: settings.get().mirror
+      })
       : null
-    this.edge = this.hintTimer.update(hint, now)
+    const quiet = this.game.quiet?.() ?? false
+    this.edge = this.hintTimer.update(hint, now, quiet)
+    // A kid who leaves the zoomed view does not have to move: the view opens
+    framing.opening = this.stage === 'play' && !quiet && !this.mode.customView && needsWiderView(bodies, this.part)
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
       const look = this.look
@@ -1494,7 +1509,9 @@ export class Game {
           this.recognize(look.shape)
         }
       }
-      if (!seen || !this.vision.framing.settled || this.introPending || this.tutorialOpen || this.look?.waiting(now)) return
+      const ready = seen && !this.introPending && !this.tutorialOpen && !this.look?.waiting(now)
+      const everyone = !this.friendsWelcome || this.friends.update(this.slots.filled, this.places, ready, now)
+      if (!ready || !everyone || !framing.settled) return
       if (this.needCalibration) this.startCalibration()
       else this.startCountdown(now)
     }
@@ -1522,6 +1539,16 @@ export class Game {
     if (this.mode.players < 2) return -1
     const active = this.game?.activePlayers?.()
     return active?.find((i) => !this.slots.players[i]) ?? -1
+  }
+
+  /** How many players the game takes at once. */
+  private get places(): number {
+    return this.mode.maxPeople ?? this.mode.players
+  }
+
+  /** A friend can join this game: it starts with fewer players than it takes. */
+  private get friendsWelcome(): boolean {
+    return this.mode.needs !== 'hands' && this.places > this.mode.players
   }
 
   private startCalibration(): void {
@@ -1552,7 +1579,7 @@ export class Game {
     // Also the end of a pause: the camera looks for everything again
     this.vision.hold(false)
     this.hintTimer.reset()
-    this.edge = this.spokenEdge = null
+    this.edge = null
     this.setBar('play')
     this.handsFree.setEnabled(false)
     // During play one hand held on the gear opens the quick settings; the hands of a
@@ -1607,7 +1634,10 @@ export class Game {
   /** Shown while the shell waits for the players. */
   private findText(): string {
     if (this.seatedFind()) return t(SEATED_FIND_TEXT[this.mode.players])
-    return modeFindHint(this.mode) ?? t(FIND_TEXT[this.mode.players])
+    const own = modeFindHint(this.mode)
+    if (own !== undefined) return own
+    const text = t(FIND_TEXT[this.mode.players])
+    return this.friendsWelcome ? `${text} ${t('find.friends')}` : text
   }
 
   private updateHint(now: number): void {
@@ -1634,13 +1664,19 @@ export class Game {
         : this.mode.players === 2 ? t('play.comeBackBoth') : t('play.comeBack')
       text = waiting >= 0 && this.mode.needs !== 'hands' ? t('play.waitingFor', { n: waiting + 1 }) : comeBackText
       void this.voice.say(waiting >= 0 ? `Player ${waiting + 1}, it’s your turn!` : comeBack, { repeatAfter: LOST_REPEAT_MS })
-    } else if (this.stage === 'play' && this.edge) {
+    } else if (this.stage === 'play' && this.edge?.first) {
+      const { what, players } = this.edge
       // A seated kid moves, and does not step
-      const seatedHint = settings.get().seated ? SEATED_HINTS[this.edge] : undefined
-      text = t(seatedHint ? seatedHint.text as ShellKey : HINT_TEXT[this.edge])
-      if (this.edge !== this.spokenEdge) void this.voice.say(seatedHint?.say ?? HINT_SAY[this.edge])
+      const seatedHint = settings.get().seated ? SEATED_HINTS[what] : undefined
+      text = t(seatedHint ? seatedHint.text as ShellKey : HINT_TEXT[what])
+      if (players.length < this.slots.filled) {
+        // Only the kid it is for: the screen names them. The voice has no line with a name, so it says nothing
+        text = t('hint.for', { names: players.map((i) => `${PLAYER_SYMBOLS[i]} ${playerName(i)}`).join(' + '), hint: text })
+      } else if (this.edge !== this.spoken) {
+        void this.voice.say(seatedHint?.say ?? HINT_SAY[what])
+      }
+      this.spoken = this.edge
     }
-    this.spokenEdge = text === '' ? null : this.edge
 
     if (text === this.hintText) return
     this.hintText = text
@@ -1684,12 +1720,25 @@ export class Game {
       this.game.render(now, this.showDebug)
       if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
       if ((this.stage === 'countdown' || this.stage === 'play') && this.mode.needs !== 'hands' && !this.mode.customView) {
-        drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, hintBody(this.mode.body, settings.get().seated))
+        drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, hintBody(this.mode.feet ? this.mode.body : 'arms', settings.get().seated))
       }
+      if (this.stage === 'play' && this.edge && !this.edge.first) this.drawHintArrow(this.edge)
     }
     this.updateHint(now)
 
     this.animationId = requestAnimationFrame(this.gameLoop)
+  }
+
+  /** The later hints of a round: a small arrow over the head of the kid, or in the middle in a game with a view of its own. */
+  private drawHintArrow({ what, players }: ShownHint): void {
+    const { width, height } = this.view
+    for (const i of players) {
+      const nose = this.slots.players[i]?.landmarks[LM.nose]
+      if (!nose) continue
+      const x = this.mode.customView ? width * (i + 1) / (this.places + 1) : screenX(this.part, nose.x) * width
+      const y = this.mode.customView ? height * 0.3 : screenY(this.part, nose.y) * height - height * 0.16
+      drawHintArrow(getGameContext(this.canvas), width, height, x, y, what, PLAYER_COLORS[i % PLAYER_COLORS.length], settings.get().mirror)
+    }
   }
 
   /**
@@ -1700,7 +1749,8 @@ export class Game {
   private drawFindGuide(): void {
     const { width, height } = this.view
     const rect = coverRect(width, height, this.vision.aspect)
-    drawFindGuide(getGameContext(this.canvas), width, height, rect, this.mode.players, this.lastFrame?.people ?? [], this.part)
+    const outlines = outlineCount(this.slots.filled, this.mode.players, this.places)
+    drawFindGuide(getGameContext(this.canvas), width, height, rect, outlines, this.slots.players, this.part, this.mode.feet ?? false)
   }
 
   /**
@@ -1732,6 +1782,7 @@ export class Game {
     this.stage = 'paused'
     // The pause panel needs only the hand cursor: no silhouettes, faces or things meanwhile
     this.vision.hold(true)
+    this.vision.framing.opening = false
     this.stillDrawn = false
     this.audio.stopMusic(true)
     void this.voice.say(SAY_PAUSED, { interrupt: true })
@@ -1836,6 +1887,8 @@ export class Game {
 
   private endRound(result: RoundResult): void {
     this.stage = 'over'
+    // Until the next countdown the view follows the kids again, who may stand elsewhere now
+    this.vision.framing.unlock()
     this.audio.stopMusic()
     if (result.toy) {
       void this.showToy(result.toy)
@@ -1943,6 +1996,7 @@ export class Game {
     // The win music stops; the game music starts again at "Go!"
     this.audio.stopMusic()
     this.game?.reset()
+    this.hintTimer.newRound()
     // The players are already in view, so go straight to the countdown
     this.startCountdown(performance.now())
   }

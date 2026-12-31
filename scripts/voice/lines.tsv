@@ -81,23 +81,12 @@ display.shadow	Shadow mode!		happy
 display.avatar	Avatar mode!		happy
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
-find.one	Step back until the camera can see you	Step back until the camera can see you.	gentle
-find.one.2	Step back until the camera can see you	Take a few big steps back, so I can see you!	gentle
-find.one.3	Step back until the camera can see you	A little further back. I want to see all of you!	gentle
+find.one	Stand where I can see you!	Stand where the camera can see you and your hands.	gentle
+find.one.2	Stand where I can see you!	Hello! Stand where I can see you and your hands!	gentle
 find.two	Two players: stand side by side so the camera sees you both	Two players! Stand side by side, so the camera sees you both.	gentle
 find.two.2	Two players: stand side by side so the camera sees you both	Two players, side by side, please! I want to see you both.	gentle
 find.two_colors	Two players: stand side by side, Blue on the left, Pink on the right	Two players! Stand side by side. Blue on the left, Pink on the right.	gentle
 find.two_colors.2	Two players: stand side by side, Blue on the left, Pink on the right	Blue on the left, Pink on the right. Stand side by side!	gentle
-find.archery	Step back so the camera can see both your arms	Step back, so the camera can see both your arms.	gentle
-find.archery.2	Step back so the camera can see both your arms	Take a step back. I need to see both of your arms!	gentle
-find.boxing	Step back so the camera sees your hands and head	Step back, so the camera sees your hands and head.	gentle
-find.boxing.2	Step back so the camera sees your hands and head	Step back, champ! I need to see your hands and your head.	gentle
-find.dance	Step back until the camera sees you from head to knees	Step back until the camera sees you from head to knees.	gentle
-find.dance.2	Step back until the camera sees you from head to knees	Back up a little! I want to see you from your head to your knees.	gentle
-find.freeze	Step back so the camera sees you. Friends can dance too!	Step back, so the camera sees you. Friends can dance too!	gentle
-find.freeze.2	Step back so the camera sees you. Friends can dance too!	Step back a bit! And bring your friends, they can dance too!	gentle
-find.simon	Step back so the camera sees you from head to feet. Friends can play too!	Step back, so the camera sees you from your head to your feet. Friends can play too!	gentle
-find.simon.2	Step back so the camera sees you from head to feet. Friends can play too!	Take a big step back! And bring your friends, they can play too!	gentle
 find.puppets	Hold up your hands so the camera can see them	Hold up your hands, so the camera can see them.	gentle
 find.puppets.2	Hold up your hands so the camera can see them	Where are your puppets? Hold up your hands!	gentle
 find.peekaboo	Stand where the camera sees your face and your hands. A friend can play too!	Stand where the camera can see your face and your hands. A friend can play too!	gentle	1
@@ -113,20 +102,6 @@ find.rps	Sit close and hold one hand up near the camera	Sit close, and hold one 
 find.rps.2	Sit close and hold one hand up near the camera	Come close! Show me one hand, near the camera.	gentle
 find.rps_duo	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Two players! Sit side by side. Blue on the left, Pink on the right. Hold up one hand each.	gentle
 find.rps_duo.2	Two players: sit side by side, Blue on the left, Pink on the right. Hold one hand up each	Sit close together! Blue on the left, Pink on the right. One hand up each!	gentle
-find.runner	Step back so the camera sees all of you	Step back, so the camera sees all of you.	gentle
-find.runner.2	Step back so the camera sees all of you	Take a big step back. I want to see all of you!	gentle
-find.slice	Step back so the camera can see your hands	Step back, so the camera can see your hands.	gentle
-find.slice.2	Step back so the camera can see your hands	Step back and show me your hands!	gentle
-find.bodybop	Step back so the camera sees all of you, from head to feet	Step back, so the camera sees all of you, from head to feet.	gentle
-find.bodybop.2	Step back so the camera sees all of you, from head to feet	Take a big step back! I want to see you from your head to your feet.	gentle
-find.windowwipe	Step back so the camera sees you. A grown-up can help wipe!	Step back, so the camera sees you. A grown-up can help wipe!	gentle
-find.windowwipe.2	Step back so the camera sees you. A grown-up can help wipe!	Step back a little! A grown-up can help you wipe.	gentle
-find.shapewall	Step back so the camera sees you. A friend can join!	Step back, so the camera sees you. A friend can join!	gentle
-find.shapewall.2	Step back so the camera sees you. A friend can join!	Step back a bit! And a friend can play too!	gentle
-find.beatblocks	Step back so the camera sees you and both your hands	Step back, so the camera sees you and both your hands.	gentle
-find.beatblocks.2	Step back so the camera sees you and both your hands	Take a step back! Show me both of your hands.	gentle
-find.playroom	Step back so the camera sees you. Friends can play too!	Step back, so the camera sees you. Friends can play too!	gentle
-find.playroom.2	Step back so the camera sees you. Friends can play too!	Step back a bit! And bring your friends, they can play too!	gentle
 find.toyhero	Stand where the camera sees you and your toy	Stand where the camera sees you, and your toy.	gentle
 find.toyhero.2	Stand where the camera sees you and your toy	Show me you and your favorite toy!	gentle
 
@@ -500,8 +475,6 @@ shapewall.pink_fits	Pink fits!		happy
 shapewall.bonk_next	Bonk! Next wall!		encouraging
 # Goalie: src/modes/goalie/index.ts
 intro.goalie	Goalie. Stop the balls with your hands, head or body!	Goalie! Stop the balls with your hands, head or body!	excited
-find.goalie	Step back so the camera sees you. A friend can play too!	Step back, so the camera sees you. A friend can play too!	gentle
-find.goalie.2	Step back so the camera sees you. A friend can play too!	Step back a little! A friend can be goalie too!	gentle
 goalie.here_it_comes	Here it comes! Watch the ring!		excited
 goalie.here_it_comes.2	Here it comes! Watch the ring!	Get ready! The ball goes to the ring!	excited
 goalie.save	Save!		excited

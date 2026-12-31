@@ -16,7 +16,6 @@ export const meta: ModeInfo = {
   seated: 'chair',
   maxPeople: MAX_PEOPLE,
   order: 12,
-  findHint: 'Step back so the camera sees you. A grown-up can help wipe!',
   sprites: [
     'balloon-blue', 'balloon-gold', 'balloon-green', 'balloon-pink', 'boxing-robot-1', 'disco',
     'mirror-cats', 'puppets-candy', 'puppets-cookie', 'puppets-donut', 'puppets-fish',
