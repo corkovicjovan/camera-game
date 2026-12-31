@@ -795,7 +795,7 @@ export class DuelRenderer {
         const x = i === 0 ? 16 : width - 16 - w
         const besideTimer = 16 + w < width / 2 - tr - 8
         const sideBySide = 16 + w < width - 16 - w - 8
-        const y = crowded && besideTimer ? height - 58
+        const y = crowded && besideTimer ? height - 82 / scale - 40
           : besideTimer ? top + badgeR + 14 : usual + tr + 14 + (sideBySide ? 0 : i * 48)
         roundRect(ctx, x, y, w, 40, 20)
         ctx.fillStyle = COLORS[i]

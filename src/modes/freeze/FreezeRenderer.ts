@@ -444,7 +444,12 @@ export class FreezeRenderer {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
 
-    if (!state.solo) {
+    const reminder = (state.phase === 'freeze' || state.phase === 'result') && p.caught ||
+      state.phase === 'dance' && p.lazyMs >= LAZY_MS && !out
+    if (!state.solo && (reminder || this.height < 500)) {
+      // Keep the shape but not a second copy of the name on the reminder or score.
+      drawPlayerMark(ctx, p.slot, mark.x, head.y + torsoPx * 0.93, Math.min(16, torsoPx * 0.1), COLORS[p.slot], INK)
+    } else if (!state.solo) {
       // A pill over the hair if there is room, otherwise on the shirt,
       // with the player's shape before the name, so the markers do not rely on color
       const ts = textScale()

@@ -282,7 +282,12 @@ export class SimonRenderer {
     ctx.textBaseline = 'middle'
     const out = p.lives === 0
 
-    if (!state.solo) {
+    // On a short screen the name is already on the score card immediately below.
+    // Keep the shape inside the hold ring instead of drawing a second pill on the card.
+    const compact = start + size + 4 + 30 * ts > this.height - this.view.safe.bottom - 64 - 60 * ts
+    if (!state.solo && compact && !out && p.mark === 'none') {
+      drawPlayerMark(ctx, p.slot, mark.x, y, size * 0.2, PLAYER_COLORS[p.slot], INK)
+    } else if (!state.solo && !compact) {
       // A pill with the shape and the name, so the markers do not rely on color
       ctx.font = `800 ${Math.round(MARK_SIZE * ts)}px ${FONT_FAMILY}`
       const name = playerName(p.slot)
