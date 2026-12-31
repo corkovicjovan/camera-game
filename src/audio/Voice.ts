@@ -16,9 +16,9 @@
  */
 import { lang } from '../i18n'
 import type { AudioManager } from './AudioManager'
-import { VOICE_LINES, type VoiceClip } from './voiceLines.generated'
+import type { VoiceClip } from './voiceLines.generated'
 import type { VOICE_SR } from './voiceLines.sr.generated'
-import { findClips } from './voiceMatch'
+import { findClips, type VoiceLines } from './voiceMatch'
 
 const STORAGE_KEY = 'camera-game-voice'
 /** A line that waited longer than this is old news and is dropped. */
@@ -67,6 +67,8 @@ export class Voice {
   private current: Speaking | null = null
   private waiting: Line | null = null
   private readonly lastSaid = new Map<string, number>()
+  /** The list of the recordings (voiceLines.generated.ts, 20 kB), not in the first JS of the menu; null when it did not load. */
+  private lines: Promise<VoiceLines | null> | null = null
   /** Decoded recordings by file. */
   private readonly buffers = new Map<string, Promise<AudioBuffer>>()
   /** The Serbian recordings (voiceLines.sr.generated.ts), loaded the first time the screen is Serbian. */
@@ -121,9 +123,11 @@ export class Voice {
     // iOS speaks later lines only after a line spoken in a gesture; an empty one is silent
     if (this.synth) this.synth.speak(new SpeechSynthesisUtterance(''))
     if (this.webAudio) {
-      for (const text of PRELOAD) {
-        for (const clips of findClips(text, VOICE_LINES) ?? []) this.files(clips).then((files) => files.forEach((file) => this.load(file)), () => {})
-      }
+      void this.recordings().then((lines) => {
+        for (const text of lines ? PRELOAD : []) {
+          for (const clips of findClips(text, lines!) ?? []) this.files(clips).then((files) => files.forEach((file) => this.load(file)), () => {})
+        }
+      })
     }
   }
 
@@ -182,15 +186,33 @@ export class Voice {
       this.next()
     }
     this.current = speaking
-    const parts = this.webAudio ? findClips(line.text, VOICE_LINES) : null
+    speaking.timer = window.setTimeout(finish, LOAD_MS)
+    void (this.webAudio ? this.recordings() : Promise.resolve(null)).then((lines) => {
+      if (this.current !== speaking) return
+      clearTimeout(speaking.timer)
+      this.start(line.text, lines, speaking, finish)
+    })
+  }
+
+  /** The list of the recordings; a failed load (offline, say) is tried again next time. */
+  private recordings(): Promise<VoiceLines | null> {
+    this.lines ??= import('./voiceLines.generated').then((module) => module.VOICE_LINES, () => {
+      this.lines = null
+      return null
+    })
+    return this.lines
+  }
+
+  private start(text: string, lines: VoiceLines | null, speaking: Speaking, finish: () => void): void {
+    const parts = lines && findClips(text, lines)
     if (parts) {
-      this.play(parts.map((clips) => this.pick(clips)), line.text, speaking, finish)
+      this.play(parts.map((clips) => this.pick(clips)), text, speaking, finish)
     } else if (lang() === 'sr') {
-      if (import.meta.env.DEV) console.warn(`[voice] no recording, not spoken: "${line.text}"`)
+      if (import.meta.env.DEV) console.warn(`[voice] no recording, not spoken: "${text}"`)
       finish()
     } else {
-      if (import.meta.env.DEV) console.warn(`[voice] no recording, speech synthesis: "${line.text}"`)
-      this.speak(line.text, speaking, finish)
+      if (import.meta.env.DEV) console.warn(`[voice] no recording, speech synthesis: "${text}"`)
+      this.speak(text, speaking, finish)
     }
   }
 

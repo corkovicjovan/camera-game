@@ -18,6 +18,5 @@ export const meta: ModeInfo = {
   // Party mode (Settings): up to 6 kids, with MoveNet (vision/party)
   get maxPeople() { return partyActive() ? PARTY_PEOPLE : MAX_PEOPLE },
   order: 13,
-  findHint: 'Step back so the camera sees you. Friends can play too!',
   sprites: ['snowflake']
 }

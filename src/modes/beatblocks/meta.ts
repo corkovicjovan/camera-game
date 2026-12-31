@@ -13,6 +13,5 @@ export const meta: ModeInfo = {
   seated: 'chair',
   wideArms: true,
   order: 31,
-  findHint: 'Step back so the camera sees you and both your hands',
   sprites: []
 }

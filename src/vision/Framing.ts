@@ -12,7 +12,8 @@ import { WHOLE_VIEW, type ViewPart } from './screenRect'
  * Auto fit frames the players (head to feet, all of them, with room to move) while the
  * shell waits for them: only the players, not a bystander, and so that they fit in the part
  * of the view that the screen shows (vision/screenRect). The shell locks the view for a
- * round, so game coordinates do not move during play.
+ * round, so game coordinates do not move during play: a view that moves would make a hand that
+ * holds still look fast. Between the rounds the view follows the players again.
  */
 
 export const MAX_ZOOM = 2.5
@@ -20,8 +21,8 @@ export const MAX_ZOOM = 2.5
 const STORAGE_KEY = 'camera-game-framing'
 
 /** Room around the players: crop height per body height, and crop width per group width. */
-const HEIGHT_ROOM = 1.35
-const WIDTH_ROOM = 1.45
+const HEIGHT_ROOM = 1.8
+const WIDTH_ROOM = 1.9
 /** Auto fit ignores changes smaller than this, so the view does not breathe. */
 const ZOOM_STEP = 0.08
 const MOVE_STEP = 0.04
@@ -88,6 +89,8 @@ export class Framing {
    * 0: there are no players to frame (hands-only games), so the view is the whole picture.
    */
   need = 1
+  /** Auto fit zooms in up to this. */
+  private limit = MAX_ZOOM
   private locked = false
   private lastStep = 0
   private lastSeen = -Infinity
@@ -121,16 +124,19 @@ export class Framing {
     this.locked = true
     // The whole picture is not a room setting to remember
     if (this.need === 0) return
-    this.jump(this.view)
+    // Without zoom, exactly the whole picture, also when the view of the last game did not open all the way yet
+    this.jump(this.settings.auto && this.limit === 1 ? WHOLE : this.view)
     this.settings.zoom = this.view.zoom
     this.settings.x = this.view.x
     this.settings.y = this.view.y
     this.save()
   }
 
-  unlock(): void {
+  /** Auto fit frames the players again, up to `limit`. */
+  unlock(limit = MAX_ZOOM): void {
     this.locked = false
-    this.seenSince = -Infinity
+    this.limit = limit
+    this.lastSeen = this.seenSince = -Infinity
     this.aimed = false
   }
 
@@ -201,7 +207,7 @@ export class Framing {
     bottom = cy + bottom * cw
 
     // The screen shows the middle part of the view, at any zoom: the box must fit in that part
-    const zoom = Math.min(screen.h / ((bottom - top) * HEIGHT_ROOM), screen.w / ((right - left) * WIDTH_ROOM))
+    const zoom = Math.min(this.limit, screen.h / ((bottom - top) * HEIGHT_ROOM), screen.w / ((right - left) * WIDTH_ROOM))
     const next = { zoom, x: (left + right) / 2, y: (top + bottom) / 2 }
     clampView(next)
     if (!this.aimed || Math.abs(next.zoom - this.target.zoom) > ZOOM_STEP ||

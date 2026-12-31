@@ -88,6 +88,9 @@ export const mode: ModeDefinition = {
         state.onPose(frame, cameraAspect(), now)
       },
 
+      // The kids get into the shape and hold it until the wall has passed
+      quiet: () => state.phase !== 'result',
+
       update(deltaTime, now) {
         state.update(deltaTime, now)
         if (!state.finished) return null
