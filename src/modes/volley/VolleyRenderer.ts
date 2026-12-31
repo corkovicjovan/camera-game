@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark } from '../../renderer/playerMarks'
@@ -256,7 +257,7 @@ export class VolleyRenderer {
     ring.y = y
     ring.r = r
     ring.color = color
-    ring.start = performance.now()
+    ring.start = playClock.now()
   }
 
   popup(x: number, y: number, text: string, color: string): void {
@@ -267,7 +268,7 @@ export class VolleyRenderer {
     p.y = y
     p.text = text
     p.color = color
-    p.start = performance.now()
+    p.start = playClock.now()
   }
 
   /** Big text on one side (0, 1) or across the middle (2). */
@@ -275,7 +276,7 @@ export class VolleyRenderer {
     const b = this.banners[slot]
     b.text = text
     b.color = color
-    b.start = performance.now()
+    b.start = playClock.now()
     b.duration = duration
   }
 

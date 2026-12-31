@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { POWER_UP_DURATIONS, type GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import type { BodyLayers } from '../../renderer/body'
@@ -131,16 +132,16 @@ export class StarsRenderer {
   }
 
   triggerCatchFlash(x: number, y: number, color: string): void {
-    this.catchFlashes.push({ x, y, startTime: performance.now(), color })
+    this.catchFlashes.push({ x, y, startTime: playClock.now(), color })
     if (this.catchFlashes.length > 5) this.catchFlashes.shift()
   }
 
   triggerMilestone(score: number): void {
-    this.milestone = { score, startTime: performance.now() }
+    this.milestone = { score, startTime: playClock.now() }
   }
 
   render(state: GameState, view: PlayerView, highScore: number): void {
-    const now = performance.now()
+    const now = playClock.now()
     const f = this.clock.tick(now)
     const ctx = this.ctx
     const power = state.activePowerUp

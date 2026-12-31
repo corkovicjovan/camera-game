@@ -30,7 +30,7 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
       playPop(audio, player, points)
       if (gold) playGold(audio, player)
       renderer.burst(balloon, balloonColor(balloon), gold)
-      renderer.popup(balloon.x, balloon.y - balloon.r, points, gold ? '#FFD23F' : COLORS[player], gold)
+      if (points > 0) renderer.popup(balloon.x, balloon.y - balloon.r, points, gold ? '#FFD23F' : COLORS[player], gold)
       renderer.shakeScreen(gold ? 7 : 3, gold ? 220 : 110)
       if (gold) renderer.banner(player, t('golden'), '#FFD23F', 900)
     },
@@ -73,6 +73,8 @@ function createDuel(context: ModeContext, solo: boolean): ModeInstance {
     onPose(frame, now) {
       state.setPeople(frame.players, cameraAspect(), now)
     },
+
+    playsOn: !solo,
 
     update(deltaTime, now) {
       state.update(deltaTime, now)

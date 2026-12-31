@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { BowlingGame, type GameEvents } from './BowlingGame'
 import { BowlingRenderer, COLORS, NAMES } from './BowlingRenderer'
@@ -43,7 +44,7 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
   let lastPoseAt = 0
 
   const clack = (play: () => void) => {
-    const now = performance.now()
+    const now = playClock.now()
     if (now - lastClack < CLACK_MS) return
     lastClack = now
     play()
@@ -145,6 +146,8 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
     activePlayers() {
       return bowler[game.active]
     },
+
+    forgetMoves: () => game.forgetMoves(),
 
     update(deltaTime, now) {
       game.update(deltaTime)

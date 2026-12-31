@@ -157,6 +157,8 @@ export const en = {
   'find.seated.two': 'Two players: sit side by side, Blue on the left, Pink on the right',
   'find.seated.nobody': 'I can’t see you yet. Sit in front of the camera.',
   'play.go': 'Go!',
+  'play.ready': 'Ready…',
+  'play.comeBackOne': '{name}: Come back!',
   'play.waitingFor': 'Waiting for player {n}',
   'play.comeBackHands': 'Come back! Hold up your hands',
   'play.comeBackBoth': 'Come back! The camera can’t see you both',

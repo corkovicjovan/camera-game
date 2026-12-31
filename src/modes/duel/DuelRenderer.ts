@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark } from '../../renderer/playerMarks'
@@ -236,7 +237,7 @@ export class DuelRenderer {
   }
 
   burst(b: Balloon, color: string, big: boolean): void {
-    const now = performance.now()
+    const now = playClock.now()
     const ring = this.rings.find((r) => !r.active)
     if (ring) {
       ring.active = true
@@ -286,7 +287,7 @@ export class DuelRenderer {
     p.text = POINT_TEXT[points] ?? `+${points}`
     p.color = color
     p.size = big ? 1.5 : 1
-    p.start = performance.now()
+    p.start = playClock.now()
   }
 
   /** Big text on one side (0, 1) or across the middle (2). */
@@ -294,7 +295,7 @@ export class DuelRenderer {
     const b = this.banners[slot]
     b.text = text
     b.color = color
-    b.start = performance.now()
+    b.start = playClock.now()
     b.duration = duration
   }
 
@@ -309,7 +310,7 @@ export class DuelRenderer {
   /** Round over: every balloon left pops and the winner's side throws a party. */
   celebrate(state: DuelState, winner: 0 | 1 | 2): void {
     this.winner = winner
-    this.winnerStart = performance.now()
+    this.winnerStart = playClock.now()
     for (const b of state.balloons) {
       if (!b.active) continue
       b.active = false

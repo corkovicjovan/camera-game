@@ -255,6 +255,11 @@ export class FlapState {
     for (const t of this.things) t.active = false
   }
 
+  /** No flap from the last pose to the next one. */
+  forgetMoves(): void {
+    this.armLeft = this.armRight = null
+  }
+
   /**
    * A new pose: arm swings make lift, arms out glide, the body and its lean steer. In Space
    * Flap: Puff, `face` (the blendshape scores of the player's face, null without one) flies

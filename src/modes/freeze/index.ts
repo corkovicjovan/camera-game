@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeDefinition } from '../types'
 import { COLORS, FreezeRenderer, NAMES } from './FreezeRenderer'
 import { FREEZE_POINTS, FreezeState, ROUNDS, type FreezeEvents } from './FreezeState'
@@ -29,7 +30,7 @@ export const mode: ModeDefinition = {
 
     const events: FreezeEvents = {
       dance(round, tempo, until) {
-        const now = performance.now()
+        const now = playClock.now()
         // The shell starts the music for the first round
         if (round > 0) {
           audio.startMusic(tempo)
@@ -94,6 +95,8 @@ export const mode: ModeDefinition = {
 
       // A step in the freeze costs a heart
       quiet: () => state.phase === 'freeze',
+
+      forgetMoves: () => state.forgetMoves(),
 
       update(deltaTime, now) {
         state.update(deltaTime, now)

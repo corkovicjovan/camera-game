@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { PART_COUNT, TORSO } from '../../pose/poseMatch'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
@@ -207,7 +208,7 @@ export class ShapeWallRenderer {
     q.y = p.anchorY - p.torso * 0.4
     q.text = text
     q.color = YELLOW
-    q.start = performance.now()
+    q.start = playClock.now()
   }
 
   clearEffects(): void {

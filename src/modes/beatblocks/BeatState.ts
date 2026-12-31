@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { aimHitPoints, easeHitPoints, newHitPoints, type HitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
@@ -88,7 +89,7 @@ export class BeatState {
   private targetTorso = 0
   private seenAt = -Infinity
   private lastNow = 0
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
   /** First block that is not settled yet. */
   private cursor = 0
   private nextBeat = 0

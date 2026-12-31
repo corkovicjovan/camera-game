@@ -1,5 +1,5 @@
 import { atLevel, type Level } from '../../game/level'
-import { FRAME_MS } from '../../game/types'
+import { FRAME_MS, LOST_MS as GONE_MS } from '../../game/types'
 import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
 import type { Ghost } from './ghost'
 import { LEVELS, type Tuning } from './levels'
@@ -144,6 +144,8 @@ export class RaceState {
   /** Race time in ms (slows down during slow motion, stops while a player is away). */
   clock = 0
   started = false
+  /** One kid is away and the other one runs on the spot. */
+  private alone = false
   /** 1 = normal speed; below 1 during the photo-finish slow motion. */
   timeScale = 1
   slowMotion = false
@@ -186,6 +188,7 @@ export class RaceState {
     this.seated = seated
     this.clock = 0
     this.started = false
+    this.alone = false
     this.timeScale = 1
     this.slowMotion = false
     this.photoFinish = false
@@ -239,6 +242,17 @@ export class RaceState {
     if (this.doneAt > 0) return now >= this.doneAt
     if (this.clock > MAX_RACE_MS) return true
     return this.finished === 1 && now - this.firstFinishAt > LATE_MS
+  }
+
+  /** The next pose of each kid is their new standing pose, and no step or jump comes from it. */
+  forgetMoves(): void {
+    for (const r of this.runners) {
+      r.calibrated = false
+      r.baseKnee[0] = r.baseKnee[1] = NaN
+      r.kneeUp[0] = r.kneeUp[1] = false
+      r.armUp[0] = r.armUp[1] = false
+      r.jumpUp = false
+    }
   }
 
   /** Reads steps and jumps from the camera, by player number (pose/players). Before the race
@@ -400,7 +414,11 @@ export class RaceState {
     const before = this.clock
     this.clock += dt
 
-    for (let i = 0; i < this.count; i++) this.move(i as 0 | 1, dt, before, now)
+    // While one kid is away, the other one runs and jumps on the spot; both start again from rest
+    const alone = !this.solo && this.doneAt === 0 && this.runners.some((r) => Number.isNaN(r.finishTime) && now - r.seenAt >= GONE_MS)
+    if (this.alone && !alone) for (const r of this.runners) r.speed = 0
+    this.alone = alone
+    for (let i = 0; i < this.count; i++) this.move(i as 0 | 1, dt, deltaTime * this.runners[i].presence * this.timeScale, before, now)
 
     // Time trial: keep the run for the ghost, until the finish line
     const blue = this.runners[0]
@@ -423,7 +441,8 @@ export class RaceState {
     }
   }
 
-  private move(i: 0 | 1, dt: number, before: number, now: number): void {
+  /** `dt`: race time, for the meters; `own`: the time of this kid, for the speed and the jump. */
+  private move(i: 0 | 1, dt: number, own: number, before: number, now: number): void {
     const r = this.runners[i]
     const done = !Number.isNaN(r.finishTime)
 
@@ -434,7 +453,7 @@ export class RaceState {
     if (this.isTripped(r)) target *= this.tuning.tripKeep
     // Speed up quickly, slow down a bit more gently
     const tau = target > r.speed ? 350 : 650
-    r.speed += (target - r.speed) * (1 - Math.exp(-dt / tau))
+    r.speed += (target - r.speed) * (1 - Math.exp(-own / tau))
 
     // Jump: a jump close to a hurdle lasts until the racer is past it
     if (r.jumpWanted) {
@@ -455,7 +474,7 @@ export class RaceState {
       }
     }
     if (r.airDur > 0) {
-      r.air += dt
+      r.air += own
       if (r.air >= r.airDur) r.air = r.airDur = 0
     }
 

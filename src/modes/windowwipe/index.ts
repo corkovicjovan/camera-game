@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeDefinition } from '../types'
 import { WipeRenderer } from './WipeRenderer'
 import { PICTURES_PER_ROUND, WipeState, type WipeEvents } from './WipeState'
@@ -44,7 +45,7 @@ export const mode: ModeDefinition = {
         playCover(audio, dirt === 'mud')
       },
       rub(speed) {
-        const now = performance.now()
+        const now = playClock.now()
         if (speed < SQUEAK_SPEED || now - lastSqueak < SQUEAK_MS) return
         lastSqueak = now
         playSqueak(audio, speed)

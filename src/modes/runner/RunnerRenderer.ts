@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { MISSIONS, missionText, type ActiveMission, type Missions } from './missions'
 import { BODY_TORSOS, type PoseInput } from './PoseInput'
 import type { RunnerWorld } from './RunnerState'
@@ -208,7 +209,7 @@ export class RunnerRenderer {
   private camZ = -CAM_BACK
   private roll = 0
   private chaser = 0
-  private lastNow = performance.now()
+  private lastNow = playClock.now()
 
   // HUD pops when a heart is lost or a coin is picked up
   private shownHearts = 0

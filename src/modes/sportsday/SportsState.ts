@@ -150,6 +150,12 @@ export class SportsState {
     this.setPhase('ready', false)
   }
 
+  /** The next pose is a new standing pose, and no throw starts before it. */
+  forgetMoves(): void {
+    this.run.reset()
+    for (const low of this.handLow) low.at = -Infinity
+  }
+
   setPlayer(person: TrackedPerson | null, now: number): void {
     if (!person) return
     const lm = person.landmarks

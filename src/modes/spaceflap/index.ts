@@ -99,6 +99,8 @@ function createFlap(context: ModeContext, puff: boolean): ModeInstance {
       state.setPlayer(player, cameraAspect(), now, face)
     },
 
+    forgetMoves: () => state.forgetMoves(),
+
     update(deltaTime, now) {
       state.update(deltaTime, now)
       if (!state.finished) return null

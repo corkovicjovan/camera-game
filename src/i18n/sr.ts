@@ -147,6 +147,8 @@ export const sr: Translation<typeof en> = {
   'find.seated.two': 'Dva igrača: sedite jedno pored drugog, Plavi levo, Roze desno',
   'find.seated.nobody': 'Još te ne vidim. Sedi ispred kamere.',
   'play.go': 'Kreni!',
+  'play.ready': 'Spremi se…',
+  'play.comeBackOne': '{name}: Vrati se!',
   'play.waitingFor': 'Čekamo igrača {n}',
   'play.comeBackHands': 'Vrati se! Podigni ruke',
   'play.comeBackBoth': 'Vratite se! Kamera ne vidi oboje',

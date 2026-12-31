@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { aimBodyPoints, newBodyPoints, POINT_PARTS, type BodyPoints } from '../../game/bodyPoints'
 import { atLevel, type Level } from '../../game/level'
 import { easeHitPoints } from '../../game/hitPoints'
@@ -270,7 +271,7 @@ export class GoalieState {
   private curveSaid = false
   private wideSaid = false
   private lastSecond = 0
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
   /** The reach of the kid in the goal, measured for each placement of the ring. */
   private readonly reach: Reach = { left: 0, right: 0, top: 0, bottom: 0, arm: 0 }
 

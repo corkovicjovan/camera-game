@@ -92,6 +92,8 @@ export const mode: ModeDefinition = {
       // "Step right" from the shell sounds like a move that Simon did not call
       quiet: () => state.phase === 'move',
 
+      forgetMoves: () => state.forgetMoves(),
+
       update(deltaTime, now) {
         state.update(deltaTime, now)
         if (state.phase !== 'over') return null

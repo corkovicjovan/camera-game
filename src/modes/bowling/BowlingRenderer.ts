@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { LM } from '../../pose/PoseDetector'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
@@ -183,7 +184,7 @@ export class BowlingRenderer {
     b.color = color
     b.rainbow = rainbow
     b.big = big
-    b.start = performance.now()
+    b.start = playClock.now()
     b.duration = duration
   }
 
@@ -191,12 +192,12 @@ export class BowlingRenderer {
     const p = this.popup
     p.text = text
     p.color = color
-    p.start = performance.now()
+    p.start = playClock.now()
     p.duration = duration
   }
 
   celebrate(outcome: Outcome, player: number, pins: number): void {
-    const now = performance.now()
+    const now = playClock.now()
     // Bursts at the pin deck, where the action was
     this.project(0, 0.3, LANE_LENGTH + 0.4)
     const x = this.px

@@ -214,6 +214,11 @@ export class SliceState {
     blade.lastPoseAt = now
   }
 
+  /** The hands are unseen until the next pose. */
+  hideHands(): void {
+    for (const blade of this.blades) this.hideBlade(blade)
+  }
+
   private hideBlade(blade: Blade): void {
     blade.visible = false
     blade.fast = false

@@ -169,7 +169,7 @@ Play against the robot of Robot Boxing. Sit close to the screen and hold one han
 If the camera sees no hand, the game says "Show me your hand!". If it sees a hand but no rock, paper or scissors, it says "Make a rock, paper or scissors!". The gesture model needs a big, clear hand, so this is a sit-close game. On Easy, the count is slow, the kid has 4 s to show the hand, and big pictures of the three hands with their names show at the bottom. The picture of the hand that the camera sees lights up. The numbers for each level are in `src/modes/rps/levels.ts`.
 
 ### Rock Paper Scissors Duel (2 players)
-The same game for two kids who sit side by side: Blue on the left half of the screen, Pink on the right half. Each kid holds up one hand. A tick shows when a throw is in, and both throws show at the same time, so nobody can copy. The first to win 3 throws wins.
+The same game for two kids who sit side by side: Blue on the left half of the screen, Pink on the right half. Each kid holds up one hand; the game starts when it sees a hand on each side. A tick shows when a throw is in, and both throws show at the same time, so nobody can copy. The first to win 3 throws wins.
 
 ### Bowling Party (2 players)
 Players take turns, 5 frames each. Step left or right to aim, then swing your arm back and forward, like a real bowling throw, to roll the ball. The ball goes when the arm starts to swing forward. A swing of about 30 degrees is enough. A faster and bigger swing rolls faster, measured against your own swing from the calibration. Waving or scratching does not throw. A gentle roll helps after 20 seconds of aiming in view. If the bowler leaves, aiming pauses. Tap Skip turn to give the remaining rolls of that frame zero pins, or come back to continue. Bumpers help in the first 2 frames and after a gutter ball. The higher score after 5 frames wins.
@@ -281,6 +281,13 @@ Put the phone upright on a table or a shelf, at about waist height, and step two
 
 - The screen stays on while a game runs (Screen Wake Lock API). On the menu, the phone can lock as usual.
 - If the game goes to the background (a call, another app), it pauses. When you come back, it counts 3-2-1 again before play goes on.
+
+### When a Kid Walks Away
+
+- Nobody in view for 1.5 s: the round stands still in every game, with its clock, its music and everything that moves, and the game says "Come back!". When a kid is back, "Ready…" shows for a second, then "Go!", and the round goes on from the same place. Two games wait in their own way: Metro Dash slows down by itself, and in Toy Hero a grown-up can tap the toy with nobody in view.
+- One of two kids away in Balloon Battle, Beach Volley or Sprint Race: the other kid plays on for fun, and the clock and the score stand still. The game calls only the missing kid ("▲ Pink: Come back!"). When both are there, "Ready… Go!" starts them together: new balloons, a new serve, or a run from rest at the same meters. Copy Cat and Bowling Party wait for the kid whose turn it is.
+- Everybody gone during 3-2-1: no "Go!". The game waits, and counts again when a kid is back.
+- A pause costs nothing. All games read one clock (`playClock` in `src/game/playClock.ts`), which stands still in every pause, so a freeze, a Simon move and a power-up keep the time they had left. The music goes on from the place where it stopped, on the beat of Dance Party and Beat Blocks. A game forgets the last places of the hands and the body in a stop (`forgetMoves` in `ModeInstance`), so no move is measured across it.
 - The first time a game starts, a card says why the game needs the camera. Then the browser asks for the permission. The camera picture stays on the device.
 - If the camera is blocked, the panel shows the steps to allow it again for iPhone, Android or a computer, and a "Try again" button.
 - If the camera does not start after 10 seconds, the panel shows "Try again". While the camera starts, the Back button is always there.
@@ -705,6 +712,8 @@ public/voice/       # Recorded voice lines (MP3), en/ and sr/
 9. Run `npm run voice:check`. It lists each text of the new game that the voice cannot say yet: the intro ("<title>. <description>"), the find hint, the headline and cheer of the game-over panel, and each `voice.say()` text. Add a row for each to `scripts/voice/lines.tsv` and `lines.sr.tsv`, then run `npm run voice -- en`, `npm run voice -- sr` and `npm run voice:check` again (see [Add or Change a Voice Line](#add-or-change-a-voice-line)). Commit the new MP3 files and the two manifests with the game.
 
 The game gets the pose of each player (33 body points, see `LM` in `src/pose/PoseDetector.ts`) and the cut-out camera image. A game that sets `hands` also gets the hands (21 points each, see `HAND` in `src/pose/HandDetector.ts`), and with `needs: 'hands'` it starts as soon as the camera sees a hand. A game that sets `maxPeople` gets up to that many people, so friends can join, but it starts when the camera sees `players` and no new kid came for 2 s. The shell does the menu, the camera, the 3-2-1 countdown, the back button and the game-over panel, and the voice coach says the shell hints. A game says its own hints with `voice.say`.
+
+A game takes the time from the `now` of `update`, `onPose` and `render`, or from `playClock.now()`, never from `performance.now()`: then it stands still in a pause. A game that measures moves with code of its own (not `src/game/hitPoints.ts`) also needs `forgetMoves`.
 
 A game needs no Back code: the shell owns the Back button. A game that opens a panel of its own, such as the Metro Dash shop, makes the panel a screen (see [Back Navigation](#back-navigation)).
 

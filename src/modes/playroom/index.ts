@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { FRAME_MS } from '../../game/types'
 import type { ModeDefinition } from '../types'
 import { ForestScene } from './forest'
@@ -41,7 +42,7 @@ export const mode: ModeDefinition = {
     const events: SceneEvents = {
       shake(count) {
         reactions++
-        const now = performance.now()
+        const now = playClock.now()
         if (now - lastShake < SHAKE_SOUND_MS) return
         lastShake = now
         playShake(audio)

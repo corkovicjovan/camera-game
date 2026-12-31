@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { artReady, loadArt } from '../../game/art'
 import type { BodyLayers } from '../../renderer/body'
 import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
@@ -142,7 +143,7 @@ export class GoalieRenderer {
 
   /** The ball went in: the net shakes, a soft "Oops!". */
   goal(ball: Ball): void {
-    this.netAt = performance.now()
+    this.netAt = playClock.now()
     this.popup(ball.tx, ball.ty - ball.radius * 2.4, t('oops'), '#FF9F80')
     this.shake.trigger(3, 160)
   }

@@ -41,6 +41,18 @@ interface Playing {
   track: MusicTrack
   source: AudioBufferSourceNode
   gain: GainNode
+  /** Context time at which the loop was, or will be, at its start. */
+  from: number
+}
+
+/** Music that stands still: the place in the loop (s), or the next note of the code-made music. */
+interface Held {
+  on: MusicOn
+  place: number | null
+  step: number
+  /** Time to the next note, s. */
+  wait: number
+  tempo: number
 }
 
 /** A recording: loading, then decoded. */
@@ -67,6 +79,8 @@ export class AudioManager {
   private musicTimer: number | null = null
   /** What startMusic() started; null after stopMusic(). */
   private musicOn: MusicOn | null = null
+  /** Where pauseMusic() stopped the music. */
+  private held: Held | null = null
   /** The recorded loop that plays now. */
   private playing: Playing | null = null
   /** The loop that startMusic() plays; null plays the code-made music. */
@@ -403,6 +417,12 @@ export class AudioManager {
       return
     }
     this.startCode(tempo)
+    this.changeToLoop(want)
+  }
+
+  /** The code-made music plays until the loop is loaded. */
+  private changeToLoop(want: MusicTrack): void {
+    const { file } = MUSIC_FILES[want]
     this.load(file).then((loaded) => {
       if (this.musicOn !== want || this.playing) return
       this.stopCode(false)
@@ -440,8 +460,8 @@ export class AudioManager {
     this.playLoop('win', loop, end + WIN_LOOP_GAP - ctx.currentTime, 0)
   }
 
-  /** Plays a loop, `delay` seconds from now, fading in over `fade` seconds. */
-  private playLoop(track: MusicTrack, buffer: AudioBuffer, delay: number, fade: number): void {
+  /** Plays a loop, `delay` seconds from now, fading in over `fade` seconds, from `place` seconds after its start. */
+  private playLoop(track: MusicTrack, buffer: AudioBuffer, delay: number, fade: number, place = 0): void {
     const ctx = this.ensureContext()
     const { loopStart, loopEnd } = MUSIC_FILES[track]
     const at = ctx.currentTime + delay
@@ -459,8 +479,8 @@ export class AudioManager {
     }
     source.connect(gain)
     gain.connect(this.music())
-    source.start(at, loopStart)
-    this.playing = { track, source, gain }
+    source.start(at, loopStart + place)
+    this.playing = { track, source, gain, from: at - place }
   }
 
   /**
@@ -468,6 +488,7 @@ export class AudioManager {
    * silences them at once, for a sudden stop (Freeze Dance).
    */
   stopMusic(cut: boolean = false): void {
+    this.held = null
     this.musicOn = null
     this.stopCode(cut)
     const playing = this.playing
@@ -484,7 +505,37 @@ export class AudioManager {
     }
   }
 
-  private startCode(tempo: number): void {
+  /** Stops the music at once; resumeMusic() goes on from the same place. Without music, or paused already, nothing changes. */
+  pauseMusic(): void {
+    const { musicOn: on, playing, context } = this
+    if (!on || !context) return
+    const now = context.currentTime
+    let place: number | null = null
+    if (playing) {
+      const { loopStart, loopEnd } = MUSIC_FILES[playing.track]
+      place = Math.max(0, now - playing.from) % (loopEnd - loopStart)
+    }
+    const held = { on, place, step: this.musicStep, wait: Math.max(0, this.nextNoteTime - now), tempo: this.tempo }
+    this.stopMusic(true)
+    this.held = held
+  }
+
+  /** Goes on where pauseMusic() stopped; the games count on the same place in the song. */
+  resumeMusic(): void {
+    const { held } = this
+    if (!held || this.musicOn) return
+    this.held = null
+    this.musicOn = held.on
+    const buffer = held.on !== 'code' && held.place !== null ? this.decoded(MUSIC_FILES[held.on].file) : null
+    if (held.on !== 'code' && buffer) {
+      this.playLoop(held.on, buffer, 0, 0, held.place!)
+      return
+    }
+    this.startCode(held.tempo, held.step, held.wait)
+    if (held.on !== 'code') this.changeToLoop(held.on)
+  }
+
+  private startCode(tempo: number, step = 0, wait = MUSIC_START_DELAY): void {
     if (this.musicTimer !== null) return
     const ctx = this.ensureContext()
     if (!this.codeGain) {
@@ -493,8 +544,8 @@ export class AudioManager {
       this.codeGain.connect(this.music())
     }
     this.tempo = tempo
-    this.musicStep = 0
-    this.nextNoteTime = ctx.currentTime + MUSIC_START_DELAY
+    this.musicStep = step
+    this.nextNoteTime = ctx.currentTime + wait
     // Notes are scheduled slightly ahead on the audio clock, so timer jitter is inaudible
     this.musicTimer = window.setInterval(() => this.scheduleMusic(), 50)
     this.scheduleMusic()

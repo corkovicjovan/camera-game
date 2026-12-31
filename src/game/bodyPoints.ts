@@ -55,6 +55,7 @@ export function aimBodyPoints(points: BodyPoints, person: TrackedPerson, rect: R
     pt.targetX = rect.x + x * rect.width
     pt.targetY = rect.y + y * rect.height
     pt.targetVisible = visibility > HIT_VISIBILITY
+    pt.stops = points[0].stops
     if (pt.targetVisible) seen = true
   }
   return seen

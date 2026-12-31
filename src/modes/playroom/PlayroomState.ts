@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { aimBodyPoints, newBodyPoints, POINT_PARTS, type BodyPart } from '../../game/bodyPoints'
 import { easeHitPoints, newHitPoint, type HitPoint } from '../../game/hitPoints'
 import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
@@ -57,7 +58,7 @@ export class PlayroomState {
   radius = 24
   /** Party mode: more places than MAX_PEOPLE, so the renderer marks each kid with a color and a shape. */
   party = false
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
 
   resize(width: number, height: number): void {
     this.world.width = width
@@ -102,6 +103,7 @@ export class PlayroomState {
         pt.targetX = rect.x + lm[id].x * rect.width
         pt.targetY = rect.y + lm[id].y * rect.height
         pt.targetVisible = lm[id].visibility > MIN_VISIBILITY
+        pt.stops = player.points[0].stops
       }
       // Both wrists over the nose: a wave for a new scene
       const up = lm[LM.leftWrist].y < lm[LM.nose].y && lm[LM.rightWrist].y < lm[LM.nose].y &&

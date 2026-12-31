@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeDefinition } from '../types'
 import { BoxingRenderer } from './BoxingRenderer'
 import { BoxingState, LEVELS } from './BoxingState'
@@ -22,7 +23,7 @@ export const mode: ModeDefinition = {
       sounds: new BoxingSounds(audio),
       shake: (intensity, duration) => renderer.triggerShake(intensity, duration)
     })
-    let lastRender = performance.now()
+    let lastRender = playClock.now()
     if (window.sim) window.boxing = { state, input }
 
     return {
@@ -41,6 +42,8 @@ export const mode: ModeDefinition = {
       onPose({ players: [person] }, now) {
         if (person) input.update(person.landmarks, cameraAspect(), now)
       },
+
+      forgetMoves: () => input.reset(),
 
       update(deltaTime, now) {
         if (!state.update(deltaTime, now)) return null

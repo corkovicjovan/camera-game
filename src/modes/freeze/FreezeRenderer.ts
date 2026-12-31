@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
@@ -118,7 +119,7 @@ export class FreezeRenderer {
   }
 
   flash(): void {
-    this.flashStart = performance.now()
+    this.flashStart = playClock.now()
   }
 
   /** A burst on a player's chest: ice flakes for a held freeze, red sparks for a move. */
@@ -143,7 +144,7 @@ export class FreezeRenderer {
     p.y = y - 40
     p.text = text
     p.color = color
-    p.start = performance.now()
+    p.start = playClock.now()
   }
 
   clearEffects(): void {

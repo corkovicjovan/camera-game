@@ -1,3 +1,4 @@
+import { playClock } from '../game/playClock'
 import { calm, textScale } from '../game/access'
 import { FRAME_MS } from '../game/types'
 
@@ -339,7 +340,7 @@ export class Shake {
     if (calm()) return
     this.intensity = intensity
     this.duration = duration
-    this.startTime = performance.now()
+    this.startTime = playClock.now()
   }
 
   update(now: number): void {
@@ -358,7 +359,7 @@ export class Shake {
 
 /** Frame-time factor (1 at 60 Hz) for renderer-side animation, capped after long pauses. */
 export class FrameClock {
-  private last = performance.now()
+  private last = playClock.now()
 
   tick(now: number): number {
     const f = Math.min(now - this.last, 50) / FRAME_MS

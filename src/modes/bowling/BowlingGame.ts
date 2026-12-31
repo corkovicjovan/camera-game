@@ -163,6 +163,12 @@ export class BowlingGame {
     }
   }
 
+  /** No swing across a stop, and each kid aims from where they stand at the next pose. */
+  forgetMoves(): void {
+    this.swing.reset()
+    for (const p of this.players) p.seen = false
+  }
+
   get canSkip(): boolean {
     return this.players.length === 2 && this.phase === 'aim' && !this.bowlerSeen && this.sincePose >= SKIP_AFTER_MS
   }

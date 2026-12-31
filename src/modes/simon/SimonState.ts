@@ -164,6 +164,16 @@ export class SimonState {
     })
   }
 
+  /** The next pose shows how and where each player stands; a hold starts again. */
+  forgetMoves(): void {
+    for (const p of this.players) {
+      p.base.reset()
+      p.anchorX = NaN
+      p.held = 0
+      p.lastFrame = 0
+    }
+  }
+
   /** Somebody in a new player place joins: judged from the next move on. */
   private join(slot: number, id: number, x: number, now: number): Player {
     const player: Player = {

@@ -1,10 +1,11 @@
+import { playClock } from '../../game/playClock'
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoint, type HitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { bodyCenter } from '../../pose/players'
 import { coverRect } from '../../renderer/body'
-import { FRAME_MS } from '../../game/types'
+import { FRAME_MS, LOST_MS as GONE_MS } from '../../game/types'
 import { LEVELS, type Tuning } from './levels'
 
 export const ROUND_MS = 90_000
@@ -117,9 +118,13 @@ export class VolleyState {
   height = 0
   /** Game time of this round in ms; slows down while a player is gone. */
   clock = 0
+  /** The time of the ball: the clock, and also the time that one kid plays alone. */
+  private time = 0
+  /** The kid who plays on while the other one is away, else -1: the ball stays on that side, without score. */
+  private only: 0 | 1 | -1 = -1
   phase: Phase = 'serve'
   server: 0 | 1 = 0
-  /** Game time when the current phase started. */
+  /** Ball time when the current phase started. */
   phaseStart = 0
   /**
    * Times the ball went over the net in this rally, and the best rally of the round. In
@@ -139,7 +144,7 @@ export class VolleyState {
   private lastSecond = 0
   private final = false
   private partyDone = false
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
   /** Which kid plays which side. */
   private readonly sides = new Sides()
   private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
@@ -191,7 +196,7 @@ export class VolleyState {
   /** The round is over once the point pause after the winning point ends, or the time is up. */
   get finished(): boolean {
     if (this.phase === 'point') {
-      if (this.clock - this.phaseStart < POINT_PAUSE_MS) return false
+      if (this.time - this.phaseStart < POINT_PAUSE_MS) return false
       return this.matchWon || this.clock >= this.roundMs
     }
     return this.clock >= this.roundMs
@@ -227,7 +232,8 @@ export class VolleyState {
   reset(level: Level, seated = false): void {
     this.tuning = atLevel(LEVELS, level)
     this.seated = seated
-    this.clock = 0
+    this.clock = this.time = 0
+    this.only = -1
     this.lastSecond = Math.ceil(this.roundMs / 1000)
     this.final = false
     this.rally = 0
@@ -290,7 +296,16 @@ export class VolleyState {
       pace = Math.min(pace, p.presence)
     }
 
+    const gone = (i: 0 | 1): boolean => !this.solo && now - this.players[i].seenAt >= GONE_MS
+    const only = gone(0) === gone(1) ? -1 : gone(0) ? 1 : 0
+    if (only !== this.only) {
+      this.only = only
+      if (!this.matchWon) this.startServe()
+    }
     this.clock += deltaTime * pace
+    // Alone, the ball follows the kid who is there
+    if (only !== -1) pace = this.players[only].presence
+    this.time += deltaTime * pace
     const remaining = this.remaining
     if (!this.final && remaining <= FINAL_MS) {
       this.final = true
@@ -303,7 +318,7 @@ export class VolleyState {
     }
 
     if (this.phase === 'point') {
-      if (this.clock - this.phaseStart >= POINT_PAUSE_MS && !this.matchWon && this.clock < this.roundMs) {
+      if (this.time - this.phaseStart >= POINT_PAUSE_MS && !this.matchWon && this.clock < this.roundMs) {
         this.startServe()
       }
       for (const pt of this.players[0].points) this.markChecked(pt)
@@ -336,16 +351,17 @@ export class VolleyState {
 
   private startServe(): void {
     this.phase = 'serve'
-    this.phaseStart = this.clock
+    this.phaseStart = this.time
     this.rally = 0
     this.partyDone = false
     for (const b of this.balls) b.active = false
     const b = this.balls[0]
     // Keep-up: the ball floats over the middle, where the kid stands
-    const x = this.solo ? this.width * (0.4 + Math.random() * 0.2) : this.server === 0 ? this.width * 0.25 : this.width * 0.75
-    this.launch(b, false, this.withinReach(this.server, 0.5, x), this.height * 0.32)
-    b.hoverUntil = this.clock + this.tuning.serveHoverMs
-    this.events.serve(this.server, b)
+    const server = this.only === -1 ? this.server : this.only
+    const x = this.solo ? this.width * (0.4 + Math.random() * 0.2) : server === 0 ? this.width * 0.25 : this.width * 0.75
+    this.launch(b, false, this.withinReach(server, 0.5, x), this.height * 0.32)
+    b.hoverUntil = this.time + this.tuning.serveHoverMs
+    this.events.serve(server, b)
   }
 
   private launch(b: Ball, party: boolean, x: number, y: number): void {
@@ -370,9 +386,9 @@ export class VolleyState {
     b.spin += b.spinSpeed * f
     b.spinSpeed *= Math.pow(0.99, f)
 
-    if (this.clock < b.hoverUntil) {
+    if (this.time < b.hoverUntil) {
       // Floating serve: a gentle bob in place
-      b.y = b.lastY + Math.sin(this.clock / 180) * 0.4 * f
+      b.y = b.lastY + Math.sin(this.time / 180) * 0.4 * f
       return
     }
 
@@ -393,7 +409,7 @@ export class VolleyState {
 
     // Count the ball going over the net
     const mid = this.width / 2
-    if (!this.solo && (b.lastX - mid) * (b.x - mid) < 0 && b.y < this.netTop && b.touched) {
+    if (!this.solo && this.only === -1 && (b.lastX - mid) * (b.x - mid) < 0 && b.y < this.netTop && b.touched) {
       this.rally++
       this.bestRally = Math.max(this.bestRally, this.rally)
       this.events.over(this.rally)
@@ -465,7 +481,7 @@ export class VolleyState {
     for (let i = 0; i < this.count; i++) {
       // Each player plays on their own half (plus a little reach over the middle)
       if (!this.solo && (i === 0 ? b.x > mid + b.r * 0.5 : b.x < mid - b.r * 0.5)) continue
-      if (this.clock < b.cooldown[i]) continue
+      if (this.time < b.cooldown[i]) continue
       const p = this.players[i]
       if (p.presence < 0.5) continue
       for (const pt of p.points) {
@@ -497,26 +513,30 @@ export class VolleyState {
     const flight = up / g + Math.sqrt(2 * Math.max(0, this.groundY - top) / g)
     // Aim for the middle of the other half; the swing moves the aim a bit
     const swing = clamp(pt.vx * 8, -this.width * 0.1, this.width * 0.1)
-    let targetX = this.solo
+    // Alone: up, and down again on the own side
+    const keep = this.solo || this.only !== -1
+    let targetX = this.only !== -1
+      ? this.width * ((i === 0 ? 0.25 : 0.75) + (Math.random() - 0.5) * 0.12)
+      : this.solo
       ? clamp(b.x + toward * this.width * (0.05 + Math.random() * 0.12) + swing, this.width * 0.2, this.width * 0.8)
       : mid + toward * this.width * (0.2 + Math.random() * 0.1) + swing
     // Seated: down within reach of the kid who plays it next (the same kid in keep-up)
     if (this.seated) {
-      const next = this.solo ? 0 : ((1 - i) as 0 | 1)
+      const next = keep ? i : ((1 - i) as 0 | 1)
       const p = this.players[next]
       const offset = Number.isNaN(p.centerX) ? 0 : clamp(targetX - p.centerX, -p.reach, p.reach) / Math.max(1, p.reach)
       targetX = this.withinReach(next, (offset + 1) / 2, targetX)
     }
-    let vx = ((targetX - b.x) / flight) * (this.solo ? 1 : 1.15)
+    let vx = ((targetX - b.x) / flight) * (keep ? 1 : 1.15)
 
     // Near the net and low: go up first, so the arc clears the net top
     const safeY = this.netTop - b.r * 1.3
     const toNet = (mid - b.x) * toward
-    if (!this.solo && b.y > safeY && toNet > 0) {
+    if (!keep && b.y > safeY && toNet > 0) {
       const t = (up - Math.sqrt(Math.max(0, up * up - 2 * g * (b.y - safeY)))) / g
       if (t > 0 && Math.abs(vx) * t > toNet - this.netHalf) vx = (toward * Math.max(0, toNet - this.netHalf)) / t
     }
-    if (!this.solo && vx * toward < H * 0.0015) vx = toward * H * 0.0015
+    if (!keep && vx * toward < H * 0.0015) vx = toward * H * 0.0015
 
     let vy = -up
     const max = MAX_SPEED * H
@@ -531,7 +551,7 @@ export class VolleyState {
     b.hoverUntil = 0
     b.touched = true
     b.lastHitter = i
-    b.cooldown[i] = this.clock + HIT_COOLDOWN_MS
+    b.cooldown[i] = this.time + HIT_COOLDOWN_MS
     b.cooldown[1 - i] = 0
     b.squash = 1
     b.spinSpeed = clamp(vx / b.r + pt.vx * 0.01, -0.3, 0.3)
@@ -554,7 +574,7 @@ export class VolleyState {
     const x = main.vx > 0 ? this.width * 0.25 : this.width * 0.75
     this.launch(b, true, this.withinReach(main.vx > 0 ? 0 : 1, 0.5, x), this.height * 0.18)
     b.touched = true
-    b.hoverUntil = this.clock + 700
+    b.hoverUntil = this.time + 700
     this.events.party(b)
   }
 
@@ -580,10 +600,14 @@ export class VolleyState {
     b.squash = 1
     const side: 0 | 1 = b.x < this.width / 2 ? 0 : 1
     this.phase = 'point'
-    this.phaseStart = this.clock
+    this.phaseStart = this.time
     // Other balls pop away; only the one in the sand stays
     for (const o of this.balls) if (o !== b) o.active = false
 
+    if (this.only !== -1) {
+      this.events.missedServe(this.only, b)
+      return true
+    }
     if (!b.touched) {
       // No point for an untouched serve, but both kids get a chance to play.
       if (!this.solo) this.server = (1 - this.server) as 0 | 1

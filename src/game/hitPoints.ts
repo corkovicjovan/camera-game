@@ -1,6 +1,7 @@
 import { LM, type TrackedPerson } from '../pose/PoseDetector'
 import { bodyCenter } from '../pose/players'
 import type { Rect } from '../renderer/body'
+import { playClock } from './playClock'
 import { FRAME_MS } from './types'
 
 /*
@@ -40,6 +41,8 @@ export interface HitPoint {
   targetY: number
   targetVisible: boolean
   radius: number
+  /** PlayClock.stops at the last camera position: after a stop of the round the point waits for a new one. */
+  stops: number
 }
 
 /** Left hand, right hand, head. */
@@ -52,7 +55,7 @@ export interface HeadSpot {
 }
 
 export function newHitPoint(): HitPoint {
-  return { visible: false, x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, targetX: 0, targetY: 0, targetVisible: false, radius: 1 }
+  return { visible: false, x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, targetX: 0, targetY: 0, targetVisible: false, radius: 1, stops: 0 }
 }
 
 export function newHitPoints(): HitPoints {
@@ -88,6 +91,7 @@ export function aimHitPoints(points: readonly HitPoint[], person: TrackedPerson,
     pt.targetX = rect.x + x * rect.width
     pt.targetY = rect.y + y * rect.height
     pt.targetVisible = visible
+    pt.stops = playClock.stops
     if (visible) seen = true
   }
   return seen
@@ -95,6 +99,8 @@ export function aimHitPoints(points: readonly HitPoint[], person: TrackedPerson,
 
 /** Eases one player's points toward the camera positions over `dt` ms; `present` false hides them. */
 export function easeHitPoints(points: readonly HitPoint[], dt: number, present: boolean): void {
+  // The round stood still: no sweep from the old place to the new one
+  for (const pt of points) if (pt.stops !== playClock.stops) pt.visible = pt.targetVisible = false
   if (dt <= 0) return
   const k = 1 - Math.exp(-dt / SMOOTHING_MS)
   const frames = dt / FRAME_MS

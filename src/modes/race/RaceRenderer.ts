@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
@@ -245,16 +246,16 @@ export class RaceRenderer {
     const b = this.banners[slot]
     b.text = text
     b.color = color
-    b.start = performance.now()
+    b.start = playClock.now()
     b.duration = duration
   }
 
   flash(): void {
-    this.flashAt = performance.now()
+    this.flashAt = playClock.now()
   }
 
   cheer(duration: number): void {
-    this.cheerUntil = performance.now() + duration
+    this.cheerUntil = playClock.now() + duration
   }
 
   dust(lane: number, speed: number): void {

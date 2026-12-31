@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { toyBox } from '../../game/toyBox'
 import { coverRect } from '../../renderer/body'
 import { toyAim } from '../../segmentation/toyMask'
@@ -53,7 +54,7 @@ export const mode: ModeDefinition = {
             return null
           }
         ).then((toy) => {
-          if (cutRound === round) state.cutDone(toy, performance.now())
+          if (cutRound === round) state.cutDone(toy, playClock.now())
           else if (toy) toy.width = toy.height = 0
         })
       },
@@ -70,13 +71,13 @@ export const mode: ModeDefinition = {
 
     // A grown-up taps the toy on the screen: the count runs there, without the pose
     ctx.canvas.addEventListener('pointerdown', (event) => {
-      if (performance.now() - updatedAt > RUNNING_MS) return
+      if (playClock.now() - updatedAt > RUNNING_MS) return
       const box = ctx.canvas.getBoundingClientRect()
       const rect = coverRect(view.width, view.height, cameraAspect())
       // The view shows mirrored, like the pose points: no turn around here
       const x = (event.clientX - box.left - rect.x) / rect.width
       const y = (event.clientY - box.top - rect.y) / rect.height
-      if (x > 0 && x < 1 && y > 0 && y < 1) state.tap({ x, y }, performance.now())
+      if (x > 0 && x < 1 && y > 0 && y < 1) state.tap({ x, y }, playClock.now())
     })
 
     return {
@@ -89,9 +90,12 @@ export const mode: ModeDefinition = {
         round++
         // The toy of the last round goes, unless the kid kept it (game/toyBox holds it then)
         if (state.toy && state.toy !== toyBox.picture) state.toy.width = state.toy.height = 0
-        state.reset(performance.now())
+        state.reset(playClock.now())
         renderer.clear()
       },
+
+      // A grown-up can tap the toy with nobody in view
+      waits: true,
 
       onPose(frame, now) {
         const player = frame.players[0]

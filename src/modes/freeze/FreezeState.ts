@@ -156,6 +156,14 @@ export class FreezeState {
     })
   }
 
+  /** No speed from the last pose to the next one. */
+  forgetMoves(): void {
+    for (const p of this.players) {
+      p.prevAt = 0
+      p.motion = 0
+    }
+  }
+
   /** Somebody in a new player place joins the game. */
   private join(slot: number, id: number, x: number, now: number): Player | null {
     // Joining in the middle of a freeze would be judged without warning: wait for the music

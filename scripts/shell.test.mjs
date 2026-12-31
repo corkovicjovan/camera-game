@@ -7,7 +7,7 @@
 //
 // The game code imports without .ts endings (as Vite allows), so esbuild bundles it first.
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -23,7 +23,14 @@ buildSync({
       export { Framing } from './src/vision/Framing.ts'
       export { settings } from './src/game/settings.ts'
       export { BowInput } from './src/modes/archery/BowInput.ts'
-      export { BeatState } from './src/modes/beatblocks/BeatState.ts'`,
+      export { BeatState } from './src/modes/beatblocks/BeatState.ts'
+      export { playClock } from './src/game/playClock.ts'
+      export { DuelState } from './src/modes/duel/DuelState.ts'
+      export { VolleyState } from './src/modes/volley/VolleyState.ts'
+      export { RaceState } from './src/modes/race/RaceState.ts'
+      export { FreezeState } from './src/modes/freeze/FreezeState.ts'
+      export { SimonState } from './src/modes/simon/SimonState.ts'
+      export { SliceState } from './src/modes/slice/SliceState.ts'`,
     resolveDir: root,
     loader: 'ts'
   },
@@ -65,7 +72,7 @@ Object.assign(globalThis, {
 })
 globalThis.window = globalThis
 
-const { BeatState, BowInput, Framing, Game, settings } = await import(outfile)
+const { BeatState, BowInput, DuelState, FreezeState, Framing, Game, playClock, RaceState, settings, SimonState, SliceState, VolleyState } = await import(outfile)
 rmSync(dir, { recursive: true, force: true })
 
 // ---- Kids in the camera picture
@@ -104,12 +111,14 @@ async function start(id, { game = {}, width = 1280, height = 800, aspect = 4 / 3
   const shell = new Game()
   const said = []
   const poses = []
+  const music = []
   const hint = { textContent: '', classList: { toggle() {}, add() {}, remove() {} }, offsetWidth: 0 }
   let onFrame = null
   const framing = new Framing()
   Object.assign(shell, {
     app: nothing, overlay: nothing, bar: nothing, soundButton: nothing, backButton: nothing, quickButton: nothing, modeTargets: nothing,
-    toast: nothing, canvas: nothing, handsFree: nothing, audio: nothing, wake: nothing, sim: true, phase: 'READY', hint,
+    toast: nothing, canvas: nothing, handsFree: nothing, wake: nothing, sim: true,
+    audio: new Proxy({}, { get: (_t, key) => (/Music$/.test(key) ? () => { music.push(key) } : nothing) }), phase: 'READY', hint,
     voice: { say: (text) => { said.push({ text, at: clock }); return Promise.resolve() }, stop() {}, unlock() {} },
     view: { width, height, dpr: 1, safe: { top: 0, right: 0, bottom: 0, left: 0 } },
     vision: {
@@ -131,7 +140,7 @@ async function start(id, { game = {}, width = 1280, height = 800, aspect = 4 / 3
   shell.needCalibration = false
   for (let i = 0; i < 5; i++) await Promise.resolve()
   const run = {
-    shell, framing, said, poses, hint,
+    shell, framing, said, poses, hint, music,
     get stage() { return shell.stage },
     /** The camera sees `kids` for `ms`, or until `until` is true; returns how long that took. */
     watch(kids, ms, until = null) {
@@ -149,6 +158,22 @@ async function start(id, { game = {}, width = 1280, height = 800, aspect = 4 / 3
           return middle > 0 && middle < 1 ? [{ id: person, landmarks, bounds: { rawCenterX: middle } }] : []
         })
         onFrame({ timestamp: clock, people })
+        shell.gameLoop(clock)
+        if (until?.()) return clock - from
+      }
+      return until ? Infinity : ms
+    },
+    /** The camera sees `hands` (an x and a score each) for `ms`, in a hands-only game. */
+    watchHands(hands, ms, until = null) {
+      const from = clock
+      while (clock - from < ms) {
+        clock += FRAME
+        onFrame({
+          timestamp: clock, people: [],
+          hands: hands.map(([x, score = 1], id) => ({
+            id, score, handedness: 'Right', gesture: 'None', landmarks: Array.from({ length: 21 }, () => ({ x, y: 0.6, z: 0, visibility: 1 }))
+          }))
+        })
         shell.gameLoop(clock)
         if (until?.()) return clock - from
       }
@@ -216,7 +241,8 @@ test('a small figure in the background does not make the wait longer', async () 
   // A 3-year-old who comes to an adult at the same distance is a friend
   const run = await start('freeze')
   const child = kid({ id: 2, x: 0.7, size: 0.53 })
-  assert.ok(run.watch((t) => (t > 1500 ? [near, child] : [near]), 10_000, () => run.stage === 'countdown') >= 3500)
+  const took = run.watch((t) => (t > 1500 ? [near, child] : [near]), 10_000, () => run.stage === 'countdown')
+  assert.ok(took >= 3500 && took <= 4500, `${took} ms`)
 })
 
 test('a game for exactly two starts with a second kid who stands far back', async () => {
@@ -251,8 +277,10 @@ test('from the countdown to the end of the round the view stands still, in every
     run.watch([], 4000, still)
     run.watch(kids(0.95), 4000, still)
     assert.equal(countdowns, 0, `${info.id}: no new 3-2-1`)
-    // The countdown after a pause by a person
-    run.shell.startCountdown(clock)
+    // A pause by a person, with its countdown
+    run.shell.freeze()
+    run.watch(kids(0.95), 1000, still)
+    run.shell.resumeGame()
     run.watch(kids(0.95), 4000, still)
     result = { score: 1, detail: '', rating: 1 }
     run.watch(kids(0.95), FRAME * 2)
@@ -500,4 +528,331 @@ test('the find voice says what the text says, or nothing', async () => {
     run.watch([], 2000)
     assert.ok(run.said.every((line) => line.text === run.hint.textContent), id)
   }
+})
+
+// ---- Kids who leave
+
+/** A game that notes its time: each update and render with `now`. */
+function clockGame(more = {}) {
+  const log = { updates: 0, now: NaN, drawn: NaN, forgot: 0 }
+  return {
+    log,
+    game: {
+      update(_dt, now) { log.updates++; log.now = now; return null },
+      render(now) { log.drawn = now },
+      forgetMoves() { log.forgot++ },
+      ...more
+    }
+  }
+}
+const pair = (size = 0.8) => [kid({ x: 0.3, size }), kid({ id: 2, x: 0.7, size })]
+
+test('nobody in view: the round stands still in every game, and goes on from the same place', async () => {
+  for (const info of CAMERA_GAMES) {
+    const { log, game } = clockGame()
+    const run = await start(info.id, { game })
+    const kids = info.players === 2 ? pair() : [kid()]
+    run.play(kids)
+    assert.deepEqual(run.music.filter((call) => call === 'startMusic').length, 1, info.id)
+    assert.ok(run.watch([], 5000, () => run.stage === 'away') <= 1600, info.id)
+    const { updates, now } = log
+    run.watch([], 20_000)
+    assert.equal(log.updates, updates, `${info.id}: no update`)
+    assert.ok(Math.abs(log.drawn - now) <= FRAME, `${info.id}: the picture stands still`)
+    assert.match(run.hint.textContent, /Come back/, info.id)
+    assert.equal(run.music.at(-1), 'pauseMusic', info.id)
+    assert.equal(log.forgot, 1, info.id)
+    const back = run.watch(kids, 5000, () => run.stage === 'play')
+    assert.ok(back >= 900 && back <= 1300, `${info.id}: ${back} ms`)
+    assert.equal(run.music.at(-1), 'resumeMusic', info.id)
+    assert.ok(log.now - now <= FRAME * 3, `${info.id}: ${log.now - now} ms of the round are lost`)
+    assert.equal(run.said.at(-1).text, 'Go!', info.id)
+  }
+})
+
+test('"Ready" shows before the round goes on, and a kid who leaves again gets no "Go!"', async () => {
+  const run = await start('slice')
+  run.play([kid()])
+  run.watch([], 3000)
+  run.said.length = 0
+  run.watch([kid()], 300)
+  assert.equal(run.stage, 'ready')
+  assert.match(run.hint.textContent, /Ready/)
+  run.watch([], 4000)
+  assert.equal(run.stage, 'away')
+  assert.ok(!run.said.some(({ text }) => text === 'Go!'))
+})
+
+test('a kid who is there does not stop the round: a gap, a jump, a duck, sitting, turning around', async () => {
+  const moves = {
+    'a gap of 0.5 s': (t) => (t % 1500 < 500 ? [] : [kid()]),
+    'a gap of 1.4 s': (t) => (t < 1400 ? [] : [kid()]),
+    jumps: (t) => [kid({ up: 0.15 * Math.abs(Math.sin(t / 200)) })],
+    ducks: () => [kid({ see: { 0: { y: 0.6 }, 11: { y: 0.68 }, 12: { y: 0.68 }, 23: { y: 0.8 }, 24: { y: 0.8 } } })],
+    sits: () => [kid({ size: 0.6, see: { 25: { visibility: 0.1 }, 26: { visibility: 0.1 }, 27: { visibility: 0.1 }, 28: { visibility: 0.1 } } })],
+    'turns around': () => {
+      const { id, lm } = kid()
+      for (const [a, b] of [[11, 12], [13, 14], [15, 16], [23, 24]]) [lm[a], lm[b]] = [lm[b], lm[a]]
+      for (let i = 0; i <= 10; i++) lm[i].visibility = 0.05
+      return [{ id, lm }]
+    }
+  }
+  for (const [name, kids] of Object.entries(moves)) {
+    for (const id of ['slice', 'freeze', 'race-solo']) {
+      const run = await start(id)
+      run.play([kid()])
+      assert.equal(run.watch(kids, 6000, () => run.stage !== 'play'), Infinity, `${id}: ${name}`)
+    }
+  }
+})
+
+test('one of two leaves: the other one plays on, and only the missing kid is called', async () => {
+  for (const id of ['duel', 'volley', 'race']) {
+    const { log, game } = clockGame({ playsOn: true })
+    const run = await start(id, { game })
+    const [blue, pink] = pair()
+    run.play([blue, pink])
+    run.said.length = 0
+    const { updates } = log
+    run.watch([blue], 9000)
+    assert.equal(run.stage, 'play', id)
+    assert.ok(log.updates > updates + 200, id)
+    assert.deepEqual(run.poses.at(-1), [1, null], id)
+    assert.match(run.hint.textContent, /Pink: Come back/, id)
+    assert.ok(run.said.length > 0 && run.said.every(({ text }) => text === 'Where is Pink?'), id)
+    // Back: a short stop for both, then "Go!"
+    assert.ok(run.watch([blue, pink], 2000, () => run.stage === 'ready') <= 100, id)
+    const took = run.watch([blue, pink], 5000, () => run.stage === 'play')
+    assert.ok(took >= 900 && took <= 1300, `${id}: ${took} ms`)
+    assert.equal(run.said.at(-1).text, 'Go!', id)
+    // A short gap calls nobody and needs no cue
+    run.watch([blue, pink], 1000)
+    run.said.length = 0
+    run.watch([pink], 1000)
+    assert.equal(run.watch([blue, pink], 3000, () => run.stage !== 'play'), Infinity, id)
+    assert.deepEqual(run.said, [], id)
+  }
+})
+
+test('all kids gone in 3-2-1: no "Go!"; back in view, it counts again', async () => {
+  for (const id of ['slice', 'duel', 'freeze']) {
+    const { log, game } = clockGame()
+    const run = await start(id, { game })
+    const kids = id === 'duel' ? pair() : [kid()]
+    run.watch(kids, 10_000, () => run.stage === 'countdown')
+    run.watch(kids, 1500)
+    run.watch([], 6000)
+    assert.equal(run.stage, 'away', id)
+    assert.ok(!run.said.some(({ text }) => text === 'Go!'), id)
+    assert.equal(log.updates, 0, id)
+    run.said.length = 0
+    run.watch(kids, 6000, () => run.stage === 'play')
+    assert.deepEqual(run.said.map(({ text }) => text), ['Three', 'Two', 'One', 'Go!'], id)
+    assert.ok(run.music.includes('startMusic'), id)
+  }
+})
+
+test('Rock Paper Scissors Duel starts with one hand on each side, seen now', async () => {
+  const starts = async (id, hands) => {
+    const run = await start(id)
+    return run.watchHands(hands, 3000, () => run.stage === 'countdown') < 3000
+  }
+  assert.equal(await starts('rps-duo', [[0.3]]), false, 'one hand')
+  assert.equal(await starts('rps-duo', [[0.2], [0.4]]), false, 'two hands on one side')
+  assert.equal(await starts('rps-duo', [[0.3], [0.7, 0]]), false, 'the model lost the second hand')
+  assert.equal(await starts('rps-duo', [[0.3], [0.7]]), true)
+  assert.equal(await starts('rps', [[0.3]]), true, 'alone, one hand is enough')
+  assert.equal(await starts('puppets', [[0.7]]), true)
+})
+
+// ---- One clock that stops in a pause
+
+test('a pause takes no time from the round and brings no old position into it', async () => {
+  const { log, game } = clockGame()
+  const run = await start('slice', { game })
+  run.play([kid()])
+  for (const wait of [500, 60_000]) {
+    const { now } = log
+    const poses = run.poses.length
+    run.shell.freeze()
+    run.watch([kid()], wait)
+    run.shell.resumeGame()
+    run.watch([kid()], 2300)
+    assert.equal(run.stage, 'countdown')
+    assert.equal(run.poses.length, poses, 'no pose while the round stands still')
+    run.watch([kid()], 5000, () => run.stage === 'play')
+    assert.ok(log.now - now <= FRAME * 3, `${log.now - now} ms`)
+  }
+  assert.equal(log.forgot, 2)
+  assert.deepEqual(run.music.filter((call) => call !== 'stopMusic'), ['startMusic', 'pauseMusic', 'resumeMusic', 'pauseMusic', 'resumeMusic'])
+})
+
+test('the games read only the clock of the round', () => {
+  const files = readdirSync(modes, { recursive: true }).filter((file) => file.endsWith('.ts'))
+  assert.ok(files.length > 100)
+  for (const file of files) {
+    const code = readFileSync(join(modes, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')
+    assert.doesNotMatch(code, /performance\.now\(\)|Date\.now\(\)/, file)
+  }
+})
+
+const silent = new Proxy({}, { get: () => () => {} })
+
+test('Freeze Dance and Simon Says: a pause in a turn does not end the turn', async () => {
+  for (const [id, make, phase] of [['freeze', () => new FreezeState(silent), 'freeze'], ['simon', () => new SimonState(silent), 'move']]) {
+    const state = make()
+    state.reset(1, false)
+    const run = await start(id, {
+      game: {
+        onPose: (frame, now) => state.onPose(frame, now, 4 / 3), update: (dt, now) => { state.update(dt, now); return null },
+        forgetMoves: () => state.forgetMoves()
+      }
+    })
+    run.play([kid()])
+    assert.ok(run.watch([kid()], 20_000, () => state.phase === phase) < 20_000)
+    run.watch([kid()], 300)
+    const { round } = state
+    const left = state.phaseEnd - playClock.now(clock)
+    run.shell.freeze()
+    run.watch([kid()], 30_000)
+    run.shell.resumeGame()
+    // Another place, closer to the camera: no move of the kid
+    const back = [kid({ x: 0.7, size: 1.1 })]
+    run.watch(back, 5000, () => run.stage === 'play')
+    assert.equal(state.phase, phase, id)
+    assert.ok(Math.abs(state.phaseEnd - playClock.now(clock) - left) < FRAME * 3, `${id}: the time that was left`)
+    run.watch(back, 600)
+    assert.equal(state.round, round, id)
+    assert.ok(state.players.every((p) => p.lives === 3 && !p.caught && (p.mark ?? 'none') === 'none'), `${id}: no heart lost`)
+  }
+})
+
+test('Super Slice: a hand at a new place after a stop cuts nothing on the way', async () => {
+  const slice = new SliceState({ sounds: silent, shake() {} })
+  slice.resize(1280, 800)
+  slice.reset(1)
+  let cuts = 0
+  const run = await start('slice', {
+    game: {
+      onPose: ({ players: [person] }, now) => { slice.setAspect(4 / 3); slice.setHands(person.landmarks, now) },
+      update: (_dt, now) => { slice.stepBlades(now); if (slice.blades.some((blade) => blade.cut)) cuts++; return null },
+      forgetMoves: () => slice.hideHands()
+    }
+  })
+  const at = (x) => [kid({ hands: [[x, 0.3], [x + 0.1, 0.3]] })]
+  run.play(at(0.1))
+  for (const stop of [() => run.watch([], 3000), () => { run.shell.freeze(); run.shell.resumeGame() }]) {
+    cuts = 0
+    stop()
+    run.watch(at(0.8), 6000, () => run.stage === 'play')
+    run.watch(at(0.8), 1000)
+    assert.equal(cuts, 0)
+    run.watch(at(0.1), 1000)
+  }
+})
+
+// ---- Balloon Battle, Beach Volley and Sprint Race with one kid away
+
+/** Feeds a 2-player state: `kids` for `ms`; returns nothing. */
+function feed(state, kids, ms, each = () => {}) {
+  for (const end = clock + ms; clock < end;) {
+    clock += FRAME
+    const people = [1, 2].map((id) => {
+      const found = kids(clock).find((k) => k.id === id)
+      return found ? { id, landmarks: found.lm, bounds: {} } : null
+    })
+    if (state instanceof RaceState) state.setPeople(people, clock)
+    else state.setPeople(people, 4 / 3, clock)
+    state.trackHands?.(clock)
+    state.update(FRAME, clock)
+    each()
+  }
+}
+/** Blue sweeps both hands over the left half. */
+const busy = (now) => kid({ x: 0.25, hands: [[0.12 + 0.1 * Math.sin(now / 150), 0.5], [0.35 + 0.1 * Math.cos(now / 170), 0.5]] })
+const still = (now) => kid({ id: 2, x: 0.75 + 0 * now })
+
+test('Balloon Battle: one kid pops on without score and clock, and both start again with an empty sky', () => {
+  playClock.reset()
+  const pops = []
+  const duel = new DuelState({ pop: (player, _b, points) => pops.push([player, points]), spiky() {}, freeze() {}, tick() {}, finalStretch() {} })
+  duel.resize(1280, 800)
+  duel.reset(1)
+  feed(duel, (now) => [busy(now), still(now)], 5000)
+  feed(duel, (now) => [busy(now)], 2500)
+  const { clock: time } = duel
+  const { score } = duel.players[0]
+  pops.length = 0
+  // A freeze from before must not stop the kid who is alone
+  duel.players[0].frozenUntil = time + 3000
+  feed(duel, (now) => [busy(now)], 15_000)
+  assert.ok(pops.length >= 5, `${pops.length} balloons popped`)
+  assert.ok(pops.every(([player, points]) => player === 0 && points === 0))
+  assert.equal(duel.players[0].score, score)
+  assert.ok(duel.clock - time < 50)
+  assert.ok(!duel.isPresent(1, clock) && duel.players[0].presence === 1)
+  feed(duel, (now) => [busy(now), still(now)], 100)
+  assert.equal(duel.balloons.filter((b) => b.active).length, 0)
+  duel.players[0].frozenUntil = 0
+  feed(duel, (now) => [busy(now), still(now)], 8000)
+  assert.ok(duel.players[0].score > score && duel.clock > time + 5000)
+})
+
+test('Beach Volley: the ball comes back to the kid who is alone, without points; then a new serve', () => {
+  playClock.reset()
+  let hits = 0
+  const volley = new VolleyState(new Proxy({}, { get: (_t, key) => (key === 'hit' ? () => { hits++ } : () => {}) }))
+  volley.resize(1280, 800)
+  volley.reset(1)
+  /** Blue follows the ball. */
+  const follow = () => {
+    const ball = volley.balls.find((b) => b.active)
+    const x = Math.min(0.48, Math.max(0.03, (ball?.x ?? 320) / 1280))
+    return kid({ x: 0.25, hands: [[x, Math.max(0.5, Math.min(0.75, ((ball?.y ?? 400) + 60) / 800))], [x, 0.7]] })
+  }
+  feed(volley, () => [follow(), still(0)], 1000)
+  feed(volley, () => [follow()], 2500)
+  const { clock: time, bestRally, server } = volley
+  hits = 0
+  feed(volley, () => [follow()], 20_000, () => {
+    const ball = volley.balls.find((b) => b.active)
+    assert.ok(!ball || ball.x < 1280 * 0.55, 'the ball stays on the side of the kid')
+  })
+  assert.ok(hits >= 5, `${hits} hits`)
+  assert.deepEqual(volley.players.map((p) => p.score), [0, 0])
+  assert.equal(volley.bestRally, bestRally)
+  assert.ok(volley.clock - time < 50)
+  feed(volley, () => [follow(), still(0)], 100)
+  assert.equal(volley.phase, 'serve')
+  assert.equal(volley.server, server)
+  // A gap of 1 s keeps the rally
+  feed(volley, () => [follow(), still(0)], 2500)
+  const { phaseStart } = volley
+  feed(volley, () => [follow()], 1000)
+  feed(volley, () => [follow(), still(0)], 200)
+  assert.equal(volley.phaseStart, phaseStart)
+})
+
+test('Sprint Race: one kid runs on the spot, no meters and no time count, and both start from rest', () => {
+  playClock.reset()
+  const race = new RaceState(silent)
+  race.reset(1)
+  /** Knees up in turn, about 3 steps a second. */
+  const runner = (id, x) => {
+    const up = Math.sin((clock / 1000) * 3 * Math.PI)
+    return kid({ id, x, see: { 25: { y: 0.78 - 0.13 * Math.max(0, up) }, 26: { y: 0.78 - 0.13 * Math.max(0, -up) } } })
+  }
+  feed(race, () => [runner(1, 0.3), runner(2, 0.7)], 6000)
+  assert.ok(race.runners[0].distance > 5)
+  feed(race, () => [runner(1, 0.3)], 2500)
+  const meters = race.runners.map((r) => r.distance)
+  const { clock: time } = race
+  feed(race, () => [runner(1, 0.3)], 8000)
+  assert.ok(race.runners[0].speed > 1, 'Blue still runs')
+  race.runners.forEach((r, i) => assert.ok(r.distance - meters[i] < 0.05))
+  assert.ok(race.clock - time < 50)
+  feed(race, () => [runner(1, 0.3), runner(2, 0.7)], FRAME * 2)
+  assert.ok(race.runners[0].speed < 1, `speed ${race.runners[0].speed}`)
+  feed(race, () => [runner(1, 0.3), runner(2, 0.7)], 4000)
+  assert.ok(race.runners[0].distance > meters[0] + 2)
 })
