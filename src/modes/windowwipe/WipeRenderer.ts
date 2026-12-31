@@ -126,7 +126,7 @@ export class WipeRenderer {
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     const look = displayMode() === 'avatar' ? ROBOT_ALPHA : PLAYER_ALPHA
     ctx.globalAlpha = state.phase === 'reveal' ? look.reveal : look.wipe
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)', { light: '#C5EBFF' })
     ctx.globalAlpha = 1
 
     this.drawSponges(state, now)

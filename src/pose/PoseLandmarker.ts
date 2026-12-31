@@ -171,9 +171,16 @@ export class PoseDetector {
     const frame = this.frames.build(people, this.lastTimestamp, this.colors.read)
     this.colors.stop()
     if (result) {
-      const masks = result.segmentationMasks ?? []
-      onMasks?.(only === null ? masks : masks.filter((_, i) => this.frames.idOf(people[i]) === only))
-      result.close()
+      try {
+        if (onMasks) {
+          const masks = result.segmentationMasks ?? []
+          const ids = masks.map((_, i) => this.frames.idOf(people[i]))
+          frame.maskIds = only === null ? ids : ids.filter(id => id === only)
+          onMasks(only === null ? masks : masks.filter((_, i) => ids[i] === only))
+        }
+      } finally {
+        result.close()
+      }
     }
     return frame
   }

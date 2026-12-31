@@ -1,6 +1,6 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { beginHud, createLayer, drawLayer, drawOutlinedText, FrameClock, INK, type Viewport } from '../../renderer/canvas'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import type { SeenObject, ViewPoint } from '../../pose/objects'
 import { boxOnScreen, Confetti, drawSticker, drawThingFrame, toScreen } from './draw'
 import { FOUND_MS, type ShowFindState } from './ShowFindState'
@@ -55,7 +55,8 @@ export class ShowFindRenderer {
     const ctx = this.ctx
     if (this.background) drawLayer(ctx, this.background, 0, 0)
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawGroundedPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
+      { light: '#FFE0B2', floor: 'standing' })
 
     if (state.phase === 'ask') {
       if (state.held) drawThingFrame(ctx, boxOnScreen(state.held, rect), FIND_COLOR, state.holdProgress, now)

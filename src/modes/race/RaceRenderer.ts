@@ -1,5 +1,6 @@
 import type { BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { playerLayers } from '../../renderer/playerLayers'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { artImage, preloadArt, Scene } from '../../game/art'
 import { BACK_RIGHT, beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { formatNumber } from '../../i18n'
@@ -543,12 +544,6 @@ export class RaceRenderer {
     const racerH = this.laneH * 0.64
     const jump = state.jumpHeight(r)
 
-    // Shadow on the track, smaller in the air
-    ctx.fillStyle = 'rgba(43, 45, 91, 0.28)'
-    ctx.beginPath()
-    ctx.ellipse(this.racerX, ground + 2, racerH * 0.2 * (1 - jump * 0.45), racerH * 0.035, 0, 0, Math.PI * 2)
-    ctx.fill()
-
     // Speed lines behind a fast racer
     if (r.speed > 1.5) {
       const n = Math.min(6, Math.floor(r.speed * 1.4))
@@ -574,14 +569,15 @@ export class RaceRenderer {
     const lift = jump * this.laneH * 0.16
     const left = this.racerX - r.drawX * frameW
     const top = ground - r.baseFoot * scale - lift
-    // Only this kid: stop halfway to the other kid in the camera image
+    // Keep the lane clip, but only cut halfway to the other kid without their masks.
+    const own = this.solo ? null : playerLayers(this.body, i)
     const other = state.runners[1 - i]
     const apart = this.solo ? Infinity : Math.abs(r.drawX - other.drawX) * frameW * 0.5
     const half = Math.min(racerH * 0.6, Math.max(racerH * 0.22, apart))
 
     ctx.save()
     ctx.beginPath()
-    ctx.rect(this.racerX - half, this.laneTop(i) - 10, half * 2, this.laneH + 10)
+    ctx.rect(own ? 0 : this.racerX - half, this.laneTop(i) - 10, own ? this.width : half * 2, this.laneH + 10)
     ctx.clip()
     if (state.isTripped(r)) {
       const k = (r.trippedUntil - state.clock) / TRIP_MS
@@ -589,7 +585,8 @@ export class RaceRenderer {
       ctx.rotate(Math.sin(k * Math.PI) * 0.35)
       ctx.translate(-this.racerX, -ground)
     }
-    drawPlayer(ctx, this.body, left + frameW / 2, top, scale, COLORS[i])
+    drawGroundedPlayer(ctx, own ?? this.body, left + frameW / 2, top, scale, COLORS[i],
+      { light: '#FFDEA2', floor: ground, slot: i })
     ctx.restore()
 
     if (state.isTripped(r)) {

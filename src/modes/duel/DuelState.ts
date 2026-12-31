@@ -95,7 +95,7 @@ export class DuelState {
 
   /** Which kid plays which side. */
   private readonly sides = new Sides()
-  private readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
+  readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
   private spawnTimer = 0
   private lastSecond = 0
   private final = false

@@ -152,7 +152,7 @@ export class SliceRenderer {
     const rect = coverRect(this.width, this.height, this.aspect)
     const glow = state.power === 'party' ? '#FFD23F' : state.power === 'slowmo' ? '#B57BFF' : 'rgba(255, 255, 255, 0.9)'
     this.ctx.globalAlpha = 0.42
-    drawPlayer(this.ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow)
+    drawPlayer(this.ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow, { light: '#FFE2A0' })
     this.ctx.globalAlpha = 1
   }
 

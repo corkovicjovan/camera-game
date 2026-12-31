@@ -143,7 +143,7 @@ export class FlapRenderer {
     // The player, faint behind the stars, so the kid sees the flaps but the bird is the star
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     ctx.globalAlpha = 0.6
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(181, 123, 255, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(181, 123, 255, 0.9)', { light: '#B198FF' })
     ctx.globalAlpha = 1
 
     this.drawThings(state, now)
