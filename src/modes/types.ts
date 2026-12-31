@@ -58,7 +58,7 @@ export interface ModeInfo {
    * The game draws the view in a place and size of its own (a small window, a lane, a frame
    * that follows the body), not over the whole screen with a cover fit (`coverRect`). Then the
    * screen cuts nothing off the view: auto fit and the edge hints use the whole view, the shell
-   * draws no edge markers (game/edgeHints), and the view does not open during a round.
+   * draws no edge markers (game/edgeHints).
    */
   customView?: boolean
   order: number         // menu position, low first
@@ -208,8 +208,8 @@ export interface ModeInstance {
   activePlayers?(): readonly number[]
   /**
    * True in a moment when a hint of the shell would spoil the game: a freeze, a move that Simon
-   * calls, a pose to hold or to copy. The shell then shows and says no edge hint, and the view
-   * does not open. Default: never.
+   * calls, a pose to hold or to copy. The shell then shows and says no edge hint, and does not
+   * stop the round for a new view. Default: never.
    */
   quiet?(): boolean
 }

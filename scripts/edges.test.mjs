@@ -8,9 +8,9 @@ import { existsSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { edgeHint as fullHint, forEachOutside, HintTimer, needsWiderView } from '../src/game/edgeHints.ts'
+import { edgeHint as fullHint, forEachOutside, headOut, HintTimer } from '../src/game/edgeHints.ts'
 import { HINT_GAP_MS, HINT_HOLD_MS, HINT_SHOW_MS } from '../src/game/edgeTuning.ts'
-import { FRIEND_MAX_MS, FRIEND_WAIT_MS, FriendWait, matchSpots, outlineCount } from '../src/game/friends.ts'
+import { FRIEND_WAIT_MS, START_MAX_MS, StartWait, matchSpots, outlineCount } from '../src/game/friends.ts'
 import { rotateReason } from '../src/game/rotate.ts'
 import { screenPart, screenX, WHOLE_VIEW } from '../src/vision/screenRect.ts'
 
@@ -66,13 +66,14 @@ test('a kid in the middle at a good distance gets no hint', () => {
   assert.equal(edgeHint(scene([kid()], { part: PORTRAIT })), null)
 })
 
-test('step left or right comes from the screen edge, not the view edge', () => {
-  // In the view, but in the part that the upright phone cuts off on the left
-  const atLeft = kid({ x: 0.22, armX: 0.03 })
-  assert.equal(edgeHint(scene([atLeft])), null, 'the whole view shows the kid')
-  assert.equal(edgeHint(scene([atLeft], { part: PORTRAIT })), 'stepRight', 'mirror on: the kid steps to the own right')
-  assert.equal(edgeHint(scene([atLeft], { part: PORTRAIT, mirror: false })), 'stepLeft', 'mirror off: the sides swap')
-  assert.equal(edgeHint(scene([kid({ x: 0.78, armX: 0.03 })], { part: PORTRAIT })), 'stepLeft')
+test('step left or right: the body is partly out of the camera picture', () => {
+  // The upright phone cuts off this kid, but the camera sees all of the body
+  assert.equal(edgeHint(scene([kid({ x: 0.22, armX: 0.03 })], { part: PORTRAIT })), null)
+  assert.equal(edgeHint(scene([kid({ x: 0.1, armX: 0.03 })])), null)
+  const atLeft = kid({ x: 0.05, armX: 0.03 })
+  assert.equal(edgeHint(scene([atLeft])), 'stepRight', 'mirror on: the kid steps to the own right')
+  assert.equal(edgeHint(scene([atLeft], { mirror: false })), 'stepLeft', 'mirror off: the sides swap')
+  assert.equal(edgeHint(scene([kid({ x: 0.95, armX: 0.03 })])), 'stepLeft')
 })
 
 test('the head out of the top: step back; a big body alone: no hint; too far: come closer', () => {
@@ -80,39 +81,38 @@ test('the head out of the top: step back; a big body alone: no hint; too far: co
     assert.equal(edgeHint(scene([kid({ torso: 0.6, top: 0.02 })], { body })), null, `${body}: the head shows, so the kid may stay`)
   }
   assert.equal(edgeHint(scene([kid({ torso: 0.6, top: -0.02 })])), 'stepBack')
-  // The nose above the top of what the screen shows (the landscape phone cuts 9 % at the top)
-  assert.equal(edgeHint(scene([kid({ top: 0.07 })], { part: LANDSCAPE })), 'stepBack')
-  assert.equal(edgeHint(scene([kid({ top: 0.07 })])), null)
+  // The landscape phone cuts 9 % at the top, but the camera sees the head
+  assert.equal(edgeHint(scene([kid({ top: 0.07 })], { part: LANDSCAPE })), null)
   assert.equal(edgeHint(scene([kid({ torso: 0.06, top: 0.4 })])), 'comeCloser')
   // Step back goes first, also when the kid stands at the edge too
-  assert.equal(edgeHint(scene([kid({ x: 0.05, torso: 0.45, top: -0.02 })])), 'stepBack')
+  assert.equal(edgeHint(scene([kid({ x: 0.03, torso: 0.45, top: -0.02 })])), 'stepBack')
 })
 
 test('a head or hips that the model only guesses send nobody back', () => {
-  const guess = kid({ torso: 0.6, top: -0.02 })
+  const guess = kid({ torso: 0.75, top: -0.02 })
   guess[0] = { ...guess[0], visibility: 0.3 }
-  for (const i of [23, 24]) guess[i] = { ...guess[i], visibility: 0 }
-  assert.equal(edgeHint(scene([guess], { body: 'arms' })), null)
+  for (const i of [15, 16, 23, 24]) guess[i] = { ...guess[i], visibility: 0 }
+  assert.equal(edgeHint(scene([guess], { body: 'arms' })), null, 'the shoulders are not at the edge')
+  // The same guess with the shoulders just below the top edge
+  const near = kid({ torso: 0.5, top: -0.05 })
+  near[0] = { ...near[0], visibility: 0.1 }
+  assert.equal(edgeHint(scene([near])), 'stepBack')
+  for (const i of [11, 12]) near[i] = { ...near[i], visibility: 0.2 }
+  assert.equal(edgeHint(scene([near])), null, 'nothing is sure')
 })
 
 /** The points of a kid in the camera picture as the zoomed view `crop` gives them. */
 const zoomed = (lm, crop) => lm.map((p) => ({ ...p, x: (p.x - crop.x) / crop.w, y: (p.y - crop.y) / crop.h }))
 
-test('a kid out of the zoomed view but in the camera picture gets no hint: the view opens', () => {
+test('a kid out of the zoomed view but in the camera picture gets no hint', () => {
   const crop = { x: 0.2, y: 0.3, w: 0.6, h: 0.6 }
   for (const [name, lm] of [['came closer', kid({ top: 0.24, torso: 0.25 })], ['went left', kid({ x: 0.2, top: 0.4 })], ['went right', kid({ x: 0.8, top: 0.4 })]]) {
-    const view = zoomed(lm, crop)
-    for (const body of ['arms', 'body', 'jump']) assert.equal(edgeHint(scene([view], { crop, body })), null, `${name}, ${body}`)
-    assert.equal(needsWiderView([view], WHOLE_VIEW), true, name)
+    for (const body of ['arms', 'body', 'jump']) assert.equal(edgeHint(scene([zoomed(lm, crop)], { crop, body })), null, `${name}, ${body}`)
   }
-  const inside = zoomed(kid({ top: 0.45, torso: 0.15, armX: 0.05 }), crop)
-  assert.equal(needsWiderView([inside, null], WHOLE_VIEW), false)
+  assert.equal(headOut(zoomed(kid({ top: 0.24, torso: 0.25 }), crop), WHOLE_VIEW), true)
+  assert.equal(headOut(zoomed(kid({ top: 0.35, torso: 0.2 }), crop), WHOLE_VIEW), false)
   // The head is out of the camera picture as well: that kid is really too close
   assert.equal(edgeHint(scene([zoomed(kid({ top: -0.03, torso: 0.5 }), crop)], { crop })), 'stepBack')
-  // The model does not see the head above the zoomed view, but the shoulders tell
-  const headless = zoomed(kid({ top: 0.28, torso: 0.2 }), crop)
-  headless[0] = { ...headless[0], visibility: 0.1 }
-  assert.equal(needsWiderView([headless], WHOLE_VIEW), true)
   // Come closer goes by the zoomed view: the zoom makes a far kid big enough
   const far = kid({ top: 0.45, torso: 0.07, armX: 0.05 })
   assert.equal(edgeHint(scene([far])), 'comeCloser')
@@ -122,18 +122,18 @@ test('a kid out of the zoomed view but in the camera picture gets no hint: the v
 test('a hint says which kid it is for', () => {
   const fine = kid({ x: 0.3 })
   assert.deepEqual(fullHint(scene([fine, kid({ x: 0.7, top: -0.02 })])), { what: 'stepBack', players: [1] })
-  assert.deepEqual(fullHint(scene([null, fine, kid({ x: 0.95 })])), { what: 'stepLeft', players: [2] })
+  assert.deepEqual(fullHint(scene([null, fine, kid({ x: 0.97 })])), { what: 'stepLeft', players: [2] })
   assert.deepEqual(fullHint(scene([fine, kid({ x: 0.6 }), kid({ x: 0.66 })])), { what: 'moveApart', players: [1, 2] })
 })
 
-test('a hand out of the screen asks for the hands in the picture', () => {
-  // The wrist is in the view, but the upright phone does not show it
-  assert.equal(edgeHint(scene([kid({ x: 0.36, armX: 0.2 })], { part: PORTRAIT })), 'handsIn')
-  assert.equal(edgeHint(scene([kid({ x: 0.36, armX: 0.2 })])), null)
-  // A wrist past the view edge with almost no visibility is too rough a guess
-  const lost = kid({ x: 0.36, armX: 0.2 })
+test('a hand out of the camera picture asks for the hands in the picture', () => {
+  assert.equal(edgeHint(scene([kid({ x: 0.2, armX: 0.25 })])), 'handsIn')
+  // The upright phone does not show this wrist, but the camera sees it
+  assert.equal(edgeHint(scene([kid({ x: 0.36, armX: 0.2 })], { part: PORTRAIT })), null)
+  // A wrist past the edge with almost no visibility is too rough a guess
+  const lost = kid({ x: 0.2, armX: 0.25 })
   lost[15] = { ...lost[15], visibility: 0.01 }
-  assert.equal(edgeHint(scene([lost], { part: PORTRAIT })), null)
+  assert.equal(edgeHint(scene([lost])), null)
 })
 
 test('two players who stand too near each other: move apart', () => {
@@ -238,10 +238,11 @@ test('no hint in a quiet moment, and the hold time is for one kid', () => {
 })
 
 test('a round waits until no new kid came for a while, and never long', () => {
-  const start = (arrivals, { places = 4, readyAt = 0 } = {}) => {
-    const wait = new FriendWait()
+  const start = (arrivals, { places = 4, readyAt = 0, settled = true } = {}) => {
+    const wait = new StartWait()
     for (let now = 0; now < 20_000; now += 50) {
-      if (wait.update(arrivals.filter((at) => at <= now).length, places, now >= readyAt, now)) return now
+      const found = arrivals.filter((at) => at <= now).length
+      if (wait.update({ found, players: 1, places, free: now >= readyAt, settled }, now)) return now
     }
     return Infinity
   }
@@ -249,13 +250,15 @@ test('a round waits until no new kid came for a while, and never long', () => {
   assert.equal(start([0], { readyAt: 4000 }), 4000, 'the how-to line took longer than the wait')
   assert.equal(start([0, 1500]), 1500 + FRIEND_WAIT_MS, 'a friend who comes later is in')
   assert.equal(start([0, 1500], { places: 2 }), 1500, 'every place is taken')
-  assert.equal(start([0, 1900, 3800, 5700], { places: 6 }), FRIEND_MAX_MS, 'kids keep coming')
+  assert.equal(start([0, 1900, 3800, 5700], { places: 6 }), START_MAX_MS, 'kids keep coming')
+  assert.equal(start([0], { settled: false }), START_MAX_MS, 'auto fit does not settle')
   assert.equal(start([]), Infinity)
   // The tracker loses a kid for a moment: no new wait
-  const wait = new FriendWait()
-  wait.update(2, 4, true, 0)
-  wait.update(1, 4, true, 1000)
-  assert.equal(wait.update(2, 4, true, FRIEND_WAIT_MS), true)
+  const wait = new StartWait()
+  const frame = { players: 1, places: 4, free: true, settled: true }
+  wait.update({ ...frame, found: 2 }, 0)
+  wait.update({ ...frame, found: 1 }, 1000)
+  assert.equal(wait.update({ ...frame, found: 2 }, FRIEND_WAIT_MS), true)
 })
 
 test('each kid gets one outline, and a friend sees an empty one', () => {

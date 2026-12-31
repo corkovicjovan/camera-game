@@ -1,38 +1,49 @@
 /*
- * Before the round of a game that friends can join: how long the start waits for them
- * (FriendWait), and which outline of the find guide belongs to which kid (matchSpots). The
- * module reads no browser API, so `node --test` can test it.
+ * Before a round: when it may start (StartWait), and which outline of the find guide belongs to
+ * which kid (matchSpots). The module reads no browser API, so `node --test` can test it.
  */
 
-/** The round starts once no new kid came for this long... */
+/** A game that friends can join starts once no new kid came for this long. */
 export const FRIEND_WAIT_MS = 2000
-/** ...and at the latest this long after everything else was ready, also while kids still come. */
-export const FRIEND_MAX_MS = 6000
+/**
+ * The whole wait, for the friends and for auto fit, ends at the latest this long after the first
+ * moment when the round had its players and the how-to line and the tutorial were over.
+ */
+export const START_MAX_MS = 6000
 
-export class FriendWait {
+/** One pose frame while the game looks for the players. */
+export interface StartFrame {
+  /** Kids in the picture, the fewest that the round needs, and the most that it takes. */
+  readonly found: number
+  readonly players: number
+  readonly places: number
+  /** The how-to line and the tutorial are over. */
+  readonly free: boolean
+  /** Auto fit has framed the players. */
+  readonly settled: boolean
+}
+
+export class StartWait {
   private most = 0
   private newAt = -Infinity
-  private readySince = -1
+  private since = -1
 
   reset(): void {
     this.most = 0
     this.newAt = -Infinity
-    this.readySince = -1
+    this.since = -1
   }
 
-  /**
-   * One pose frame with `found` kids; the game has room for `places`. `ready`: nothing else (the
-   * how-to line, the tutorial) holds up the start. True when the round may start. A kid that the
-   * tracker loses for a moment and finds again is not a new one.
-   */
-  update(found: number, places: number, ready: boolean, now: number): boolean {
+  /** True when the round may start. A kid that the tracker loses for a moment and finds again is not a new one. */
+  update({ found, players, places, free, settled }: StartFrame, now: number): boolean {
     if (found > this.most) {
       this.most = found
       this.newAt = now
     }
-    if (found === 0 || !ready) return false
-    if (this.readySince < 0) this.readySince = now
-    return found >= places || now - this.newAt >= FRIEND_WAIT_MS || now - this.readySince >= FRIEND_MAX_MS
+    if (found < players || !free) return false
+    if (this.since < 0) this.since = now
+    if (now - this.since >= START_MAX_MS) return true
+    return settled && (found >= places || now - this.newAt >= FRIEND_WAIT_MS)
   }
 }
 

@@ -10,14 +10,13 @@ const TURNS: Partial<Record<EdgeHint, readonly number[]>> = {
 
 /**
  * A small arrow in the color of a kid, over the head: the edge hints of a round after the first
- * one (game/edgeHints), without words. "Hands in the picture" has no arrow, since the edge marker
- * of the hand shows it. `mirror` off, the kid's own left is on the right of the screen.
+ * one (game/edgeHints), without words. "Hands in the picture" shows a hand instead of an arrow.
+ * `mirror` off, the kid's own left is on the right of the screen.
  */
 export function drawHintArrow(
   ctx: CanvasRenderingContext2D, width: number, height: number, x: number, y: number, what: EdgeHint, color: string, mirror: boolean
 ): void {
   const turns = TURNS[what]
-  if (!turns) return
   const r = Math.min(width, height) * RADIUS
   const flip = !mirror && (what === 'stepLeft' || what === 'stepRight') ? 2 : 0
   ctx.save()
@@ -30,14 +29,20 @@ export function drawHintArrow(
   ctx.lineWidth = r * 0.14
   ctx.strokeStyle = 'white'
   ctx.stroke()
+  if (!turns) {
+    ctx.font = `${Math.round(r * 1.1)}px system-ui, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('✋', 0, 0)
+  }
   ctx.lineCap = ctx.lineJoin = 'round'
   ctx.lineWidth = r * 0.24
   ctx.strokeStyle = '#2B2D5B'
-  for (const turn of turns) {
+  for (const turn of turns ?? []) {
     ctx.save()
     ctx.rotate(((turn + flip) * Math.PI) / 2)
     ctx.beginPath()
-    ctx.moveTo(-r * (turns.length > 1 ? 0 : 0.5), 0)
+    ctx.moveTo(-r * (turns!.length > 1 ? 0 : 0.5), 0)
     ctx.lineTo(r * 0.55, 0)
     ctx.moveTo(r * 0.2, -r * 0.35)
     ctx.lineTo(r * 0.55, 0)

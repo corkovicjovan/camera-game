@@ -54,8 +54,6 @@ export type VoiceLineId =
   | 'display.camera'
   | 'display.shadow'
   | 'display.avatar'
-  | 'find.one'
-  | 'find.one.2'
   | 'find.two'
   | 'find.two.2'
   | 'find.two_colors'
@@ -737,7 +735,6 @@ export const VOICE_LINES: Readonly<Record<string, readonly VoiceClip[]>> = {
   "camera mode": [clip("display.camera", "9b222f72", 973)],
   "shadow mode": [clip("display.shadow", "3eefc770", 919)],
   "avatar mode": [clip("display.avatar", "544afb38", 938)],
-  "stand where i can see you": [clip("find.one", "6a95d6df", 2779), clip("find.one.2", "ad053124", 3781)],
   "two players: stand side by side so the camera sees you both": [clip("find.two", "4db23275", 4211), clip("find.two.2", "04b5baa5", 4433)],
   "two players: stand side by side, blue on the left, pink on the right": [clip("find.two_colors", "3944bb9e", 5284), clip("find.two_colors.2", "6756d11d", 3858)],
   "hold up your hands so the camera can see them": [clip("find.puppets", "c74d9c36", 2460), clip("find.puppets.2", "9c453238", 2651)],

@@ -12,9 +12,9 @@ import { WHOLE_VIEW, type ViewPart } from './screenRect'
  * Auto fit frames the players (head to feet, all of them, with room to move) while the
  * shell waits for them: only the players, not a bystander, and so that they fit in the part
  * of the view that the screen shows (vision/screenRect). The shell locks the view for a
- * round, so game coordinates do not move during play. Between the rounds the view follows the
- * players again. In a round it can only open: when a kid is about to leave the zoomed view, it
- * goes slowly toward the whole picture (`opening`).
+ * round, so game coordinates do not move during play: a view that moves would make a hand that
+ * holds still look fast. Between the rounds the view follows the players again, and a kid whose
+ * head left the zoomed view gets the whole picture, with a new countdown (`widen`).
  */
 
 export const MAX_ZOOM = 2.5
@@ -29,8 +29,6 @@ const ZOOM_STEP = 0.08
 const MOVE_STEP = 0.04
 /** How fast the view follows its target (time constant, ms). */
 const FOLLOW_MS = 350
-/** How fast the locked view opens (time constant, ms): slow, so the games see no jump of the body. */
-const OPEN_MS = 2500
 /** Too few players for this long: widen the view again so the others can be found. */
 const LOST_MS = 800
 /** Auto fit counts as done after this long with players in view, even while still moving. */
@@ -92,8 +90,6 @@ export class Framing {
    * 0: there are no players to frame (hands-only games), so the view is the whole picture.
    */
   need = 1
-  /** In a round: a player is about to leave the zoomed view, so it opens toward the whole picture. */
-  opening = false
   /** Auto fit zooms in up to this. */
   private limit = MAX_ZOOM
   private locked = false
@@ -127,7 +123,6 @@ export class Framing {
   /** Freezes the view for a round and remembers it for next time. */
   lock(): void {
     this.locked = true
-    this.opening = false
     // The whole picture is not a room setting to remember
     if (this.need === 0) return
     this.jump(this.view)
@@ -137,25 +132,22 @@ export class Framing {
     this.save()
   }
 
-  unlock(): void {
+  /** Auto fit frames the players again, up to `limit`. */
+  unlock(limit = MAX_ZOOM): void {
     this.locked = false
-    this.limit = MAX_ZOOM
-    this.aimAgain()
-  }
-
-  /**
-   * How far auto fit may zoom in, until the next unlock. 1 while a friend can still join, so that
-   * the camera sees a friend who comes from the side.
-   */
-  setLimit(zoom: number): void {
-    if (zoom === this.limit || this.locked) return
-    this.limit = zoom
-    this.aimAgain()
-  }
-
-  private aimAgain(): void {
+    this.limit = limit
     this.lastSeen = this.seenSince = -Infinity
     this.aimed = false
+  }
+
+  /** True when auto fit zoomed in, so the camera sees more than the view shows. */
+  get zoomed(): boolean {
+    return this.settings.auto && this.need > 0 && this.view.zoom > 1.02
+  }
+
+  /** The whole camera picture at once, also in a round: only for a moment when no game measures a move. */
+  widen(): void {
+    this.jump(WHOLE)
   }
 
   /** Sets the view by hand (setup screen); this turns auto fit off. */
@@ -239,10 +231,7 @@ export class Framing {
   step(now: number): void {
     const dt = Math.min(100, now - this.lastStep)
     this.lastStep = now
-    if (this.locked) {
-      if (this.opening && this.settings.auto && this.view.zoom > 1) this.open(dt)
-      return
-    }
+    if (this.locked) return
     if (this.need === 0) {
       Object.assign(this.view, WHOLE)
       this.updateCrop()
@@ -253,17 +242,6 @@ export class Framing {
     this.view.zoom += (t.zoom - this.view.zoom) * k
     this.view.x += (t.x - this.view.x) * k
     this.view.y += (t.y - this.view.y) * k
-    this.updateCrop()
-  }
-
-  /** One step from the view toward the whole picture; the new view always holds the old one. */
-  private open(dt: number): void {
-    const k = 1 - Math.exp(-dt / OPEN_MS)
-    const { x, y, w } = this.crop
-    const size = w + (1 - w) * k
-    this.view.zoom = 1 / size
-    this.view.x = x * (1 - k) + size / 2
-    this.view.y = y * (1 - k) + size / 2
     this.updateCrop()
   }
 

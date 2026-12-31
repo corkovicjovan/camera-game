@@ -1,6 +1,5 @@
 // Unit tests of the view that the games get (src/vision/Framing.ts): auto fit before a round, the
-// lock, the view that opens during a round and follows the kids between rounds, and the room for a
-// friend. Also: the body tests of Bowling and Bow Hero (src/pose/calibration.ts) still fit when the
+// lock, and the view that follows the kids between rounds. Also: the body tests of Bowling and Bow Hero (src/pose/calibration.ts) still fit when the
 // view changed after them, and the games are quiet in the moments where a hint would spoil them.
 // Runs in a second, no browser, no camera:
 //
@@ -8,7 +7,7 @@
 //
 // The game code imports without .ts endings (as Vite allows), so esbuild bundles it first.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -20,7 +19,7 @@ const outfile = join(dir, 'framing.mjs')
 const QUIET_GAMES = ['freeze', 'simon', 'mirror', 'shapewall']
 buildSync({
   stdin: {
-    contents: `export { Framing, MAX_ZOOM } from './src/vision/Framing.ts'
+    contents: `export { Framing } from './src/vision/Framing.ts'
       export { newProfile, stepMeter } from './src/pose/calibration.ts'
       export { SwingDetector } from './src/modes/bowling/swing.ts'
       export { BowInput } from './src/modes/archery/BowInput.ts'
@@ -61,7 +60,7 @@ globalThis.requestIdleCallback = () => 0
 globalThis.noFiles = () => Object.fromEntries(['heart', 'snowflake', 'star', 'mirror-camera'].map((name) => [`${name}.webp`, name]))
 
 const game = await import(outfile)
-const { BowInput, Framing, MAX_ZOOM, newProfile, stepMeter, SwingDetector } = game
+const { BowInput, Framing, newProfile, stepMeter, SwingDetector } = game
 rmSync(dir, { recursive: true, force: true })
 
 const FRAME = 33
@@ -105,9 +104,6 @@ function watch(framing, kids, ms, places = kids.length) {
   }
 }
 
-const holds = (outer, inner) => outer.x <= inner.x + 1e-9 && outer.y <= inner.y + 1e-9 &&
-  outer.x + outer.w >= inner.x + inner.w - 1e-9 && outer.y + outer.h >= inner.y + inner.h - 1e-9
-
 function fresh() {
   stored.clear()
   clock += 10_000
@@ -126,37 +122,28 @@ test('the lock leaves room: a kid who then looks 1.6 times as big keeps the head
   assert.ok(nose.y > 0.03, `nose at ${nose.y}`)
 })
 
-test('in a round the view opens slowly, keeps all that it showed, and never closes', () => {
+test('in a round the view stands still, until the shell gives the whole picture', () => {
   const framing = fresh()
   watch(framing, [kid({ size: 0.4 })], 3000)
   framing.lock()
-  const zoom = framing.view.zoom
-  assert.ok(zoom > 1.2)
-  watch(framing, [kid({ size: 1 })], 1000)
-  assert.equal(framing.view.zoom, zoom, 'it stands still until a kid leaves it')
-  framing.opening = true
-  let before = { ...framing.crop }
-  for (let i = 0; i < 300; i++) {
-    framing.step(clock += FRAME)
-    assert.ok(holds(framing.crop, before), 'the old view is in the new one')
-    assert.ok(framing.crop.w - before.w < 0.02, 'no jump')
-    before = { ...framing.crop }
-  }
-  assert.ok(framing.view.zoom < 1.05, `zoom ${framing.view.zoom}`)
-  framing.opening = false
+  const { zoom } = framing.view
+  assert.ok(zoom > 1.2 && framing.zoomed)
+  watch(framing, [kid({ size: 1 })], 5000)
+  assert.equal(framing.view.zoom, zoom)
+  framing.widen()
+  assert.deepEqual({ ...framing.crop }, { x: 0, y: 0, w: 1, h: 1 })
+  assert.equal(framing.zoomed, false)
   watch(framing, [kid({ size: 0.4 })], 2000)
-  assert.ok(framing.view.zoom < 1.05, 'it does not zoom in again in the round')
+  assert.equal(framing.view.zoom, 1, 'it does not zoom in again in the round')
 })
 
-test('a zoom set by hand does not open', () => {
+test('a zoom set by hand is no zoom of auto fit', () => {
   const framing = fresh()
   framing.setManual(2, 0.5, 0.5)
   for (let i = 0; i < 100; i++) framing.step(clock += FRAME)
   framing.lock()
   assert.ok(framing.view.zoom > 1.99)
-  framing.opening = true
-  for (let i = 0; i < 100; i++) framing.step(clock += FRAME)
-  assert.ok(framing.view.zoom > 1.99, `zoom ${framing.view.zoom}`)
+  assert.equal(framing.zoomed, false)
 })
 
 test('between the rounds the view follows a kid who came closer', () => {
@@ -176,28 +163,17 @@ test('between the rounds the view follows a kid who came closer', () => {
   assert.ok(nose.y > 0.05 && nose.y < 1, `nose at ${nose.y}`)
 })
 
-test('while a friend can join, the view stays the whole picture; with all places taken it fits them', () => {
+test('with a limit of 1 the view opens to the whole picture and stays there', () => {
   const framing = fresh()
-  const first = kid({ x: 0.4, size: 0.4 })
-  framing.setLimit(1)
-  watch(framing, [first], 2000)
-  assert.ok(framing.settled, 'a kid alone can start')
-  assert.equal(framing.view.zoom, 1)
-  const friend = kid({ x: 0.6, size: 0.4 })
-  framing.setLimit(MAX_ZOOM)
-  framing.observe([first, friend].map((lm) => ({ landmarks: through(lm, framing.crop) })), clock)
-  assert.equal(framing.settled, false, 'the start waits until the view has moved')
-  watch(framing, [first, friend], 3000)
-  assert.ok(framing.settled && framing.view.zoom > 1.1, `zoom ${framing.view.zoom}`)
-  for (const lm of [first, friend]) {
-    const [nose] = through(lm, framing.crop)
-    assert.ok(nose.x > 0.1 && nose.x < 0.9 && nose.y > 0.05)
-  }
-  // The limit goes with the round
-  framing.setLimit(1)
+  watch(framing, [kid({ size: 0.4 })], 3000)
+  framing.lock()
+  framing.unlock(1)
+  watch(framing, [kid({ size: 0.4 })], 3000)
+  assert.ok(framing.settled)
+  assert.ok(framing.view.zoom < 1.01)
   framing.unlock()
-  watch(framing, [first, friend], 3000)
-  assert.ok(framing.view.zoom > 1.1)
+  watch(framing, [kid({ size: 0.4 })], 3000)
+  assert.ok(framing.view.zoom > 1.2, 'the limit goes with the round')
 })
 
 // ---- The body tests before the first round, and a new view after them
@@ -327,10 +303,4 @@ test('Copy Cat and Shape Wall have quiet poses, and moments where a hint may com
     const quiet = round.filter((moment) => moment.quiet).length / round.length
     assert.ok(quiet > 0.4 && quiet < 1, `${id}: quiet ${quiet}`)
   }
-})
-
-test('the shell frees the view when a round ends, so "Play again" fits where the kids stand now', () => {
-  const shell = readFileSync(join(root, 'src/game/Game.ts'), 'utf8')
-  const endRound = shell.slice(shell.indexOf('private endRound('))
-  assert.match(endRound.slice(0, endRound.indexOf('\n  }')), /framing\.unlock\(\)/)
 })

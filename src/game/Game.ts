@@ -29,10 +29,11 @@ import { nav, type Screen } from './nav'
 import {
   enterFullscreen, isPhone, isPortrait, isStandalone, loadSetting, platform, releaseOrientation, saveSetting, ScreenWake, type Platform
 } from './device'
-import { edgeHint, HintTimer, needsWiderView, type EdgeHint, type ShownHint } from './edgeHints'
+import { edgeHint, headOut, HintTimer, type EdgeHint, type ShownHint } from './edgeHints'
+import { NEW_VIEW_MS } from './edgeTuning'
 import { drawFindGuide } from './FindGuide'
 import { fitPanel } from './fitPanel'
-import { FriendWait, outlineCount } from './friends'
+import { outlineCount, StartWait } from './friends'
 import { HandsFree } from './HandsFree'
 import { drawHintArrow } from './hintArrow'
 import { PersistenceManager } from './PersistenceManager'
@@ -95,12 +96,9 @@ const DEBUG_KEY = import.meta.env.DEV || new URLSearchParams(location.search).ha
 /** With nobody in the picture this long, the hint says so. */
 const NOBODY_MS = 2500
 
-/** The default find hints: the voice says FIND_HINTS, the screen shows FIND_TEXT. */
+/** The default find hints on the screen. The voice has a recording that fits for two players only. */
 const FIND_TEXT: Record<1 | 2, ShellKey> = { 1: 'find.one', 2: 'find.two' }
-const FIND_HINTS: Record<1 | 2, string> = {
-  1: 'Stand where I can see you!',
-  2: 'Two players: stand side by side so the camera sees you both'
-}
+const FIND_TWO = 'Two players: stand side by side so the camera sees you both'
 /** The find hints of every game (except hands-only ones) with "I play sitting down" on (game/seated). */
 const SEATED_FIND_TEXT: Record<1 | 2, ShellKey> = { 1: 'find.seated.one', 2: 'find.seated.two' }
 const SEATED_FIND_HINTS: Record<1 | 2, string> = {
@@ -311,8 +309,10 @@ export class Game {
   private edge: ShownHint | null = null
   /** The hint that the voice said last, so it says each one once. */
   private spoken: ShownHint | null = null
-  /** A game that friends can join waits a moment for them before the round. */
-  private readonly friends = new FriendWait()
+  /** When the round may start: a game that friends can join waits a moment for them. */
+  private readonly startWait = new StartWait()
+  /** The last time in play that every player was in the zoomed view, with the head. */
+  private inViewAt = 0
 
   private app!: HTMLElement
   private overlay!: HTMLDivElement
@@ -1330,7 +1330,7 @@ export class Game {
     this.speakFirst(run, () => this.voice.say(sentences(this.mode.title, this.mode.description), { interrupt: true }))
     this.rememberGame(id)
 
-    this.slots.reset(people)
+    this.slots.reset(people, this.mode.players)
     // A game for one body: the camera may know the player and pick the profile
     this.look = people > 0 && this.mode.players === 1 ? new ShapeLook() : null
     const again = (): void => {
@@ -1372,9 +1372,9 @@ export class Game {
 
     game.reset()
     this.hintTimer.newRound()
-    this.friends.reset()
+    this.startWait.reset()
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
-    this.vision.framing.unlock()
+    this.vision.framing.unlock(this.zoomLimit)
     this.stage = 'find'
     // While the game looks for the players, a raised hand can switch the display mode. Back
     // takes no hand here, so a kid who walks into the picture with a raised hand stays in the game
@@ -1480,8 +1480,6 @@ export class Game {
     if (seen) this.lastPoseAt = now
     this.part = this.mode.customView ? WHOLE_VIEW : screenPart(this.vision.aspect, this.view.width / this.view.height)
     const { framing } = this.vision
-    // While a friend can still join, the view stays the whole picture, so the camera sees them come
-    framing.setLimit(this.friendsWelcome && this.slots.filled < this.places ? 1 : MAX_ZOOM)
     // Auto fit frames the players only, not a bystander, for the part the screen shows
     framing.observe(players, now, this.part)
     // A 1-player game draws only its player during a round; before it, everyone shows
@@ -1497,8 +1495,8 @@ export class Game {
       : null
     const quiet = this.game.quiet?.() ?? false
     this.edge = this.hintTimer.update(hint, now, quiet)
-    // A kid who leaves the zoomed view does not have to move: the view opens
-    framing.opening = this.stage === 'play' && !quiet && !this.mode.customView && needsWiderView(bodies, this.part)
+    if (this.stage !== 'play' || !framing.zoomed || (seen && !bodies.some((lm) => lm && headOut(lm, this.part, true)))) this.inViewAt = now
+    else if (now - this.inViewAt >= NEW_VIEW_MS && !(seen && quiet)) this.fitAgain(seen, now)
     // Auto fit frames the players first; the view then stays put for the round
     if (this.stage === 'find') {
       const look = this.look
@@ -1509,9 +1507,10 @@ export class Game {
           this.recognize(look.shape)
         }
       }
-      const ready = seen && !this.introPending && !this.tutorialOpen && !this.look?.waiting(now)
-      const everyone = !this.friendsWelcome || this.friends.update(this.slots.filled, this.places, ready, now)
-      if (!ready || !everyone || !framing.settled) return
+      const free = !this.introPending && !this.tutorialOpen
+      const frames = framing.settled && !this.look?.waiting(now)
+      if (handsOnly ? !seen || !free
+        : !this.startWait.update({ found: this.slots.filled, players: this.mode.players, places: this.places, free, settled: frames }, now)) return
       if (this.needCalibration) this.startCalibration()
       else this.startCountdown(now)
     }
@@ -1549,6 +1548,27 @@ export class Game {
   /** A friend can join this game: it starts with fewer players than it takes. */
   private get friendsWelcome(): boolean {
     return this.mode.needs !== 'hands' && this.places > this.mode.players
+  }
+
+  /**
+   * How far auto fit may zoom in. A game that friends can join keeps the whole picture, so the
+   * camera sees a friend come from the side. So does a running and jumping game: its kids come
+   * closer as they run, and it learns how a kid stands from the place in the view.
+   */
+  private get zoomLimit(): number {
+    return this.friendsWelcome || this.mode.body === 'jump' ? 1 : MAX_ZOOM
+  }
+
+  /**
+   * A player left the zoomed view, but may still be in the camera picture: the view becomes the
+   * whole picture. While the game sees the players, it stops for 3-2-1 as after a pause, so it
+   * does not take the jump of the view for a move; a game that misses a player gets no poses.
+   */
+  private fitAgain(seen: boolean, now: number): void {
+    this.vision.framing.widen()
+    if (!seen) return
+    this.audio.stopMusic(true)
+    this.startCountdown(now)
   }
 
   private startCalibration(): void {
@@ -1599,7 +1619,8 @@ export class Game {
     }
     if (this.stage === 'find') {
       if (!this.introPending && !this.tutorialOpen && now - this.lastPoseAt > FIND_SPEAK_MS) {
-        void this.voice.say(this.findHint(), { repeatAfter: FIND_REPEAT_MS })
+        const line = this.findHint()
+        if (line) void this.voice.say(line, { repeatAfter: FIND_REPEAT_MS })
       }
       return
     }
@@ -1625,10 +1646,10 @@ export class Game {
     return settings.get().seated && this.mode.needs !== 'hands'
   }
 
-  /** Spoken while the shell waits for the players (English, see findText for the screen). */
-  private findHint(): string {
+  /** Spoken while the shell waits for the players (English, see findText for the screen), if a recording fits the text. */
+  private findHint(): string | undefined {
     if (this.seatedFind()) return SEATED_FIND_HINTS[this.mode.players]
-    return this.mode.findHint ?? FIND_HINTS[this.mode.players]
+    return this.mode.findHint ?? (this.mode.players === 2 ? FIND_TWO : undefined)
   }
 
   /** Shown while the shell waits for the players. */
@@ -1703,6 +1724,8 @@ export class Game {
     if (this.stage === 'play') {
       const result = this.game.update(deltaTime, now)
       if (result) this.endRound(result)
+      // A freeze that starts now, after the last pose: no hint on this frame, and no voice line
+      if (this.edge && this.game.quiet?.()) this.edge = this.hintTimer.hide()
     }
     // Slow frames during play: draw fewer pixels (smooth again for a while: more). The frame
     // starts, not the run times, show the missed screen refreshes. Before render, since a resize
@@ -1750,7 +1773,7 @@ export class Game {
     const { width, height } = this.view
     const rect = coverRect(width, height, this.vision.aspect)
     const outlines = outlineCount(this.slots.filled, this.mode.players, this.places)
-    drawFindGuide(getGameContext(this.canvas), width, height, rect, outlines, this.slots.players, this.part, this.mode.feet ?? false)
+    drawFindGuide(getGameContext(this.canvas), width, height, rect, outlines, this.slots.players, this.part, (this.mode.feet ?? false) && !settings.get().seated)
   }
 
   /**
@@ -1782,7 +1805,6 @@ export class Game {
     this.stage = 'paused'
     // The pause panel needs only the hand cursor: no silhouettes, faces or things meanwhile
     this.vision.hold(true)
-    this.vision.framing.opening = false
     this.stillDrawn = false
     this.audio.stopMusic(true)
     void this.voice.say(SAY_PAUSED, { interrupt: true })
@@ -1888,7 +1910,7 @@ export class Game {
   private endRound(result: RoundResult): void {
     this.stage = 'over'
     // Until the next countdown the view follows the kids again, who may stand elsewhere now
-    this.vision.framing.unlock()
+    this.vision.framing.unlock(this.zoomLimit)
     this.audio.stopMusic()
     if (result.toy) {
       void this.showToy(result.toy)
@@ -2073,7 +2095,7 @@ export class Game {
     this.reopening = false
     if (!ok || this.stage !== 'find') return
     if (this.needs.people > 0) this.vision.framing.need = this.mode.players
-    this.vision.framing.unlock()
+    this.vision.framing.unlock(this.zoomLimit)
   }
 
   private sizeGame(game: ModeInstance): void {

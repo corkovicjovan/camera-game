@@ -63,8 +63,6 @@ export const VOICE_SR: Readonly<Partial<Record<VoiceLineId, readonly [string, nu
   "display.camera": ["3fdd1f68", 764],
   "display.shadow": ["d1ad443b", 1017],
   "display.avatar": ["9cb410f7", 778],
-  "find.one": ["768a8e3b", 3842],
-  "find.one.2": ["840b8e04", 4320],
   "find.two": ["d364c4e1", 5464],
   "find.two.2": ["b36861e0", 4918],
   "find.two_colors": ["b508bbaa", 5382],

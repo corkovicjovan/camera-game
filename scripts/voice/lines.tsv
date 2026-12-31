@@ -81,8 +81,6 @@ display.shadow	Shadow mode!		happy
 display.avatar	Avatar mode!		happy
 
 # Waiting for the players (repeats every 12 s): src/game/Game.ts FIND_HINTS and findHint in src/modes/*/index.ts
-find.one	Stand where I can see you!	Stand where the camera can see you and your hands.	gentle
-find.one.2	Stand where I can see you!	Hello! Stand where I can see you and your hands!	gentle
 find.two	Two players: stand side by side so the camera sees you both	Two players! Stand side by side, so the camera sees you both.	gentle
 find.two.2	Two players: stand side by side so the camera sees you both	Two players, side by side, please! I want to see you both.	gentle
 find.two_colors	Two players: stand side by side, Blue on the left, Pink on the right	Two players! Stand side by side. Blue on the left, Pink on the right.	gentle

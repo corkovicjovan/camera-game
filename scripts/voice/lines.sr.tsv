@@ -69,8 +69,6 @@ display.ask	Da li želiš da vidiš sebe, senku ili robota?
 display.camera	Kamera!
 display.shadow	Senka!
 display.avatar	Robot!
-find.one	Stani tako da ti kamera vidi tebe i ruke.
-find.one.2	Zdravo! Stani tako da vidim tebe i tvoje ruke!
 find.two	Dva igrača! Stanite jedno pored drugog, da vas kamera vidi oboje.
 find.two.2	Dva igrača, jedno pored drugog, molim! Hoću da vidim oboje.
 find.two_colors	Dva igrača! Stanite jedno pored drugog. Plavi levo, Roze desno.

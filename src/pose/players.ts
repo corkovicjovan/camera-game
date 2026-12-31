@@ -26,6 +26,12 @@ const PREDICT_MS = 700
  * (camera widths) to where a missing player stood takes that place; anyone else joins anew.
  */
 const REJOIN_DISTANCE = 0.25
+/**
+ * Where friends can join, a figure with a torso under this share of the biggest one does not take a
+ * free place: somebody in the background. At the same distance the torso of a 3-year-old is about
+ * 0.53 of the torso of a tall adult.
+ */
+const BACKGROUND = 0.45
 
 interface Place {
   /** Tracker id of the person in this place, -1 for none. */
@@ -54,14 +60,17 @@ export class PlayerSlots {
   /** The person in each place, null while that player is out of view. Rewritten by every update. */
   readonly players: (TrackedPerson | null)[] = []
   private places: Place[] = []
+  /** Players that the round needs; the other places are for friends. */
+  private needed = 0
   private locked = false
   /** When each tracker id was first seen. */
   private readonly firstSeen = new Map<number, number>()
   private readonly candidates: TrackedPerson[] = []
 
-  /** Forgets everybody: `count` places, numbered again from where people stand. */
-  reset(count: number): void {
+  /** Forgets everybody: `count` places, numbered again from where people stand; the round needs `needed` of them. */
+  reset(count: number, needed = count): void {
     this.locked = false
+    this.needed = needed
     this.players.length = count
     this.players.fill(null)
     this.places = Array.from({ length: count }, () => ({ id: -1, used: false, x: NaN, velocity: 0, at: -Infinity }))
@@ -90,9 +99,18 @@ export class PlayerSlots {
     for (const person of people) {
       if (person.id !== undefined && !this.firstSeen.has(person.id)) this.firstSeen.set(person.id, now)
     }
-    if (this.locked) this.follow(people, now)
-    else this.number(people, now)
+    const near = this.withoutBackground(people)
+    if (this.locked) this.follow(near, now)
+    else this.number(near, now)
     return this.players
+  }
+
+  /** The people without small figures in the background; never fewer than the round needs, and always who has a place in it. */
+  private withoutBackground(people: readonly TrackedPerson[]): readonly TrackedPerson[] {
+    if (people.length <= this.needed) return people
+    const sizes = people.map(torsoSize).sort((a, b) => b - a)
+    const smallest = Math.min(sizes[0] * BACKGROUND, sizes[this.needed - 1] ?? Infinity)
+    return people.filter((person) => torsoSize(person) >= smallest || (this.locked && this.places.some((p) => p.id === person.id)))
   }
 
   /** Before the round: the people nearest the camera, left to right. */

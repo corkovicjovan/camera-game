@@ -156,7 +156,7 @@ Also write:
 
 The person who changes the code reads this part.
 
-- Step back (C2): the hint shows only when the head leaves the top of the camera picture and the model is sure of it. If the game loses the head before the hint shows, raise `HEAD_TOP` (0) a little, for example to 0.03, or lower `HEAD_SURE` (0.5). If the hint shows while play is still good, lower `HEAD_TOP`.
+- Step back (C2): the hint shows only when the head leaves the top of the camera picture and the model is sure of it, or of both shoulders within `SHOULDERS_TOP` of the top. If the game loses the head before the hint shows, raise `HEAD_TOP` (0) a little, for example to 0.03, or lower `HEAD_SURE` (0.5). If the hint shows while play is still good, lower `HEAD_TOP`.
 - Come closer (C3): the torso looks smaller on the screen when the kid stands farther away, in proportion to the distance. If the hint starts at distance A but must start at distance B, multiply `TOO_FAR` by A / B. If C3 is "none", "Come closer" starts past 3 m at 2x, so the test gives no number for it.
 - Move apart (C5): the measured value is the mix-up distance divided by the shoulder width. Set `MOVE_APART` a little above that value, so that the hint shows before the mix-up.
 - Close group (C10): if `?presence=0.9` gives fewer lost players or a smaller distance, and a kid who plays alone is not lost more often with it, set `PRESENCE` to 0.9. If it gives no gain, keep 0.5. If kids in different shirt colors still swap colors after they stand close (C6, C10), raise `COLOR_WEIGHT` in `src/pose/tracking.ts`.
