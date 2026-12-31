@@ -735,6 +735,12 @@ export class GoalieState {
     }
   }
 
+  /** The slower Easy kicks can finish a perfect minute below 20 points. */
+  get rating(): 0 | 1 | 2 | 3 {
+    if (this.score >= 20 || (this.tuning.easyGold && this.shots >= 5 && this.saves / this.shots >= 0.8)) return 3
+    return this.score >= 12 ? 2 : this.score >= 6 ? 1 : 0
+  }
+
   /** Saves of all players. */
   get saves(): number {
     let n = 0

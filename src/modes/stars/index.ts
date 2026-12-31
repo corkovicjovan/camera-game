@@ -1,5 +1,4 @@
 import type { ModeContext, ModeDefinition, ModeInstance, RoundResult } from '../types'
-import { LM } from '../../pose/PoseDetector'
 import { Scene } from '../../game/art'
 import { StarsRenderer, type PlayerView } from './StarsRenderer'
 import { GameState, RUSH_MS } from './StarsState'
@@ -14,8 +13,6 @@ declare global {
   }
 }
 
-/** Time constant for smoothing the drawn player between pose updates. */
-const VIEW_SMOOTHING_MS = 70
 /** Star Rush score for 1, 2 and 3 stars on the game-over panel. */
 const RUSH_STARS = [10, 25, 45]
 /** A tick every second for the last seconds of a Star Rush round. */
@@ -30,13 +27,9 @@ function create(roundMs: number | null) {
     renderer.setBody(body, () => context.cameraAspect())
     const state = new GameState(0, 0, roundMs)
     if (window.sim) window.stars = state
-    const target: PlayerView = { x: 0.5, body: 0.5 }
     const view: PlayerView = { x: 0.5, body: 0.5 }
     /** Seated play (read in reset): the catcher follows a lean of the shoulders. */
     let lean: SeatedLean | null = null
-    /** Screen height / width. */
-    let screenShape = 1
-    let lastRender = performance.now()
     let lastTick = Infinity
     /** Good things caught this round, for the simulator check. */
     let catches = 0
@@ -55,7 +48,6 @@ function create(roundMs: number | null) {
       resize(viewport) {
         renderer.resize(viewport)
         state.updateDimensions(viewport.width, viewport.height)
-        screenShape = viewport.height / viewport.width
       },
 
       reset() {
@@ -68,22 +60,11 @@ function create(roundMs: number | null) {
 
       onPose({ players: [person] }, now) {
         if (!person) return
-        const { bounds, landmarks: lm } = person
-        const body = bounds.centerX
-        // Seated, a lean of the shoulders with extra gain covers the whole width; standing,
-        // the catcher is where the body is
-        const x = lean ? lean.update(lm, context.cameraAspect(), now) : body
-        target.x = x
-        target.body = body
-        // Shoulder to hip height: the body size for the catch zone
-        const torso = (lm[LM.leftHip].y + lm[LM.rightHip].y - lm[LM.leftShoulder].y - lm[LM.rightShoulder].y) / 2
-        // The body middle sits at x of the screen width, but the body has its drawn width: the
-        // edges keep their distance to the middle in drawn view widths (the renderer draws the
-        // view at screen height), not in screen widths
-        const viewWidth = context.cameraAspect() * screenShape
-        const left = x - (body - bounds.leftEdge) * viewWidth
-        const right = x + (bounds.rightEdge - body) * viewWidth
-        state.setPlayerPosition(x, left, right, bounds.headY, torso)
+        // Bounds are already smoothed. Use the same translation for the drawing and hits.
+        const aspect = context.cameraAspect()
+        view.body = person.bounds.centerX
+        view.x = lean ? lean.update(person.landmarks, aspect, now) : view.body
+        state.setPose(person, view.x, aspect, now)
       },
 
       update(deltaTime, now) {
@@ -113,6 +94,7 @@ function create(roundMs: number | null) {
 
         if (powerUpCollected) {
           audio.playPowerUpCollect()
+          renderer.triggerCatchFlash(powerUpCollected.x, powerUpCollected.y, 'white')
           renderer.triggerShake(5, 150)
         }
 
@@ -131,11 +113,7 @@ function create(roundMs: number | null) {
         return null
       },
 
-      render(now) {
-        const k = 1 - Math.exp(-Math.min(now - lastRender, 50) / VIEW_SMOOTHING_MS)
-        lastRender = now
-        view.x += (target.x - view.x) * k
-        view.body += (target.body - view.body) * k
+      render() {
         renderer.render(state, view, best())
       },
 

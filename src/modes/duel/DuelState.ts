@@ -323,10 +323,11 @@ export class DuelState {
     p.score += points
     p.pops++
     this.events.pop(i, b, points)
-    if (b.kind === 'ice') {
+    if (b.kind === 'ice' && this.tuning.freeze) {
       const other = (1 - i) as 0 | 1
-      const target = this.players[other]
-      target.frozenUntil = Math.max(target.frozenUntil, this.clock) + FREEZE_MS
+      // Another ice pop still scores, but cannot prolong the current freeze.
+      if (this.isFrozen(other)) return
+      this.players[other].frozenUntil = this.clock + FREEZE_MS
       this.events.freeze(other, b)
     }
   }
@@ -341,7 +342,7 @@ export class DuelState {
     }
     // No specials in the first seconds: everybody learns the basics first. Solo has nobody to freeze.
     if (this.clock < 5000 && kind !== 'own' && kind !== 'neutral') kind = 'own'
-    if (this.solo && kind === 'ice') kind = 'own'
+    if ((this.solo || !this.tuning.freeze) && kind === 'ice') kind = 'own'
     if (!this.tuning.spiky && kind === 'spiky') kind = 'own'
 
     // Width of a side: half the screen, or all of it in solo

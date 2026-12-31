@@ -12,8 +12,12 @@ export type Outcome = 'strike' | 'spare' | 'gutter' | 'miss' | 'pins'
 
 /** A new turn ignores swings this long, so a follow-through is not the next throw. */
 const AIM_GRACE_MS = 700
-/** Nobody swings for this long: the ball rolls by itself, gently and straight. */
+/** A bowler in view who cannot swing gets a gentle roll after this much aim time. */
 const AUTO_ROLL_MS = 20000
+/** A longer gap between poses is not aim time (as in SwingDetector). */
+const AIM_GAP_MS = 400
+/** Let a grown-up skip the frame if the bowler has left. */
+const SKIP_AFTER_MS = 1500
 /** The longest a roll can take, a safety net for pins that never settle. */
 const MAX_ROLL_MS = 9000
 /** How long the result shows, by outcome. */
@@ -65,6 +69,10 @@ export class BowlingGame {
   lastThrow: Throw | null = null
   /** Pins standing at the start of this roll. */
   private before = 10
+  /** At least one fresh observation is required to advance the aim clock. */
+  private bowlerSeen = false
+  private interrupted = false
+  private sincePose = 0
   /** Seated play (set in reset): a lean of the shoulders aims instead of a step. */
   private seated = false
 
@@ -133,7 +141,12 @@ export class BowlingGame {
     }
 
     const me = this.players[this.active]
-    if (this.phase !== 'aim' || !me.landmarks) return
+    if (this.phase !== 'aim') return
+    this.bowlerSeen = me.landmarks !== null
+    if (!me.landmarks) {
+      this.interrupted = true
+      return
+    }
     const shot = this.swing.update(me.landmarks, aspect, now)
     if (!this.swing.wound) {
       // Seated, the shoulders lean instead of a step, with more gain: a lean is a short move
@@ -150,12 +163,33 @@ export class BowlingGame {
     }
   }
 
+  get canSkip(): boolean {
+    return this.players.length === 2 && this.phase === 'aim' && !this.bowlerSeen && this.sincePose >= SKIP_AFTER_MS
+  }
+
+  /** Leave already earned pins in place. Only unplayed rolls of this frame score zero. */
+  skipTurn(): void {
+    if (!this.canSkip) return
+    const rolls = this.players[this.active].rolls
+    while (position(rolls, this.tuning.frames).frame === this.frame) rolls.push(0)
+    this.next()
+  }
+
   update(deltaTime: number): void {
+    // The shell can stop sending poses altogether. Only commit aim time on a new
+    // observation of this bowler; neither absence nor the gap on return can roll a ball.
+    if (this.phase === 'aim') {
+      this.sincePose += deltaTime
+      if (!this.bowlerSeen) return
+      this.bowlerSeen = false
+      if (!this.interrupted && this.sincePose <= AIM_GAP_MS) this.clock += this.sincePose
+      this.interrupted = false
+      this.sincePose = 0
+      if (this.phaseTime > AUTO_ROLL_MS) this.throwBall(MIN_SPEED + 1, true)
+      return
+    }
     this.clock += deltaTime
     switch (this.phase) {
-      case 'aim':
-        if (this.phaseTime > AUTO_ROLL_MS) this.throwBall(MIN_SPEED + 1, true)
-        break
       case 'roll':
         this.lane.update(deltaTime / 1000)
         if ((!this.lane.moving() && this.phaseTime > 1200) || this.phaseTime > MAX_ROLL_MS) this.endRoll()
@@ -243,6 +277,9 @@ export class BowlingGame {
     this.lane.bumpers = bumpers
     this.swing.configure(me.body)
     this.swing.reset()
+    this.bowlerSeen = false
+    this.interrupted = false
+    this.sincePose = 0
     // The aim starts where the player stands now
     me.homeX = me.centerX
     this.aimX = 0

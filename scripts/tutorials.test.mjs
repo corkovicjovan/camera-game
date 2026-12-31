@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { saveLevel } from '../src/game/level.ts'
 import { autoStepMs, COACH_MOVES } from '../src/game/tour.ts'
 import { en, sr } from '../src/i18n/tutorials.ts'
 import { VOICE_LINES } from '../src/audio/voiceLines.generated.ts'
@@ -76,6 +77,22 @@ test('a tutorial takes at most 20 seconds when nobody presses a button', () => {
   for (const { folder, tour } of tutorials) {
     const ms = tour.steps.reduce((sum, step) => sum + autoStepMs(voiceMs(step.say) ?? 0), 0)
     assert.ok(ms <= 20000, `${folder}: ${(ms / 1000).toFixed(1)} s`)
+  }
+})
+
+test('cached lessons only teach penalties and tricks that are enabled this round', () => {
+  try {
+    for (const level of [0, 2, 0, 1]) {
+      saveLevel(level)
+      for (const folder of ['freeze', 'simon', 'puppets', 'duel']) {
+        const { tour } = tutorials.find((entry) => entry.folder === folder)
+        const tip = folder === 'duel' ? 'tip2' : 'tip'
+        assert.equal(tour.steps.some((s) => s.text === `${folder}.${tip}`), level !== 0, `${folder} level ${level}`)
+        assert.ok(tour.steps.length >= 2)
+      }
+    }
+  } finally {
+    saveLevel(1)
   }
 })
 

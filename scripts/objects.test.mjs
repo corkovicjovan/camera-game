@@ -156,6 +156,23 @@ test('detections become mirrored view boxes, and labels outside the list are dro
   assert.ok(Math.abs(objects[0].box.width - 0.2) < 1e-9)
 })
 
+test('countdown poses and the delay before the ask cannot find, name or skip anything', () => {
+  for (const label of ['cup', 'banana']) {
+    const { state, log } = showFind('cup')
+    const view = { objects: [thing(label, 0.9)], hands: hands(), aspect: ASPECT, skip: false }
+    for (let now = 0; now < 3000; now += 33) state.observe(view, now)
+    play(state, 0, ASK_DELAY_MS - 1, () => view.objects, { skip: true })
+    assert.equal(state.wanted, null)
+    assert.equal(state.holdProgress, 0)
+    assert.equal(state.skipProgress, 0)
+    assert.deepEqual(log, [])
+    state.update(ASK_DELAY_MS)
+    state.observe(view, ASK_DELAY_MS)
+    assert.deepEqual(log, [['ask', 'cup']])
+    assert.equal(state.holdProgress, 0)
+  }
+})
+
 test('the asked thing, held up with a good score for the hold time, is found', () => {
   const { state, log } = showFind('cup')
   play(state, 0, 1000, () => [])
@@ -209,7 +226,7 @@ test('the hold survives a missed run, but a longer gap starts it again', () => {
   const holdMs = LEVELS.holdMs[1]
   // The model misses the cup in one run of three: the hold goes on
   const missed = showFind('cup')
-  play(missed.state, 0, holdMs + 400, (now) => (Math.floor(now / OBJECT_MS) % 3 === 1 ? [] : [thing('cup', 0.8)]))
+  play(missed.state, 0, ASK_DELAY_MS + holdMs + 400, (now) => (Math.floor(now / OBJECT_MS) % 3 === 1 ? [] : [thing('cup', 0.8)]))
   assert.equal(missed.state.phase, 'found')
   // The cup goes down for longer than the gap after each short show: never found
   const gaps = showFind('cup')

@@ -137,10 +137,10 @@ export class ShowFindRenderer {
     // The thing to find, big, with its line
     const lineY = rowY + size / 2 + 40
     let line = ''
-    if (state.phase === 'ask') line = state.held ? t('holdUp') : t(state.thing.text)
+    if (state.wanted) line = state.held ? t('holdUp') : t(state.thing.text)
     else if (state.phase === 'found') line = t('found')
     else if (state.phase === 'next') line = t('next')
-    if (state.phase === 'ask') {
+    if (state.wanted) {
       const bob = Math.sin(now / 350) * 4
       drawSticker(ctx, state.thing, hud.width / 2, lineY + 52 + bob, 84)
     }

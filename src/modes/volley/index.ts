@@ -83,7 +83,7 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       playLand(audio)
       playMiss(audio)
       renderer.sandPuff(ball.x, state.groundY, false)
-      renderer.banner(solo ? 2 : server, t('banner.tryAgain'), COLORS[server], 1800)
+      renderer.banner(solo ? 2 : server, t(solo ? 'banner.tryAgain' : 'banner.yourServe'), COLORS[server], 1800)
     },
     tick(secondsLeft) {
       playTick(audio, secondsLeft)
