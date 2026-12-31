@@ -10,7 +10,8 @@ import {
 import { drawCostumeOnBody, GLOWS } from './wardrobe'
 import { t, type TextKey } from './text'
 import { drawAvatars } from '../../renderer/avatar'
-import { contactShadow, groundedPose, type BodyLayers } from '../../renderer/body'
+import type { BodyLayers } from '../../renderer/body'
+import { contactShadow } from '../../renderer/grounded'
 import { displayMode, drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt } from '../../game/art'
 import { Billboard } from './billboards'
@@ -949,8 +950,8 @@ export class RunnerRenderer {
   private drawRunner(world: RunnerWorld, input: PoseInput, now: number): void {
     const ctx = this.ctx
 
-    // Shadow on whatever is below, smaller when high up
-    if (input.seen && groundedPose(this.body, 0) && this.project(world.x, world.groundY + 0.02, 0)) {
+    // The track shows jump height even in Arms mode, where the feet are off camera.
+    if (this.project(world.x, world.groundY + 0.02, 0)) {
       const air = clamp(1 - (world.y - world.groundY) / 4, 0, 1)
       contactShadow(ctx, this.px, this.py, 0.65 * this.ps * air, air)
     }

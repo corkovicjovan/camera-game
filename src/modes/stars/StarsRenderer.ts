@@ -1,7 +1,7 @@
 import { POWER_UP_DURATIONS, type GameState } from './StarsState'
 import type { BackgroundCloud, FallingObject, ObjectType, Particle, PowerUpObject, PowerUpState, PowerUpType, ScorePopup } from './types'
 import type { BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import type { Scene } from '../../game/art'
 import { t } from './text'
 import { calm, flashAlpha, textScale } from '../../game/access'
@@ -250,7 +250,7 @@ export class StarsRenderer {
     if (!this.body) return
     const glow = power.type ? POWER_UP_COLORS[power.type] : 'rgba(255, 255, 255, 0.85)'
     const centerX = view.x * this.width - (view.body - 0.5) * this.aspect() * this.height
-    drawPlayer(this.ctx, this.body, centerX, 0, this.height, glow, { light, floor: this.height * 0.97 })
+    drawGroundedPlayer(this.ctx, this.body, centerX, 0, this.height, glow, { light, floor: 'standing' })
   }
 
   private drawObjects(objects: FallingObject[], now: number): void {

@@ -1,7 +1,7 @@
 import { artReady, loadArt } from '../../game/art'
 import { MAX_CADENCE } from '../../game/runInput'
 import type { BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, type Viewport } from '../../renderer/canvas'
 import { ATTEMPTS, EVENTS, type SportEvent, type SportsState } from './SportsState'
 import { formatNumber } from '../../i18n'
@@ -237,7 +237,7 @@ export class SportsRenderer {
     const frameW = this.cameraAspect() * scale
     const left = x - run.centerX * frameW
     const top = ground - run.baseFoot * scale - lift
-    drawPlayer(ctx, this.body, left + frameW / 2, top, scale, state.inZone && state.phase === 'run' ? '#FFE15A' : 'white',
+    drawGroundedPlayer(ctx, this.body, left + frameW / 2, top, scale, state.inZone && state.phase === 'run' ? '#FFE15A' : 'white',
       { light: '#FFDEA2', floor: ground })
 
     // The javelin rests on the shoulder until the throw

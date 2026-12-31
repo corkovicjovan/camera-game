@@ -1,6 +1,6 @@
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { playerLayers } from '../../renderer/playerLayers'
-import { drawPlayer } from '../../renderer/player'
+import { clipReach, playerLayers, sideSlot } from '../../renderer/playerLayers'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { calm, particles, textScale } from '../../game/access'
 import { Scene } from '../../game/art'
@@ -324,15 +324,18 @@ export class VolleyRenderer {
     const count = state.solo ? 1 : 2
     const side = state.solo ? width + 40 : half + 40
     for (let i = 0; i < count; i++) {
-      const own = state.solo ? null : playerLayers(this.body, i)
+      const person = state.bySide[i]
+      const slot = sideSlot(this.body, i, person)
+      const own = state.solo ? null : playerLayers(this.body, slot)
       ctx.save()
-      if (!own) {
+      if (own) clipReach(ctx, rect, person)
+      else {
         ctx.beginPath()
         ctx.rect(i * half - (i === 0 ? 40 : 0), -40, side, height + 80)
         ctx.clip()
       }
-      drawPlayer(ctx, own ?? this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i],
-        { light: '#FFDF91', floor: state.groundY, slot: i })
+      drawGroundedPlayer(ctx, own ?? this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[i],
+        { light: '#FFDF91', floor: 'standing', slot })
       ctx.restore()
     }
 

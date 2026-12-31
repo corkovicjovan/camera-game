@@ -1,5 +1,6 @@
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, type Landmark, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
+import type { BodyLayers } from '../renderer/body'
 import { imageSize, type AnyCanvas } from '../vision/image'
 import type { ClothesPainter } from './ClothesPainter'
 
@@ -58,10 +59,24 @@ export class BodySegmenter {
   /** Small white silhouette of the players, for glow effects. */
   readonly glowCanvas = document.createElement('canvas')
 
-  /** The corresponding pose frame; the shell adds player slots before rendering. */
-  frame?: PoseFrame
   /** Two small masks stacked vertically, in frame.maskIds order. */
   maskAtlas: AnyCanvas | null = null
+  heldMasks?: BodyLayers['heldMasks']
+  private pose?: BodyLayers['frame']
+
+  get frame(): BodyLayers['frame'] { return this.pose }
+
+  set frame(next: PoseFrame) {
+    // The shell rewrites the same player array on the next pose. Remember the ids on
+    // the first miss, even if no screen frame drew the last good picture yet.
+    const old = this.pose
+    if (next.maskIds?.length || !this.maskAtlas) this.heldMasks = undefined
+    else if (old?.maskIds?.length === 2) {
+      this.heldMasks = { masks: old.maskIds, players: (old.players ?? old.people).map(p => p?.id) }
+    }
+    this.pose = next
+  }
+
   private readonly bodyCtx = context2d(this.bodyCanvas)
   private readonly glowCtx = context2d(this.glowCanvas)
   private readonly maskCanvas = document.createElement('canvas')
@@ -122,6 +137,7 @@ export class BodySegmenter {
     if (timestamp - this.lastMaskAt > HOLD_MS && this.bodyCanvas.width > 0) {
       this.bodyCanvas.width = this.glowCanvas.width = 0
       this.maskAtlas = null
+      this.heldMasks = undefined
       this.revision++
     }
     return true
@@ -152,6 +168,7 @@ export class BodySegmenter {
   /** Clears the small mask canvas for a figure drawn from points, at the aspect of `image`. */
   private figureMask(image: HTMLVideoElement | HTMLCanvasElement): CanvasRenderingContext2D {
     this.maskAtlas = null
+    this.heldMasks = undefined
     const { width, height } = imageSize(image)
     const w = FIGURE_WIDTH
     const h = Math.round((w * height) / width)

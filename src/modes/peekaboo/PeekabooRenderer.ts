@@ -2,7 +2,7 @@ import { flashAlpha, particles } from '../../game/access'
 import { playerName } from '../../i18n'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { beginHud, createLayer, drawLayer, drawOutlinedText, FrameClock, INK, type Viewport } from '../../renderer/canvas'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawPlayerMark, PLAYER_COLORS } from '../../renderer/playerMarks'
 import { drawSprite } from '../../renderer/sprites'
 import { FOUND_MS, SEATS, type PeekabooState } from './PeekabooState'
@@ -112,8 +112,8 @@ export class PeekabooRenderer {
     if (this.background) drawLayer(ctx, this.background, 0, 0)
 
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
-      { light: '#A7DDFF', floor: this.height * 0.97 })
+    drawGroundedPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
+      { light: '#A7DDFF', floor: 'standing' })
 
     const two = this.heads.every((head) => head !== null)
     const kid = this.heads[state.turn]

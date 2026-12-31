@@ -1,5 +1,5 @@
-import { avatarAspect, drawAvatars, loadAvatar, type Costume } from './avatar'
-import { drawBody, drawSilhouette, floorShadows, haloPad, lightFromAbove, tintGlow, type BodyLayers, type SceneLight } from './body'
+import { drawAvatars, loadAvatar, type Costume } from './avatar'
+import { drawBody, drawSilhouette, haloPad, tintGlow, type BodyLayers } from './body'
 import { MadeCache, splitAlpha } from './tint'
 import { t } from '../i18n'
 
@@ -158,11 +158,8 @@ export function drawPlayer(
   top: number,
   height: number,
   color: string,
-  scene?: SceneLight
+  scene?: { light: string }
 ): void {
-  if (scene?.floor !== undefined) {
-    floorShadows(ctx, layers, centerX, top, height, scene, current === 'avatar' ? avatarAspect() : undefined)
-  }
   MODES[current].draw(ctx, layers, centerX, top, height, color, scene?.light)
 }
 
@@ -194,7 +191,7 @@ function drawShadow(
   const { bodyCanvas, glowCanvas } = layers
   if (bodyCanvas.width === 0 || glowCanvas.width === 0) return
 
-  const shadow = shadows.take(glowCanvas, layers.revision, color + (light ?? ''))
+  const shadow = shadows.take(glowCanvas, layers.revision, color)
   if (shadow.stale) {
     const { canvas, ctx: g } = shadow
     const w = Math.min(SHADOW_WIDTH, bodyCanvas.width)
@@ -214,11 +211,10 @@ function drawShadow(
     g.globalAlpha = SHADOW_TINT
     g.fillStyle = color
     g.fillRect(0, 0, w, h)
-    if (light) lightFromAbove(g, light, w, h)
   }
 
   const glow = splitAlpha(color)
-  const halo = tintGlow(layers, glow.rgb)
+  const halo = tintGlow(layers, glow.rgb, light)
   const width = (bodyCanvas.width / bodyCanvas.height) * height
   const pad = haloPad(glowCanvas, height)
   ctx.save()

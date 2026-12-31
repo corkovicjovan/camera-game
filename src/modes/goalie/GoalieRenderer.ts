@@ -2,7 +2,7 @@ import { artReady, loadArt } from '../../game/art'
 import type { BodyLayers } from '../../renderer/body'
 import { playerLayers } from '../../renderer/playerLayers'
 import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/playerMarks'
 import { particles, textScale } from '../../game/access'
 import { clamp } from '../../game/math'
@@ -204,7 +204,7 @@ export class GoalieRenderer {
     ctx.beginPath()
     ctx.rect(left, 0, right - left, p.line + p.goalHeight * 0.08)
     ctx.clip()
-    drawPlayer(ctx, own ?? this.body, v.x + v.width / 2, v.y, v.height, this.colorOf(state, goalie),
+    drawGroundedPlayer(ctx, own ?? this.body, v.x + v.width / 2, v.y, v.height, this.colorOf(state, goalie),
       { light: '#FFE6AE', floor: p.line, slot: goalie })
     ctx.restore()
     // Two kids: the shape of the kid in the goal over the head, so the halo color is not the only clue

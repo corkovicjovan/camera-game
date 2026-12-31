@@ -1,5 +1,6 @@
 import { coverRect, type BodyLayers, type Rect } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { Scene } from '../../game/art'
 import { BACK_BOTTOM, BACK_RIGHT, beginHud, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, NO_INSETS, type Viewport } from '../../renderer/canvas'
 import { calm, particles, textScale } from '../../game/access'
@@ -139,7 +140,7 @@ export class SimonRenderer {
     const r = this.rect
     const background = this.scene.layer
     if (background) drawLayer(ctx, background, -MARGIN, -MARGIN)
-    drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GLOW, { light: '#DE9EFF', floor: this.height * 0.97 })
+    drawGroundedPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GLOW, { light: '#DE9EFF', floor: 'standing' })
     // A player with a tick glows green: their part of the picture again, with a green glow
     for (const p of state.players) {
       if (p.mark !== 'right' || !state.present(p, now)) continue

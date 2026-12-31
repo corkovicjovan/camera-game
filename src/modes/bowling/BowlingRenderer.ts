@@ -1,7 +1,7 @@
 import { LM } from '../../pose/PoseDetector'
 import type { BodyLayers } from '../../renderer/body'
 import { playerLayers } from '../../renderer/playerLayers'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { calm, flashAlpha, particles, textScale } from '../../game/access'
 import { Scene } from '../../game/art'
@@ -686,8 +686,8 @@ export class BowlingRenderer {
       }
       ctx.globalAlpha = active || game.phase === 'over' ? 1 : 0.5
       const glow = active || game.phase === 'over' ? COLORS[i] : 'rgba(210, 210, 225, 0.7)'
-      drawPlayer(ctx, own ?? this.body, r.x + r.w / 2, r.y, r.h, glow,
-        { light: '#FFCE98', floor: r.y + r.h * 0.97, slot: i })
+      drawGroundedPlayer(ctx, own ?? this.body, r.x + r.w / 2, r.y, r.h, glow,
+        { light: '#FFCE98', floor: 'standing', slot: i })
       ctx.restore()
       ctx.globalAlpha = 1
 

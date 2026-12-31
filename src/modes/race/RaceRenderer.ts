@@ -1,6 +1,6 @@
 import type { BodyLayers } from '../../renderer/body'
 import { playerLayers } from '../../renderer/playerLayers'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { artImage, preloadArt, Scene } from '../../game/art'
 import { BACK_RIGHT, beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { formatNumber } from '../../i18n'
@@ -585,7 +585,7 @@ export class RaceRenderer {
       ctx.rotate(Math.sin(k * Math.PI) * 0.35)
       ctx.translate(-this.racerX, -ground)
     }
-    drawPlayer(ctx, own ?? this.body, left + frameW / 2, top, scale, COLORS[i],
+    drawGroundedPlayer(ctx, own ?? this.body, left + frameW / 2, top, scale, COLORS[i],
       { light: '#FFDEA2', floor: ground, slot: i })
     ctx.restore()
 

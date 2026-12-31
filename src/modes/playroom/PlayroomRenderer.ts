@@ -1,7 +1,7 @@
 import { textScale } from '../../game/access'
 import { artReady, drawCover, loadArt } from '../../game/art'
 import { coverRect, type BodyLayers } from '../../renderer/body'
-import { drawPlayer } from '../../renderer/player'
+import { drawGroundedPlayer } from '../../renderer/grounded'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, INK, type Viewport } from '../../renderer/canvas'
 import { SCENE_MS, type PlayroomState } from './PlayroomState'
@@ -58,8 +58,8 @@ export class PlayroomRenderer {
     ctx.globalAlpha = 1
 
     const rect = coverRect(width, height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, GLOWS[this.shown % GLOWS.length],
-      { light: DOT_COLORS[this.shown % DOT_COLORS.length], floor: height * 0.97 })
+    drawGroundedPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, GLOWS[this.shown % GLOWS.length],
+      { light: DOT_COLORS[this.shown % DOT_COLORS.length], floor: 'standing' })
     this.scenes[this.shown].draw(ctx, state.world, now)
     if (state.party) this.drawMarks(state, now)
     this.drawDots(state, now, width)
