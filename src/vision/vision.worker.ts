@@ -1,5 +1,3 @@
-import type { MPMask } from '@mediapipe/tasks-vision'
-import { maskSize, writeMasks } from '../segmentation/maskPixels'
 import { visionRuntime } from './fileset'
 import { hasWebGL2, workerDelegate } from './visionPath'
 import { VisionModels } from './VisionModels'
@@ -84,9 +82,8 @@ function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame'
   }
   try {
     if (!models) throw new Error('Vision worker: init first')
-    const { frame, times, clothes } = models.run(bitmap, { ...job, objects: false }, (masks) => {
-      const start = performance.now()
-      result.mask = maskPicture(masks)
+    const { frame, times, clothes } = models.run(bitmap, { ...job, objects: false }, (mask, _count, start) => {
+      result.mask = mask && 'transferToImageBitmap' in mask ? mask.transferToImageBitmap() : null
       result.maskMs = performance.now() - start
     })
     result.frame = frame
@@ -111,31 +108,4 @@ function runFrame({ bitmap, job, generation }: Extract<ToWorker, { type: 'frame'
   }
   // The color reader, the face crops and the object model are done with the frame
   bitmap.close()
-}
-
-/** The silhouette picture; one canvas and one pixel buffer for all frames. */
-let maskCanvas: OffscreenCanvas | null = null
-let maskCtx: OffscreenCanvasRenderingContext2D | null = null
-let maskImage: ImageData | null = null
-let maskPixels: Uint32Array | null = null
-
-/**
- * This frame's masks (one per person) as one small white silhouette picture with soft alpha,
- * the picture that BodySegmenter makes on the main thread. The masks are valid only during the
- * model call, so this runs inside it. Null when nobody was found.
- */
-function maskPicture(masks: readonly MPMask[]): ImageBitmap | null {
-  if (masks.length === 0) return null
-  const { width, height } = masks[0]
-  const size = maskSize(width, height, masks.length)
-  if (!maskImage || maskImage.width !== size.width || maskImage.height !== size.height) {
-    maskCanvas = new OffscreenCanvas(size.width, size.height)
-    maskCtx = maskCanvas.getContext('2d')
-    maskImage = new ImageData(size.width, size.height)
-    maskPixels = new Uint32Array(maskImage.data.buffer)
-  }
-  if (!maskCanvas || !maskCtx || !maskPixels) return null
-  writeMasks(maskPixels, masks, width, height, size.step)
-  maskCtx.putImageData(maskImage, 0, 0)
-  return maskCanvas.transferToImageBitmap()
 }

@@ -1,9 +1,7 @@
-import type { MPMask } from '@mediapipe/tasks-vision'
 import { HAND, type TrackedHand } from '../pose/HandDetector'
 import { LM, MIN_HAND_VISIBILITY, type Landmark, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
-import { imageSize } from '../vision/image'
+import { imageSize, type AnyCanvas } from '../vision/image'
 import type { ClothesPainter } from './ClothesPainter'
-import { maskSize, writeMasks } from './maskPixels'
 
 /** Width of the low-res silhouette; upscaling it with smoothing gives a soft glow for free. */
 const GLOW_WIDTH = 64
@@ -63,13 +61,11 @@ export class BodySegmenter {
   /** The corresponding pose frame; the shell adds player slots before rendering. */
   frame?: PoseFrame
   /** Two small masks stacked vertically, in frame.maskIds order. */
-  maskAtlas: HTMLCanvasElement | null = null
+  maskAtlas: AnyCanvas | null = null
   private readonly bodyCtx = context2d(this.bodyCanvas)
   private readonly glowCtx = context2d(this.glowCanvas)
   private readonly maskCanvas = document.createElement('canvas')
   private readonly maskCtx = context2d(this.maskCanvas)
-  private maskImage: ImageData | null = null
-  private maskPixels: Uint32Array | null = null
   private lastMaskAt = 0
   /** "Paint my shirt" and "Team shirts" (segmentation/clothes); set while a game paints clothes. */
   painter: ClothesPainter | null = null
@@ -86,10 +82,10 @@ export class BodySegmenter {
    * Updates bodyCanvas and glowCanvas from this frame's masks (one per person). `image`
    * is the picture the model saw: the video, or the view cut out of it.
    */
-  update(masks: readonly MPMask[], image: HTMLVideoElement | HTMLCanvasElement, timestamp: number): void {
-    if (this.noMask(masks.length > 0, timestamp)) return
-    this.writeMask(masks)
-    this.compose(image, this.maskCanvas, masks.length === 2)
+  update(mask: AnyCanvas | null, image: HTMLVideoElement | HTMLCanvasElement, timestamp: number, pair = false): void {
+    if (this.noMask(mask !== null, timestamp) || !mask) return
+    this.maskAtlas = pair ? mask : null
+    this.compose(image, mask)
   }
 
   /**
@@ -105,13 +101,13 @@ export class BodySegmenter {
         if (this.maskCanvas.width !== mask.width || this.maskCanvas.height !== mask.height) {
           this.maskCanvas.width = mask.width
           this.maskCanvas.height = mask.height
-          this.maskImage = null
         }
         this.maskCtx.globalCompositeOperation = 'copy'
         this.maskCtx.drawImage(mask, 0, 0)
         this.maskCtx.globalCompositeOperation = 'source-over'
-        this.compose(image, this.maskCanvas, true)
-      } else this.compose(image, mask)
+        this.maskAtlas = this.maskCanvas
+      } else this.maskAtlas = null
+      this.compose(image, this.maskAtlas ?? mask)
     } finally {
       mask.close()
     }
@@ -162,7 +158,6 @@ export class BodySegmenter {
     if (this.maskCanvas.width !== w || this.maskCanvas.height !== h) {
       this.maskCanvas.width = w
       this.maskCanvas.height = h
-      this.maskImage = null
     }
     const ctx = this.maskCtx
     ctx.clearRect(0, 0, w, h)
@@ -207,24 +202,10 @@ export class BodySegmenter {
     return { width, height }
   }
 
-  /** Confidence -> white pixels with soft alpha; with several people the most opaque wins. */
-  private writeMask(masks: readonly MPMask[]): void {
-    const { width, height } = masks[0]
-    const { step, width: maskWidth, height: maskHeight } = maskSize(width, height, masks.length)
-    if (!this.maskImage || this.maskImage.width !== maskWidth || this.maskImage.height !== maskHeight) {
-      this.maskCanvas.width = maskWidth
-      this.maskCanvas.height = maskHeight
-      this.maskImage = this.maskCtx.createImageData(maskWidth, maskHeight)
-      this.maskPixels = new Uint32Array(this.maskImage.data.buffer)
-    }
-    writeMasks(this.maskPixels!, masks, width, height, step)
-    this.maskCtx.putImageData(this.maskImage!, 0, 0)
-  }
-
   /** Cuts the players out of the video with the mask picture, all on the GPU via compositing. */
-  private compose(image: HTMLVideoElement | HTMLCanvasElement, mask: HTMLCanvasElement | ImageBitmap, pair = false): void {
+  private compose(image: HTMLVideoElement | HTMLCanvasElement, mask: AnyCanvas | ImageBitmap): void {
     const { width, height } = this.fit(image)
-    this.maskAtlas = pair ? this.maskCanvas : null
+    const pair = this.maskAtlas !== null
     const body = this.bodyCtx
     body.globalCompositeOperation = 'copy'
     if (pair) {

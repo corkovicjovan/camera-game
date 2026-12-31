@@ -68,6 +68,8 @@ function fakeCanvas() {
     setTransform() {}, save() {}, restore() {}, translate() {}, scale() {}, fillRect() {}, clearRect() {},
     getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     createLinearGradient: () => ({ addColorStop() {} }),
+    createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+    putImageData(image) { this.image = image },
     drawImage(source, ...args) { draws.push({ into: canvas, source, args, alpha: this.globalAlpha, op: this.globalCompositeOperation }) }
   }
   canvas.getContext = () => ctx
@@ -78,12 +80,13 @@ globalThis.mpCalls = { create: [], setOptions: [], runs: 0 }
 
 const {
   ResolutionGovernor, createLayer, releaseLayers, splitAlpha, MadeCache, drawBody, objectInterval, MIN_OBJECT_MS, MAX_OBJECT_MS,
-  PoseDetector, BodySegmenter, floorShadows, lightFromAbove, playerLayers, LM
+  PoseDetector, BodySegmenter, MaskPicture, floorShadows, lightFromAbove, playerLayers, LM
 } = await bundle('perf', `
   export { ResolutionGovernor, createLayer, releaseLayers } from './src/renderer/canvas.ts'
   export { splitAlpha, MadeCache } from './src/renderer/tint.ts'
   export { drawBody, floorShadows, lightFromAbove, playerLayers } from './src/renderer/body.ts'
   export { BodySegmenter } from './src/segmentation/BodySegmenter.ts'
+  export { MaskPicture } from './src/segmentation/MaskPicture.ts'
   export { LM } from './src/pose/PoseDetector.ts'
   export { objectInterval, MIN_OBJECT_MS, MAX_OBJECT_MS } from './src/vision/visionPath.ts'
   export { PoseDetector } from './src/pose/PoseLandmarker.ts'`)
@@ -254,6 +257,22 @@ test('scene light fades from above and cannot fill transparent background pixels
   lightFromAbove(ctx, '#FFDD99', 640, 480)
   assert.equal(ctx.globalCompositeOperation, 'source-atop')
   assert.deepEqual(stops, [[0, '#FFDD9926'], [1, '#FFDD9900']])
+})
+
+test('main-thread masks share one reusable picture and a new single-player frame drops the atlas', () => {
+  const picture = new MaskPicture()
+  const layers = new BodySegmenter()
+  const mask = { width: 3, height: 2, getAsFloat32Array: () => new Float32Array(6).fill(1) }
+  const pair = picture.draw([mask, mask])
+  assert.equal(pair.height, 4)
+  layers.update(pair, mask, 100, true)
+  assert.equal(layers.maskAtlas, pair)
+  const single = picture.draw([mask])
+  assert.equal(single, pair)
+  assert.equal(single.height, 2)
+  layers.update(single, mask, 130)
+  assert.equal(layers.maskAtlas, null)
+  assert.equal(picture.draw([]), null)
 })
 
 test('the worker bitmap is released and the mask follows the player id, not screen or model order', () => {

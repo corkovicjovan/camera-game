@@ -12,7 +12,7 @@ export interface BodyLayers {
   readonly revision: number
   /** Game.handlePose adds the numbered players to this frame before the game draws it. */
   readonly frame?: PoseFrame & { players?: readonly (TrackedPerson | null)[] }
-  readonly maskAtlas?: HTMLCanvasElement | null
+  readonly maskAtlas?: HTMLCanvasElement | OffscreenCanvas | null
   /** Select this half of the atlas when painting the body. Never copy a full-size player layer. */
   readonly maskRow?: number
 }
