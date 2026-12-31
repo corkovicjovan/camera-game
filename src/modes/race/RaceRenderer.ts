@@ -1,6 +1,7 @@
 import type { BodyLayers } from '../../renderer/body'
 import { playerLayers } from '../../renderer/playerLayers'
-import { drawGroundedPlayer } from '../../renderer/grounded'
+import { contactShadow } from '../../renderer/grounded'
+import { drawPlayer } from '../../renderer/player'
 import { artImage, preloadArt, Scene } from '../../game/art'
 import { BACK_RIGHT, beginHud, createLayer, drawOutlinedText, FONT_FAMILY, FrameClock, hudScale, INK, NO_INSETS, Shake, type Viewport } from '../../renderer/canvas'
 import { formatNumber } from '../../i18n'
@@ -98,6 +99,7 @@ export class RaceRenderer {
   private laneH = 0
   private ppm = 0
   private racerX = 0
+  private readonly laneIds: (number | undefined)[] = []
   /** The stadium picture above the track of each lane. */
   private readonly scene = new Scene('race-stadium', null, { wash: 'rgba(255, 255, 255, 0.12)' })
   private crowd: HTMLCanvasElement | null = null
@@ -543,6 +545,8 @@ export class RaceRenderer {
     const ground = this.ground(i)
     const racerH = this.laneH * 0.64
     const jump = state.jumpHeight(r)
+    // Like Metro Dash, the track shows jump height even when the feet are off camera.
+    contactShadow(ctx, this.racerX, ground, racerH * 0.21 * (1 - 0.45 * jump), 1 - 0.7 * jump)
 
     // Speed lines behind a fast racer
     if (r.speed > 1.5) {
@@ -570,7 +574,13 @@ export class RaceRenderer {
     const left = this.racerX - r.drawX * frameW
     const top = ground - r.baseFoot * scale - lift
     // Keep the lane clip, but only cut halfway to the other kid without their masks.
-    const own = this.solo ? null : playerLayers(this.body, i)
+    // A paused frame can have fresh masks but no numbered players. Screen order is
+    // not lane order after a crossing. Keep the assignment from the last live frame.
+    const frame = this.body.frame
+    if (frame?.players?.[i]) this.laneIds[i] = frame.players[i]?.id
+    const slot = frame && !frame.players && !this.body.heldMasks
+      ? frame.people.findIndex(p => p.id === this.laneIds[i]) : i
+    const own = this.solo || slot < 0 ? null : playerLayers(this.body, slot)
     const other = state.runners[1 - i]
     const apart = this.solo ? Infinity : Math.abs(r.drawX - other.drawX) * frameW * 0.5
     const half = Math.min(racerH * 0.6, Math.max(racerH * 0.22, apart))
@@ -585,8 +595,7 @@ export class RaceRenderer {
       ctx.rotate(Math.sin(k * Math.PI) * 0.35)
       ctx.translate(-this.racerX, -ground)
     }
-    drawGroundedPlayer(ctx, own ?? this.body, left + frameW / 2, top, scale, COLORS[i],
-      { light: '#FFDEA2', floor: ground, slot: i })
+    drawPlayer(ctx, own ?? this.body, left + frameW / 2, top, scale, COLORS[i], { light: '#FFDEA2' })
     ctx.restore()
 
     if (state.isTripped(r)) {

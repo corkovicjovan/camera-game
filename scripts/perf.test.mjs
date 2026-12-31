@@ -67,7 +67,8 @@ function fakeCanvas() {
     canvas, globalAlpha: 1, globalCompositeOperation: 'source-over', fillStyle: '', filter: 'none',
     setTransform() {}, save() {}, restore() {}, translate() {}, scale() {}, fillRect() {}, clearRect() {},
     getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
-    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} }),
+    gradients: 0,
+    createLinearGradient() { this.gradients++; return { addColorStop() {} } }, createRadialGradient: () => ({ addColorStop() {} }),
     createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
     putImageData(image) { this.image = image },
     drawImage(source, ...args) { draws.push({ into: canvas, source, args, alpha: this.globalAlpha, op: this.globalCompositeOperation }) }
@@ -321,9 +322,10 @@ for (const game of ['Duel', 'Volley']) {
 
 test('Race, Goalie and Bowling use numbered players, including a held picture after crossing', () => {
   const ctx = fakeCanvas().getContext()
-  const calls = []
+  const calls = [], clips = [], shadows = []
   Object.assign(ctx, {
-    beginPath() {}, rect() {}, clip() {},
+    beginPath() {}, rect(x, y, w) { clips.push([x, w]) }, clip() {},
+    scale(radius) { shadows.push(radius) },
     player(layers, color, scene) { calls.push([color, layers.maskRow, scene.slot]) }
   })
   const players = [{ id: 8, centerX: 0.75 }, { id: 4, centerX: 0.25 }].map(p => ({
@@ -335,14 +337,17 @@ test('Race, Goalie and Bowling use numbered players, including a held picture af
   const renderer = Class => Object.assign(Object.create(Class.prototype), {
     ctx, body, width: 800, height: 600, cameraAspect: () => 4 / 3
   })
-  const race = Object.assign(renderer(games.RaceRenderer), { laneH: 250, hudH: 100, racerX: 200 })
+  const race = Object.assign(renderer(games.RaceRenderer), { laneH: 250, hudH: 100, racerX: 200, laneIds: [] })
   const runners = players.map(p => ({ calibrated: true, baseFoot: 0.85, baseShoulder: 0.4, baseTorso: 0.2, drawX: p.centerX }))
   const goalie = renderer(games.GoalieRenderer)
   const bowling = Object.assign(renderer(games.BowlingRenderer), { rects: [{}, {}] })
   const expected = [['#4FA3FF', 1, 0], ['#FF7EB6', 0, 1]]
   for (let frame = 0; frame < 2; frame++) {
-    for (const i of [0, 1]) race.drawRacer({ runners, jumpHeight: () => 0, isTripped: () => false }, i, 0)
-    assert.deepEqual(calls.splice(0), expected)
+    clips.length = shadows.length = 0
+    for (const i of [0, 1]) race.drawRacer({ runners, jumpHeight: () => i, isTripped: () => false }, i, 0)
+    assert.deepEqual(calls.splice(0).map(c => c.slice(0, 2)), expected.map(c => c.slice(0, 2)))
+    assert.deepEqual(clips, [[0, 800], [0, 800]], 'clip only the lane, not the arms')
+    assert.ok(shadows[0] > shadows[1] && shadows[1] > 0, 'height on the track even without ankles')
     for (const i of [0, 1]) goalie.drawPlayers({
       goalie: i, joined: 3, presentMask: () => 3, keepers: [{ anchors: {} }, { anchors: {} }],
       view: { x: 0, y: 0, width: 800, height: 600 }, pitch: { cx: 400, goalWidth: 500, goalHeight: 200, line: 500 }
@@ -353,6 +358,11 @@ test('Race, Goalie and Bowling use numbered players, including a held picture af
     body.frame = { people: [], maskIds: [] }
     body.update(null, {}, 130)
   }
+  // The shell does not attach players during pause. A look change supplies fresh masks.
+  body.frame = { people: [...players].reverse(), maskIds: [8, 4] }
+  body.update(fakeCanvas(), { width: 640, height: 480 }, 160, true)
+  for (const i of [0, 1]) race.drawRacer({ runners, jumpHeight: () => 0, isTripped: () => false }, i, 0)
+  assert.deepEqual(calls.map(c => c.slice(0, 2)), [['#4FA3FF', 0], ['#FF7EB6', 1]])
 })
 
 test('Metro Dash in Arms mode still shows jump height on the track without ankles', () => {
@@ -384,6 +394,9 @@ test('scene light fades from above and cannot fill transparent background pixels
   const composite = draws.at(-1).source
   const halo = draws.findLast(d => d.into === composite && d.op === 'destination-over').source
   assert.equal(halo.width, 66)
+  assert.equal(halo.getContext().gradients, 1)
+  assert.equal(composite.getContext().gradients, 0, 'no scene gradient on the skin, even if painted before the rim')
+  assert.equal(bodyCanvas.getContext().gradients, 0)
   assert.equal(halo.getContext().globalCompositeOperation, 'source-atop', 'light the small halo, not skin or hair')
 })
 
@@ -491,6 +504,33 @@ test('standing floors follow each tracker, not a screen line, slot order, jitter
   draw(500, person(4, 0.60), person(8, 0.65))
   draw(550, person(4, 0.73), person(8, 0.85))
   assert.deepEqual(floors, [87, 75, 75, 87, 75, 87, 75, 87])
+})
+
+test('a step back shrinks the kid, a jump does not; keep the shadow during short detection gaps', async () => {
+  const { floorShadows } = await shadowRenderer()
+  const ctx = fakeCanvas().getContext()
+  let y
+  ctx.translate = (_, h) => { y = h }
+  function draw(timestamp, size, lift = 0, visibility = 1, missed = false) {
+    const sole = 0.95 - (1 - size) * 0.45
+    const landmarks = Array.from({ length: 33 }, () => ({ x: 0.5, y: sole - lift - 0.02, visibility }))
+    landmarks[LM.nose].y -= 0.75 * size
+    const frame = { people: [{ landmarks, id: 8 }], maskIds: missed ? [] : [8], timestamp }
+    y = undefined
+    floorShadows(ctx, { frame, bodyCanvas: ctx.canvas }, 150, 0, 100, { floor: 'standing' })
+    return y
+  }
+  for (let i = 0; i <= 30; i++) {
+    const k = i / 30
+    assert.ok(Math.abs(draw(i * 50, 1 - 0.6 * k) - (95 - 27 * k)) < 2, `walk frame ${i}`)
+  }
+  draw(1900, 0.4)
+  assert.ok(Math.abs(draw(2100, 0.4, 0.16) - 68) < 1)
+  draw(2250, 0.32, 0.10)
+  assert.ok(Math.abs(draw(2400, 0.24) - 60.8) < 2, 'land farther back')
+  assert.ok(draw(2440, 0.24, 0, 1, true) > 0)
+  assert.ok(draw(2480, 0.24, 0, 0.45) > 0)
+  assert.equal(draw(2690, 0.24, 0, 0.2), undefined)
 })
 
 test('the object model runs every 100 to 200 ms: a quarter of the time, never starved', () => {
