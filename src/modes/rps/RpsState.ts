@@ -1,7 +1,8 @@
 import { atLevel, type Level } from '../../game/level'
-import { GestureHold, type Gesture } from '../../pose/gestures'
+import { GAP_MS, GestureHold, type Gesture } from '../../pose/gestures'
+import type { TrackedHand } from '../../pose/HandDetector'
 import { LEVELS, type Tuning } from './levels'
-import { outcome, THROWS, throwOf, WINS_NEEDED, type Throw } from './rules'
+import { outcome, splitHands, THROWS, throwOf, WINS_NEEDED, type Throw } from './rules'
 
 /**
  * One match of Rock Paper Scissors, without drawing or sound, so scripts/rps.test.mjs can run
@@ -61,6 +62,9 @@ export class RpsState {
   /** Solo: matches won against the robot in a row. A lost match sets it to 0; reset() keeps it. */
   streak = 0
   tuning: Tuning = atLevel(LEVELS, 1)
+  private readonly handIds = [-1, -1]
+  private lastFrameAt = -Infinity
+  private lastPairAt = -Infinity
   private beatsDone = 0
   private robotPick: Throw = 'rock'
   private asked = false
@@ -91,21 +95,34 @@ export class RpsState {
     this.enter('wait')
   }
 
+  /** Pick one hand per half in the wait. A different hand cannot finish its throw. */
+  onDuelHands(hands: readonly TrackedHand[]): void {
+    const choosing = this.phase === 'wait'
+    const [blue, pink] = splitHands(hands, choosing ? undefined : this.handIds)
+    if (choosing && blue && pink) {
+      this.handIds[0] = blue.id
+      this.handIds[1] = pink.id
+    }
+    this.onHands([blue?.gesture ?? null, pink?.gesture ?? null])
+  }
+
   /**
    * The gesture of each seat in this frame, or null when the seat shows no hand. Solo uses
    * seat 0 only.
    */
   onHands(gestures: readonly [Gesture | null, Gesture | null]): void {
+    this.lastFrameAt = this.clock
     for (const seat of [0, 1]) {
       this.seen[seat] = gestures[seat] !== null
       this.live[seat] = throwOf(gestures[seat])
     }
+    if (this.seen[0] && this.seen[1]) this.lastPairAt = this.clock
     if (this.phase !== 'throw') return
     for (const seat of this.seats) {
       if (this.picks[seat]) continue
       const held = this.holds[seat].update(this.live[seat], this.clock)
       const pick = this.holds[seat].held
-      if (pick && held >= this.tuning.holdMs) {
+      if (pick && this.live[seat] === pick && held >= this.tuning.holdMs) {
         this.picks[seat] = pick
         this.events.locked(seat, pick)
       }
@@ -116,6 +133,13 @@ export class RpsState {
   /** Game time; `dt` in ms. */
   update(dt: number): void {
     this.clock += dt
+    if (!this.solo) {
+      if (this.clock - this.lastFrameAt > GAP_MS) {
+        this.seen.fill(false)
+        for (const hold of this.holds) hold.reset()
+      }
+      if (this.phase === 'count' && this.clock - this.lastPairAt > GAP_MS) this.enter('wait')
+    }
     const t = this.clock - this.phaseAt
     switch (this.phase) {
       case 'wait': {
@@ -132,6 +156,11 @@ export class RpsState {
         break
       }
       case 'count': {
+        // A missed frame can delay a beat, but never call Shoot with a missing hand.
+        if (!this.solo && !this.seen.every(Boolean)) {
+          this.phaseAt += dt
+          break
+        }
         const beat = Math.floor(t / this.tuning.beatMs)
         while (this.beatsDone <= Math.min(beat, BEATS_PER_COUNT - 1)) this.events.beat(this.beatsDone++)
         if (this.beatsDone === BEATS_PER_COUNT) this.enter('throw')
@@ -152,11 +181,16 @@ export class RpsState {
     this.phase = phase
     this.phaseAt = this.clock
     if (phase === 'wait') {
+      this.picks.fill(null)
+      this.live.fill(null)
+      this.seen.fill(false)
+      this.handIds.fill(-1)
+      this.lastFrameAt = -Infinity
+      this.lastPairAt = -Infinity
       this.asked = false
       this.missing = []
     } else if (phase === 'count') {
       this.beatsDone = 0
-      this.picks[0] = this.picks[1] = null
       // The robot picks now, before the player's hand can show a throw
       this.robotPick = THROWS[Math.min(THROWS.length - 1, Math.floor(this.random() * THROWS.length))]
     } else if (phase === 'throw') {
@@ -172,7 +206,6 @@ export class RpsState {
     const noHand = late.filter((seat) => !this.seen[seat])
     const noThrow = late.filter((seat) => this.seen[seat])
     this.enter('wait')
-    this.picks[0] = this.picks[1] = null
     if (noHand.length > 0) {
       this.missing = noHand
       this.asked = true

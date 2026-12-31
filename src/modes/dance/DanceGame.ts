@@ -16,6 +16,7 @@ import {
 import { buildRoutine, OUTRO_BEATS, POSES, REST, SEATED_WEIGHTS, type DancePose, type Note, type Routine } from './poses'
 import { LEVELS, type Tuning } from './levels'
 import { DanceSounds } from './sounds'
+import { KneeHint } from './KneeHint'
 import { lang, type Lang } from '../../i18n'
 import { t } from './text'
 
@@ -188,8 +189,7 @@ export class DanceGame {
   private readonly counts = [0, 0, 0, 0]
   private bestCombo = 0
   private liveMatch = 0
-  /** False when the current move needs legs and the camera does not see them. */
-  private legsSeen = true
+  private kneeHint = new KneeHint()
   /** The kid plays sitting down: arm moves only, and only the arms count. Set in reset(). */
   private seated = false
 
@@ -324,7 +324,7 @@ export class DanceGame {
     this.bestCombo = 0
     this.counts.fill(0)
     this.liveMatch = 0
-    this.legsSeen = true
+    this.kneeHint = new KneeHint()
     this.coachIndex = -1
     this.feedback.at = this.holdBonus.at = this.milestone.at = -Infinity
     for (const p of this.particles) p.active = false
@@ -417,7 +417,7 @@ export class DanceGame {
 
     this.drawCoach(now, beat)
     this.drawTrack(now, beat, pulse)
-    this.drawHud(now, beat)
+    this.drawHud(now, beat, ghost?.note.pose.legs ?? false)
     this.updateParticles(f)
     this.drawFeedback(now)
     if (debug) this.drawDebug()
@@ -436,13 +436,13 @@ export class DanceGame {
    */
   private matchPose(pose: DancePose): number {
     if (this.seated) {
-      this.legsSeen = true
       return matchPose(pose.angles, null, this.angles, SEATED_WEIGHTS, this.tolerance, this.partScores)
     }
     const seen = this.angles.ok
-    this.legsSeen = seen[L_THIGH] === 1 || seen[R_THIGH] === 1
+    const legsSeen = seen[L_THIGH] === 1 || seen[R_THIGH] === 1
+    if (this.started) this.kneeHint.observe(this.songMs, legsSeen)
     const match = matchPose(pose.angles, null, this.angles, pose.weights, this.tolerance, this.partScores)
-    return pose.legs && !this.legsSeen ? Math.min(match, LEGS_UNSEEN_MAX) : match
+    return pose.legs && !legsSeen ? Math.min(match, LEGS_UNSEEN_MAX) : match
   }
 
   /** The weights a move is scored with: the arms only for a kid sitting down. */
@@ -897,7 +897,7 @@ export class DanceGame {
     ctx.globalAlpha = 1
   }
 
-  private drawHud(now: number, beat: number): void {
+  private drawHud(now: number, beat: number, needsLegs: boolean): void {
     const ctx = this.ctx
     const s = this.s
     // HUD text size, bigger with "Bigger text"
@@ -930,11 +930,10 @@ export class DanceGame {
     }
 
     // A leg move while the camera cannot see the legs; never when the kid sits (no leg moves then)
-    const shown = this.coachIndex >= 0 ? this.notes[this.coachIndex] : undefined
-    if (this.started && !this.seated && !this.legsSeen && shown?.note.pose.legs) {
+    if (this.started && !this.seated && this.kneeHint.show(this.songMs, needsLegs)) {
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      const text = t('stepBack')
+      const text = t('showKnees')
       fitFont(ctx, text, Math.round(Math.max(20, 30 * s) * textScale()), this.area.width - 32 * s)
       drawOutlinedText(ctx, text, centerX, this.height - 175 * s, 'white', 7 * s)
     }

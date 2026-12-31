@@ -20,6 +20,7 @@ buildSync({
   stdin: {
     contents: `export * from './src/modes/rps/rules.ts'
       export { RpsState } from './src/modes/rps/RpsState.ts'
+      export { RpsRenderer } from './src/modes/rps/RpsRenderer.ts'
       export { LEVELS } from './src/modes/rps/levels.ts'
       export { GestureHold, GESTURES, GAP_MS, THUMB_UP_MS } from './src/pose/gestures.ts'`,
     resolveDir: root,
@@ -28,11 +29,14 @@ buildSync({
   bundle: true,
   format: 'esm',
   platform: 'node',
+  // The test draws to a recorder, with no loaded sprite files or browser.
+  define: { 'import.meta.glob': 'emptyGlob', 'location.search': '""' },
+  banner: { js: 'const emptyGlob = () => ({})' },
   outfile,
   logLevel: 'error'
 })
 const {
-  GAP_MS, GESTURES, GestureHold, LEVELS, outcome, RpsState, splitHands, THROWS, throwOf, THUMB_UP_MS, WINS_NEEDED
+  GAP_MS, GESTURES, GestureHold, LEVELS, outcome, RpsRenderer, RpsState, splitHands, THROWS, throwOf, THUMB_UP_MS, WINS_NEEDED
 } = await import(outfile)
 rmSync(dir, { recursive: true, force: true })
 
@@ -75,7 +79,9 @@ function playThrow(state, blue, pink = null) {
   const shown = [blue && GESTURE[blue], pink && GESTURE[pink]]
   run(state, () => (state.phase === 'throw' ? shown : pump), () => state.phase === 'reveal')
   assert.equal(state.phase, 'reveal', 'the throw got no result')
+  const revealed = [...state.picks]
   run(state, () => pump, () => state.phase !== 'reveal')
+  return revealed
 }
 
 test('a fist is rock, an open palm paper, a V scissors; other gestures are no throw', () => {
@@ -140,8 +146,7 @@ test('the robot picks once per throw, when the count starts, and never from the 
       run(state, () => [GESTURE.rock, null], () => state.phase === 'count')
       assert.equal(randomCalls(), before + 1, 'one pick, at the start of the count')
       assert.equal(state.picks[1], null, 'the pick does not show before the reveal')
-      playThrow(state, blue)
-      seen.push(state.picks[1])
+      seen.push(playThrow(state, blue)[1])
     }
     return seen
   }
@@ -175,6 +180,86 @@ test('no hand by the end of the throw time: no score, ask for the hand, count ag
   run(state, () => [GESTURE.rock, null], () => state.phase === 'throw')
   run(state, () => ['Thumb_Up', null], () => state.phase !== 'throw')
   assert.ok(log.includes('noThrow 0'))
+})
+
+test('Duel: no count on a single id, a held track, the centre line or two left hands', () => {
+  const { state, log } = match({ solo: false })
+  const blue = hand(1, 0.2)
+  for (const pink of [hand(1, 0.8), hand(2, 0.8, 0), hand(2, 0.5), hand(2, 0.3)]) {
+    for (let i = 0; i < 50; i++) {
+      state.onDuelHands([blue, pink])
+      state.update(20)
+    }
+    assert.equal(state.phase, 'wait')
+  }
+  const pink = hand(2, 0.8)
+  state.onDuelHands([blue, pink])
+  state.update(20)
+  assert.equal(state.phase, 'count')
+  // Not even a new hand on the correct half can replace Pink during the count.
+  for (let i = 0; i < 10; i++) {
+    state.onDuelHands([blue, hand(3, 0.8)])
+    state.update(20)
+  }
+  assert.equal(state.phase, 'wait')
+  assert.ok(!log.includes('beat 3'))
+})
+
+function hand(id, x, score = 0.9, gesture = 'None') {
+  return { id, score, gesture, landmarks: Array.from({ length: 21 }, () => ({ x })) }
+}
+
+test('Duel: second hands cannot steal a throw; a reset or a new wait clears picks', () => {
+  const { state } = match({ solo: false })
+  const blue = hand(1, 0.2, 0.8, GESTURE.rock)
+  const pink = hand(2, 0.8)
+  const extra = hand(3, 0.3, 1, GESTURE.scissors)
+  for (let i = 0; i < 250 && state.phase !== 'throw'; i++) {
+    state.onDuelHands([blue, pink])
+    state.update(20)
+  }
+  assert.equal(state.phase, 'throw')
+  for (let i = 0; i < 22; i++) {
+    state.onDuelHands([extra, pink, blue])
+    state.update(20)
+  }
+  assert.deepEqual(state.picks, ['rock', null])
+  pink.gesture = GESTURE.paper
+  for (let i = 0; i < 22; i++) {
+    state.onDuelHands([pink, blue])
+    state.update(20)
+  }
+  assert.deepEqual(state.picks, ['rock', 'paper'])
+  assert.equal(state.lastWinner, 1)
+  state.update(2500)
+  assert.deepEqual(state.picks, [null, null])
+  state.picks[0] = 'rock'
+  state.reset(1)
+  assert.deepEqual(state.picks, [null, null])
+  assert.deepEqual(state.seen, [false, false])
+})
+
+test('Duel: the renderer draws neither camera hands nor any sign before reveal, even on Easy', () => {
+  const { state } = match({ solo: false })
+  state.reset(0)
+  const labels = []
+  const ctx = new Proxy({
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillText: (text) => labels.push(text),
+    drawImage: () => assert.fail('live hand image')
+  }, { get: (obj, key) => obj[key] ?? (() => {}) })
+  const renderer = new RpsRenderer(ctx, { bodyCanvas: { width: 640 } }, () => 4 / 3)
+  for (const phase of ['wait', 'count', 'throw']) {
+    state.phase = phase
+    state.onHands([GESTURE.rock, GESTURE.scissors])
+    if (phase === 'throw') state.picks[0] = 'rock'
+    renderer.render(state, 100)
+  }
+  assert.doesNotMatch(labels.join(''), /[✊✋✌]/u)
+  state.phase = 'reveal'
+  state.picks[1] = 'scissors'
+  renderer.render(state, 200)
+  assert.ok(labels.includes('✊') && labels.includes('✌️'))
 })
 
 test('two players: the left half is Blue, the right half is Pink', () => {

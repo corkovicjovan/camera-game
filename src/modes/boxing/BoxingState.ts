@@ -25,9 +25,9 @@ export interface Level {
 }
 
 export const LEVELS: Level[] = [
-  { sprite: 'boxing-robot-1', glove: 'boxing-glove-1', hp: 50, guardMs: 2800, attackMs: 6000, windupMs: 1500, reactMs: 1400, scale: 1, color: '#4FD8B0' },
-  { sprite: 'boxing-robot-2', glove: 'boxing-glove-2', hp: 75, guardMs: 2100, attackMs: 4800, windupMs: 1250, reactMs: 900, scale: 1.05, color: '#FF9A3C' },
-  { sprite: 'boxing-robot-3', glove: 'boxing-glove-3', hp: 100, guardMs: 1600, attackMs: 3900, windupMs: 1050, reactMs: 600, scale: 1.1, color: '#9B6BFF' }
+  { sprite: 'boxing-robot-1', glove: 'boxing-glove-1', hp: 90, guardMs: 2800, attackMs: 6000, windupMs: 1500, reactMs: 1400, scale: 1, color: '#4FD8B0' },
+  { sprite: 'boxing-robot-2', glove: 'boxing-glove-2', hp: 135, guardMs: 2100, attackMs: 4800, windupMs: 1250, reactMs: 900, scale: 1.05, color: '#FF9A3C' },
+  { sprite: 'boxing-robot-3', glove: 'boxing-glove-3', hp: 180, guardMs: 1600, attackMs: 3900, windupMs: 1050, reactMs: 600, scale: 1.1, color: '#9B6BFF' }
 ]
 
 /**

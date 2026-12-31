@@ -66,13 +66,14 @@ export class RpsRenderer {
     const backdrop = this.scene.layer
     if (backdrop) drawLayer(ctx, backdrop, 0, 0)
     else paintBackdrop(ctx, width, height)
-    this.drawHands()
+    // Even a faint camera cut-out gives away a throw before the reveal.
+    if (state.solo) this.drawHands()
 
     const layout = this.layout(state.solo)
     if (state.solo) this.drawRobot(state, layout)
     else this.drawDivider()
     this.drawBubbles(state, layout, now)
-    if (state.tuning.bigPictures && state.phase !== 'reveal' && state.phase !== 'over') this.drawPictures(state)
+    if (state.solo && state.tuning.bigPictures && state.phase !== 'reveal' && state.phase !== 'over') this.drawPictures(state)
     this.drawCenter(state, layout, now)
     this.drawHud(state)
   }
@@ -167,7 +168,7 @@ export class RpsRenderer {
   }
 
   /**
-   * The bubble of each side. During the count the hands pump as fists. In the throw: alone, the
+   * The bubble of each side. Only solo shows fists during the count. In the throw: alone, the
    * kid's bubble shows what the camera sees now (faint) and the throw once it is in; with two
    * players, a tick only, so the second player cannot copy the first. The robot shows its pick
    * only at the reveal.
@@ -186,8 +187,10 @@ export class RpsRenderer {
       let check = false
       if (reveal && pick) {
         icon = THROW_ICON[pick]
-      } else if (state.phase === 'count' || robot) {
+      } else if (state.solo && (state.phase === 'count' || robot)) {
         icon = THROW_ICON.rock
+      } else if (!state.solo && state.phase === 'wait') {
+        check = state.seen[seat]
       } else if (pick) {
         if (state.solo) icon = THROW_ICON[pick]
         else check = true
@@ -241,14 +244,13 @@ export class RpsRenderer {
       ctx.rotate(wave)
       ctx.font = missing ? `${Math.round(r * 1.1)}px ${FONT_FAMILY}` : `900 ${Math.round(r * 1.1)}px ${FONT_FAMILY}`
       ctx.fillStyle = 'rgba(43, 45, 91, 0.55)'
-      ctx.fillText(missing ? THROW_ICON.paper : '?', 0, r * 0.06)
+      ctx.fillText(missing ? '👋' : '?', 0, r * 0.06)
     }
     ctx.restore()
   }
 
   /**
-   * Easy: big pictures of the three hands with their names. Alone, the one the camera sees
-   * lights up; with two players none does, so nobody can copy the other's hand.
+   * Solo Easy: big pictures of the hands. The one the camera sees lights up.
    */
   private drawPictures(state: RpsState): void {
     const ctx = this.ctx
@@ -256,7 +258,7 @@ export class RpsRenderer {
     const size = Math.min(width * 0.16, height * 0.17)
     const gap = size * 0.25
     const y = height - this.view.safe.bottom - size * 0.75
-    const lit = state.solo ? state.live[0] : null
+    const lit = state.live[0]
     THROWS.forEach((pick, i) => {
       const x = width / 2 + (i - 1) * (size + gap)
       ctx.save()
@@ -320,7 +322,7 @@ export class RpsRenderer {
       drawOutlinedText(ctx, t('showHand'), x, y + bob, 'white', 9)
       ctx.font = font(Math.min(28, big * 0.32))
       drawOutlinedText(ctx, t('sitClose'), x, y + big * 0.8, 'white', 6)
-    } else if (state.phase === 'wait' && state.seats.some((seat) => state.seen[seat] && !state.live[seat])) {
+    } else if (state.solo && state.phase === 'wait' && state.seats.some((seat) => state.seen[seat] && !state.live[seat])) {
       // A hand, but no throw yet: say what to show
       ctx.font = font(Math.min(36, big * 0.42))
       drawOutlinedText(ctx, t('makeThrow'), x, y, 'white', 7)

@@ -147,6 +147,12 @@ export class BowlingGame {
       this.interrupted = true
       return
     }
+    // Coming back at a new spot is not a step to aim or the end of an old swing.
+    if (this.interrupted || this.sincePose > AIM_GAP_MS || dt > AIM_GAP_MS) {
+      me.homeX = me.centerX
+      this.aimX = 0
+      this.swing.reset()
+    }
     const shot = this.swing.update(me.landmarks, aspect, now)
     if (!this.swing.wound) {
       // Seated, the shoulders lean instead of a step, with more gain: a lean is a short move

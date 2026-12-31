@@ -80,6 +80,13 @@ test('a tutorial takes at most 20 seconds when nobody presses a button', () => {
   }
 })
 
+test('both Serbian star lessons invite a reach rather than a head strike', () => {
+  for (const id of ['stars', 'stars-rush']) {
+    assert.doesNotMatch(sr[`${id}.reach`], /udari/iu)
+    assert.match(sr[`${id}.reach`], /ispruži/iu)
+  }
+})
+
 test('cached lessons only teach penalties and tricks that are enabled this round', () => {
   try {
     for (const level of [0, 2, 0, 1]) {

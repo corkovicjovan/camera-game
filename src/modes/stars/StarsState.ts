@@ -3,8 +3,9 @@ import { atLevel, type Level } from '../../game/level'
 import { FRAME_MS } from '../../game/types'
 import { particles } from '../../game/access'
 import { aimHitPoints, easeHitPoints, newHitPoints } from '../../game/hitPoints'
-import { segmentDistanceSq } from '../../game/math'
-import { LM, type TrackedPerson } from '../../pose/PoseDetector'
+import { angleDiff, clamp, segmentDistanceSq } from '../../game/math'
+import { LM, MIN_HAND_VISIBILITY, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
+import type { DisplayMode } from '../../renderer/player'
 import { LEVELS, type Tuning } from './levels'
 
 /** Length of a Star Rush round. */
@@ -125,7 +126,7 @@ export class GameState {
   }
 
   /** The layer is drawn at screen height, shifted so the body centre lands at x (also seated). */
-  setPose(person: TrackedPerson, x: number, aspect: number, now: number): void {
+  setPose(person: TrackedPerson, x: number, aspect: number, now: number, look: DisplayMode = 'camera'): void {
     const { bounds, landmarks: lm } = person
     const { canvasWidth, canvasHeight } = this.config
     const width = aspect * canvasHeight
@@ -140,6 +141,36 @@ export class GameState {
     const radius = this.tuning.handRadius * canvasHeight
     aimHitPoints(this.points, person, { x: left, y: 0, width, height: canvasHeight }, radius,
       { lift: 0, size: 0.045 / this.tuning.handRadius })
+    if (look === 'avatar') this.aimRobotHands(person, left, width, canvasHeight)
+  }
+
+  /** The open robot hand extends 0.78 torsos from the wrist (robot/rig.json:
+   * 137 × (1 - .161) × .85 / (206 × (.88 - .27))). Centre the ring on the palm.
+   * As in renderer/avatar, use the forearm when no fingertips are tracked. */
+  private aimRobotHands({ landmarks: lm }: TrackedPerson, left: number, width: number, height: number): void {
+    const ls = lm[LM.leftShoulder], rs = lm[LM.rightShoulder]
+    const lh = lm[LM.leftHip], rh = lm[LM.rightHip]
+    const torso = Math.min(lh.visibility, rh.visibility) >= MIN_VISIBILITY
+      ? Math.hypot((lh.x + rh.x - ls.x - rs.x) * width, (lh.y + rh.y - ls.y - rs.y) * height) / 2
+      : Math.hypot((rs.x - ls.x) * width, (rs.y - ls.y) * height) * 1.35
+    const palm = torso * 0.39
+    for (let i = 0; i < 2; i++) {
+      const pt = this.points[i]
+      const wrist = lm[i ? LM.rightWrist : LM.leftWrist]
+      const elbow = lm[i ? LM.rightElbow : LM.leftElbow]
+      if (Math.min(wrist.visibility, elbow.visibility) < MIN_HAND_VISIBILITY) continue
+      let angle = Math.atan2((wrist.y - elbow.y) * height, (wrist.x - elbow.x) * width)
+      const index = lm[i ? LM.rightIndex : LM.leftIndex]
+      const pinky = lm[17 + i]
+      if (Math.min(index.visibility, pinky.visibility) >= MIN_HAND_VISIBILITY) {
+        const fingers = Math.atan2((index.y + pinky.y - 2 * wrist.y) * height, (index.x + pinky.x - 2 * wrist.x) * width)
+        angle += clamp(angleDiff(fingers, angle), -1.2, 1.2)
+      }
+      pt.targetVisible = true
+      pt.targetX = left + wrist.x * width + palm * Math.cos(angle)
+      pt.targetY = wrist.y * height + palm * Math.sin(angle)
+      pt.radius = Math.max(palm, pt.radius)
+    }
   }
 
   /** Values are 0-1 of the view. Omit the timestamp for a stationary simulator target. */
@@ -331,6 +362,11 @@ export class GameState {
     }
   }
 
+  /** Feedback is tuned in pixels at 800p, independent of the falling speed. */
+  private get effectScale(): number {
+    return this.config.canvasHeight / 800
+  }
+
   private spawnCatchParticles(obj: FallingObject): void {
     // Rainbow colors for high combos
     const rainbowColors = ['#FF0000', '#FF7F00', '#FFFF00', '#00FF00', '#0000FF', '#8B00FF']
@@ -347,7 +383,7 @@ export class GameState {
       const angle = (Math.PI * 2 * i) / particleCount
       const speed = 3 + Math.random() * 3 + (this.combo * 0.3)
       const color = colors[Math.floor(Math.random() * colors.length)]
-      const size = 8 + Math.random() * 8 + (this.combo * 0.5)
+      const size = (8 + Math.random() * 8 + this.combo * 0.5) * this.effectScale
 
       // Object pooling: reuse inactive particle or create new if under limit
       let particle = this.particles.find(p => !p.active)
@@ -392,10 +428,10 @@ export class GameState {
   private updateScorePopups(f: number): void {
     for (let i = this.scorePopups.length - 1; i >= 0; i--) {
       const popup = this.scorePopups[i]
-      popup.y -= 2 * f // Float upward
+      popup.y -= 2 * f * this.effectScale // Float upward
       popup.life -= 0.02 * f
       // Bouncy scale animation
-      popup.scale = 1 + Math.sin(popup.life * Math.PI * 3) * 0.2
+      popup.scale = Math.max(0.6, this.effectScale) * (1 + Math.sin(popup.life * Math.PI * 3) * 0.2)
 
       if (popup.life <= 0) {
         this.scorePopups.splice(i, 1)
@@ -408,8 +444,8 @@ export class GameState {
       const p = this.particles[i]
       if (!p.active) continue
 
-      p.x += p.vx * step
-      p.y += p.vy * step
+      p.x += p.vx * step * this.effectScale
+      p.y += p.vy * step * this.effectScale
       p.vy += 0.2 * step // gravity
       p.life -= 0.03 * step
 
@@ -516,7 +552,7 @@ export class GameState {
         particle.life = 1
         particle.maxLife = 1
         particle.color = particleColors[Math.floor(Math.random() * particleColors.length)]
-        particle.size = 10 + Math.random() * 10
+        particle.size = (10 + Math.random() * 10) * this.effectScale
         particle.active = true
       } else if (this.particles.length < this.MAX_PARTICLES) {
         this.particles.push({
@@ -527,7 +563,7 @@ export class GameState {
           life: 1,
           maxLife: 1,
           color: particleColors[Math.floor(Math.random() * particleColors.length)],
-          size: 10 + Math.random() * 10,
+          size: (10 + Math.random() * 10) * this.effectScale,
           active: true
         })
       }

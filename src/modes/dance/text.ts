@@ -31,7 +31,7 @@ export const en = {
   holdBeats: 'HOLD {n}',
   combo: 'Combo {n}',
   holdIt: 'Hold it!',
-  stepBack: 'Step back! Show your legs',
+  showKnees: 'Can you show your knees?',
   holdBonus: 'Hold bonus +{n}',
   comboBanner: '{n} combo!',
 
@@ -74,7 +74,7 @@ export const sr: Translation<typeof en> = {
   holdBeats: 'DRŽI {n}',
   combo: 'Kombo {n}',
   holdIt: 'Drži!',
-  stepBack: 'Odmakni se! Da ti se vide noge',
+  showKnees: 'Možeš li da pokažeš kolena?',
   holdBonus: 'Bonus za držanje +{n}',
   comboBanner: '{n} kombo!',
 

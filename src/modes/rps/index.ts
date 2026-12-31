@@ -4,7 +4,7 @@ import { playerName } from '../../i18n'
 import { simProgress } from '../progress'
 import { RpsRenderer } from './RpsRenderer'
 import { RpsState, type RpsEvents } from './RpsState'
-import { splitHands, type Throw } from './rules'
+import type { Throw } from './rules'
 import { RpsSounds } from './sounds'
 import { t } from './text'
 
@@ -85,8 +85,7 @@ function create(context: ModeContext, solo: boolean): ModeInstance {
         state.onHands([hands[0]?.gesture ?? null, null])
         return
       }
-      const [blue, pink] = splitHands(hands)
-      state.onHands([blue?.gesture ?? null, pink?.gesture ?? null])
+      state.onDuelHands(hands)
     },
 
     update(deltaTime) {

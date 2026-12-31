@@ -5,6 +5,7 @@ import { GameState, RUSH_MS } from './StarsState'
 import { t } from './text'
 import { simProgress } from '../progress'
 import { SeatedLean } from './lean'
+import { displayMode } from '../../renderer/player'
 
 declare global {
   interface Window {
@@ -64,7 +65,7 @@ function create(roundMs: number | null) {
         const aspect = context.cameraAspect()
         view.body = person.bounds.centerX
         view.x = lean ? lean.update(person.landmarks, aspect, now) : view.body
-        state.setPose(person, view.x, aspect, now)
+        state.setPose(person, view.x, aspect, now, displayMode())
       },
 
       update(deltaTime, now) {

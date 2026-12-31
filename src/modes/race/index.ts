@@ -100,6 +100,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       renderer.confetti(solo ? 0 : first ? -1 : player, first ? 120 : 50)
       renderer.shakeScreen(6, 260)
       if (solo) renderer.banner(2, t(ghost && first ? 'newBest' : 'result.finish'), first ? '#FFD23F' : 'white', 2200)
+      else if (state.runners.every((r) => r.place === 1)) renderer.banner(2, t('result.tie'), 'white', 2200)
       else if (place === 1) renderer.banner(2, t('result.wins', { name: playerName(player) }), COLORS[player], 2200)
     },
     photo() {
@@ -137,6 +138,10 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       simHurdle[0] = simHurdle[1] = -1
       if (solo) state.ghost = loadGhost(context.level)
       simProgress('meters run', 20, () => Math.max(...state.runners.map((r) => r.distance)))
+    },
+
+    activePlayers() {
+      return state.activePlayers
     },
 
     onPose({ players, timestamp }) {
@@ -182,7 +187,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       const both = !Number.isNaN(times[0]) && !Number.isNaN(times[1])
       // A finished racer beats one still on the track; else the shorter time, or the longer way
       let winner: number
-      if (both) winner = Math.abs(times[0] - times[1]) < 0.05 ? -1 : times[0] < times[1] ? 0 : 1
+      if (both) winner = blue.place === pink.place ? -1 : blue.place === 1 ? 0 : 1
       else if (!Number.isNaN(times[0])) winner = 0
       else if (!Number.isNaN(times[1])) winner = 1
       else winner = Math.abs(blue.distance - pink.distance) < 0.5 ? -1 : blue.distance > pink.distance ? 0 : 1

@@ -6,6 +6,8 @@ import { buildSync } from 'esbuild'
 const { outputFiles } = buildSync({
   stdin: {
     contents: `export { BowlingGame } from './src/modes/bowling/BowlingGame'
+      export { BoxingState, ZONE_X, ZONE_Y } from './src/modes/boxing/BoxingState'
+      export { RaceState } from './src/modes/race/RaceState'
       export { DuelState } from './src/modes/duel/DuelState'
       export { VolleyState } from './src/modes/volley/VolleyState'
       export { GameState, RUSH_MS } from './src/modes/stars/StarsState'
@@ -14,7 +16,7 @@ const { outputFiles } = buildSync({
   },
   bundle: true, format: 'esm', platform: 'node', write: false, external: ['@mediapipe/tasks-vision']
 })
-const { BowlingGame, DuelState, VolleyState, GameState, RUSH_MS, LM, LANDMARK_COUNT } =
+const { BowlingGame, BoxingState, ZONE_X, ZONE_Y, RaceState, DuelState, VolleyState, GameState, RUSH_MS, LM, LANDMARK_COUNT } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 function kid() {
@@ -62,6 +64,34 @@ test('Bowling: the waiting kid cannot run the aim clock, nor can a silent camera
   step(1, person)
   assert.equal(releases.length, 1)
   assert.equal(releases[0][2], true)
+})
+
+test('Bowling: the returning bowler has a new neutral spot, standing or seated', () => {
+  for (const seated of [false, true]) {
+    const { game } = bowling()
+    game.reset(1, seated)
+    const bowler = kid()
+    function pose(x, t) {
+      bowler.bounds.rawCenterX = x
+      bowler.landmarks[LM.leftShoulder].x = x - 0.08
+      bowler.landmarks[LM.rightShoulder].x = x + 0.08
+      game.setPeople([bowler, null], 1, t, 33)
+      game.update(33)
+    }
+    pose(0.5, 0)
+    pose(0.6, 33)
+    assert.ok(game.aimX > 0)
+    game.update(2000) // no poses at all
+    pose(0.2, 2066)
+    assert.equal(game.aimX, 0)
+    assert.equal(game.phaseTime, 66)
+    pose(0.25, 2099)
+    assert.ok(game.aimX > 0)
+    game.setPeople([null, kid()], 1, 2132, 33)
+    game.update(33)
+    pose(0.65, 2165)
+    assert.equal(game.aimX, 0)
+  }
 })
 
 test('Bowling: only an explicit skip advances an absent turn and keeps pins already earned', () => {
@@ -130,6 +160,46 @@ for (const round of [null, RUSH_MS]) {
   })
 }
 
+test('Stars: a catch on the drawn robot fingers counts at every size, without extending camera hands', () => {
+  for (const [w, h] of [[1280, 800], [640, 360], [1920, 1080], [390, 844]]) {
+    for (const look of ['camera', 'shadow', 'avatar']) {
+      const state = new GameState(w, h)
+      const p = kid()
+      // Vertical arm, torso 0.25 screens. Open fingers reach 0.19 screens above the wrist.
+      p.landmarks[LM.leftWrist] = { x: 0.4, y: 0.32, visibility: 1 }
+      p.landmarks[LM.leftElbow] = { x: 0.4, y: 0.46, visibility: 1 }
+      p.landmarks[LM.leftHip].visibility = p.landmarks[LM.rightHip].visibility = 1
+      state.setPose(p, 0.5, 1, 0, look)
+      const x = w / 2 - h * 0.1
+      const star = item(x, h * 0.14)
+      star.size = h * 0.07
+      state.objects.push(star, item(x, h * 0.14, false))
+      const result = state.update(16, 16)
+      assert.equal(result.caught.length, look === 'avatar' ? 1 : 0, `${look} at ${w}`)
+      assert.equal(result.missed.length, 0)
+      state.objects.push(item(x, h * 0.32))
+      assert.equal(state.update(16, 32).caught.length, 1)
+    }
+  }
+})
+
+test('Stars: popup and sparks scale with height, not time', (t) => {
+  t.mock.method(Math, 'random', () => 0.5)
+  const effects = [600, 1200].map((height) => {
+    const state = new GameState(height, height)
+    state.setPlayerPosition(0.5, 0.4, 0.6, 0.3, 0.25)
+    state.objects.push(item(height / 2, height / 2))
+    state.update(16, 16)
+    return [state.scorePopups[0], state.particles[0]]
+  })
+  const [[small, spark], [big, largeSpark]] = effects
+  assert.equal(big.scale, 2 * small.scale)
+  assert.equal(big.y, 2 * small.y)
+  assert.equal(largeSpark.size, 2 * spark.size)
+  assert.equal(largeSpark.x, 2 * spark.x)
+  assert.equal(largeSpark.life, spark.life)
+})
+
 test('Stars: a seated lean shifts a visible hand, not a hidden one; only a body hit spends a shield', () => {
   const state = new GameState(1200, 1000)
   const person = kid()
@@ -192,6 +262,111 @@ test('Stars: no guaranteed bonus from menu time or replay, only after 30 seconds
     state.update(20, start + 30000)
     assert.equal(state.powerUpObjects.length, 1)
   }
+})
+
+function race() {
+  const finishes = []
+  const state = new RaceState({ finish: (i, place) => finishes.push([i, place]), photo() {} })
+  state.reset(1)
+  state.hurdles.length = 0
+  for (const runner of state.runners) {
+    runner.seenAt = 0
+    runner.speed = 4
+  }
+  return { state, finishes }
+}
+
+test('Sprint: Pink crossing earlier in the same frame is announced first; both share a close finish', () => {
+  const { state, finishes } = race()
+  state.runners[0].distance = 99.96
+  state.runners[1].distance = 99.99
+  state.update(16, 16)
+  assert.deepEqual(finishes, [[1, 1], [0, 1]])
+  assert.ok(state.runners[1].finishTime < state.runners[0].finishTime)
+  assert.equal(state.photoFinish, true)
+  assert.deepEqual(state.activePlayers, [])
+})
+
+test('Sprint: across frames the tie boundary is strict and a winner is announced once', () => {
+  for (const gap of [49, 50]) {
+    const { state, finishes } = race()
+    state.clock = 10000
+    state.runners[1].finishTime = 10
+    state.update(10, 10)
+    assert.deepEqual(finishes, [])
+    state.runners[0].finishTime = 10 + gap / 1000
+    state.update(50, 60)
+    state.update(50, 110)
+    assert.deepEqual(finishes, [[1, 1], [0, gap === 49 ? 1 : 2]])
+  }
+})
+
+test('Sprint: the finisher may leave and a pause does not use up the second runner’s time', () => {
+  const { state, finishes } = race()
+  state.runners[0].distance = 99.99
+  state.update(100, 100)
+  assert.deepEqual(state.activePlayers, [1])
+  const before = state.clock
+  for (let now = 200; now <= 3200; now += 100) {
+    state.runners[1].seenAt = now
+    state.update(100, now)
+  }
+  assert.equal(state.clock - before, 3100)
+  assert.equal(state.isDone(40000), false)
+  state.runners[1].seenAt = 40000
+  state.runners[1].distance = 99.99
+  state.runners[1].speed = 4
+  state.update(50, 40000)
+  assert.deepEqual(finishes, [[0, 1], [1, 2]])
+})
+
+test('Dance: the knee prompt needs sustained loss and a leg move and then stays quiet', async () => {
+  const { KneeHint } = await import('../src/modes/dance/KneeHint.ts')
+  const hint = new KneeHint()
+  for (let t = 0; t <= 14000; t += 100) {
+    hint.observe(t, false)
+    const legs = t >= 1500
+    assert.equal(hint.show(t, legs), t >= 1500 && t < 3300, `at ${t} ms`)
+  }
+  hint.observe(14100, true)
+  for (let t = 14200; t <= 15500; t += 100) hint.observe(t, false)
+  assert.equal(hint.show(15500, true), true)
+  hint.observe(15600, true)
+  assert.equal(hint.show(15600, true), false)
+})
+
+// Punch the four zone centres in order, without dodging. The robot still moves its guard.
+// Count active fight seconds, excluding entrances and knockout animations. No device timings.
+function fight(level, hz, seed) {
+  Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const input = { shownLean: 0, punches: [], step() {}, take() { return this.punches.length } }
+  const game = new BoxingState(input, { shake() {}, sounds: new Proxy({}, { get: () => () => {} }) })
+  game.resize(1280, 800)
+  game.reset(level)
+  game.layout()
+  let n = 0
+  for (let t = 10; t < 105000; t += 10) {
+    input.punches.length = 0
+    if (t * hz >= (n + 1) * 1000) {
+      const z = n++ % 4
+      input.punches.push({ x: game.ox + game.size * ZONE_X[z], y: game.oy + game.size * ZONE_Y[z] })
+    }
+    if (game.update(10, t)) return game.elapsed / 1000
+  }
+  assert.fail('fight did not finish')
+}
+
+test('Boxing: a regular puncher gets a fight, and a slow Easy player still has time', (t) => {
+  const random = Math.random
+  t.after(() => { Math.random = random })
+  const times = [0, 1, 2].map((level) => [1, 2, 4].map((hz) => {
+    const rounds = Array.from({ length: 11 }, (_, i) => fight(level, hz, i + 1))
+    return rounds.sort((a, b) => a - b)[5]
+  }))
+  t.diagnostic(`median active seconds (1, 2, 4 punches/s): ${JSON.stringify(times)}`)
+  assert.ok(times[0][0] < 75 && times[0][1] >= 20)
+  assert.ok(times[1][1] >= 40 && times[1][1] < 75)
+  assert.ok(times[2][2] >= 30)
 })
 
 test('Stars: pause time does not eat a timed power-up', () => {
