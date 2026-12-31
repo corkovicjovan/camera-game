@@ -84,6 +84,11 @@ Play each game for about 1 minute at Normal, in Camera look, with Auto fit on. O
 | G7 | Shape Wall | Play 4 walls. | Walls fit of 4. Walls that the kid matched but failed. Do the kids cover the wall or the shape card? |
 | G8 | Metro Dash, arms only | Tap the chip until it shows "Arms only: on". Lean 5 times to each side, put both hands up 5 times, put both hands down 5 times. | Missed or wrong lane changes, jumps and ducks. |
 
+Two more checks with two kids (G11):
+
+1. Start Balloon Battle. After 20 seconds, Pink walks out of the picture for 10 seconds, then comes back. Write if Blue played on, if the clock stood still, and if both kids understood "Ready… Go!".
+2. Start Super Slice with one kid. The kid walks away for 10 seconds, then comes back. Write if hearts or time went away. Then play on for 1 minute, with jumps, ducks and turns. Write if the game stopped by mistake.
+
 After every game:
 
 1. From 2 m, can the kid read the score and the timer? Write the games where the kid cannot (G9).
@@ -95,11 +100,6 @@ After every game:
 - In Bowling Party, have the bowler step out for 25 seconds while the other kid stays. No ball should roll. Return and bowl, then try Skip turn on a later absence. Only the unused rolls of that frame should score zero.
 - In Show and Find, hold up a thing through the countdown. No find or skip should count before the request. In Beach Volley, let a serve fall untouched. Check that the other kid serves and nobody scores.
 - In Balloon Battle, check that a second ice pop during a freeze does not extend the 3 seconds. On Easy, look for no ice or spikes, no heart warning in Freeze Dance, no trick in Simon Says and no sock in Puppet Show. In Easy Goalie, saving at least four in five shots (at least five attempts) should earn three stars.
-
-Two more checks with two kids (G11):
-
-1. Start Balloon Battle. After 20 seconds, Pink walks out of the picture for 10 seconds, then comes back. Write if Blue played on, if the clock stood still, and if both kids understood "Ready… Go!".
-2. Start Super Slice with one kid. The kid walks away for 10 seconds, then comes back. Write if hearts or time went away. Then play on for 1 minute, with jumps, ducks and turns. Write if the game stopped by mistake.
 
 ## Part 4: ears (during Parts 1 and 3)
 

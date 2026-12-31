@@ -224,6 +224,17 @@ export class RaceState {
     }
   }
 
+  /** The next pose of each kid is their new standing pose, and no step or jump comes from it. */
+  forgetMoves(): void {
+    for (const r of this.runners) {
+      r.calibrated = false
+      r.baseKnee[0] = r.baseKnee[1] = NaN
+      r.kneeUp[0] = r.kneeUp[1] = false
+      r.armUp[0] = r.armUp[1] = false
+      r.jumpUp = false
+    }
+  }
+
   isPresent(i: number, now: number): boolean {
     return now - this.runners[i].seenAt < LOST_MS
   }
@@ -242,17 +253,6 @@ export class RaceState {
     if (this.doneAt > 0) return now >= this.doneAt
     if (this.clock > MAX_RACE_MS) return true
     return this.finished === 1 && now - this.firstFinishAt > LATE_MS
-  }
-
-  /** The next pose of each kid is their new standing pose, and no step or jump comes from it. */
-  forgetMoves(): void {
-    for (const r of this.runners) {
-      r.calibrated = false
-      r.baseKnee[0] = r.baseKnee[1] = NaN
-      r.kneeUp[0] = r.kneeUp[1] = false
-      r.armUp[0] = r.armUp[1] = false
-      r.jumpUp = false
-    }
   }
 
   /** Reads steps and jumps from the camera, by player number (pose/players). Before the race
