@@ -412,7 +412,8 @@ export class DanceGame {
     // The ghost shows the move the dancer shows, so both change together
     const ghost = this.coachNote(beat)
     const matched = this.liveMatch >= PERFECT_AT && focus !== undefined
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, matched ? MATCHED : 'white')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, matched ? MATCHED : 'white',
+      { light: '#DE9EFF', floor: rect.y + rect.height * 0.97 })
     if (ghost) this.drawGhost(rect, ghost, beat)
 
     this.drawCoach(now, beat)

@@ -237,7 +237,8 @@ export class SportsRenderer {
     const frameW = this.cameraAspect() * scale
     const left = x - run.centerX * frameW
     const top = ground - run.baseFoot * scale - lift
-    drawPlayer(ctx, this.body, left + frameW / 2, top, scale, state.inZone && state.phase === 'run' ? '#FFE15A' : 'white')
+    drawPlayer(ctx, this.body, left + frameW / 2, top, scale, state.inZone && state.phase === 'run' ? '#FFE15A' : 'white',
+      { light: '#FFDEA2', floor: ground })
 
     // The javelin rests on the shoulder until the throw
     if (event.id === 'javelin' && (state.phase === 'ready' || state.phase === 'run')) {

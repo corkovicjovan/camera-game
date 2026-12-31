@@ -196,7 +196,8 @@ export class BodyBopRenderer {
 
     const rect = coverRect(this.width, this.height, this.cameraAspect())
     const glow = state.called ? PART_COLORS[state.called] : 'rgba(255, 255, 255, 0.9)'
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow)
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, glow,
+      { light: '#FFECAC', floor: this.height * 0.97 })
 
     this.drawPartRings(state, now)
     this.drawBubbles(state, now)

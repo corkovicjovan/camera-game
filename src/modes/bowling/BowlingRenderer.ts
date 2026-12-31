@@ -1,5 +1,5 @@
 import { LM } from '../../pose/PoseDetector'
-import type { BodyLayers } from '../../renderer/body'
+import { playerLayers, type BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark } from '../../renderer/playerMarks'
 import { calm, flashAlpha, particles, textScale } from '../../game/access'
@@ -658,7 +658,7 @@ export class BowlingRenderer {
     const ctx = this.ctx
     const players = game.players
     const solo = players.length === 1
-    // Two kids: each picture is cut where the two meet, so nobody shows up twice
+    // Without individual masks, fall back to cutting between the kids.
     const split = solo ? 0 : (players[0].centerX + players[1].centerX) / 2
     for (let i = 0; i < players.length; i++) {
       const r = this.frameRect(game, i)
@@ -675,15 +675,18 @@ export class BowlingRenderer {
         ctx.drawImage(g, spot - gw * 0.4, r.y + r.h * 0.05, gw * 0.8, r.h)
         ctx.globalAlpha = 1
       }
+      const own = solo ? null : playerLayers(this.body, i)
       ctx.save()
-      if (!solo) {
+      if (!solo && !own) {
         ctx.beginPath()
         if (i === 0) ctx.rect(-40, 0, cut + 40, this.height + 40)
         else ctx.rect(cut, 0, this.width - cut + 40, this.height + 40)
         ctx.clip()
       }
       ctx.globalAlpha = active || game.phase === 'over' ? 1 : 0.5
-      drawPlayer(ctx, this.body, r.x + r.w / 2, r.y, r.h, active || game.phase === 'over' ? COLORS[i] : 'rgba(210, 210, 225, 0.7)')
+      const glow = active || game.phase === 'over' ? COLORS[i] : 'rgba(210, 210, 225, 0.7)'
+      drawPlayer(ctx, own ?? this.body, r.x + r.w / 2, r.y, r.h, glow,
+        { light: '#FFCE98', floor: r.y + r.h * 0.97, slot: i })
       ctx.restore()
       ctx.globalAlpha = 1
 

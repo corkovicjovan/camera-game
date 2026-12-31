@@ -1,5 +1,5 @@
 import { artReady, loadArt } from '../../game/art'
-import type { BodyLayers } from '../../renderer/body'
+import { playerLayers, type BodyLayers } from '../../renderer/body'
 import { BACK_BOTTOM, createLayer, drawLayer, drawOutlinedText, FONT_FAMILY, FrameClock, INK, Shake, type Viewport } from '../../renderer/canvas'
 import { drawPlayer } from '../../renderer/player'
 import { drawPlayerMark, PLAYER_COLORS as MARK_COLORS } from '../../renderer/playerMarks'
@@ -176,8 +176,8 @@ export class GoalieRenderer {
   }
 
   /**
-   * The kid in the goal, cut to the goal, with the halo in the color of their ring. Two kids in
-   * view: the picture is also cut halfway to the other kid, so only the kid in the goal shows.
+   * Only the goalie, with the rim in the color of their ring. Keep the goal bounds even
+   * when an individual mask replaces the halfway cut.
    */
   private drawPlayers(state: GoalieState, now: number): void {
     const v = state.view
@@ -189,7 +189,8 @@ export class GoalieRenderer {
     let left = p.cx - p.goalWidth / 2 - pad
     let right = p.cx + p.goalWidth / 2 + pad
     const present = state.presentMask(now)
-    if (present === 3) {
+    const own = playerLayers(this.body, goalie)
+    if (!own && present === 3) {
       const a = state.keepers[goalie].anchors
       const b = state.keepers[1 - goalie].anchors
       const me = (a.shoulderX + a.hipX) / 2
@@ -202,7 +203,8 @@ export class GoalieRenderer {
     ctx.beginPath()
     ctx.rect(left, 0, right - left, p.line + p.goalHeight * 0.08)
     ctx.clip()
-    drawPlayer(ctx, this.body, v.x + v.width / 2, v.y, v.height, this.colorOf(state, goalie))
+    drawPlayer(ctx, own ?? this.body, v.x + v.width / 2, v.y, v.height, this.colorOf(state, goalie),
+      { light: '#FFE6AE', floor: p.line, slot: goalie })
     ctx.restore()
     // Two kids: the shape of the kid in the goal over the head, so the halo color is not the only clue
     const a = state.keepers[goalie].anchors

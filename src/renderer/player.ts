@@ -1,5 +1,5 @@
-import { drawAvatars, loadAvatar, type Costume } from './avatar'
-import { drawBody, haloPad, tintGlow, type BodyLayers } from './body'
+import { avatarAspect, drawAvatars, loadAvatar, type Costume } from './avatar'
+import { drawBody, drawSilhouette, floorShadows, haloPad, lightFromAbove, tintGlow, type BodyLayers, type SceneLight } from './body'
 import { MadeCache, splitAlpha } from './tint'
 import { t } from '../i18n'
 
@@ -16,7 +16,8 @@ type PlayerDrawer = (
   centerX: number,
   top: number,
   height: number,
-  color: string
+  color: string,
+  light?: string
 ) => void
 
 interface DisplayInfo {
@@ -156,9 +157,13 @@ export function drawPlayer(
   centerX: number,
   top: number,
   height: number,
-  color: string
+  color: string,
+  scene?: SceneLight
 ): void {
-  MODES[current].draw(ctx, layers, centerX, top, height, color)
+  if (scene?.floor !== undefined) {
+    floorShadows(ctx, layers, centerX, top, height, scene, current === 'avatar' ? avatarAspect() : undefined)
+  }
+  MODES[current].draw(ctx, layers, centerX, top, height, color, scene?.light)
 }
 
 /** The silhouette is drawn at this width at most; the screen draw smooths it again. */
@@ -183,12 +188,13 @@ function drawShadow(
   centerX: number,
   top: number,
   height: number,
-  color: string
+  color: string,
+  light?: string
 ): void {
   const { bodyCanvas, glowCanvas } = layers
   if (bodyCanvas.width === 0 || glowCanvas.width === 0) return
 
-  const shadow = shadows.take(bodyCanvas, layers.revision, color)
+  const shadow = shadows.take(glowCanvas, layers.revision, color + (light ?? ''))
   if (shadow.stale) {
     const { canvas, ctx: g } = shadow
     const w = Math.min(SHADOW_WIDTH, bodyCanvas.width)
@@ -200,9 +206,7 @@ function drawShadow(
     const fill = g.createLinearGradient(0, 0, 0, h)
     fill.addColorStop(0, SHADOW_TOP)
     fill.addColorStop(1, SHADOW_BOTTOM)
-    g.globalAlpha = 1
-    g.globalCompositeOperation = 'copy'
-    g.drawImage(bodyCanvas, 0, 0, w, h)
+    drawSilhouette(g, layers)
     g.globalCompositeOperation = 'source-in'
     g.fillStyle = fill
     g.fillRect(0, 0, w, h)
@@ -210,6 +214,7 @@ function drawShadow(
     g.globalAlpha = SHADOW_TINT
     g.fillStyle = color
     g.fillRect(0, 0, w, h)
+    if (light) lightFromAbove(g, light, w, h)
   }
 
   const glow = splitAlpha(color)

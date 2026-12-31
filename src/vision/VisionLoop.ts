@@ -346,6 +346,7 @@ export class VisionLoop {
    */
   private fillLayers(frame: PoseFrame, plan: LayerPlan, captured: number, workerMask?: ImageBitmap | null): void {
     const start = performance.now()
+    this.segmenter.frame = frame
     if (plan.source === 'mask') {
       if (workerMask === undefined) return
       this.segmenter.updateFromWorker(workerMask, this.image, captured)

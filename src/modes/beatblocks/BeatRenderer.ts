@@ -157,7 +157,8 @@ export class BeatRenderer {
     this.drawLights(pulse)
 
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, `rgba(255, 255, 255, ${0.6 + pulse * 0.4})`)
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, `rgba(255, 255, 255, ${0.6 + pulse * 0.4})`,
+      { light: '#C594FF', floor: this.height * 0.97 })
 
     this.drawLandings(state, beat)
     this.drawBlocks(state, beat)

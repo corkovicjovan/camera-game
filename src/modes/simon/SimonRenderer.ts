@@ -139,7 +139,7 @@ export class SimonRenderer {
     const r = this.rect
     const background = this.scene.layer
     if (background) drawLayer(ctx, background, -MARGIN, -MARGIN)
-    drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GLOW)
+    drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GLOW, { light: '#DE9EFF', floor: this.height * 0.97 })
     // A player with a tick glows green: their part of the picture again, with a green glow
     for (const p of state.players) {
       if (p.mark !== 'right' || !state.present(p, now)) continue
@@ -150,7 +150,7 @@ export class SimonRenderer {
       ctx.beginPath()
       ctx.rect(a.x - pad, a.y - pad, b.x - a.x + pad * 2, b.y - a.y + pad * 2)
       ctx.clip()
-      drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GREEN)
+      drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, GREEN, { light: '#DE9EFF' })
       ctx.restore()
     }
     this.drawParticles(f)

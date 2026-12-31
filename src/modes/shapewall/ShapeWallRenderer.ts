@@ -535,7 +535,8 @@ export class ShapeWallRenderer {
         ctx.scale(1 - push, 1 - push)
         ctx.translate(-p.anchorX, -p.anchorY)
       }
-      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[p.slot])
+      drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, COLORS[p.slot],
+        { light: '#FFE1A9', floor: height * 0.97, slot: p.slot })
       ctx.restore()
     }
   }

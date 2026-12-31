@@ -68,7 +68,7 @@ function fakeCanvas() {
     setTransform() {}, save() {}, restore() {}, translate() {}, scale() {}, fillRect() {}, clearRect() {},
     getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
     createLinearGradient: () => ({ addColorStop() {} }),
-    drawImage(source) { draws.push({ into: canvas, source, alpha: this.globalAlpha }) }
+    drawImage(source, ...args) { draws.push({ into: canvas, source, args, alpha: this.globalAlpha, op: this.globalCompositeOperation }) }
   }
   canvas.getContext = () => ctx
   return canvas
@@ -78,11 +78,13 @@ globalThis.mpCalls = { create: [], setOptions: [], runs: 0 }
 
 const {
   ResolutionGovernor, createLayer, releaseLayers, splitAlpha, MadeCache, drawBody, objectInterval, MIN_OBJECT_MS, MAX_OBJECT_MS,
-  PoseDetector
+  PoseDetector, BodySegmenter, floorShadows, lightFromAbove, playerLayers, LM
 } = await bundle('perf', `
   export { ResolutionGovernor, createLayer, releaseLayers } from './src/renderer/canvas.ts'
   export { splitAlpha, MadeCache } from './src/renderer/tint.ts'
-  export { drawBody } from './src/renderer/body.ts'
+  export { drawBody, floorShadows, lightFromAbove, playerLayers } from './src/renderer/body.ts'
+  export { BodySegmenter } from './src/segmentation/BodySegmenter.ts'
+  export { LM } from './src/pose/PoseDetector.ts'
   export { objectInterval, MIN_OBJECT_MS, MAX_OBJECT_MS } from './src/vision/visionPath.ts'
   export { PoseDetector } from './src/pose/PoseLandmarker.ts'`)
 
@@ -202,7 +204,7 @@ test('Camera mode makes the halo and the composite once per camera frame, also w
     return { halos: halos(), toScreen: draws.filter((d) => d.into === screen.canvas).length, all: draws.length }
   }
   const first = frame('rgba(255, 255, 255, 0.8)')
-  assert.equal(first.halos, 25)
+  assert.equal(first.halos, 7, 'one thin ring, not two wide rings')
   assert.equal(first.toScreen, 1)
   // The next screen frame of the same camera frame: only the one draw to the screen
   assert.deepEqual(frame('rgba(255, 255, 255, 0.8)'), { halos: 0, toScreen: 1, all: 1 })
@@ -212,7 +214,7 @@ test('Camera mode makes the halo and the composite once per camera frame, also w
   assert.equal(pulse.toScreen, 1)
   // A new camera frame: all again
   layers.revision++
-  assert.equal(frame('rgba(255, 255, 255, 0.6)').halos, 25)
+  assert.equal(frame('rgba(255, 255, 255, 0.6)').halos, 7)
   // No layers (the mask was lost): nothing; back: drawn again
   const width = body.width
   body.width = 0
@@ -220,7 +222,95 @@ test('Camera mode makes the halo and the composite once per camera frame, also w
   assert.equal(frame('rgba(255, 255, 255, 0.6)').all, 0)
   body.width = width
   layers.revision++
-  assert.equal(frame('rgba(255, 255, 255, 0.6)').halos, 25)
+  assert.equal(frame('rgba(255, 255, 255, 0.6)').halos, 7)
+})
+
+test('the detector labels the masks before a left-to-right sort or a held track can mix them up', () => {
+  const detector = new PoseDetector()
+  const person = x => Array.from({ length: 33 }, () => ({ x, y: 0.5, z: 0, visibility: 1 }))
+  const left = person(0.8), right = person(0.2) // camera points, not mirrored yet
+  const result = { landmarks: [right, left], segmentationMasks: ['right', 'left'], close() {} }
+  detector.poseLandmarker = { detectForVideo: () => result }
+  const image = { width: 0, height: 0 } // no color samples
+  const frame = detector.detect(image, 100, masks => assert.deepEqual(masks, ['right', 'left']))
+  const [a, b] = frame.people
+  assert.deepEqual(frame.maskIds, [b.id, a.id])
+  const solo = detector.detect(image, 130, masks => assert.deepEqual(masks, ['left']), a.id)
+  assert.deepEqual(solo.maskIds, [a.id])
+  result.landmarks = [right]
+  result.segmentationMasks = ['right']
+  const held = detector.detect(image, 160, () => {})
+  assert.equal(held.people.length, 2)
+  assert.deepEqual(held.maskIds, [b.id])
+})
+
+test('scene light fades from above and cannot fill transparent background pixels', () => {
+  const ctx = fakeCanvas().getContext()
+  const stops = []
+  ctx.createLinearGradient = (...args) => {
+    assert.deepEqual(args, [0, 0, 0, 480])
+    return { addColorStop: (at, color) => stops.push([at, color]) }
+  }
+  lightFromAbove(ctx, '#FFDD99', 640, 480)
+  assert.equal(ctx.globalCompositeOperation, 'source-atop')
+  assert.deepEqual(stops, [[0, '#FFDD9926'], [1, '#FFDD9900']])
+})
+
+test('the worker bitmap is released and the mask follows the player id, not screen or model order', () => {
+  const blue = { id: 8 }, pink = { id: 4 }
+  const layers = new BodySegmenter()
+  layers.frame = { people: [pink, blue], players: [blue, pink], maskIds: [4, 8] }
+  let closed = 0
+  const bitmap = { width: 320, height: 480, close() { closed++ } }
+  layers.updateFromWorker(bitmap, { width: 640, height: 480 }, 100)
+  assert.equal(closed, 1)
+  const screen = fakeCanvas().getContext()
+  const draw = (slot, light = '#FFDD99') => {
+    draws.length = 0
+    drawBody(screen, playerLayers(layers, slot), 400, 0, 720, 'white', light)
+    return draws.filter(d => d.source === layers.maskAtlas).map(d => d.args[1])
+  }
+  assert.deepEqual(draw(0), [240, 240], 'blue: lower half for both glow and body')
+  assert.deepEqual(draw(1), [0, 0], 'pink: upper half, even with the same rim')
+  assert.ok(draws.some(d => d.source === layers.bodyCanvas && d.op === 'source-in'))
+  assert.deepEqual(draw(0), [], 'reuse on the next screen frame')
+  assert.deepEqual(draw(0, '#88AAFF'), [240], 'new scene light repaints the composite only')
+  drawBody(screen, playerLayers(layers, 0), 100, 0, 170, 'white', '#88AAFF')
+  assert.equal(draws.at(-1).source.width, 330, 'small lanes use half resolution plus five pixels of padding per side')
+  layers.frame.maskIds = [8]
+  assert.equal(playerLayers(layers, 0), null, 'no mixed pair on a missing mask')
+  layers.updateFromWorker(null, {}, 301)
+  assert.equal(layers.maskAtlas, null)
+  assert.equal(playerLayers({ frame: { people: [blue, pink] } }, 0), null, 'Lite and Party have no atlas')
+})
+
+test('shadows stay on the floor and shrink in the air; no shadow for lost or cropped ankles', () => {
+  const ctx = fakeCanvas().getContext()
+  const positions = [], radii = [], strengths = []
+  ctx.translate = (x, y) => positions.push([x, y])
+  ctx.scale = r => radii.push(r)
+  ctx.createRadialGradient = () => ({ addColorStop() {} })
+  ctx.fillRect = () => strengths.push(ctx.globalAlpha)
+  const landmarks = []
+  const a = landmarks[LM.leftAnkle] = { x: 0.2, y: 0.95, visibility: 1 }
+  const b = landmarks[LM.rightAnkle] = { x: 0.4, y: 0.95, visibility: 1 }
+  const frame = { people: [{ landmarks, id: 7 }], maskIds: [7] }
+  const layers = { frame, bodyCanvas: ctx.canvas }
+  const draw = (top = 0) => floorShadows(ctx, layers, 150, top, 100, { floor: 97 })
+  draw()
+  a.y = b.y = 0.8
+  draw()
+  assert.ok(radii[1] < radii[0] && strengths[1] < strengths[0])
+  a.visibility = 0.3
+  draw()
+  a.visibility = 1
+  b.y = 1.01
+  draw()
+  b.y = 0.95
+  draw(60)
+  frame.maskIds = []
+  draw()
+  assert.deepEqual(positions, [[110, 97], [110, 97]])
 })
 
 test('the object model runs every 100 to 200 ms: a quarter of the time, never starved', () => {

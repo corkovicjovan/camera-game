@@ -1,5 +1,5 @@
 import type { MPMask } from '@mediapipe/tasks-vision'
-import { maskSize, writeMaskPixels } from '../segmentation/maskPixels'
+import { maskSize, writeMasks } from '../segmentation/maskPixels'
 import { visionRuntime } from './fileset'
 import { hasWebGL2, workerDelegate } from './visionPath'
 import { VisionModels } from './VisionModels'
@@ -127,7 +127,7 @@ let maskPixels: Uint32Array | null = null
 function maskPicture(masks: readonly MPMask[]): ImageBitmap | null {
   if (masks.length === 0) return null
   const { width, height } = masks[0]
-  const size = maskSize(width, height)
+  const size = maskSize(width, height, masks.length)
   if (!maskImage || maskImage.width !== size.width || maskImage.height !== size.height) {
     maskCanvas = new OffscreenCanvas(size.width, size.height)
     maskCtx = maskCanvas.getContext('2d')
@@ -135,7 +135,7 @@ function maskPicture(masks: readonly MPMask[]): ImageBitmap | null {
     maskPixels = new Uint32Array(maskImage.data.buffer)
   }
   if (!maskCanvas || !maskCtx || !maskPixels) return null
-  for (let m = 0; m < masks.length; m++) writeMaskPixels(maskPixels, m, masks[m].getAsFloat32Array(), width, height, size.step)
+  writeMasks(maskPixels, masks, width, height, size.step)
   maskCtx.putImageData(maskImage, 0, 0)
   return maskCanvas.transferToImageBitmap()
 }

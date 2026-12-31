@@ -184,6 +184,7 @@ function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
 
 export class SimVision implements VisionSource {
   readonly layers = {
+    frame: undefined as PoseFrame | undefined,
     bodyCanvas: document.createElement('canvas'),
     glowCanvas: document.createElement('canvas'),
     /** BodyLayers.revision: one more per drawn frame. */
@@ -415,6 +416,7 @@ export class SimVision implements VisionSource {
       })
     }
     if (this.needs.objects) frame.objects = this.simObjects(frame, now)
+    this.layers.frame = frame
     this.onFrame(frame)
   }
 

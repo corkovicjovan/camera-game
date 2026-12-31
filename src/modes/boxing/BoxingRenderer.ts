@@ -785,7 +785,8 @@ export class BoxingRenderer {
     ctx.fill()
     ctx.clip()
     const rect = coverRect(pw, ph, aspect)
-    drawPlayer(ctx, this.body, px + rect.x + rect.width / 2, py + rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawPlayer(ctx, this.body, px + rect.x + rect.width / 2, py + rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
+      { light: '#C1CAFF' })
     ctx.restore()
     ctx.strokeStyle = '#FFFFFF'
     ctx.lineWidth = 4

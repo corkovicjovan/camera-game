@@ -206,7 +206,7 @@ export class FreezeRenderer {
     // The players: a rainbow glow on the beat while dancing, icy while frozen
     const r = this.rect
     const glow = frozen ? ICE : RAINBOW[beatIndex % RAINBOW.length]
-    drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, glow)
+    drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, glow, { light: '#95DEFF', floor: height * 0.97 })
     // Who moved glows red: their part of the picture again, with a red glow
     if (frozen) {
       for (const p of state.players) {
@@ -218,7 +218,7 @@ export class FreezeRenderer {
         ctx.beginPath()
         ctx.rect(a.x - pad, a.y - pad, b.x - a.x + pad * 2, b.y - a.y + pad * 2)
         ctx.clip()
-        drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, RED)
+        drawPlayer(ctx, this.body, r.x + r.width / 2, r.y, r.height, RED, { light: '#95DEFF' })
         ctx.restore()
       }
     }

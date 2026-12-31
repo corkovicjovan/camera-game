@@ -55,7 +55,8 @@ export class ShowFindRenderer {
     const ctx = this.ctx
     if (this.background) drawLayer(ctx, this.background, 0, 0)
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
+      { light: '#FFE0B2', floor: this.height * 0.97 })
 
     if (state.phase === 'ask') {
       if (state.held) drawThingFrame(ctx, boxOnScreen(state.held, rect), FIND_COLOR, state.holdProgress, now)

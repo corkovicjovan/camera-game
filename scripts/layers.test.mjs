@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { layerPlan } from '../src/vision/layerPlan.ts'
+import { maskSize, writeMasks } from '../src/segmentation/maskPixels.ts'
 
 const MODES = {
   camera: { masks: true, camera: true },
@@ -31,6 +32,25 @@ test('Shadow mode gets the same shapes, with no camera pixel in them', () => {
   for (const game of GAMES) {
     assert.deepEqual(layerPlan({ ...game, ...MODES.shadow }), { source: game.source, camera: false }, game.name)
   }
+})
+
+test('both arms can reach over the middle; even saturated overlap belongs to just the stronger mask', () => {
+  const mask = (...scores) => ({ getAsFloat32Array: () => Float32Array.from(scores) })
+  const blue = mask(1, 1, 1, 0.8, 0, 0, 0, 0)
+  const pink = mask(0, 0, 0, 0.9, 0, 0.5, 1, 1)
+  const { width, height, step } = maskSize(4, 2, 2)
+  assert.deepEqual([width, height], [4, 4])
+  const pixels = new Uint32Array(width * height)
+  writeMasks(pixels, [blue, pink], 4, 2, step)
+  const alpha = () => Array.from(pixels, p => p >>> 24)
+  const first = [255, 255, 255, 0, 0, 0, 0, 0]
+  const second = [0, 0, 0, 255, 0, 127, 255, 255]
+  assert.deepEqual(alpha(), [...first, ...second])
+  writeMasks(pixels, [pink, blue], 4, 2, step)
+  assert.deepEqual(alpha(), [...second, ...first], 'a reused buffer has no old arms')
+  assert.equal(maskSize(4, 2, 3).height, 2)
+  writeMasks(pixels.subarray(0, 8), [blue, pink, blue], 4, 2, step)
+  assert.deepEqual(alpha().slice(0, 8), first.map((v, i) => Math.max(v, second[i])), 'groups still use the union')
 })
 
 test('Avatar mode fills no layer and shows no camera pixel', () => {

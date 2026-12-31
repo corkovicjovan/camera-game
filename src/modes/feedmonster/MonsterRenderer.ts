@@ -59,7 +59,8 @@ export class MonsterRenderer {
     const ctx = this.ctx
     if (this.background) drawLayer(ctx, this.background, 0, 0)
     const rect = coverRect(this.width, this.height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)')
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, 'rgba(255, 255, 255, 0.9)',
+      { light: '#FFC6E0', floor: this.height * 0.97 })
 
     const fruit = state.fruit
     const fruitBox = fruit ? boxOnScreen(fruit, rect) : null

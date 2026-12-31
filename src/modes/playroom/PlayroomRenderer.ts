@@ -58,7 +58,8 @@ export class PlayroomRenderer {
     ctx.globalAlpha = 1
 
     const rect = coverRect(width, height, this.cameraAspect())
-    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, GLOWS[this.shown % GLOWS.length])
+    drawPlayer(ctx, this.body, rect.x + rect.width / 2, rect.y, rect.height, GLOWS[this.shown % GLOWS.length],
+      { light: DOT_COLORS[this.shown % DOT_COLORS.length], floor: height * 0.97 })
     this.scenes[this.shown].draw(ctx, state.world, now)
     if (state.party) this.drawMarks(state, now)
     this.drawDots(state, now, width)
