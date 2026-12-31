@@ -236,6 +236,11 @@ export class DuelState {
     for (let i = 0; i < this.count; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
+  /** The round stands still: the shell calls who is missing, so no side fades out or asks as well. */
+  forgetMoves(): void {
+    for (const p of this.players) p.presence = 1
+  }
+
   update(deltaTime: number, now: number): void {
     const f = deltaTime / FRAME_MS
 
@@ -244,7 +249,8 @@ export class DuelState {
     for (let i = 0; i < this.count; i++) {
       const p = this.players[i]
       const side = i as 0 | 1
-      const target = this.isPresent(side, now) && !this.isCrossed(side, now) ? 1 : 0
+      // Alone, a kid may stand anywhere
+      const target = this.isPresent(side, now) && (!this.isCrossed(side, now) || this.alone(side, now)) ? 1 : 0
       p.presence += (target - p.presence) * Math.min(1, 0.12 * f)
       if (Math.abs(target - p.presence) < 0.01) p.presence = target
       pace = Math.min(pace, p.presence)

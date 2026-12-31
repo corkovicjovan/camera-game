@@ -791,6 +791,13 @@ test('Balloon Battle: one kid pops on without score and clock, and both start ag
   assert.equal(duel.players[0].score, score)
   assert.ok(duel.clock - time < 50)
   assert.ok(!duel.isPresent(1, clock) && duel.players[0].presence === 1)
+  // Alone, the kid may stand in the middle or on the other side
+  pops.length = 0
+  feed(duel, (now) => [{ ...busy(now), lm: busy(now).lm.map((p, i) => (i >= 13 && i <= 22 ? p : { ...p, x: p.x + 0.4 })) }], 8000)
+  assert.ok(pops.length > 0 && duel.players[0].presence === 1)
+  // "Ready": the side of the kid who is back does not say "Come back!" any more
+  duel.forgetMoves()
+  assert.equal(duel.players[1].presence, 1)
   feed(duel, (now) => [busy(now), still(now)], 100)
   assert.equal(duel.balloons.filter((b) => b.active).length, 0)
   duel.players[0].frozenUntil = 0

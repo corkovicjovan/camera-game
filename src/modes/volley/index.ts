@@ -126,6 +126,8 @@ function createVolley(context: ModeContext, solo: boolean): ModeInstance {
       state.setPeople(frame.players, cameraAspect(), now)
     },
 
+    forgetMoves: () => state.forgetMoves(),
+
     playsOn: !solo,
 
     update(deltaTime, now) {

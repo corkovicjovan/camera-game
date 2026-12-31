@@ -232,6 +232,7 @@ export class RaceState {
       r.kneeUp[0] = r.kneeUp[1] = false
       r.armUp[0] = r.armUp[1] = false
       r.jumpUp = false
+      r.presence = 1
     }
   }
 

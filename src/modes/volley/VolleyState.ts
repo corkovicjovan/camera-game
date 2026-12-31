@@ -282,6 +282,11 @@ export class VolleyState {
     for (let i = 0; i < this.count; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
+  /** The round stands still: the shell calls who is missing, so no side fades out or asks as well. */
+  forgetMoves(): void {
+    for (const p of this.players) p.presence = 1
+  }
+
   update(deltaTime: number, now: number): void {
     this.trackHands(now)
     const f = deltaTime / FRAME_MS
