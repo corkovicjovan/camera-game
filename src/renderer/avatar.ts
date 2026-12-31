@@ -147,6 +147,7 @@ interface Avatar {
   /** Torso turn on the canvas (radians), its length (shoulder middle to hip middle), its width scale. */
   rot: number
   size: number
+  sole: number
   width: number
   ratio: number
   /** Nose, head tilt (radians on the canvas) and turn (-1 looks left on screen ... 1 right). */
@@ -166,7 +167,22 @@ let lastStep = 0
 
 /** Floor shadows need the pose aspect even when there is no camera layer. */
 export function avatarAspect(): number {
+  if (robot) stepOnce(robot)
   return robot ? aspect : 0
+}
+
+/** Bottom of the lower boot, not the pose ankle. */
+export function avatarSole(id: number): number | undefined {
+  return avatars.get(id)?.sole
+}
+
+function stepOnce(r: Robot): void {
+  const time = document.timeline.currentTime
+  const now = typeof time === 'number' ? time : performance.now()
+  if (now !== lastStep) {
+    step(r, Math.min(100, Math.max(0, now - lastStep)), now)
+    lastStep = now
+  }
 }
 
 /** Starts loading the robot pictures; the robot shows once they are in. */
@@ -202,13 +218,8 @@ export function updateAvatars(frame: PoseFrame, viewAspect: number, only: number
 export function drawAvatars(ctx: CanvasRenderingContext2D, centerX: number, top: number, height: number, color: string, costume: Costume): void {
   loadAvatar()
   if (!robot || avatars.size === 0) return
-  const time = document.timeline.currentTime
-  const now = typeof time === 'number' ? time : performance.now()
-  // Games may draw the players more than once per frame (one call per side): step once
-  if (now !== lastStep) {
-    step(robot, Math.min(100, Math.max(0, now - lastStep)), now)
-    lastStep = now
-  }
+  stepOnce(robot)
+  const now = lastStep
   const extra = costume === 'none' ? null : costumePart(costume)
 
   ctx.save()
@@ -235,7 +246,7 @@ function newAvatar(landmarks: readonly Landmark[]): Avatar {
   const side = (): Side => ({ upper: newLimb(), fore: newLimb(), hand: newLimb(), thigh: newLimb(), shin: newLimb(), fist: false })
   return {
     landmarks, seenAt: 0, fresh: true,
-    x: 0, y: 0, rot: 0, size: 0.3, width: 0.7, ratio: START_RATIO,
+    x: 0, y: 0, rot: 0, size: 0.3, sole: 0, width: 0.7, ratio: START_RATIO,
     hx: 0, hy: 0, roll: 0, turn: 0,
     sides: [side(), side()]
   }
@@ -360,6 +371,10 @@ function stepAvatar(r: Robot, av: Avatar, k: number, kSize: number, kRest: numbe
     ease(side.thigh, seen(p.hip) && reach(p.knee), hipX, hipY, X(p.knee), Y(p.knee), -av.rot + out * (0.05 + sway * 0.02), r.thigh.length * ky, now, k, kRest)
     ease(side.shin, reach(p.knee) && reach(p.ankle), X(p.knee), Y(p.knee), X(p.ankle), Y(p.ankle), side.thigh.a - out * 0.03, r.shin.length * ky, now, k, kRest)
     side.shin.a = side.thigh.a + clamp(angleDiff(side.shin.a, side.thigh.a), -MAX_KNEE, MAX_KNEE)
+    // Same hip, bone rotations and unstretched foot scale as drawRobot.
+    const boot = (r.foot.h - r.foot.py) * ky * LIMB_WIDTH
+    const sole = hipY + Math.cos(side.thigh.a) * side.thigh.l + Math.cos(side.shin.a) * (side.shin.l + boot)
+    av.sole = s === 0 ? sole : Math.max(av.sole, sole)
   }
 }
 
