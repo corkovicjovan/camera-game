@@ -89,6 +89,9 @@ export const mode: ModeDefinition = {
         state.onPose(frame, now, cameraAspect())
       },
 
+      // "Step right" from the shell sounds like a move that Simon did not call
+      quiet: () => state.phase === 'move',
+
       update(deltaTime, now) {
         state.update(deltaTime, now)
         if (state.phase !== 'over') return null

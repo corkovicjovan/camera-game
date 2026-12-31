@@ -1,11 +1,13 @@
 import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../pose/PoseDetector'
 import type { Rect } from '../renderer/body'
 import { screenX, screenY, type ViewPart } from '../vision/screenRect'
+import { matchSpots } from './friends'
 
 /**
- * While the game waits for the players: one dashed body outline per player, where that player
- * should stand. The head, the hands and the feet of an outline turn green when the screen
- * shows them on the player who stands nearest to it, so a kid sees what is still missing.
+ * While the game waits for the players: `outlines` dashed body outlines side by side, where the
+ * players should stand (outlineCount in game/friends). Each kid gets one outline of their own;
+ * its head, hands and feet turn green when the screen shows them, so a kid sees what is still
+ * missing, and an outline without a kid stays white.
  * `part` is the part of the view that the screen shows (vision/screenRect): a foot that the
  * camera sees but the screen cuts off stays white.
  */
@@ -22,33 +24,26 @@ export function drawFindGuide(
   width: number,
   height: number,
   rect: Rect,
-  players: number,
-  people: readonly TrackedPerson[],
-  part: ViewPart
+  outlines: number,
+  players: readonly (TrackedPerson | null)[],
+  part: ViewPart,
+  feet: boolean
 ): void {
-  const h = Math.min(height * HEIGHT, (width / players) * 1.6)
+  const h = Math.min(height * HEIGHT, (width / outlines) * 1.6)
   const top = (height - h) / 2
-  for (let i = 0; i < players; i++) {
-    const cx = (width * (i + 1)) / (players + 1)
-    const person = nearest(people, rect, cx)
-    const seen = (what: Part): boolean => person !== null && partSeen(person.landmarks, what, part)
-    drawOutline(ctx, cx, top, h, seen)
-  }
-}
-
-function nearest(people: readonly TrackedPerson[], rect: Rect, x: number): TrackedPerson | null {
-  let best: TrackedPerson | null = null
-  let bestDistance = Infinity
-  for (const person of people) {
+  const spots = Array.from({ length: outlines }, (_, i) => (width * (i + 1)) / (outlines + 1))
+  // From left to right, as the shell numbers the players before a round (pose/players)
+  const kids = players.filter((person) => person !== null).slice(0, outlines)
+  const at = matchSpots(kids.map((person) => {
     const lm = person.landmarks
-    const px = rect.x + ((lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2) * rect.width
-    const distance = Math.abs(px - x)
-    if (distance < bestDistance) {
-      best = person
-      bestDistance = distance
-    }
-  }
-  return best
+    return rect.x + ((lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2) * rect.width
+  }), spots)
+  spots.forEach((cx, i) => {
+    const kid = kids[at.indexOf(i)]
+    // A game that does not judge the feet needs no feet: they turn green with the head
+    const seen = (what: Part): boolean => kid !== undefined && partSeen(kid.landmarks, what === 'feet' && !feet ? 'head' : what, part)
+    drawOutline(ctx, cx, top, h, seen)
+  })
 }
 
 function onScreen(p: Landmark, part: ViewPart): boolean {

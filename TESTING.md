@@ -52,14 +52,14 @@ Use one phone. Write which phone in the table.
 
 1. Open Settings, then Camera, then Room setup. Turn off Auto fit. Set Zoom to 1x.
 2. Set Look to Camera. Start Balloon Pop. The kid stands at 2 m. Look at the edge of the kid. Write "clean", "room shows" (wall or furniture around the kid) or "blocky glow" (C1). Take a screenshot.
-3. The kid walks toward the phone and stops for 3 seconds at each tape mark. Write the first mark where "Step back" shows. Also write the nearest mark where the head and both raised hands still show on the screen (C2).
+3. The kid walks toward the phone and stops for 3 seconds at each tape mark. Write the first mark where "Step back" shows, or "none". Only the first hint of a round has words; later ones are an arrow over the head. Also write the nearest mark where the head and both raised hands still show on the screen (C2).
 4. In Room setup, set Zoom to 2x. The kid starts at 1.5 m and walks back, with a stop of 3 seconds at each mark. Write the first mark where "Come closer" shows, or "none". Also write the farthest mark where the kid still pops balloons easily (C3).
 5. The kid stands at 1.5 m and holds one hand above the top edge of the screen for 3 seconds. A half circle at the top edge marks the hand. Write "steady", "flickers" or "none" for the half circle, and if "Hands in the picture" shows (C4).
 6. A grown-up walks across the room behind the kid, at 3 m. Then the grown-up walks across between the kid and the phone, at 1 m. Write if the game draws the grown-up, and if the game loses the kid or follows the grown-up (C7). If you have time, do this step again with Look set to Avatar.
 7. In Room setup, set Zoom to 1x and turn on Auto fit.
 8. Two kids: start Balloon Battle. The kids stand 1 m apart, measured from the middle of one kid to the middle of the other. They move 10 cm closer at a time. Write the distance where "Move apart" shows. Also write the distance where the game first mixes them up: the colors swap, one kid goes away, or one cut-out covers both. Measure the shoulder width of one kid (C5).
 9. The two kids change places. Write if each kid keeps their color (C6).
-10. Close group (C10): start Freeze Dance or Simon Says with 3 or 4 kids. The kids stand in a row at 2.5 m, less than 75 cm apart from middle to middle. They play for 1 minute. During the minute, two kids change places (C6), one kid hides behind another for 2 seconds, and a grown-up walks between the kids and the phone (C7). Count the times that a kid loses their player or their color. Also write the smallest distance at which each kid keeps a player.
+10. Close group (C10): start Freeze Dance or Simon Says with 3 or 4 kids. The kids stand in a row at 2.5 m, less than 75 cm apart from middle to middle. They play for 1 minute. During the minute, two kids change places (C6), one kid hides behind another for 2 seconds, and a grown-up walks between the kids and the phone (C7). Count the times that a kid loses their player or their color. Also write the smallest distance at which each kid keeps a player. A grown-up in the background can take a free place: this is a known limit.
 11. Open `https://camera-game.dropapp.net/?presence=0.9` and do step 10 again. The address sets the presence threshold of the pose model to 0.9 for this page. Write the same numbers (C10).
 12. Seated play: open Settings, then Play your way, and turn on "I play sitting down". The kid sits on a chair at 1.5 m.
 13. Start Catch the Stars. The kid leans left and right. Write if the catcher reaches both screen edges, and if the lean must be too big, too small or right (C8).
@@ -132,7 +132,7 @@ Also write:
 | P10 | Home screen app works (yes/no) | | | `manifest` in `vite.config.ts` |
 | P11 | Super Slice, Beat Blocks, Robot Boxing: draw fps, pose Hz, stutter. Without `?vision=main`, then with it | | | `chooseVisionPath` in `src/vision/visionPath.ts`, `FrameGate` in the same file |
 | C1 | Cut-out: clean, room shows, blocky glow | | | `LOW`, `RAMP` in `src/segmentation/BodySegmenter.ts`, `HALO_RINGS` in `src/renderer/body.ts` |
-| C2 | "Step back" starts at ... m, play good down to ... m (1x) | | | `TOO_CLOSE.body`, `HEAD_TOP` in `src/game/edgeTuning.ts` |
+| C2 | "Step back" starts at ... m, play good down to ... m (1x) | | | `HEAD_TOP`, `HEAD_SURE` in `src/game/edgeTuning.ts` |
 | C3 | "Come closer" starts at ... m, play good up to ... m (2x) | | | `TOO_FAR.body` in `src/game/edgeTuning.ts` |
 | C4 | Half circle: steady, flickers, none. Hands hint (yes/no) | | | `GUESS_MIN_VISIBILITY`, `HAND_OUT` in `src/game/edgeTuning.ts` |
 | C5 | "Move apart" at ... cm, mix-up at ... cm, shoulders ... cm | | | `MOVE_APART` in `src/game/edgeTuning.ts` |
@@ -163,7 +163,8 @@ Also write:
 
 The person who changes the code reads this part.
 
-- Distance hints (C2, C3): the torso looks smaller on the screen when the kid stands farther away, in proportion to the distance. If a hint starts at distance A but must start at distance B, multiply the constant by A / B. Example: "Step back" starts at 1.5 m, play is still good down to 1.0 m: `TOO_CLOSE.body` becomes 0.38 × 1.5 / 1.0 = 0.57. Use the same factor for `arms` and `jump` unless a test gives them their own number. If C3 is "none", "Come closer" starts past 3 m at 2x, so the test gives no number for it.
+- Step back (C2): the hint shows only when the head leaves the top of the camera picture (in a zoomed view: the top of the screen) and the model is sure of it, or of both shoulders within `SHOULDERS_TOP` of the top. If the game loses the head before the hint shows, raise `HEAD_TOP` (0) a little, for example to 0.03, or lower `HEAD_SURE` (0.5). If the hint shows while play is still good, lower `HEAD_TOP`.
+- Come closer (C3): the torso looks smaller on the screen when the kid stands farther away, in proportion to the distance. If the hint starts at distance A but must start at distance B, multiply `TOO_FAR` by A / B. If C3 is "none", "Come closer" starts past 3 m at 2x, so the test gives no number for it.
 - Move apart (C5): the measured value is the mix-up distance divided by the shoulder width. Set `MOVE_APART` a little above that value, so that the hint shows before the mix-up.
 - Close group (C10): if `?presence=0.9` gives fewer lost players or a smaller distance, and a kid who plays alone is not lost more often with it, set `PRESENCE` to 0.9. If it gives no gain, keep 0.5. If kids in different shirt colors still swap colors after they stand close (C6, C10), raise `COLOR_WEIGHT` in `src/pose/tracking.ts`.
 - Dim room (C11): the exposure goes up when the picture is darker than `EXPOSURE.dark` (0.28) and the tracking is weaker than `EXPOSURE.weak` (0.6). If the exposure does not go up in a room where the game loses the kid, raise `dark` a little. If the picture flickers, raise `windowMs`. Keep `dark` well under `bright` (0.45), so that the picture does not go up and down.

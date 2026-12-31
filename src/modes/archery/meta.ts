@@ -14,7 +14,6 @@ export const meta: ModeInfo = {
   customView: true,
   wideArms: true,
   order: 26,
-  findHint: 'Step back so the camera can see both your arms',
   calibration: ['tpose', 'reach'],
   sprites: [
     'archery-apple', 'archery-balloon-blue', 'archery-balloon-gold', 'archery-balloon-red',

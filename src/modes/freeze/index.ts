@@ -92,6 +92,9 @@ export const mode: ModeDefinition = {
         state.onPose(frame, now, cameraAspect())
       },
 
+      // A step in the freeze costs a heart
+      quiet: () => state.phase === 'freeze',
+
       update(deltaTime, now) {
         state.update(deltaTime, now)
         sounds.updateDrums(now)

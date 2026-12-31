@@ -69,23 +69,10 @@ display.ask	Da li želiš da vidiš sebe, senku ili robota?
 display.camera	Kamera!
 display.shadow	Senka!
 display.avatar	Robot!
-find.one	Odmakni se dok te kamera ne vidi.
-find.one.2	Napravi nekoliko velikih koraka unazad, da te vidim!
-find.one.3	Još malo unazad. Hoću da te vidim od glave do pete!
 find.two	Dva igrača! Stanite jedno pored drugog, da vas kamera vidi oboje.
 find.two.2	Dva igrača, jedno pored drugog, molim! Hoću da vidim oboje.
 find.two_colors	Dva igrača! Stanite jedno pored drugog. Plavi levo, Roze desno.
 find.two_colors.2	Plavi levo, Roze desno. Stanite jedno pored drugog!
-find.archery	Odmakni se, da ti kamera vidi obe ruke.
-find.archery.2	Napravi korak unazad. Moram da vidim obe tvoje ruke!
-find.boxing	Odmakni se, da ti kamera vidi ruke i glavu.
-find.boxing.2	Odmakni se malo! Moram da vidim tvoje ruke i glavu.
-find.dance	Odmakni se dok te kamera ne vidi od glave do kolena.
-find.dance.2	Malo unazad! Hoću da te vidim od glave do kolena.
-find.freeze	Odmakni se, da te kamera vidi. I drugari mogu da plešu!
-find.freeze.2	Odmakni se malo! I dovedi drugare, i oni mogu da plešu!
-find.simon	Odmakni se, da te kamera vidi od glave do pete. I drugari mogu da igraju!
-find.simon.2	Napravi veliki korak unazad! I dovedi drugare, i oni mogu da igraju!
 find.puppets	Podigni ruke, da ih kamera vidi.
 find.puppets.2	Gde su tvoje lutke? Podigni ruke!
 find.peekaboo	Stani tako da ti kamera vidi lice i ruke. I drugar može da se igra!
@@ -97,20 +84,6 @@ find.rps	Sedi blizu, i podigni jednu ruku kod kamere.
 find.rps.2	Priđi bliže! Pokaži mi jednu ruku, kod kamere.
 find.rps_duo	Dva igrača! Sedite jedno pored drugog. Plavi levo, Roze desno. Svako podigne jednu ruku.
 find.rps_duo.2	Sedite blizu jedno drugog! Plavi levo, Roze desno. Svako jednu ruku gore!
-find.runner	Odmakni se, da te kamera vidi od glave do pete.
-find.runner.2	Napravi veliki korak unazad. Hoću da te vidim od glave do pete!
-find.slice	Odmakni se, da ti kamera vidi ruke.
-find.slice.2	Odmakni se i pokaži mi ruke!
-find.bodybop	Odmakni se, da te kamera vidi od glave do pete.
-find.bodybop.2	Napravi veliki korak unazad! Hoću da te vidim od glave do pete.
-find.windowwipe	Odmakni se, da te kamera vidi. Neko odrasli može da pomogne u brisanju!
-find.windowwipe.2	Odmakni se malo! Neko odrasli može da ti pomogne da brišeš.
-find.shapewall	Odmakni se, da te kamera vidi. I drugar može da se pridruži!
-find.shapewall.2	Odmakni se malo! I drugar može da igra!
-find.beatblocks	Odmakni se, da te kamera vidi, i obe tvoje ruke.
-find.beatblocks.2	Napravi korak unazad! Pokaži mi obe ruke.
-find.playroom	Odmakni se, da te kamera vidi. I drugari mogu da se igraju!
-find.playroom.2	Odmakni se malo! I dovedi drugare, i oni mogu da se igraju!
 
 find.showfind	Stani tako da ti kamera vidi tebe i ruke. I drugar može da pomogne!
 find.showfind.2	Zdravo! Stani tako da vidim tebe i tvoje ruke!
@@ -438,8 +411,6 @@ shapewall.bonk_next	Bum! Sledeći zid!
 
 # Goalie (Golman)
 intro.goalie	Golman! Brani lopte rukama, glavom ili telom!
-find.goalie	Odmakni se, da te kamera vidi. I drugar može da igra!
-find.goalie.2	Odmakni se malo! I drugar može da bude golman!
 goalie.here_it_comes	Evo je! Gledaj krug!
 goalie.here_it_comes.2	Spremi se! Lopta ide u krug!
 goalie.save	Odbranjeno!
