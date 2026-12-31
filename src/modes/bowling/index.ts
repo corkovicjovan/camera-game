@@ -147,8 +147,6 @@ function createBowling(context: ModeContext, players: 1 | 2): ModeInstance {
       return bowler[game.active]
     },
 
-    forgetMoves: () => game.forgetMoves(),
-
     update(deltaTime, now) {
       game.update(deltaTime)
       if (players === 2) updateSkip()

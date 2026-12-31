@@ -393,7 +393,7 @@ export class DuelRenderer {
     for (let i = 0; i < this.count; i++) {
       const side = i as 0 | 1
       const presence = state.players[i].presence
-      if (state.running && !state.finished && presence < 0.99) this.drawAway(side, presence, state.isCrossed(side, now))
+      if (state.running && !state.finished && !playClock.stopped && presence < 0.99) this.drawAway(side, presence, state.isCrossed(side, now))
     }
 
     ctx.restore()

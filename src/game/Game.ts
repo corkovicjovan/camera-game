@@ -302,7 +302,7 @@ export class Game {
   private readonly seenAt: number[] = []
   /** When `away` or `ready` began. */
   private stageAt = 0
-  /** The missing kid that the shell calls, by player number, else -1: when they are back, the round starts again with "Ready, go!". */
+  /** The side of the missing kid that the shell calls, else -1: when they are back, the round goes on with "Ready, go!". */
   private called = -1
   private setup: RoomSetup | null = null
   private wizard: CalibrationWizard | null = null
@@ -1529,7 +1529,8 @@ export class Game {
       this.wizard?.update(players, this.vision.aspect, now)
       return
     }
-    // The round stands still: the game gets the next pose when it goes on
+    if (this.anyoneAt === now) this.kidsHere(now)
+    // The round stands still: the game gets the pose with which it goes on
     if (playClock.stopped) return
     // A hands game also hears when all hands are gone, so its puppets can leave
     if (seen || handsOnly || (this.game.playsOn && this.slots.filled > 0)) {
@@ -1544,11 +1545,28 @@ export class Game {
     return halves.size >= this.mode.players
   }
 
-  /** In a game that goes on with one kid: the player who is away, else -1. */
-  private missing(now: number): number {
-    if (!this.game?.playsOn || this.slots.filled === 0) return -1
-    const needed = this.game.activePlayers?.() ?? [0, 1]
-    return needed.find((i) => now - (this.seenAt[i] ?? -Infinity) > LOST_MS) ?? -1
+  /** In a game that goes on with one kid: the side (0 Blue, 1 Pink) of a player who is out of view for more than `ms`, else -1. */
+  private absent(now: number, ms: number): number {
+    const needed = this.game?.activePlayers?.()
+    return this.game?.playsOn?.().findIndex((i) => (needed?.includes(i) ?? true) && now - (this.seenAt[i] ?? -Infinity) > ms) ?? -1
+  }
+
+  /** A pose with a kid in it: a round that waits for the kids starts, or goes on, only here. */
+  private kidsHere(now: number): void {
+    const { stage } = this
+    const blink = this.absent(now, 0)
+    const away = this.absent(now, GONE_MS)
+    if (blink >= 0 && away < 0) return
+    if (stage === 'play') {
+      if (this.called >= 0 && away < 0) this.stand('ready', now)
+    } else if (stage === 'away' && !this.begun) {
+      this.startCountdown(now)
+    } else if (stage === 'away' && away < 0) {
+      this.stand('ready', now)
+    } else if (stage === 'away' || (stage === 'ready' && (away >= 0 || now - this.stageAt >= READY_MS)) ||
+      (stage === 'countdown' && now - this.countdownStart >= 3 * COUNT_MS)) {
+      this.startPlay(now, away)
+    }
   }
 
   /**
@@ -1655,16 +1673,18 @@ export class Game {
   private stopPlay(): void {
     if (playClock.stopped) return
     playClock.stop()
-    this.game?.forgetMoves?.()
     this.audio.pauseMusic()
   }
 
-  /** "Go!": the round starts, or goes on from where it stood still. */
-  private startPlay(now: number): void {
+  /** "Go!": the round starts, or goes on from where it stood still. With a kid `away` (a side, else -1), the other one plays on without it. */
+  private startPlay(now: number, away: number): void {
     this.stage = 'play'
     this.playStart = now
-    this.audio.playCountdown(true)
-    void this.voice.say(COUNT_WORDS[0], { interrupt: true })
+    this.called = away
+    if (away < 0) {
+      this.audio.playCountdown(true)
+      void this.voice.say(COUNT_WORDS[0], { interrupt: true })
+    }
     if (this.begun) {
       playClock.go()
       this.audio.resumeMusic()
@@ -1689,14 +1709,7 @@ export class Game {
     const gone = now - this.anyoneAt
     if (this.stage === 'play') {
       if (gone > LOST_MS && !this.game?.waits) this.stand('away', now)
-      else if (this.called < 0) this.called = this.missing(now)
-      else if (this.seenAt[this.called] > now - GONE_MS) this.stand('ready', now)
-      return
-    }
-    if (this.stage === 'away') {
-      if (gone >= GONE_MS) return
-      if (this.begun) this.stand('ready', now)
-      else this.startCountdown(now)
+      else if (this.called < 0) this.called = this.absent(now, LOST_MS)
       return
     }
     if (this.stage !== 'countdown' && this.stage !== 'ready') return
@@ -1704,15 +1717,8 @@ export class Game {
       this.stand('away', now)
       return
     }
-    if (this.stage === 'ready') {
-      if (now - this.stageAt >= READY_MS) this.startPlay(now)
-      return
-    }
-    const count = 3 - Math.floor((now - this.countdownStart) / COUNT_MS)
-    if (count <= 0) {
-      this.startPlay(now)
-      return
-    }
+    if (this.stage === 'ready') return
+    const count = Math.max(1, 3 - Math.floor((now - this.countdownStart) / COUNT_MS))
     if (count !== this.lastCount) {
       this.lastCount = count
       this.audio.playCountdown(false)
@@ -1753,7 +1759,7 @@ export class Game {
     } else if (this.stage === 'countdown') {
       text = String(this.lastCount)
       big = true
-    } else if (this.stage === 'play' && now - this.playStart < GO_MS) {
+    } else if (this.stage === 'play' && this.called < 0 && now - this.playStart < GO_MS) {
       text = t('play.go')
       big = true
     } else if (this.stage === 'ready') {

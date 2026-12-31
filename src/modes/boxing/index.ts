@@ -43,8 +43,6 @@ export const mode: ModeDefinition = {
         if (person) input.update(person.landmarks, cameraAspect(), now)
       },
 
-      forgetMoves: () => input.reset(),
-
       update(deltaTime, now) {
         if (!state.update(deltaTime, now)) return null
         const score = state.finalScore()

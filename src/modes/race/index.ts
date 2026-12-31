@@ -151,9 +151,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       state.setPeople(players, timestamp)
     },
 
-    forgetMoves: () => state.forgetMoves(),
-
-    playsOn: !solo,
+    playsOn: solo ? undefined : () => [0, 1],
 
     update(deltaTime, now) {
       state.update(deltaTime, now)

@@ -1,3 +1,4 @@
+import { Seen } from '../../game/playClock'
 import { LANDMARK_COUNT, LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
 
 /** Lane borders across the camera frame (0-1), and how far past a border the body must go. */
@@ -52,6 +53,8 @@ export class PoseInput {
   ducking = false
   /** Set on the rising edge of a jump; the world clears it when it uses it. */
   jumpQueued = false
+  /** The first pose after a stop: the world takes the lane and the duck without a move, and clears it. */
+  resumed = false
   /** True once a pose has been seen, so the cut-out can be placed. */
   seen = false
   /** Body center x in the camera frame (mirrored, 0-1), from the raw points so it matches the cut-out. */
@@ -71,6 +74,7 @@ export class PoseInput {
   /** The smoothed points of the last pose (mirrored, 0-1), for the costume. */
   readonly points: Landmark[] = Array.from({ length: LANDMARK_COUNT }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }))
 
+  private readonly pose = new Seen()
   private firstPose = -1
   private lastPose = 0
   private jumpArmed = true
@@ -104,6 +108,8 @@ export class PoseInput {
 
   /** `timestamp` is the pose frame time in ms. */
   update(person: TrackedPerson, timestamp: number): void {
+    const first = this.pose.mark(timestamp)
+    const queued = this.jumpQueued
     // Moves use the raw points: a jump lasts only a few frames, and smoothing would shave its
     // peak and add lag. The baseline below uses the smoothed points, which hold still better.
     const lm = person.rawLandmarks ?? person.landmarks
@@ -174,6 +180,11 @@ export class PoseInput {
       this.jumpQueued = true
     } else if (!handsUp) {
       this.handsArmed = true
+    }
+    // Hands that went up in a stop are no jump
+    if (first) {
+      this.jumpQueued = queued
+      this.resumed = true
     }
 
     if (drop > DUCK_DROP) this.bowed = true

@@ -127,8 +127,6 @@ export const mode: ModeDefinition = {
         }
       },
 
-      forgetMoves: () => input.reset(),
-
       waits: true,
 
       update(deltaTime, now) {

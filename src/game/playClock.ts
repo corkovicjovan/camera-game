@@ -41,3 +41,25 @@ export class PlayClock {
 }
 
 export const playClock = new PlayClock()
+
+/**
+ * When the camera last saw a player. After a stop nobody is here until a new pose, and that first
+ * pose is only the starting point: its reader takes over where the body is, and no move comes from it.
+ */
+export class Seen {
+  at = -Infinity
+  private stops = -1
+
+  /** A pose at `now`; true for the first one after a stop. */
+  mark(now: number): boolean {
+    const first = this.stops !== playClock.stops
+    this.stops = playClock.stops
+    this.at = now
+    return first
+  }
+
+  /** Seen since the last stop, and less than `ms` ago. */
+  here(now: number, ms: number): boolean {
+    return this.stops === playClock.stops && now - this.at < ms
+  }
+}

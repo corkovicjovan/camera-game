@@ -96,8 +96,6 @@ export const mode: ModeDefinition = {
       // A step in the freeze costs a heart
       quiet: () => state.phase === 'freeze',
 
-      forgetMoves: () => state.forgetMoves(),
-
       update(deltaTime, now) {
         state.update(deltaTime, now)
         sounds.updateDrums(now)

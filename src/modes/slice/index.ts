@@ -34,8 +34,6 @@ export const mode: ModeDefinition = {
         state.setHands(person.landmarks, now)
       },
 
-      forgetMoves: () => state.hideHands(),
-
       update(deltaTime, now) {
         if (!state.update(deltaTime, now)) return null
         const score = state.score

@@ -1,6 +1,7 @@
 import type { GameFrame } from '../types'
 import { LM, MIN_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { atLevel, type Level } from '../../game/level'
+import { Seen } from '../../game/playClock'
 import { LEVELS, type Tuning } from './levels'
 import { Baseline, BodyFrame, doesMove, MOVE_IDS, MOVES, SEATED_MOVE_IDS, type MoveId } from './moves'
 
@@ -54,9 +55,11 @@ export interface Player {
   fromRound: number
   /** The round in which the player lost the last heart, or -1. */
   outRound: number
-  lastSeen: number
+  readonly seen: Seen
   /** Body middle when the move was called (BodyFrame.centerX), for the steps; NaN before the first frame of the move. */
   anchorX: number
+  /** Body middle in the last frame. */
+  x: number
   readonly base: Baseline
   /** Top of the head, in view coordinates (0-1, mirrored like landmarks). */
   readonly head: { x: number; y: number }
@@ -128,7 +131,7 @@ export class SimonState {
   }
 
   present(player: Player, now: number): boolean {
-    return now - player.lastSeen < AWAY_MS
+    return now - player.seen.at < AWAY_MS
   }
 
   /** In the game and judged in the current round. */
@@ -149,36 +152,31 @@ export class SimonState {
       const centerX = (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2
       // Half out of the picture: the points are guesses
       if (centerX < 0 || centerX > 1) return
-      const player = this.players.find((p) => p.slot === slot) ?? this.join(slot, person.id ?? -1, centerX, now)
+      const player = this.players.find((p) => p.slot === slot) ?? this.join(slot, person.id ?? -1, centerX)
       if (player.id !== (person.id ?? -1)) {
         // The player came back with a new tracker number (pose/players found the place again)
         player.id = person.id ?? -1
         player.lastFrame = 0
       }
       const body = this.body.measure(lm, aspect)
+      if (player.seen.mark(now)) {
+        // After a stop: the same step aside at the new place, and a new standing height
+        player.anchorX += body.centerX - player.x
+        if (body.legsStraight) player.base.reset()
+      }
+      player.x = body.centerX
       player.base.update(body, frame.timestamp)
       this.place(player, lm, body.unit)
       if (this.phase === 'move' && player.mark === 'none' && this.playing(player)) this.watch(player, frame.timestamp)
       player.lastFrame = frame.timestamp
-      player.lastSeen = now
     })
   }
 
-  /** The next pose shows how and where each player stands; a hold starts again. */
-  forgetMoves(): void {
-    for (const p of this.players) {
-      p.base.reset()
-      p.anchorX = NaN
-      p.held = 0
-      p.lastFrame = 0
-    }
-  }
-
   /** Somebody in a new player place joins: judged from the next move on. */
-  private join(slot: number, id: number, x: number, now: number): Player {
+  private join(slot: number, id: number, x: number): Player {
     const player: Player = {
       id, slot, lives: LIVES, score: 0, streak: 0, bestStreak: 0, mark: 'none', markAt: 0, held: 0,
-      fromRound: this.phase === 'move' ? this.round + 1 : this.round, outRound: -1, lastSeen: now, anchorX: NaN,
+      fromRound: this.phase === 'move' ? this.round + 1 : this.round, outRound: -1, seen: new Seen(), anchorX: NaN, x: 0,
       base: new Baseline(), head: { x, y: 0.3 }, torso: 0.25, box: { left: x, right: x, top: 0.3, bottom: 0.9 }, lastFrame: 0
     }
     this.players.push(player)
@@ -323,7 +321,7 @@ export class SimonState {
 
   /** Still in the game and seen lately: a player who walked away does not keep the game going. */
   private still(now: number): Player[] {
-    return this.players.filter((p) => p.lives > 0 && now - p.lastSeen < ALIVE_WINDOW_MS)
+    return this.players.filter((p) => p.lives > 0 && now - p.seen.at < ALIVE_WINDOW_MS)
   }
 
   private finished(now: number): boolean {

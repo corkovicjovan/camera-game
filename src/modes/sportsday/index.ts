@@ -79,8 +79,6 @@ export const mode: ModeDefinition = {
         state.setPlayer(frame.players[0], now)
       },
 
-      forgetMoves: () => state.forgetMoves(),
-
       update(deltaTime, now) {
         state.update(deltaTime, now)
         if (!state.finished) return null

@@ -1,4 +1,4 @@
-import { playClock } from '../../game/playClock'
+import { playClock, Seen } from '../../game/playClock'
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoint, type HitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
 import { clamp, segmentDistanceSq } from '../../game/math'
@@ -76,8 +76,8 @@ export interface Ball {
 
 export interface Player {
   score: number
-  seenAt: number
-  /** 1 while the player is in view, eases to 0 while they are gone: the game slows down. */
+  readonly seen: Seen
+  /** For the picture: 1 while the player is in view, eases to 0 while they are gone. */
   presence: number
   /** Left hand, right hand, head. */
   points: HitPoints
@@ -103,7 +103,7 @@ export interface VolleyEvents {
 }
 
 function player(): Player {
-  return { score: 0, seenAt: -Infinity, presence: 1, points: newHitPoints(), centerX: NaN, reach: 0 }
+  return { score: 0, seen: new Seen(), presence: 1, points: newHitPoints(), centerX: NaN, reach: 0 }
 }
 
 function ball(): Ball {
@@ -250,8 +250,18 @@ export class VolleyState {
     this.startServe()
   }
 
+  /** The player number of each side. */
+  get order(): readonly number[] {
+    return this.sides.order
+  }
+
+  /** Who has the serve now: the server, or the kid who plays alone. */
+  get serving(): 0 | 1 {
+    return this.only === -1 ? this.server : this.only
+  }
+
   isPresent(i: 0 | 1, now: number): boolean {
-    return now - this.players[i].seenAt < LOST_MS
+    return this.players[i].seen.here(now, LOST_MS)
   }
 
   /**
@@ -268,7 +278,7 @@ export class VolleyState {
       const person = bySide[i]
       if (!person) continue
       const p = this.players[i]
-      if (aimHitPoints(p.points, person, rect, r, HEAD)) p.seenAt = now
+      if (aimHitPoints(p.points, person, rect, r, HEAD) && p.seen.mark(now)) p.presence = 1
       const lm = person.landmarks
       p.centerX = rect.x + bodyCenter(person) * rect.width
       p.reach = Math.abs(lm[LM.leftShoulder].x - lm[LM.rightShoulder].x) * rect.width * SEATED_REACH
@@ -282,33 +292,28 @@ export class VolleyState {
     for (let i = 0; i < this.count; i++) easeHitPoints(this.players[i].points, dt, this.isPresent(i as 0 | 1, now))
   }
 
-  /** The round stands still: the shell calls who is missing, so no side fades out or asks as well. */
-  forgetMoves(): void {
-    for (const p of this.players) p.presence = 1
-  }
-
   update(deltaTime: number, now: number): void {
     this.trackHands(now)
     const f = deltaTime / FRAME_MS
 
-    // A missing player slows the game down to a stop; the shell asks them to come back
+    // The clock and the ball run only while every kid is here; the shell calls a missing one
     let pace = 1
     for (let i = 0; i < this.count; i++) {
       const p = this.players[i]
       const target = this.isPresent(i as 0 | 1, now) ? 1 : 0
       p.presence += (target - p.presence) * Math.min(1, 0.12 * f)
       if (Math.abs(target - p.presence) < 0.01) p.presence = target
-      pace = Math.min(pace, p.presence)
+      pace = Math.min(pace, target * p.presence)
     }
 
-    const gone = (i: 0 | 1): boolean => !this.solo && now - this.players[i].seenAt >= GONE_MS
+    const gone = (i: 0 | 1): boolean => !this.solo && !this.players[i].seen.here(now, GONE_MS)
     const only = gone(0) === gone(1) ? -1 : gone(0) ? 1 : 0
     if (only !== this.only) {
       this.only = only
       if (!this.matchWon) this.startServe()
     }
     this.clock += deltaTime * pace
-    // Alone, the ball follows the kid who is there
+    // Alone, the ball stays with the kid who is there
     if (only !== -1) pace = this.players[only].presence
     this.time += deltaTime * pace
     const remaining = this.remaining
@@ -362,7 +367,7 @@ export class VolleyState {
     for (const b of this.balls) b.active = false
     const b = this.balls[0]
     // Keep-up: the ball floats over the middle, where the kid stands
-    const server = this.only === -1 ? this.server : this.only
+    const server = this.serving
     const x = this.solo ? this.width * (0.4 + Math.random() * 0.2) : server === 0 ? this.width * 0.25 : this.width * 0.75
     this.launch(b, false, this.withinReach(server, 0.5, x), this.height * 0.32)
     b.hoverUntil = this.time + this.tuning.serveHoverMs
@@ -561,7 +566,7 @@ export class VolleyState {
     b.squash = 1
     b.spinSpeed = clamp(vx / b.r + pt.vx * 0.01, -0.3, 0.3)
     if (this.phase === 'serve') this.phase = 'play'
-    this.hits++
+    if (this.only === -1) this.hits++
     if (this.solo) {
       this.rally++
       this.bestRally = Math.max(this.bestRally, this.rally)

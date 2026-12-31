@@ -1,3 +1,4 @@
+import { Seen } from '../../game/playClock'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 
 /**
@@ -104,6 +105,8 @@ export class PunchInput {
   readonly punches: Punch[] = [{ side: 0, x: 0, y: 0 }, { side: 1, x: 0, y: 0 }]
   private punchCount = 0
   private base = NaN
+  private center = 0
+  private readonly pose = new Seen()
   private lastPoseAt = 0
   private lastStep = 0
   private width = 1
@@ -139,6 +142,12 @@ export class PunchInput {
     const center = (nose.x * aspect + midX) / 2
     const dt = Math.min(now - this.lastPoseAt, 200)
     this.lastPoseAt = now
+    if (this.pose.mark(now)) {
+      // After a stop: the same lean at the new place, and no punch from the old one
+      this.base += center - this.center
+      for (const hand of this.hands) hand.count = 0
+    }
+    this.center = center
     if (Number.isNaN(this.base)) this.base = center
     else if (!this.holdBase) this.base += (center - this.base) * (1 - Math.exp(-dt / BASE_FOLLOW_MS))
     this.lean = (center - this.base) / sw

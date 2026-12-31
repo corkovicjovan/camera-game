@@ -345,7 +345,7 @@ export class RaceRenderer {
     this.drawHud(state, now)
     for (let i = 0; i < this.lanes; i++) {
       const presence = state.runners[i].presence
-      if (state.started && presence < 0.99) this.drawAway(i, presence)
+      if (state.started && !playClock.stopped && presence < 0.99) this.drawAway(i, presence)
     }
     if (state.slowMotion) this.drawPhotoFrame(now)
     this.drawBanners(now)

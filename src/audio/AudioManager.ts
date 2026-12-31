@@ -515,7 +515,10 @@ export class AudioManager {
       const { loopStart, loopEnd } = MUSIC_FILES[playing.track]
       place = Math.max(0, now - playing.from) % (loopEnd - loopStart)
     }
-    const held = { on, place, step: this.musicStep, wait: Math.max(0, this.nextNoteTime - now), tempo: this.tempo }
+    // Notes are planned ahead: go back to the first one that nobody heard yet
+    const eighth = 60 / this.tempo / 2
+    const unheard = Math.max(0, Math.min(this.musicStep, Math.floor((this.nextNoteTime - now) / eighth)))
+    const held = { on, place, step: this.musicStep - unheard, wait: Math.max(0, this.nextNoteTime - unheard * eighth - now), tempo: this.tempo }
     this.stopMusic(true)
     this.held = held
   }

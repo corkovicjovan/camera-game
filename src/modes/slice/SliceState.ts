@@ -1,5 +1,6 @@
 import { atLevel, type Level } from '../../game/level'
 import { particles } from '../../game/access'
+import { Seen } from '../../game/playClock'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { coverRect } from '../../renderer/body'
@@ -183,8 +184,11 @@ export class SliceState {
     return this.overAt > -Infinity
   }
 
+  private readonly pose = new Seen()
+
   /** Takes each hand from a new pose: the index finger tip when seen, else the wrist. */
   setHands(landmarks: readonly Landmark[], now: number): void {
+    if (this.pose.mark(now)) for (const blade of this.blades) this.hideBlade(blade)
     const rect = coverRect(this.width, this.height, this.aspect)
     this.setHand(this.blades[0], landmarks[LM.leftWrist], landmarks[LM.leftIndex], rect.x, rect.y, rect.width, rect.height, now)
     this.setHand(this.blades[1], landmarks[LM.rightWrist], landmarks[LM.rightIndex], rect.x, rect.y, rect.width, rect.height, now)
@@ -212,11 +216,6 @@ export class SliceState {
     blade.ty = ty
     blade.visible = true
     blade.lastPoseAt = now
-  }
-
-  /** The hands are unseen until the next pose. */
-  hideHands(): void {
-    for (const blade of this.blades) this.hideBlade(blade)
   }
 
   private hideBlade(blade: Blade): void {

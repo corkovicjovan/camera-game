@@ -212,19 +212,14 @@ export interface ModeInstance {
    * never.
    */
   quiet?(): boolean
-  /**
-   * The round stood still (a pause, nobody in view) and goes on with the next pose: forget where
-   * the hands and the body were, so that no move is measured across the stop. The points of
-   * game/hitPoints do it by themselves.
-   */
-  forgetMoves?(): void
   /** The game slows down and waits by itself when it sees nobody, so the shell does not stop it. */
   readonly waits?: boolean
   /**
-   * A game of two side by side: while one kid is away, the other one plays on without clock and
-   * score. The shell passes the poses of the kid who is there, and calls only the missing one.
+   * A game of two side by side that goes on with one kid, without clock and score: the player
+   * number of each side (0 Blue, 1 Pink). The shell passes the poses of the kid who is there, and
+   * calls only the missing one.
    */
-  readonly playsOn?: boolean
+  playsOn?(): readonly number[]
 }
 
 /**

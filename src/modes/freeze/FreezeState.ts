@@ -1,6 +1,7 @@
 import type { GameFrame } from '../types'
 import { LM, MIN_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { atLevel, type Level } from '../../game/level'
+import { Seen } from '../../game/playClock'
 import { LEVELS, type Tuning } from './levels'
 
 /** Hearts per player; moving during a freeze costs one (not at Little, see levels.ts). */
@@ -67,7 +68,7 @@ export interface Player {
   lazyMs: number
   /** Dancing time not yet turned into points. */
   danceMs: number
-  lastSeen: number
+  readonly seen: Seen
   /** Top of the head, in view coordinates (0-1, mirrored like landmarks). */
   readonly head: { x: number; y: number }
   /** Middle of the upper body, in view coordinates: where "MOVED!" stamps down. */
@@ -129,11 +130,11 @@ export class FreezeState {
 
   /** In view and still in the game. */
   active(player: Player, now: number): boolean {
-    return player.lives > 0 && now - player.lastSeen < AWAY_MS
+    return player.lives > 0 && now - player.seen.at < AWAY_MS
   }
 
   present(player: Player, now: number): boolean {
-    return now - player.lastSeen < AWAY_MS
+    return now - player.seen.at < AWAY_MS
   }
 
   onPose(frame: GameFrame, now: number, aspect: number): void {
@@ -144,33 +145,26 @@ export class FreezeState {
       // Half out of the picture: the points are guesses
       if (centerX < 0 || centerX > 1) return
       const id = person.id ?? -1
-      const player = this.players.find((p) => p.slot === slot) ?? this.join(slot, id, centerX, now)
+      const player = this.players.find((p) => p.slot === slot) ?? this.join(slot, id, centerX)
       if (!player) return
       if (player.id !== id) {
         // The player came back with a new tracker number: no speed across the gap
         player.id = id
         player.prevAt = 0
       }
+      // No speed across a stop either
+      if (player.seen.mark(now)) player.prevAt = player.motion = 0
       this.measure(player, lm, frame.timestamp, aspect)
-      player.lastSeen = now
     })
   }
 
-  /** No speed from the last pose to the next one. */
-  forgetMoves(): void {
-    for (const p of this.players) {
-      p.prevAt = 0
-      p.motion = 0
-    }
-  }
-
   /** Somebody in a new player place joins the game. */
-  private join(slot: number, id: number, x: number, now: number): Player | null {
+  private join(slot: number, id: number, x: number): Player | null {
     // Joining in the middle of a freeze would be judged without warning: wait for the music
     if (this.phase === 'freeze') return null
     const player: Player = {
       id, slot, lives: LIVES, score: 0, held: 0, motion: 0, wobble: 0, caught: false, caughtAt: 0,
-      lazyMs: 0, danceMs: 0, lastSeen: now, head: { x, y: 0.3 }, chest: { x, y: 0.5 }, torso: 0.25,
+      lazyMs: 0, danceMs: 0, seen: new Seen(), head: { x, y: 0.3 }, chest: { x, y: 0.5 }, torso: 0.25,
       box: { left: x, right: x, top: 0.3, bottom: 0.9 },
       prev: new Float32Array(POINTS.length * 2), prevSeen: new Uint8Array(POINTS.length), prevAt: 0
     }
@@ -360,6 +354,6 @@ export class FreezeState {
   private finished(now: number): boolean {
     if (this.round >= ROUNDS) return true
     // Everyone still around is out of hearts. A player who walked away does not keep the game going.
-    return this.players.length > 0 && !this.players.some((p) => p.lives > 0 && now - p.lastSeen < ALIVE_WINDOW_MS)
+    return this.players.length > 0 && !this.players.some((p) => p.lives > 0 && now - p.seen.at < ALIVE_WINDOW_MS)
   }
 }

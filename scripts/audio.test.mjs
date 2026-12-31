@@ -93,15 +93,15 @@ test('a loop goes on from the place where the pause stopped it', async () => {
 
 test('the music made in code goes on with its next note, on the beat', async () => {
   const audio = await playing(null)
-  const before = output.notes.length
-  const step = audio.musicStep
-  const wait = audio.nextNoteTime - output.currentTime
+  const { notes } = output
+  const first = notes[0]
   audio.pauseMusic()
   output.currentTime += 30
   audio.resumeMusic()
   assert.equal(audio.musicTempo, 112)
-  assert.ok(audio.musicStep >= step && audio.musicStep <= step + 1)
-  assert.ok(output.notes.length === before || output.notes.at(-1) >= output.currentTime + wait - 1e-9)
+  // The first note was planned but not heard: it comes after the pause, as long after "Go!" as it was away
+  assert.ok(Math.abs(notes.at(-1) - (first + 30)) < 1e-9 || notes.some((at) => Math.abs(at - (first + 30)) < 1e-9), notes.join())
+  assert.ok(audio.musicStep >= 1 && audio.musicStep <= 2)
 })
 
 test('music that did not play stays off after a pause, and stopped music does not come back', async () => {

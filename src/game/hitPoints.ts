@@ -139,6 +139,11 @@ export class Sides {
   /** Decide from where the kids stand at the next frame with both in view. */
   private fresh = true
 
+  /** The player number of each side. */
+  get order(): readonly number[] {
+    return this.swapped ? [1, 0] : [0, 1]
+  }
+
   /** A new round: left = Blue again. */
   reset(): void {
     this.fresh = true
@@ -166,7 +171,11 @@ export class Sides {
     const margin = width * CROSS_MARGIN
     for (let side = 0; side < 2; side++) {
       const person = out[side]
-      if (!person) continue
+      if (!person) {
+        // Nobody swaps with a kid who is away
+        this.crossedSince[side] = NaN
+        continue
+      }
       const x = rect.x + bodyCenter(person) * rect.width
       const crossed = side === 0 ? x > half + margin : x < half - margin
       if (!crossed) this.crossedSince[side] = NaN
