@@ -1,4 +1,5 @@
 import { LM, MIN_VISIBILITY, type Landmark } from '../pose/PoseDetector'
+import { LOST_MS } from './types'
 
 /*
  * Running on the spot and jumping, for one player, read from the pose: the knee lifts (or arm
@@ -107,6 +108,8 @@ export class RunInput {
     const torso = hip - shoulder
     if (torso < 0.03) return
     const dt = this.poseAt > 0 ? Math.min(MAX_POSE_GAP_MS, Math.max(0, now - this.poseAt)) : 0
+    // Back after a walk: a new standing pose
+    if (now - this.poseAt >= LOST_MS) this.calibrated = false
     this.poseAt = now
     this.centerX = (ls.x + rs.x + lh.x + rh.x) / 4
 

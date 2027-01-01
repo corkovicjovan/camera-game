@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { GameFrame } from '../types'
 import { atLevel, type Level } from '../../game/level'
 import { angleDiff } from '../../game/math'
@@ -197,7 +198,7 @@ export class ShapeWallState {
   seated = false
 
   private tolerance: Tolerance[] = BASE_TOLERANCE.map((t) => ({ ...t }))
-  private lastTrack = performance.now()
+  private lastTrack = playClock.now()
 
   constructor(private readonly events: ShapeWallEvents) {}
 

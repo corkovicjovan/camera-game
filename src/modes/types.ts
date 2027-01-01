@@ -212,6 +212,14 @@ export interface ModeInstance {
    * never.
    */
   quiet?(): boolean
+  /** The game slows down and waits by itself when it sees nobody, so the shell does not stop it. */
+  readonly waits?: boolean
+  /**
+   * A game of two side by side that goes on with one kid, without clock and score: the player
+   * number of each side (0 Blue, 1 Pink). The shell passes the poses of the kid who is there, and
+   * calls only the missing one.
+   */
+  playsOn?(): readonly number[]
 }
 
 /**

@@ -102,7 +102,7 @@ test('Beach Volley: untouched serves alternate without a point; keep-up stays so
     game.resize(1280, 720)
     game.reset(1)
     for (let t = 16; t < 15000 && serves.length < 3; t += 16) {
-      for (const player of game.players) player.seenAt = t
+      for (const player of game.players) player.seen.mark(t)
       game.update(16, t)
     }
     assert.deepEqual(serves, solo ? [0, 0, 0] : [0, 1, 0])

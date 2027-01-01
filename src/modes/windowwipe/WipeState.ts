@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { aimBodyPoints, BP, newBodyPoints, type BodyPoints } from '../../game/bodyPoints'
 import { easeHitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
@@ -82,7 +83,7 @@ export class WipeState {
   /** The clean share at the last real gain, and the wipe time then. */
   private gainShare = 0
   private gainAt = 0
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
 

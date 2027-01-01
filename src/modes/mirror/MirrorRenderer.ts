@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { LM } from '../../pose/PoseDetector'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { drawGroundedPlayer } from '../../renderer/grounded'
@@ -201,7 +202,7 @@ export class MirrorRenderer {
   }
 
   flash(): void {
-    this.flashStart = performance.now()
+    this.flashStart = playClock.now()
   }
 
   /** Confetti from the middle of one side. */
@@ -238,7 +239,7 @@ export class MirrorRenderer {
     p.toY = 54
     p.text = text
     p.color = color
-    p.start = performance.now()
+    p.start = playClock.now()
   }
 
   clearEffects(): void {

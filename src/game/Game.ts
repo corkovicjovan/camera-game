@@ -4,6 +4,7 @@ import { Voice } from '../audio/Voice'
 import { CameraError } from '../camera/CameraManager'
 import { loadMode, MODES } from '../modes'
 import type { GameFrame, ModeInfo, ModeInstance, RoundResult } from '../modes/types'
+import { HAND } from '../pose/HandDetector'
 import { LM, type PoseFrame, type TrackedPerson } from '../pose/PoseDetector'
 import { PlayerSlots } from '../pose/players'
 import { artUrl, cardArtUrl, preloadArt, SMALL_CARDS, whenIdle } from './art'
@@ -48,15 +49,17 @@ import { APP_TOUR } from './appTour'
 import { firstVisit, type Tour } from './tour'
 import { openTour } from './TourView'
 import { loadTutorial } from './tutorials'
-import type { GamePhase } from './types'
+import { playClock } from './playClock'
+import { LOST_MS, type GamePhase } from './types'
 import { formatNumber, lang, onLangChange, playerName, t, type ShellKey } from '../i18n'
 import { modeDescription, modeFindHint, modePoster, modeTitle } from '../i18n/modes'
 import type { TutorialKey } from '../i18n/tutorials'
 import { forgetOnLeave, toyBox } from './toyBox'
 
 /** Before play: wait until the camera sees the players, calibrate them if the game reads
- *  body sizes, then count down 3-2-1. `paused`: the pause panel shows. */
-type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'paused' | 'over'
+ *  body sizes, then count down 3-2-1. `away`: nobody is in view, and the round stands still;
+ *  `ready`: the short cue before it goes on. `paused`: the pause panel shows. */
+type Stage = 'find' | 'calibrate' | 'countdown' | 'play' | 'away' | 'ready' | 'paused' | 'over'
 
 /**
  * Which buttons the bottom bar shows: `menu` Settings on a solid bar; `play` the quick
@@ -69,8 +72,10 @@ type BarScreen = 'menu' | 'play' | 'plain' | 'find' | 'none'
 
 const COUNT_MS = 800
 const GO_MS = 700
-/** Show the "come back" hint after the players have been out of view this long. */
-const LOST_MS = 1500
+/** "Ready..." shows this long before a round goes on that stood still because a kid was away. */
+const READY_MS = 1000
+/** Nobody in view for this long before a round starts or goes on: no "Go!". */
+const GONE_MS = 500
 /** The voice repeats the "find the players" and "come back" hints this often while they apply. */
 const FIND_REPEAT_MS = 12000
 const LOST_REPEAT_MS = 8000
@@ -290,6 +295,15 @@ export class Game {
   private stillRevision = -1
   /** The stage that the round was in when it stood still: Back saves the score only from play. */
   private pausedStage: Stage = 'play'
+  /** The first "Go!" of the round was said: from now on playClock stands still outside of play. */
+  private begun = false
+  /** When the camera last saw any player (or hand) of the round, and each player. */
+  private anyoneAt = 0
+  private readonly seenAt: number[] = []
+  /** When `away` or `ready` began. */
+  private stageAt = 0
+  /** The side of the missing kid that the shell calls, else -1: when they are back, the round goes on with "Ready, go!". */
+  private called = -1
   private setup: RoomSetup | null = null
   private wizard: CalibrationWizard | null = null
   /**
@@ -1367,8 +1381,8 @@ export class Game {
     this.overlay.classList.add('hidden')
     this.setBar('find')
 
+    this.newRound()
     game.reset()
-    this.hintTimer.newRound()
     this.startWait.reset()
     this.needCalibration = (this.mode.calibration?.length ?? 0) > 0
     this.vision.framing.unlock(this.zoomLimit)
@@ -1475,12 +1489,14 @@ export class Game {
     const players = this.slots.update(frame.people, now)
     const seen = handsOnly ? (frame.hands?.length ?? 0) > 0 : this.playersInView(players)
     if (seen) this.lastPoseAt = now
+    if (handsOnly ? seen : this.slots.filled > 0) this.anyoneAt = now
+    players.forEach((person, i) => { if (person) this.seenAt[i] = now })
     this.part = this.mode.customView ? WHOLE_VIEW : screenPart(this.vision.aspect, this.view.width / this.view.height)
     const { framing } = this.vision
     // Auto fit frames the players only, not a bystander, for the part the screen shows
     framing.observe(players, now, this.part)
     // A 1-player game draws only its player during a round; before it, everyone shows
-    const round = this.stage === 'calibrate' || this.stage === 'countdown' || this.stage === 'play'
+    const round = this.stage === 'calibrate' || this.inRound
     this.vision.showOnly = round && !handsOnly && (this.mode.maxPeople ?? this.mode.players) === 1 ? players[0]?.id ?? -1 : null
     // Never during the countdown or "Go!"; "come back" (nobody seen) goes first
     const hint = this.stage === 'play' && seen && !handsOnly && now - this.playStart >= GO_MS
@@ -1503,7 +1519,7 @@ export class Game {
       }
       const free = !this.introPending && !this.tutorialOpen
       const frames = framing.settled && !this.look?.waiting(now)
-      if (handsOnly ? !seen || !free
+      if (handsOnly ? !this.handsReady(frame) || !free
         : !this.startWait.update({ found: kidsFound(players, this.mode.players), players: this.mode.players, places: this.places, free, settled: frames }, now)) return
       if (this.needCalibration) this.startCalibration()
       else this.startCountdown(now)
@@ -1513,8 +1529,46 @@ export class Game {
       this.wizard?.update(players, this.vision.aspect, now)
       return
     }
+    if (this.anyoneAt === now) this.kidsHere(now)
+    // The pictures of the kids need the player numbers, also while the round stands still
+    const gameFrame = Object.assign(frame, { players }) satisfies GameFrame
+    // The round stands still: the game gets the pose with which it goes on
+    if (playClock.stopped) return
     // A hands game also hears when all hands are gone, so its puppets can leave
-    if (seen || handsOnly) this.game.onPose(Object.assign(frame, { players }) satisfies GameFrame, now)
+    if (seen || handsOnly || (this.game.playsOn && this.slots.filled > 0)) {
+      frame.timestamp = playClock.now(frame.timestamp)
+      this.game.onPose(gameFrame, playClock.now(now))
+    }
+  }
+
+  /** A hands-only game starts with a hand; for two players, with one on each half of the view. A hand that the model only remembers has the score 0. */
+  private handsReady({ hands = [] }: PoseFrame): boolean {
+    const halves = new Set(hands.filter((hand) => hand.score > 0).map((hand) => hand.landmarks[HAND.middleKnuckle].x < 0.5))
+    return halves.size >= this.mode.players
+  }
+
+  /** In a game that goes on with one kid: the side (0 Blue, 1 Pink) of a player who is out of view for more than `ms`, else -1. */
+  private absent(now: number, ms: number): number {
+    const needed = this.game?.activePlayers?.()
+    return this.game?.playsOn?.().findIndex((i) => (needed?.includes(i) ?? true) && now - (this.seenAt[i] ?? -Infinity) > ms) ?? -1
+  }
+
+  /** A pose with a kid in it: a round that waits for the kids starts, or goes on, only here. */
+  private kidsHere(now: number): void {
+    const { stage } = this
+    const blink = this.absent(now, 0)
+    const away = this.absent(now, GONE_MS)
+    if (blink >= 0 && away < 0) return
+    if (stage === 'play') {
+      if (this.called >= 0 && away < 0) this.stand('ready', now)
+    } else if (stage === 'away' && !this.begun) {
+      this.startCountdown(now)
+    } else if (stage === 'away' && away < 0) {
+      this.stand('ready', now)
+    } else if (stage === 'away' || (stage === 'ready' && (away >= 0 || now - this.stageAt >= READY_MS)) ||
+      (stage === 'countdown' && now - this.countdownStart >= 3 * COUNT_MS)) {
+      this.startPlay(now, away)
+    }
   }
 
   /**
@@ -1522,7 +1576,7 @@ export class Game {
    * players (turn-based games), else at least `players` of them.
    */
   private playersInView(players: readonly (TrackedPerson | null)[]): boolean {
-    const active = this.stage === 'countdown' || this.stage === 'play' ? this.game?.activePlayers?.() : undefined
+    const active = this.inRound ? this.game?.activePlayers?.() : undefined
     if (active) return active.every((i) => players[i])
     return this.slots.filled >= this.mode.players
   }
@@ -1532,6 +1586,18 @@ export class Game {
     if (this.mode.players < 2) return -1
     const active = this.game?.activePlayers?.()
     return active?.find((i) => !this.slots.players[i]) ?? -1
+  }
+
+  private newRound(): void {
+    playClock.reset()
+    this.begun = false
+    this.called = -1
+    this.hintTimer.newRound()
+  }
+
+  /** The round runs or stands still, and is not over: a pause and Back are for the round. */
+  private get inRound(): boolean {
+    return this.stage === 'play' || this.stage === 'countdown' || this.stage === 'away' || this.stage === 'ready'
   }
 
   /** How many players the game takes at once. */
@@ -1590,8 +1656,44 @@ export class Game {
     this.showModeTargets(false)
     this.slots.lock()
     this.vision.framing.lock()
-    this.countdownStart = now
+    this.countdownStart = this.anyoneAt = now
     this.lastCount = 0
+  }
+
+  /** Nobody in view, or a kid is back: the round stands still, `away` or `ready`. */
+  private stand(stage: 'away' | 'ready', now: number): void {
+    this.stage = stage
+    this.stageAt = now
+    this.hintTimer.reset()
+    this.edge = null
+    this.called = -1
+    if (this.begun) this.stopPlay()
+    if (stage === 'ready') this.audio.playCountdown(false)
+  }
+
+  /** The time of the round and its music stop; startPlay goes on from the same place. */
+  private stopPlay(): void {
+    if (playClock.stopped) return
+    playClock.stop()
+    this.audio.pauseMusic()
+  }
+
+  /** "Go!": the round starts, or goes on from where it stood still. With a kid `away` (a side, else -1), the other one plays on without it. */
+  private startPlay(now: number, away: number): void {
+    this.stage = 'play'
+    this.playStart = now
+    this.called = away
+    if (away < 0) {
+      this.audio.playCountdown(true)
+      void this.voice.say(COUNT_WORDS[0], { interrupt: true })
+    }
+    if (this.begun) {
+      playClock.go()
+      this.audio.resumeMusic()
+    } else {
+      this.begun = true
+      this.audio.startMusic()
+    }
   }
 
   private updateStage(now: number): void {
@@ -1606,16 +1708,19 @@ export class Game {
       }
       return
     }
-    if (this.stage !== 'countdown') return
-    const count = 3 - Math.floor((now - this.countdownStart) / COUNT_MS)
-    if (count <= 0) {
-      this.stage = 'play'
-      this.playStart = now
-      this.audio.playCountdown(true)
-      void this.voice.say(COUNT_WORDS[0], { interrupt: true })
-      this.audio.startMusic()
+    const gone = now - this.anyoneAt
+    if (this.stage === 'play') {
+      if (gone > LOST_MS && !this.game?.waits) this.stand('away', now)
+      else if (this.called < 0) this.called = this.absent(now, LOST_MS)
       return
     }
+    if (this.stage !== 'countdown' && this.stage !== 'ready') return
+    if (gone >= GONE_MS) {
+      this.stand('away', now)
+      return
+    }
+    if (this.stage === 'ready') return
+    const count = Math.max(1, 3 - Math.floor((now - this.countdownStart) / COUNT_MS))
     if (count !== this.lastCount) {
       this.lastCount = count
       this.audio.playCountdown(false)
@@ -1656,11 +1761,16 @@ export class Game {
     } else if (this.stage === 'countdown') {
       text = String(this.lastCount)
       big = true
-    } else if (this.stage === 'play' && now - this.playStart < GO_MS) {
+    } else if (this.stage === 'play' && this.called < 0 && now - this.playStart < GO_MS) {
       text = t('play.go')
       big = true
-    } else if (this.stage === 'play' && now - this.lastPoseAt > LOST_MS) {
-      const waiting = this.waitingFor()
+    } else if (this.stage === 'ready') {
+      text = t('play.ready')
+    } else if (this.stage === 'play' && this.called >= 0) {
+      text = t('play.comeBackOne', { name: `${PLAYER_SYMBOLS[this.called]} ${playerName(this.called)}` })
+      void this.voice.say(this.called === 0 ? 'Where is Blue?' : 'Where is Pink?', { repeatAfter: LOST_REPEAT_MS })
+    } else if (this.stage === 'away' || (this.stage === 'play' && now - this.lastPoseAt > LOST_MS)) {
+      const waiting = this.stage === 'away' ? -1 : this.waitingFor()
       const comeBack = this.mode.needs === 'hands' ? 'Come back! Hold up your hands'
         : this.mode.players === 2 ? 'Come back! The camera can’t see you both' : 'Come back! The camera can’t see you'
       const comeBackText = this.mode.needs === 'hands' ? t('play.comeBackHands')
@@ -1703,8 +1813,10 @@ export class Game {
     this.lastFrameTime = now
 
     this.updateStage(now)
+    // The time of the round, for the game
+    const time = playClock.now(now)
     if (this.stage === 'play') {
-      const result = this.game.update(deltaTime, now)
+      const result = this.game.update(deltaTime, time)
       if (result) this.endRound(result)
       // A freeze that starts now, after the last pose: no hint on this frame, and no voice line
       if (this.edge && this.game.quiet?.()) this.edge = this.hintTimer.hide()
@@ -1717,12 +1829,12 @@ export class Game {
       // Behind the pause panel nothing moves: the picture stays (see stillDrawn)
       const revision = this.vision.layers.revision
       if (!this.stillDrawn || revision !== this.stillRevision) {
-        this.game.render(now, this.showDebug)
+        this.game.render(time, this.showDebug)
         this.stillDrawn = true
         this.stillRevision = revision
       }
     } else {
-      this.game.render(now, this.showDebug)
+      this.game.render(time, this.showDebug)
       if (this.stage === 'find' && this.mode.needs !== 'hands') this.drawFindGuide()
       if ((this.stage === 'countdown' || this.stage === 'play') && this.mode.needs !== 'hands' && !this.mode.customView) {
         drawEdgeMarkers(getGameContext(this.canvas), this.view.width, this.view.height, this.part, this.slots.players, hintBody(this.mode.feet ? this.mode.body : 'arms', settings.get().seated))
@@ -1782,13 +1894,13 @@ export class Game {
    * round runs (before the countdown, game over).
    */
   private freeze(): boolean {
-    if (this.phase !== 'PLAYING' || (this.stage !== 'play' && this.stage !== 'countdown')) return false
+    if (this.phase !== 'PLAYING' || !this.inRound) return false
     this.pausedStage = this.stage
     this.stage = 'paused'
     // The pause panel needs only the hand cursor: no silhouettes, faces or things meanwhile
     this.vision.hold(true)
     this.stillDrawn = false
-    this.audio.stopMusic(true)
+    if (this.begun) this.stopPlay()
     void this.voice.say(SAY_PAUSED, { interrupt: true })
     this.backButton.toggleAttribute('data-dwell', true)
     return true
@@ -1999,8 +2111,8 @@ export class Game {
     this.overlay.classList.add('hidden')
     // The win music stops; the game music starts again at "Go!"
     this.audio.stopMusic()
+    this.newRound()
     this.game?.reset()
-    this.hintTimer.newRound()
     // The players are already in view, so go straight to the countdown
     this.startCountdown(performance.now())
   }
@@ -2012,7 +2124,7 @@ export class Game {
   private stopGame(): void {
     let daily = false
     const stage = this.stage === 'paused' ? this.pausedStage : this.stage
-    if (this.phase === 'PLAYING' && stage === 'play' && this.game?.quitScore) {
+    if (this.phase === 'PLAYING' && this.begun && stage !== 'over' && this.game?.quitScore) {
       // A game without an end gives its stars from the score at Back
       const score = this.game.quitScore()
       const key = this.bestKey(this.mode)
@@ -2094,6 +2206,7 @@ export class Game {
       this.animationId = null
     }
     this.vision.pause()
+    if (this.begun && this.inRound) this.stopPlay()
     this.audio.setSuspended(true)
     this.voice.stop()
   }
@@ -2105,10 +2218,7 @@ export class Game {
     this.vision.resume()
     this.audio.setSuspended(false)
     // After a call or another app the kid needs a moment: count 3-2-1 again before play goes on
-    if (this.stage === 'play' || this.stage === 'countdown') {
-      this.audio.stopMusic(true)
-      this.startCountdown(performance.now())
-    }
+    if (this.inRound) this.startCountdown(performance.now())
     // Fresh timestamp so the first frame after the pause has a normal step
     this.lastFrameTime = performance.now()
     this.stillDrawn = false

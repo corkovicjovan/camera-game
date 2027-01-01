@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { LANDMARK_COUNT, LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { L_FORE, L_UPPER, PART_COUNT, PoseAngles, R_FORE, R_UPPER } from '../../pose/poseMatch'
 import { coverRect } from '../../renderer/body'
@@ -143,7 +144,7 @@ export class MirrorState {
   private greatFor = 0
   private lastBeat = -1
   private matchedOnce = false
-  private lastDraw = performance.now()
+  private lastDraw = playClock.now()
 
   /** `solo`: Copy the Coach. The coach is the leader (1) every turn, Blue (0) copies. */
   constructor(private readonly events: MirrorEvents, readonly solo = false) {

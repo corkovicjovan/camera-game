@@ -1,5 +1,6 @@
 import { atLevel, type Level } from '../../game/level'
-import { FRAME_MS } from '../../game/types'
+import { Seen } from '../../game/playClock'
+import { FRAME_MS, LOST_MS as GONE_MS } from '../../game/types'
 import { LM, MIN_VISIBILITY, type Landmark, type TrackedPerson } from '../../pose/PoseDetector'
 import type { Ghost } from './ghost'
 import { LEVELS, type Tuning } from './levels'
@@ -80,7 +81,7 @@ export interface Runner {
   /** Body center in the camera frame: target from the pose and the eased value for drawing. */
   centerX: number
   drawX: number
-  seenAt: number
+  readonly seen: Seen
   /** frame.timestamp of the last pose, for time-based rates. */
   poseAt: number
   presence: number
@@ -124,7 +125,7 @@ export interface RaceEvents {
 function runner(): Runner {
   return {
     calibrated: false, baseShoulder: 0.35, baseHip: 0.6, baseTorso: 0.25, baseFoot: 0.95,
-    baseKnee: [NaN, NaN], centerX: 0.5, drawX: 0.5, seenAt: -Infinity, poseAt: 0, presence: 1,
+    baseKnee: [NaN, NaN], centerX: 0.5, drawX: 0.5, seen: new Seen(), poseAt: 0, presence: 1,
     kneeUp: [false, false], armUp: [false, false], lastSide: -1, lastStepAt: -Infinity,
     lastKneeStepAt: -Infinity, steps: [0, 0, 0, 0, 0], stepCount: 0, cadence: 0, legsSeen: false,
     jumpUp: false, jumpWanted: false,
@@ -222,7 +223,7 @@ export class RaceState {
   }
 
   isPresent(i: number, now: number): boolean {
-    return now - this.runners[i].seenAt < LOST_MS
+    return this.runners[i].seen.here(now, LOST_MS)
   }
 
   /** 0-1 height of the racer's jump. */
@@ -258,7 +259,12 @@ export class RaceState {
     const hip = (lh.y + rh.y) / 2
     const torso = hip - shoulder
     if (torso < 0.03) return
-    r.seenAt = now
+    // The first pose after a stop, as before the race: no step and no jump comes from it
+    const first = r.seen.mark(now)
+    if (first) r.presence = 1
+    const started = this.started && !first
+    // Back after a walk: a new standing pose
+    if (now - r.poseAt >= GONE_MS) r.calibrated = false
     const dt = r.poseAt > 0 ? Math.min(MAX_POSE_GAP_MS, Math.max(0, now - r.poseAt)) : 0
     r.poseAt = now
     r.centerX = (ls.x + rs.x + lh.x + rh.x) / 4
@@ -267,7 +273,7 @@ export class RaceState {
     const la = lm[LM.leftAnkle], ra = lm[LM.rightAnkle]
     const foot = visible(la) && visible(ra) ? Math.max(la.y, ra.y) + 0.02 : hip + torso * 1.8
 
-    if (!this.started || !r.calibrated) {
+    if (!started || !r.calibrated) {
       // Standing pose: average it while the kids wait for "Go"
       const k = r.calibrated ? 1 - Math.exp(-dt / CALIBRATE_MS) : 1
       if (!r.calibrated) r.drawX = r.centerX
@@ -296,11 +302,11 @@ export class RaceState {
     }
     if (!r.jumpUp && up) {
       r.jumpUp = true
-      if (this.started) r.jumpWanted = true
+      if (started) r.jumpWanted = true
     } else if (r.jumpUp && down) {
       r.jumpUp = false
     }
-    if (this.started && Math.abs(rise) < JUMP_REARM) {
+    if (started && Math.abs(rise) < JUMP_REARM) {
       const follow = 1 - Math.exp(-dt / BASE_FOLLOW_MS)
       r.baseShoulder += (shoulder - r.baseShoulder) * follow
       r.baseHip += (hip - r.baseHip) * follow
@@ -321,9 +327,9 @@ export class RaceState {
       const lift = r.baseKnee[leg] - drop
       if (!r.kneeUp[leg] && lift > KNEE_UP) {
         r.kneeUp[leg] = true
-        if (this.countStep(r, leg, now)) {
+        if (this.countStep(r, leg, now, started)) {
           r.lastKneeStepAt = now
-          if (this.started) this.events.step(i, true)
+          if (started) this.events.step(i, true)
         }
       } else if (r.kneeUp[leg] && lift < KNEE_DOWN) {
         r.kneeUp[leg] = false
@@ -339,7 +345,7 @@ export class RaceState {
       const below = (wrist.y - (arm === 0 ? ls.y : rs.y)) / torso
       if (!r.armUp[arm] && below < ARM_UP) {
         r.armUp[arm] = true
-        if ((this.seated || now - r.lastKneeStepAt > ARM_FALLBACK_MS) && this.countStep(r, 2 + arm, now) && this.started) {
+        if ((this.seated || now - r.lastKneeStepAt > ARM_FALLBACK_MS) && this.countStep(r, 2 + arm, now, started) && started) {
           this.events.step(i, false)
         }
       } else if (r.armUp[arm] && below > ARM_DOWN) {
@@ -349,12 +355,12 @@ export class RaceState {
   }
 
   /** Counts a step on side 0-1 (legs) or 2-3 (arms) unless it came too soon. */
-  private countStep(r: Runner, side: number, now: number): boolean {
+  private countStep(r: Runner, side: number, now: number, started: boolean): boolean {
     if (now - r.lastStepAt < STEP_GAP_MS) return false
     if (side === r.lastSide && now - r.lastStepAt < SAME_SIDE_MS) return false
     r.lastSide = side
     r.lastStepAt = now
-    if (!this.started) return true
+    if (!started) return true
     r.steps[r.stepCount % r.steps.length] = now
     r.stepCount++
     return true
@@ -392,6 +398,16 @@ export class RaceState {
       r.presence += (target - r.presence) * Math.min(1, 0.12 * f)
       if (Math.abs(target - r.presence) < 0.01) r.presence = target
       pace = Math.min(pace, r.presence)
+    }
+
+    // While a kid is away, nobody runs: no meters, steps or jumps are kept, and both start from rest
+    const away = this.doneAt === 0 && this.runners.some((r, i) => i < this.count && Number.isNaN(r.finishTime) && !this.isPresent(i, now))
+    if (away) {
+      pace = 0
+      for (const r of this.runners) {
+        r.speed = r.stepCount = r.air = r.airDur = 0
+        r.jumpWanted = false
+      }
     }
 
     if (!this.solo) this.updateSlowMotion(now)

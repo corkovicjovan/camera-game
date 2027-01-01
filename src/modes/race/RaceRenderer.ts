@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { BodyLayers } from '../../renderer/body'
 import { playerLayers } from '../../renderer/playerLayers'
 import { contactShadow } from '../../renderer/grounded'
@@ -248,16 +249,16 @@ export class RaceRenderer {
     const b = this.banners[slot]
     b.text = text
     b.color = color
-    b.start = performance.now()
+    b.start = playClock.now()
     b.duration = duration
   }
 
   flash(): void {
-    this.flashAt = performance.now()
+    this.flashAt = playClock.now()
   }
 
   cheer(duration: number): void {
-    this.cheerUntil = performance.now() + duration
+    this.cheerUntil = playClock.now() + duration
   }
 
   dust(lane: number, speed: number): void {
@@ -344,7 +345,7 @@ export class RaceRenderer {
     this.drawHud(state, now)
     for (let i = 0; i < this.lanes; i++) {
       const presence = state.runners[i].presence
-      if (state.started && presence < 0.99) this.drawAway(i, presence)
+      if (state.started && !playClock.stopped && presence < 0.99) this.drawAway(i, presence)
     }
     if (state.slowMotion) this.drawPhotoFrame(now)
     this.drawBanners(now)
@@ -436,8 +437,8 @@ export class RaceRenderer {
 
     // Finish tag over the racer
     if (r.place > 0) this.drawPlace(state, i, now)
-    else if (state.started && r.cadence === 0 && r.presence > 0.9) {
-      // Standing still: tell them how to run
+    else if (state.started && !playClock.stopped && r.cadence === 0 && state.runners.every((kid) => kid.presence > 0.9)) {
+      // Standing still while both can run: tell them how
       const pulse = 1 + Math.sin(now / 160) * 0.06
       const cx = this.width * 0.62
       ctx.save()

@@ -1,5 +1,6 @@
 import { atLevel, type Level } from '../../game/level'
 import { clamp } from '../../game/math'
+import { Seen } from '../../game/playClock'
 import { torsoLength, type BodyProfile } from '../../pose/calibration'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { LEVELS, type Tuning } from './levels'
@@ -33,6 +34,7 @@ const AIM_LEAN = 0.4
 export interface Player {
   rolls: number[]
   seen: boolean
+  readonly pose: Seen
   centerX: number     // body middle (seated: shoulder middle), camera frame 0-1
   homeX: number       // where the player stands normally; aim is the step away from it
   gutterBefore: boolean
@@ -79,7 +81,7 @@ export class BowlingGame {
   constructor(private readonly events: GameEvents, count: 1 | 2) {
     this.lane = new Lane(events)
     this.players = Array.from({ length: count }, () => ({
-      rolls: [], seen: false, centerX: 0.5, homeX: 0.5, gutterBefore: false, landmarks: null, body: null
+      rolls: [], seen: false, pose: new Seen(), centerX: 0.5, homeX: 0.5, gutterBefore: false, landmarks: null, body: null
     }))
   }
 
@@ -130,11 +132,14 @@ export class BowlingGame {
       }
       p.landmarks = person.landmarks
       const lm = person.landmarks
+      const from = p.centerX
       p.centerX = this.seated ? (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2 : person.bounds.rawCenterX
       if (!p.seen) {
         p.seen = true
         p.homeX = p.centerX
       }
+      // After a stop: the same step aside at the new place
+      if (p.pose.mark(now)) p.homeX += p.centerX - from
       // The active player's spot holds still while aiming, so a step moves the ball
       const aiming = i === this.active && this.phase === 'aim'
       if (!aiming) p.homeX += (p.centerX - p.homeX) * Math.min(1, dt * HOME_RATE)

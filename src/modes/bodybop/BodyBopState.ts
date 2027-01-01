@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { aimBodyPoints, newBodyPoints, POINT_PARTS, type BodyPart, type BodyPoints } from '../../game/bodyPoints'
 import { easeHitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
@@ -104,7 +105,7 @@ export class BodyBopState {
   private nextWaveAt = 0
   private waves = 0
   private lastSecond = 0
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
   /**

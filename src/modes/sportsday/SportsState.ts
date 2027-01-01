@@ -1,5 +1,6 @@
 import { atLevel, type Level } from '../../game/level'
 import { clamp } from '../../game/math'
+import { Seen } from '../../game/playClock'
 import { RunInput } from '../../game/runInput'
 import { LM, MIN_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { loadBests, saveBests } from './bests'
@@ -86,7 +87,7 @@ export class SportsState {
   readonly run: RunInput
   /** The numbers of the age preset, see levels.ts; set in reset(). */
   private tuning: Tuning = atLevel(LEVELS, 1)
-  private seenAt = -Infinity
+  private readonly seen = new Seen()
   private actionWanted = false
   /** Lowest hand height (torso lengths under the shoulder) per hand lately, and when. */
   private readonly handLow = [{ at: -Infinity, below: 0 }, { at: -Infinity, below: 0 }]
@@ -128,7 +129,7 @@ export class SportsState {
   }
 
   isPresent(now: number): boolean {
-    return now - this.seenAt < LOST_MS
+    return this.seen.here(now, LOST_MS)
   }
 
   /**
@@ -153,8 +154,9 @@ export class SportsState {
   setPlayer(person: TrackedPerson | null, now: number): void {
     if (!person) return
     const lm = person.landmarks
-    this.seenAt = now
-    this.run.read(lm, now, this.phase !== 'run')
+    const first = this.seen.mark(now)
+    if (first) for (const low of this.handLow) low.at = -Infinity
+    this.run.read(lm, now, first || this.phase !== 'run')
     if (this.phase !== 'run' || this.current.id !== 'javelin') return
 
     // The throw: a hand goes from low to over the head fast

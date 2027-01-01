@@ -1,4 +1,5 @@
 import { clamp } from '../../game/math'
+import { Seen } from '../../game/playClock'
 import { DEFAULT_ARM, type BodyProfile } from '../../pose/calibration'
 import { LM, MIN_HAND_VISIBILITY, type Landmark } from '../../pose/PoseDetector'
 import { OneEuro } from '../../pose/tracking'
@@ -103,6 +104,7 @@ export class BowInput {
   private drawStart = 0
   private nockLockUntil = 0
   private lastAt = 0
+  private readonly pose = new Seen()
   private lastPullX = 0
   private lastPullY = 0
   private readonly drawT = new Float64Array(HISTORY)
@@ -137,6 +139,8 @@ export class BowInput {
   update(lm: readonly Landmark[], aspect: number, now: number): void {
     const dt = Math.min((now - this.lastAt) / 1000, 0.2)
     this.lastAt = now
+    // No speed of the pull hand across a stop
+    if (this.pose.mark(now)) this.lastPullX = NaN
     const ls = lm[LM.leftShoulder]
     const rs = lm[LM.rightShoulder]
     const lw = lm[LM.leftWrist]

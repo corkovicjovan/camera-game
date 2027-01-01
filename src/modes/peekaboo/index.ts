@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeDefinition } from '../types'
 import { playerName } from '../../i18n'
 import { LM } from '../../pose/PoseDetector'
@@ -56,7 +57,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        state.reset(context.level, performance.now())
+        state.reset(context.level, playClock.now())
         renderer.clear()
         simProgress('peekaboos', 1, () => state.count)
       },

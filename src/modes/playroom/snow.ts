@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { drawSprite } from '../../renderer/sprites'
 import type { World } from './PlayroomState'
 import type { Scene, SceneEvents } from './scene'
@@ -33,7 +34,7 @@ export class SnowScene implements Scene {
   reset(world: World): void {
     for (const b of this.bits) b.active = false
     this.ground.fill(0)
-    this.started = performance.now()
+    this.started = playClock.now()
     // A first sprinkle across the screen, so the scene is snowy at once
     for (let i = 0; i < 40; i++) this.spawn(world, Math.random() * world.height * 0.8)
   }

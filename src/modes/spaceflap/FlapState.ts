@@ -1,5 +1,6 @@
 import { atLevel, type Level as Age } from '../../game/level'
 import { clamp } from '../../game/math'
+import { Seen } from '../../game/playClock'
 import { FRAME_MS } from '../../game/types'
 import { LM, MIN_HAND_VISIBILITY, type TrackedPerson } from '../../pose/PoseDetector'
 import { coverRect, type Rect } from '../../renderer/body'
@@ -255,6 +256,8 @@ export class FlapState {
     for (const t of this.things) t.active = false
   }
 
+  private readonly pose = new Seen()
+
   /**
    * A new pose: arm swings make lift, arms out glide, the body and its lean steer. In Space
    * Flap: Puff, `face` (the blendshape scores of the player's face, null without one) flies
@@ -267,11 +270,13 @@ export class FlapState {
     this.seenAt = now
     const left = armAngle(person, LM.leftShoulder, LM.leftWrist, rect)
     const right = armAngle(person, LM.rightShoulder, LM.rightWrist, rect)
-    const fresh = now - this.poseAt < MAX_FRAME_GAP_MS
+    const fresh = !this.pose.mark(now) && now - this.poseAt < MAX_FRAME_GAP_MS
     this.poseAt = now
     // The game clock runs from the first update of the round: before it, the face is the calm face
-    if (this.puff) this.pendingLift += this.puff.face(face, this.clock > 0)
-    else if (fresh && left !== null && right !== null && this.armLeft !== null && this.armRight !== null) {
+    if (this.puff) {
+      const lift = this.puff.face(face, this.clock > 0)
+      if (fresh) this.pendingLift += lift
+    } else if (fresh && left !== null && right !== null && this.armLeft !== null && this.armRight !== null) {
       const downLeft = this.armLeft - left
       const downRight = this.armRight - right
       if (downLeft > ARM_NOISE && downRight > ARM_NOISE) this.pendingLift += (downLeft + downRight) / 2

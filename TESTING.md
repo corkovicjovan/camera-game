@@ -84,6 +84,11 @@ Play each game for about 1 minute at Normal, in Camera look, with Auto fit on. O
 | G7 | Shape Wall | Play 4 walls. | Walls fit of 4. Walls that the kid matched but failed. Do the kids cover the wall or the shape card? |
 | G8 | Metro Dash, arms only | Tap the chip until it shows "Arms only: on". Lean 5 times to each side, put both hands up 5 times, put both hands down 5 times. | Missed or wrong lane changes, jumps and ducks. |
 
+Two more checks with two kids (G11):
+
+1. Start Balloon Battle. After 20 seconds, Pink walks out of the picture for 10 seconds, then comes back. Write if Blue played on, if the clock stood still, and if both kids understood "Ready… Go!".
+2. Start Super Slice with one kid. The kid walks away for 10 seconds, then comes back. Write if hearts or time went away. Then play on for 1 minute, with jumps, ducks and turns. Write if the game stopped by mistake.
+
 After every game:
 
 1. From 2 m, can the kid read the score and the timer? Write the games where the kid cannot (G9).
@@ -154,6 +159,7 @@ Also write:
 | G8 | Metro Dash arms only: missed or wrong | | | `LEAN_OUT`, `LEAN_BACK`, `HANDS_UP`, `HANDS_DOWN` in `src/modes/runner/PoseInput.ts` |
 | G9 | Games with a score or timer too small from 2 m | | | `textScale()` in `src/game/access.ts`, the HUD fonts of the game renderer, for example `SCORE_FONT` in `src/modes/boxing/BoxingRenderer.ts` |
 | G10 | Round started with hands up (yes/no), seconds from hands down to green | | | `LOCK_MS`, `DOWN_MS` in `src/game/readyGate.ts` |
+| G11 | Kid away: the other plays on (yes/no), hearts or time lost, stops by mistake | | | `LOST_MS` in `src/game/types.ts`, `READY_MS`, `GONE_MS` in `src/game/Game.ts` |
 | E1 | Loop points with a click or a jump | | | `start`, `length`, `fade` of the loop in `LOOPS` in `scripts/music/tracks.mjs` |
 | E2 | Voice clear over music (yes/no) | | | `DUCKED`, `TRACK_VOLUME` in `src/audio/AudioManager.ts` |
 | E3 | Mountain King: keep or replace | | | `GAME_TRACKS` in `src/audio/music.ts` |

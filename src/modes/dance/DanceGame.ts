@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { AudioManager } from '../../audio/AudioManager'
 import { atLevel, type Level } from '../../game/level'
 import { particles, textScale } from '../../game/access'
@@ -119,11 +120,11 @@ interface NoteState {
   note: Note
   best: number
   judgement: number      // -1 until judged
-  judgedAt: number       // performance.now() of the judgement
+  judgedAt: number       // playClock.now() of the judgement
   holdSum: number
   holdCount: number
   holdDone: boolean
-  doneAt: number         // performance.now() when the card leaves
+  doneAt: number         // playClock.now() when the card leaves
 }
 
 interface Particle {
@@ -465,7 +466,7 @@ export class DanceGame {
   private judge(ns: NoteState): void {
     const m = ns.best
     const j = m >= PERFECT_AT ? PERFECT : m >= GOOD_AT ? GOOD : m >= OK_AT ? OK : MISS
-    const now = performance.now()
+    const now = playClock.now()
     ns.judgement = j
     ns.judgedAt = now
     if (ns.holdDone) ns.doneAt = now
@@ -507,7 +508,7 @@ export class DanceGame {
   }
 
   private finishHold(ns: NoteState): void {
-    const now = performance.now()
+    const now = playClock.now()
     ns.holdDone = true
     ns.doneAt = now
     if (ns.holdCount === 0 || ns.holdSum / ns.holdCount < HOLD_OK) return
@@ -721,7 +722,7 @@ export class DanceGame {
     const notes = this.notes
     while (this.coachIndex + 1 < notes.length && beat >= notes[this.coachIndex + 1].note.beat - COACH_LEAD) {
       this.coachIndex++
-      this.coachChangedAt = performance.now()
+      this.coachChangedAt = playClock.now()
     }
     const last = notes[notes.length - 1].note
     return this.coachIndex >= 0 && beat < last.beat + last.hold + 0.5 ? notes[this.coachIndex] : undefined

@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeDefinition } from '../types'
 import { handPoints, type ViewPoint } from '../../pose/objects'
 import { simProgress } from '../progress'
@@ -65,7 +66,7 @@ export const mode: ModeDefinition = {
       },
 
       reset() {
-        playMs = performance.now()
+        playMs = playClock.now()
         state.reset(context.level, playMs)
         renderer.clear()
         skip = null

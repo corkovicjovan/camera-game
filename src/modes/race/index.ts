@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import type { ModeContext, ModeDefinition, ModeInstance } from '../types'
 import { COLORS, RaceRenderer } from './RaceRenderer'
@@ -109,7 +110,7 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
   }
 
   const state = new RaceState(events, solo)
-  let lastRender = performance.now()
+  let lastRender = playClock.now()
 
   /** The sim figures jump a little before each hurdle, if they "decide" to. */
   function simJumps(): void {
@@ -149,6 +150,8 @@ function createRace(context: ModeContext, solo: boolean): ModeInstance {
       }
       state.setPeople(players, timestamp)
     },
+
+    playsOn: solo ? undefined : () => [0, 1],
 
     update(deltaTime, now) {
       state.update(deltaTime, now)

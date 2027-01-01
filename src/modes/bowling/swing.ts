@@ -1,3 +1,4 @@
+import { Seen } from '../../game/playClock'
 import { DEFAULT_SWING, elbowAngle, SwingArm, type BodyProfile } from '../../pose/calibration'
 import { LM, type Landmark } from '../../pose/PoseDetector'
 
@@ -109,6 +110,7 @@ export class SwingDetector {
   handY = 0.6
   private hand = 1
   private cooldownUntil = 0
+  private readonly pose = new Seen()
   private range = DEFAULT_SWING
   /** Seated play: see SEATED. */
   seated = false
@@ -133,6 +135,8 @@ export class SwingDetector {
 
   /** Feeds one pose. Returns a throw when a swing has just finished. aspect = frame width / height. */
   update(lm: readonly Landmark[], aspect: number, now: number): Throw | null {
+    // No swing across a stop
+    if (this.pose.mark(now)) this.reset()
     let result: Throw | null = null
     this.wound = false
     const seated = this.seated

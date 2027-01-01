@@ -1,10 +1,11 @@
+import { playClock, Seen } from '../../game/playClock'
 import { aimHitPoints, easeHitPoints, newHitPoints, Sides, type HitPoints } from '../../game/hitPoints'
 import { atLevel, type Level } from '../../game/level'
 import { segmentDistanceSq } from '../../game/math'
 import { LM, type TrackedPerson } from '../../pose/PoseDetector'
 import { bodyCenter } from '../../pose/players'
 import { coverRect } from '../../renderer/body'
-import { FRAME_MS } from '../../game/types'
+import { FRAME_MS, LOST_MS as GONE_MS } from '../../game/types'
 import { LEVELS, type Tuning } from './levels'
 
 export type BalloonKind = 'own' | 'neutral' | 'gold' | 'ice' | 'spiky'
@@ -53,10 +54,10 @@ export interface Balloon {
 export interface Player {
   score: number
   pops: number
-  seenAt: number
+  readonly seen: Seen
   frozenUntil: number   // game clock ms
   stunnedUntil: number  // game clock ms
-  /** 1 while the player is in view, eases to 0 while they are gone: their side pauses. */
+  /** For the picture: 1 while the player is in view, eases to 0 while they are gone. */
   presence: number
   /** Body middle on screen in px, NaN before the first pose. */
   centerX: number
@@ -77,7 +78,7 @@ export interface DuelEvents {
 
 function player(): Player {
   return {
-    score: 0, pops: 0, seenAt: -Infinity, frozenUntil: 0, stunnedUntil: 0, presence: 1, centerX: NaN, reach: 0,
+    score: 0, pops: 0, seen: new Seen(), frozenUntil: 0, stunnedUntil: 0, presence: 1, centerX: NaN, reach: 0,
     points: newHitPoints()
   }
 }
@@ -97,9 +98,11 @@ export class DuelState {
   private readonly sides = new Sides()
   readonly bySide: [TrackedPerson | null, TrackedPerson | null] = [null, null]
   private spawnTimer = 0
+  /** Two players: how long they do not both play, ms. The kid who is there pops balloons for fun, without clock and score. */
+  private funMs = 0
   private lastSecond = 0
   private final = false
-  private lastTick = performance.now()
+  private lastTick = playClock.now()
   /** Players in this game: 2, or 1 for Balloon Battle solo, where Blue has the whole screen. */
   private readonly count: number
   /** The numbers of the age preset, see levels.ts; set in reset(). */
@@ -165,6 +168,7 @@ export class DuelState {
     this.spawnTimer = 0
     this.lastSecond = Math.ceil(this.roundMs / 1000)
     this.final = false
+    this.funMs = 0
     this.share = 0.5
     for (const b of this.balloons) b.active = false
     for (const p of this.players) {
@@ -179,15 +183,20 @@ export class DuelState {
   }
 
   isFrozen(i: 0 | 1): boolean {
-    return this.players[i].frozenUntil > this.clock
+    return this.funMs === 0 && this.players[i].frozenUntil > this.clock
   }
 
   isStunned(i: 0 | 1): boolean {
-    return this.players[i].stunnedUntil > this.clock
+    return this.funMs === 0 && this.players[i].stunnedUntil > this.clock
   }
 
   isPresent(i: 0 | 1, now: number): boolean {
-    return now - this.players[i].seenAt < LOST_MS
+    return this.players[i].seen.here(now, LOST_MS)
+  }
+
+  /** The player number of each side. */
+  get order(): readonly number[] {
+    return this.sides.order
   }
 
   /** The player has stood on the other player's side for a while. */
@@ -216,7 +225,7 @@ export class DuelState {
       p.centerX = rect.x + bodyCenter(person) * rect.width
       const lm = person.landmarks
       p.reach = Math.abs(lm[LM.leftShoulder].x - lm[LM.rightShoulder].x) * rect.width * SEATED_REACH
-      if (aimHitPoints(p.points, person, rect, r, HEAD)) p.seenAt = now
+      if (aimHitPoints(p.points, person, rect, r, HEAD) && p.seen.mark(now)) p.presence = 1
     }
   }
 
@@ -230,18 +239,23 @@ export class DuelState {
   update(deltaTime: number, now: number): void {
     const f = deltaTime / FRAME_MS
 
-    // A missing player pauses the round gently; the shell asks them to come back
-    let pace = 1
+    // The clock and the score run only while every kid plays; the shell calls a missing one
+    let playing = true
+    const all = this.isPresent(0, now) && this.isPresent(1, now)
     for (let i = 0; i < this.count; i++) {
       const p = this.players[i]
       const side = i as 0 | 1
-      const target = this.isPresent(side, now) && !this.isCrossed(side, now) ? 1 : 0
+      // Alone, a kid may stand anywhere
+      const target = this.isPresent(side, now) && !(all && this.isCrossed(side, now)) ? 1 : 0
       p.presence += (target - p.presence) * Math.min(1, 0.12 * f)
       if (Math.abs(target - p.presence) < 0.01) p.presence = target
-      pace = Math.min(pace, p.presence)
+      if (target === 0) playing = false
     }
+    // Both are back: a new start for both, without the balloons that one kid had alone
+    if (playing && this.funMs >= GONE_MS) for (const b of this.balloons) b.active = false
+    this.funMs = playing || this.solo ? 0 : this.funMs + deltaTime
 
-    this.clock += deltaTime * pace
+    if (playing) this.clock += deltaTime
     const remaining = this.remaining
     if (!this.final && remaining <= FINAL_MS) {
       this.final = true
@@ -258,7 +272,7 @@ export class DuelState {
     const progress = Math.min(1, this.clock / this.roundMs)
     const { spawnMs, spawnMsDrop, finalSpawnMs } = this.tuning
     const interval = (this.final ? finalSpawnMs : spawnMs - progress * spawnMsDrop) * (this.solo ? SOLO_INTERVAL : 1)
-    this.spawnTimer += deltaTime * pace
+    if (playing || !this.solo) this.spawnTimer += deltaTime
     if (this.spawnTimer >= interval) {
       this.spawnTimer -= interval
       this.spawnPair()
@@ -315,8 +329,12 @@ export class DuelState {
     b.active = false
     const p = this.players[i]
     if (b.kind === 'spiky') {
-      p.stunnedUntil = this.clock + STUN_MS
+      if (this.funMs === 0) p.stunnedUntil = this.clock + STUN_MS
       this.events.spiky(i, b)
+      return
+    }
+    if (this.funMs > 0) {
+      this.events.pop(i, b, 0)
       return
     }
     const points = POINTS[b.kind]
@@ -360,8 +378,8 @@ export class DuelState {
     // Seated: around each kid instead, mirrored, so both sides still get the same chances
     const x0 = this.seated ? this.withinReach(0, u, margin, x) : x
     const x1 = this.seated ? this.withinReach(1, 1 - u, margin, this.width - x) : this.width - x
-    this.spawn(0, kind, variant, x0, r, speed, phase, wobble)
-    if (!this.solo) this.spawn(1, kind, variant, x1, r, speed, phase + Math.PI, wobble)
+    if (this.players[0].presence > 0.5) this.spawn(0, kind, variant, x0, r, speed, phase, wobble)
+    if (!this.solo && this.players[1].presence > 0.5) this.spawn(1, kind, variant, x1, r, speed, phase + Math.PI, wobble)
   }
 
   /** Seated: x of a balloon for side `i` at `u` (0-1) of the kid's reach, on that side; `fallback` before the first pose. */

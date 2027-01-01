@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { AudioManager } from '../../audio/AudioManager'
 
 /** Sounds of Super Slice, built from the shared synth notes and noise bursts. */
@@ -8,7 +9,7 @@ export class SliceSounds {
 
   /** Blade cuts a fruit: a sharp swish and a wet squish. `pitch` rises in a combo. */
   slice(pitch: number): void {
-    const now = performance.now()
+    const now = playClock.now()
     // Many cuts in one frame should not stack into one loud burst
     const quiet = now - this.lastSlice < 40 ? 0.5 : 1
     this.lastSlice = now

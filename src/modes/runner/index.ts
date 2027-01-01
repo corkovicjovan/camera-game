@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { ModeDefinition } from '../types'
 import { missionText, Missions } from './missions'
 import { PoseInput } from './PoseInput'
@@ -37,9 +38,9 @@ export const mode: ModeDefinition = {
     const world = new RunnerWorld()
     const input = new PoseInput(cameraAspect)
     const sounds = new RunnerSounds(audio)
-    let lastRender = performance.now()
+    let lastRender = playClock.now()
     // When the camera loses the player, the run eases to a stop and waits for them
-    let lastPose = performance.now()
+    let lastPose = playClock.now()
     /** Arms only turned on by itself; a tap on the switch turns the automatic switch off for this visit. */
     let autoArms = false
     let autoBlocked = false
@@ -76,7 +77,7 @@ export const mode: ModeDefinition = {
         save.data.armsOnly = true
       }
       save.write()
-      applyArms(performance.now())
+      applyArms(playClock.now())
     })
 
     /** Puts the coins of the run in the shop bank, once. */
@@ -101,20 +102,20 @@ export const mode: ModeDefinition = {
         input.armsOnly = seated || save.data.armsOnly || autoArms
         menu.refresh(input.armsOnly)
         // Seated: show the arms moves during the countdown, as the switch to arms only does
-        if (seated) renderer.banner(t('banner.arms'), t('banner.armsHow'), '#5EC8F2', performance.now())
+        if (seated) renderer.banner(t('banner.arms'), t('banner.armsHow'), '#5EC8F2', playClock.now())
         missions.start(context.level, world.tuning)
         banked = false
         land = 0
         moves = 0
         simProgress('jumps, rolls and lane changes', 1, () => moves)
-        lastPose = performance.now()
+        lastPose = playClock.now()
         renderer.preload()
       },
 
       onPose({ players: [person], timestamp }, now) {
         if (!person) return
         input.update(person, timestamp)
-        lastPose = performance.now()
+        lastPose = playClock.now()
         // The camera does not see the feet (a small room, a phone): arms only, by itself
         if (seated || save.data.armsOnly || autoBlocked) return
         if (!autoArms && input.feetHiddenMs > FEET_HIDDEN_MS) {
@@ -126,8 +127,10 @@ export const mode: ModeDefinition = {
         }
       },
 
+      waits: true,
+
       update(deltaTime, now) {
-        const away = !world.ending && performance.now() - lastPose > AWAY_MS
+        const away = !world.ending && playClock.now() - lastPose > AWAY_MS
         world.pace += ((away ? 0 : 1) - world.pace) * Math.min(1, deltaTime / PACE_EASE_MS)
         if (world.pace > 0 && world.pace < 0.01) {
           // Fully stopped: clear the track just ahead so the player can settle in again

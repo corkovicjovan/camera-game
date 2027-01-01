@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import type { BodyLayers } from '../../renderer/body'
 import { drawPlayer } from '../../renderer/player'
 import { Scene } from '../../game/art'
@@ -731,7 +732,7 @@ export class ArcheryRenderer {
     ctx.stroke()
     // Held still at a strong draw: tell the player to let go
     if (state.input.letGo) {
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 120)
+      const pulse = 0.5 + 0.5 * Math.sin(playClock.now() / 120)
       ctx.strokeStyle = '#3DDC97'
       ctx.lineWidth = (4 + 3 * pulse) * k
       ctx.beginPath()
@@ -856,7 +857,7 @@ export class ArcheryRenderer {
     }
     const dir = Math.sign(wind)
     const len = 30 + Math.abs(wind) * 45
-    const time = performance.now() / 1000
+    const time = playClock.now() / 1000
     const x0 = x - (dir * len) / 2
     const x1 = x + (dir * len) / 2
     ctx.strokeStyle = INK
@@ -953,7 +954,7 @@ export class ArcheryRenderer {
       else if (state.draw < 0.3) hint = t('hint.pull')
     }
     if (hint) {
-      const bob = Math.sin(performance.now() / 260) * 4
+      const bob = Math.sin(playClock.now() / 260) * 4
       ctx.font = `900 ${Math.round(40 * textScale())}px ${FONT_FAMILY}`
       // Above the round banner while it shows
       // A narrow screen: the full-width line goes below the score, time and wind column

@@ -1,3 +1,4 @@
+import { playClock } from '../../game/playClock'
 import { coverRect, type BodyLayers } from '../../renderer/body'
 import { clipReach, playerLayers, sideSlot } from '../../renderer/playerLayers'
 import { drawGroundedPlayer } from '../../renderer/grounded'
@@ -257,7 +258,7 @@ export class VolleyRenderer {
     ring.y = y
     ring.r = r
     ring.color = color
-    ring.start = performance.now()
+    ring.start = playClock.now()
   }
 
   popup(x: number, y: number, text: string, color: string): void {
@@ -268,7 +269,7 @@ export class VolleyRenderer {
     p.y = y
     p.text = text
     p.color = color
-    p.start = performance.now()
+    p.start = playClock.now()
   }
 
   /** Big text on one side (0, 1) or across the middle (2). */
@@ -276,7 +277,7 @@ export class VolleyRenderer {
     const b = this.banners[slot]
     b.text = text
     b.color = color
-    b.start = performance.now()
+    b.start = playClock.now()
     b.duration = duration
   }
 
@@ -351,7 +352,7 @@ export class VolleyRenderer {
 
     for (let i = 0; i < count; i++) {
       const presence = state.players[i].presence
-      if (state.running && presence < 0.99) this.drawAway(i as 0 | 1, presence, state.solo)
+      if (state.running && !playClock.stopped && presence < 0.99) this.drawAway(i as 0 | 1, presence, state.solo)
     }
 
     ctx.restore()
@@ -446,18 +447,18 @@ export class VolleyRenderer {
     ctx.lineTo(x + s * 0.28, tip - s * 0.7)
     ctx.lineTo(x + s * 0.7, tip - s * 0.7)
     ctx.closePath()
-    ctx.fillStyle = COLORS[state.server]
+    ctx.fillStyle = COLORS[state.serving]
     ctx.fill()
     ctx.lineJoin = 'round'
     ctx.lineWidth = 5
     ctx.strokeStyle = 'white'
     ctx.stroke()
     // Two kids: the shape of the server over the arrow
-    if (!state.solo) drawPlayerMark(ctx, state.server, x, tip - s * 1.4 - s * 0.5, s * 0.42)
+    if (!state.solo) drawPlayerMark(ctx, state.serving, x, tip - s * 1.4 - s * 0.5, s * 0.42)
     // Pulsing ring around the ball: "hit me"
     const pulse = (now % 900) / 900
     ctx.globalAlpha = 1 - pulse
-    ctx.strokeStyle = COLORS[state.server]
+    ctx.strokeStyle = COLORS[state.serving]
     ctx.lineWidth = 6
     ctx.beginPath()
     ctx.arc(b.x, b.y, b.r * (1.05 + pulse * 0.5), 0, Math.PI * 2)

@@ -238,6 +238,11 @@ export class RunnerWorld {
     this.score += ds * this.multiplier
     if (finishMeters > 0 && this.distance >= finishMeters) this.madeIt = true
 
+    if (input.resumed) {
+      input.resumed = false
+      if (!this.laneBlocked(input.lane)) this.lane = input.lane
+      this.wasDucking = input.ducking
+    }
     // Lane: one step at a time toward the body's lane, unless a train blocks it
     if (input.lane !== this.lane) {
       const next = this.lane + Math.sign(input.lane - this.lane)
