@@ -163,7 +163,8 @@ async function start(id, { game = {}, width = 1280, height = 800, aspect = 4 / 3
           const middle = (landmarks[11].x + landmarks[12].x + landmarks[23].x + landmarks[24].x) / 4
           return middle > 0 && middle < 1 ? [{ id: person, landmarks, bounds: { rawCenterX: middle } }] : []
         })
-        onFrame({ timestamp: clock, people })
+        run.frame = { timestamp: clock, people }
+        onFrame(run.frame)
         shell.gameLoop(clock)
         if (until?.()) return clock - from
       }
@@ -626,8 +627,10 @@ test('one of two leaves: the other one plays on, and only the missing kid is cal
     assert.ok(run.said.length > 0 && run.said.every(({ text }) => text === 'Where is Pink?'), id)
     // Back: a short stop for both, then "Go!"
     assert.ok(run.watch([blue, pink], 2000, () => run.stage === 'ready') <= 100, id)
+    run.watch([blue, pink], 200)
+    assert.deepEqual(run.frame.players.map((p) => p.id), [1, 2], `${id}: the pictures know who is who in "Ready"`)
     const took = run.watch([blue, pink], 5000, () => run.stage === 'play')
-    assert.ok(took >= 900 && took <= 1300, `${id}: ${took} ms`)
+    assert.ok(took >= 700 && took <= 1100, `${id}: ${took} ms`)
     assert.equal(run.said.at(-1).text, 'Go!', id)
     // A short gap calls nobody and needs no cue
     run.watch([blue, pink], 1000)

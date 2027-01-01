@@ -437,8 +437,8 @@ export class RaceRenderer {
 
     // Finish tag over the racer
     if (r.place > 0) this.drawPlace(state, i, now)
-    else if (state.started && r.cadence === 0 && r.presence > 0.9) {
-      // Standing still: tell them how to run
+    else if (state.started && !playClock.stopped && r.cadence === 0 && state.runners.every((kid) => kid.presence > 0.9)) {
+      // Standing still while both can run: tell them how
       const pulse = 1 + Math.sin(now / 160) * 0.06
       const cx = this.width * 0.62
       ctx.save()

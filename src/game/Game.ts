@@ -1530,12 +1530,14 @@ export class Game {
       return
     }
     if (this.anyoneAt === now) this.kidsHere(now)
+    // The pictures of the kids need the player numbers, also while the round stands still
+    const gameFrame = Object.assign(frame, { players }) satisfies GameFrame
     // The round stands still: the game gets the pose with which it goes on
     if (playClock.stopped) return
     // A hands game also hears when all hands are gone, so its puppets can leave
     if (seen || handsOnly || (this.game.playsOn && this.slots.filled > 0)) {
-      const timestamp = playClock.now(frame.timestamp)
-      this.game.onPose(Object.assign(frame, { players, timestamp }) satisfies GameFrame, playClock.now(now))
+      frame.timestamp = playClock.now(frame.timestamp)
+      this.game.onPose(gameFrame, playClock.now(now))
     }
   }
 
