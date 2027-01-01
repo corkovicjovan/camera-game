@@ -36,13 +36,18 @@ export const WINS_NEEDED = 3
  * left of the screen is x < 0.5, as the kids see it. The middle of the palm decides. With more
  * hands on one half, a hand that shows a throw wins over one that does not, then the surer hand.
  */
-export function splitHands(hands: readonly TrackedHand[]): [TrackedHand | null, TrackedHand | null] {
+export function splitHands(hands: readonly TrackedHand[], locked?: readonly number[]): [TrackedHand | null, TrackedHand | null] {
   const seats: [TrackedHand | null, TrackedHand | null] = [null, null]
   for (const hand of hands) {
-    const seat = hand.landmarks[HAND.middleKnuckle].x < 0.5 ? 0 : 1
+    // A track held through a missed frame has zero confidence. Do not count it as ready.
+    const x = hand.landmarks[HAND.middleKnuckle].x
+    if (hand.score <= 0 || (!locked && Math.abs(x - 0.5) < 0.03)) continue
+    const seat = x < 0.5 ? 0 : 1
+    if (locked && hand.id !== locked[seat]) continue
     const other = seats[seat]
     if (!other || rank(hand) > rank(other)) seats[seat] = hand
   }
+  if (seats[0] && seats[0].id === seats[1]?.id) seats[1] = null
   return seats
 }
 

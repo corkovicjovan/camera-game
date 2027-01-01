@@ -8,7 +8,7 @@ export const TUTORIAL: Tour<TutorialKey> = {
   auto: true,
   steps: [
     { text: 'stars.goal', say: 'Catch the falling stars and hearts with your body.', demo: { art: 'cards/stars.webp', icon: '⭐' } },
-    { text: 'stars.reach', say: 'Reach out with your hands, or use your head.', demo: { poses: ['reach-l', 'reach-r'] } },
+    { text: 'stars.reach', say: 'Now reach up high, to the sky!', demo: { poses: ['hands-up'] } },
     {
       text: 'stars.move', say: 'Step left and right to get under them.', demo: { poses: ['step-l', 'step-r'] },
       seated: { text: 'stars.move.seated', say: 'Lean left and right to get under them.', demo: { poses: ['lean-l', 'lean-r'] } }

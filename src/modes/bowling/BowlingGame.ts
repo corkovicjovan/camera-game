@@ -16,6 +16,9 @@ const AIM_GRACE_MS = 700
 const AUTO_ROLL_MS = 20000
 /** A longer gap between poses is not aim time (as in SwingDetector). */
 const AIM_GAP_MS = 400
+/** Wait out the walk back. Allow a little sway, but not a slow step across the frame. */
+const SETTLE_MS = 500
+const SETTLE_X = 0.015
 /** Let a grown-up skip the frame if the bowler has left. */
 const SKIP_AFTER_MS = 1500
 /** The longest a roll can take, a safety net for pins that never settle. */
@@ -72,6 +75,7 @@ export class BowlingGame {
   /** At least one fresh observation is required to advance the aim clock. */
   private bowlerSeen = false
   private interrupted = false
+  private settling: { x: number; since: number } | null = null
   private sincePose = 0
   /** Seated play (set in reset): a lean of the shoulders aims instead of a step. */
   private seated = false
@@ -131,12 +135,14 @@ export class BowlingGame {
       p.landmarks = person.landmarks
       const lm = person.landmarks
       p.centerX = this.seated ? (lm[LM.leftShoulder].x + lm[LM.rightShoulder].x) / 2 : person.bounds.rawCenterX
+      const aiming = i === this.active && this.phase === 'aim'
       if (!p.seen) {
         p.seen = true
-        p.homeX = p.centerX
+        // Tracking can also be reset during a paused turn, with no gap on the play clock.
+        if (aiming && this.phaseTime > 0) this.interrupted = true
+        else p.homeX = p.centerX
       }
       // The active player's spot holds still while aiming, so a step moves the ball
-      const aiming = i === this.active && this.phase === 'aim'
       if (!aiming) p.homeX += (p.centerX - p.homeX) * Math.min(1, dt * HOME_RATE)
     }
 
@@ -147,8 +153,26 @@ export class BowlingGame {
       this.interrupted = true
       return
     }
+    // Coming back at a new spot is not a step to aim or the end of an old swing.
+    if (this.interrupted || this.sincePose > AIM_GAP_MS || dt > AIM_GAP_MS) {
+      this.settling = { x: me.centerX, since: now }
+      this.aimX = 0
+      this.lane.aim(0)
+      this.swing.reset()
+    }
+    // Compare with the start of the quiet stretch, not just the previous camera frame.
+    // A kid who keeps moving can still swing or get the gentle automatic roll, straight ahead.
+    if (this.settling) {
+      if (Math.abs(me.centerX - this.settling.x) > SETTLE_X) {
+        this.settling.x = me.centerX
+        this.settling.since = now
+      } else if (now - this.settling.since >= SETTLE_MS) {
+        me.homeX = me.centerX
+        this.settling = null
+      }
+    }
     const shot = this.swing.update(me.landmarks, aspect, now)
-    if (!this.swing.wound) {
+    if (!this.settling && !this.swing.wound) {
       // Seated, the shoulders lean instead of a step, with more gain: a lean is a short move
       const away = this.seated
         ? ((me.centerX - me.homeX) * aspect) / (torsoLength(me.landmarks, aspect) * AIM_LEAN)
@@ -278,7 +302,8 @@ export class BowlingGame {
     this.swing.configure(me.body)
     this.swing.reset()
     this.bowlerSeen = false
-    this.interrupted = false
+    this.interrupted = !first && !me.landmarks
+    this.settling = null
     this.sincePose = 0
     // The aim starts where the player stands now
     me.homeX = me.centerX

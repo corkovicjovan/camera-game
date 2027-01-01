@@ -91,10 +91,13 @@ After every game:
 
 ### Optional checks for fair turns and catches
 
-- In Catch the Stars and Star Rush, reach away from your body with each hand. Count touches without a flash or point. A cloud brushed with a hand alone should not break a combo. Compare fall time on a landscape phone and TV. Pause with a timed power-up; its ring should resume where it stopped.
-- In Bowling Party, have the bowler step out for 25 seconds while the other kid stays. No ball should roll. Return and bowl, then try Skip turn on a later absence. Only the unused rolls of that frame should score zero.
+- In Catch the Stars and Star Rush, reach away from your body with each hand. Check the robot’s fingertips in Avatar as well as Camera and Shadow. Are the points and sparks clear on a TV and small phone? Count touches without a flash or point. A cloud brushed with a hand alone should not break a combo. Compare fall time on a landscape phone and TV. Pause with a timed power-up; its ring should resume where it stopped.
+- In Bowling Party, have the bowler step out for 25 seconds while the other kid stays. No ball should roll. Come back to a different spot: the ball should aim down the middle. Bowl, then try Skip turn on a later absence. Only the unused rolls of that frame should score zero.
 - In Show and Find, hold up a thing through the countdown. No find or skip should count before the request. In Beach Volley, let a serve fall untouched. Check that the other kid serves and nobody scores.
 - In Balloon Battle, check that a second ice pop during a freeze does not extend the 3 seconds. On Easy, look for no ice or spikes, no heart warning in Freeze Dance, no trick in Simon Says and no sock in Puppet Show. In Easy Goalie, saving at least four in five shots (at least five attempts) should earn three stars.
+
+- In Rock Paper Scissors Duel, try two hands on one side and switch hands mid-count. Do not expect the match to call Shoot until both sides are ready. Check for hidden signs in all looks. In Sprint Race, have the first finisher step away and check that the other runner can finish.
+- In Dance Party, try arms-only moves, then a leg pose with knees out of view. Look for one brief request, not a constant warning. In Robot Boxing, note fight length, knockouts and whether kids want a break or a rematch on each difficulty.
 
 ## Part 4: ears (during Parts 1 and 3)
 

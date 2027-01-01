@@ -60,7 +60,9 @@ const PHOTO_ZONE_M = 2.5
 const SLOW_SCALE = 0.3
 /** Two finish times closer than this (s) are a photo finish. */
 export const PHOTO_FINISH_S = 0.35
-/** After the first racer finishes, the other gets this long (real ms) before the race ends. */
+/** Both runners share first place within the same 50 ms window as the result card. */
+const TIE_MS = 50
+/** Time to the result after the first finish, in real play ms (including an empty lane). */
 const LATE_MS = 12_000
 /** Celebration time after the last finish, before the result panel. */
 const CHEER_MS = 3000
@@ -149,7 +151,9 @@ export class RaceState {
   slowMotion = false
   photoFinish = false
   private finished = 0
-  private firstFinishAt = 0
+  private firstFinishAt = 0 // race clock, for the photo finish
+  private lateAt = Infinity // unscaled play time, even with an empty lane
+  private lastUpdate = 0
   private doneAt = 0
   /** Racers in this race: 2, or 1 in the time trial. */
   private readonly count: number
@@ -191,6 +195,8 @@ export class RaceState {
     this.photoFinish = false
     this.finished = 0
     this.firstFinishAt = 0
+    this.lateAt = Infinity
+    this.lastUpdate = 0
     this.doneAt = 0
     this.hurdles.length = 0
     this.trace.length = 0
@@ -234,11 +240,22 @@ export class RaceState {
     return r.trippedUntil > this.clock
   }
 
-  /** True once the race is over and the celebration has played. */
+  /** Only racers still on the track need to be visible. */
+  get activePlayers(): number[] {
+    const active: number[] = []
+    for (let i = 0; i < this.count; i++) if (Number.isNaN(this.runners[i].finishTime)) active.push(i)
+    return active
+  }
+
+  /** After the first crossing the result is due even if both kids step away. */
+  get hasFinisher(): boolean {
+    return this.lateAt < Infinity
+  }
+
   isDone(now: number): boolean {
+    if (now >= this.lateAt) return true
     if (this.doneAt > 0) return now >= this.doneAt
-    if (this.clock > MAX_RACE_MS) return true
-    return this.finished === 1 && now - this.firstFinishAt > LATE_MS
+    return this.clock > MAX_RACE_MS
   }
 
   /** Reads steps and jumps from the camera, by player number (pose/players). Before the race
@@ -258,10 +275,12 @@ export class RaceState {
     const hip = (lh.y + rh.y) / 2
     const torso = hip - shoulder
     if (torso < 0.03) return
+    r.centerX = (ls.x + rs.x + lh.x + rh.x) / 4
+    // Keep the camera cutout centred, but no more steps, jumps or calibration after finishing.
+    if (!Number.isNaN(r.finishTime)) return
     r.seenAt = now
     const dt = r.poseAt > 0 ? Math.min(MAX_POSE_GAP_MS, Math.max(0, now - r.poseAt)) : 0
     r.poseAt = now
-    r.centerX = (ls.x + rs.x + lh.x + rh.x) / 4
 
     // Feet: the ankles when the camera sees them, else a guess from the torso
     const la = lm[LM.leftAnkle], ra = lm[LM.rightAnkle]
@@ -380,7 +399,15 @@ export class RaceState {
     return Math.min(rate, MAX_CADENCE)
   }
 
-  update(deltaTime: number, now: number): void {
+  update(deltaTime: number, now: number, lastRender = this.lastUpdate): void {
+    // A pause and its countdown render without playing. Exclude only that gap if the shell's
+    // clock advanced; slow frames (capped deltaTime) and missing poses still use real time.
+    if (this.hasFinisher && lastRender > this.lastUpdate) {
+      const paused = lastRender - this.lastUpdate
+      this.lateAt += paused
+      if (this.doneAt) this.doneAt += paused
+    }
+    this.lastUpdate = now
     const f = deltaTime / FRAME_MS
     this.started = true
 
@@ -388,19 +415,22 @@ export class RaceState {
     let pace = 1
     for (let i = 0; i < this.count; i++) {
       const r = this.runners[i]
-      const target = this.isPresent(i, now) || this.doneAt > 0 ? 1 : 0
+      if (!Number.isNaN(r.finishTime)) continue
+      const target = this.isPresent(i, now) ? 1 : 0
       r.presence += (target - r.presence) * Math.min(1, 0.12 * f)
       if (Math.abs(target - r.presence) < 0.01) r.presence = target
       pace = Math.min(pace, r.presence)
     }
 
-    if (!this.solo) this.updateSlowMotion(now)
+    if (!this.solo) this.updateSlowMotion()
     this.timeScale += ((this.slowMotion ? SLOW_SCALE : 1) - this.timeScale) * Math.min(1, 0.15 * f)
     const dt = deltaTime * pace * this.timeScale
     const before = this.clock
     this.clock += dt
 
     for (let i = 0; i < this.count; i++) this.move(i as 0 | 1, dt, before, now)
+
+    if (this.finished < this.count) this.awardPlaces(now)
 
     // Time trial: keep the run for the ghost, until the finish line
     const blue = this.runners[0]
@@ -409,7 +439,7 @@ export class RaceState {
     }
   }
 
-  private updateSlowMotion(now: number): void {
+  private updateSlowMotion(): void {
     const [a, b] = this.runners
     const lead = Math.max(a.distance, b.distance)
     const close = Math.abs(a.distance - b.distance) < PHOTO_GAP_M && a.speed > 0.5 && b.speed > 0.5
@@ -417,7 +447,7 @@ export class RaceState {
       this.slowMotion = close && lead > TRACK_M - PHOTO_ZONE_M
     } else if (this.finished === 1) {
       // Keep the slow motion until the second racer crosses, but not for long
-      this.slowMotion = this.slowMotion && now - this.firstFinishAt < 1800
+      this.slowMotion = this.slowMotion && this.clock - this.firstFinishAt < 1800
     } else {
       this.slowMotion = false
     }
@@ -479,21 +509,39 @@ export class RaceState {
       // Exact crossing time inside this frame, so close races are fair
       const k = r.distance > last ? (TRACK_M - last) / (r.distance - last) : 1
       r.finishTime = (before + dt * k) / 1000
-      r.place = ++this.finished
       r.air = r.airDur = 0
-      if (this.solo) {
-        this.trace.push(TRACK_M)
-        this.doneAt = now + CHEER_MS
-      } else if (r.place === 1) {
-        this.firstFinishAt = now
-      } else {
-        const other = this.runners[1 - i]
-        this.photoFinish = Math.abs(other.finishTime - r.finishTime) < PHOTO_FINISH_S
-        if (this.photoFinish) this.events.photo()
-        this.doneAt = now + CHEER_MS
-      }
-      this.events.finish(i, r.place, r.finishTime)
     }
+  }
+
+  /** Both distances are final for this frame. Wait out the tie window before announcing a winner. */
+  private awardPlaces(now: number): void {
+    const [a, b] = this.runners
+    if (Number.isNaN(a.finishTime) && Number.isNaN(b.finishTime)) return
+    const first = Number.isNaN(b.finishTime) || a.finishTime <= b.finishTime ? 0 : 1
+    const second = first === 0 ? 1 : 0
+    const leader = this.runners[first]
+    const other = this.runners[second]
+    const both = !Number.isNaN(other.finishTime)
+    const announceFirst = leader.place === 0
+    // Start at the crossing, not when we announce it after the tie window.
+    if (!this.hasFinisher) this.lateAt = now + LATE_MS
+    this.firstFinishAt = leader.finishTime * 1000
+    if (!this.solo && !both && (!announceFirst || this.clock - this.firstFinishAt < TIE_MS)) return
+    if (announceFirst) {
+      leader.place = 1
+      this.finished++
+      if (this.solo) this.trace.push(TRACK_M)
+    }
+    if (both) {
+      const gap = other.finishTime * 1000 - this.firstFinishAt
+      other.place = gap < TIE_MS ? 1 : 2
+      this.finished++
+      this.photoFinish = gap < PHOTO_FINISH_S * 1000
+      if (this.photoFinish) this.events.photo()
+    }
+    if (this.finished === this.count) this.doneAt = now + CHEER_MS
+    if (announceFirst) this.events.finish(first, leader.place, leader.finishTime)
+    if (both) this.events.finish(second, other.place, other.finishTime)
   }
 
   /** Eases the drawn body centers toward the camera; runs every display frame. */

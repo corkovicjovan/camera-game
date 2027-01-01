@@ -1529,7 +1529,7 @@ export class Game {
 
   /** In a turn-based 2-player game: the player whose turn it is and who is out of view, else -1. */
   private waitingFor(): number {
-    if (this.mode.players < 2) return -1
+    if (this.mode.players < 2 || this.mode.id === 'race') return -1
     const active = this.game?.activePlayers?.()
     return active?.find((i) => !this.slots.players[i]) ?? -1
   }

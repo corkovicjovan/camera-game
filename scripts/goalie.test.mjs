@@ -173,6 +173,15 @@ test('a perfect Easy minute earns three stars even with fewer than 20 points', (
   assert.equal(state.rating, 3)
 })
 
+test('Easy: one, two and three stars are reachable without a streak in an 11-shot round', () => {
+  const { state } = round(0)
+  state.shots = 11
+  for (const [saves, stars] of [[6, 1], [7, 2], [8, 2], [9, 3]]) {
+    state.keepers[0].saves = state.score = saves
+    assert.equal(state.rating, stars, `${saves} saves`)
+  }
+})
+
 test('the four-in-five gold rule needs five attempts and applies only on Easy', () => {
   for (const level of [0, 1, 2]) {
     const { state } = round(level)
